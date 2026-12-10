@@ -2,6 +2,11 @@
 
 FPViz tracks releases as `MAJOR.MINOR.PATCH`. Major releases mark incompatible changes, minor releases add compatible features, and patch releases cover fixes and small refinements.
 
+## 0.12.0
+
+- Rename Preprocessing to Processing and show the final Z-scored trace by default.
+- Use a sidebar to bring each processing step into the main plot area. Remove the separate Inspect tab.
+
 ## 0.11.0
 
 - Group preprocessing plots into three columns and remove the metric tiles.
