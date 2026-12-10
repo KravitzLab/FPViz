@@ -5,12 +5,11 @@ Free, open-source, browser-based preprocessing and visualization for RWD fiber p
 **[Launch FPViz](https://kravitzlab.github.io/FPViz/)** · [Report a bug or suggest a feature](https://github.com/KravitzLab/FPViz/issues)
 
 - Load a photometry CSV with optional tracking data, or explore the workflow with the built-in synthetic demo.
-- Preview the original photometry traces in **Slice data**. Drag to keep or remove time ranges, or enter their bounds manually.
-- Preview and remove artifact intervals in **Quality control**. FPViz closes the gap, aligns the signal baselines across the cut, and preserves the original timestamps and sample IDs for retained rows.
+- Preview the original photometry traces in **Quality Control**. Drag to keep or remove time ranges, or enter their bounds manually.
 - Fit double-exponential bleaching curves to the 470 nm and 410 nm channels, then use the debleached 410 nm reference to estimate and subtract motion artifacts.
 - Calculate Z-scores using either the lowest percentile of a selected baseline window (25% by default) or the full corrected trace. Inspect full and zoomed traces at each step.
-- Process optional tracking data to estimate speed. Detect peaks in the percentile-based Z-score trace and average complete windows around peaks without crossing artifact cuts.
-- Export processed data and peak times as CSV, plots as PNG, and slice bounds, processing settings, and artifact cuts as an audit JSON.
+- Process optional tracking data to estimate speed. Detect peaks in the percentile-based Z-score trace and average complete windows around peaks within each retained period.
+- Export processed data and peak times as CSV, plots as PNG, and slice bounds and processing settings as an audit JSON.
 
 Recordings and results stay in your browser. FPViz imports and analyzes recordings in JavaScript. An internet connection is needed to load Plotly for the interactive plots. Refreshing clears the current recording and results.
 
@@ -18,7 +17,7 @@ Recordings and results stay in your browser. FPViz imports and analyzes recordin
 
 1. Drop or browse for an RWD photometry CSV with `Time` or `TimeStamp`, `CH1-470`, and `CH1-410`. Headers can be on row 1 or 2. Choose **Load synthetic sample data** to try the workflow with demo data.
 2. Drop an optional tracking CSV into the same box, either together with photometry or separately. It needs `TimeStamp` and `Position` (formatted as `X;Y` in pixels). Both files use milliseconds. FPViz identifies and loads the files automatically and shows both previews.
-3. In **Slice data**, drag horizontally on the original photometry trace to exclude periods. Open **More slice options** to switch to **Keep** or enter exact start and end times. Apply the draft with **Apply slice**, then review the retained traces in **Quality control**. Removed periods keep their original position on the time axis as gaps.
+3. In **Quality Control**, drag horizontally on the original photometry trace to exclude periods. Open **More slice options** to switch to **Keep** or enter exact start and end times. Choose **Apply slice** to use the retained periods for preprocessing. Removed periods keep their original position on the time axis as gaps.
 4. Open **Preprocessing** to run and inspect each step. **Run fit → Z-score** runs the double-exponential fit, debleaching, motion correction, and normalization with the current settings.
 5. Review the processed traces in **Inspect**. Run **Tracking** before exporting if you want speed in the processed CSV. Use **Peaks** for peak detection and **Export** to save the processed recording and audit log.
 

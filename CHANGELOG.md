@@ -2,6 +2,12 @@
 
 FPViz tracks releases as `MAJOR.MINOR.PATCH`. Major releases mark incompatible changes, minor releases add compatible features, and patch releases cover fixes and small refinements.
 
+## 0.7.0
+
+- Rename Slice data to Quality Control and remove the separate artifact-cut tab.
+- Use the tabs for workflow navigation and remove the Back and Next buttons.
+- Show recording duration and sample rate in the load status.
+
 ## 0.6.1
 
 - Place file status under the upload controls, align the three loading panes, and center the sample-data prompt.
