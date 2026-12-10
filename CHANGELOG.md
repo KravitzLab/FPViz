@@ -2,6 +2,10 @@
 
 FPViz tracks releases as `MAJOR.MINOR.PATCH`. Major releases mark incompatible changes, minor releases add compatible features, and patch releases cover fixes and small refinements.
 
+## 0.6.1
+
+- Place file status under the upload controls, align the three loading panes, and center the sample-data prompt.
+
 ## 0.6.0
 
 - Automatically identify and load photometry and tracking CSVs from one drop zone or file picker.
