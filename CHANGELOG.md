@@ -2,6 +2,11 @@
 
 FPViz tracks releases as `MAJOR.MINOR.PATCH`. Major releases mark incompatible changes, minor releases add compatible features, and patch releases cover fixes and small refinements.
 
+## 0.5.0
+
+- Drag across the original photometry traces to draft multiple Keep and Remove ranges in Slice data.
+- Preview retained sample counts, edit individual ranges, and preserve gaps in downstream plots and segment-based analyses.
+
 ## 0.4.0
 
 - Stack import options below the compact upload controls and show photometry and tracking previews alongside them.

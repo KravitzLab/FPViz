@@ -111,3 +111,63 @@ test('load previews show original photometry and uploaded tracking coordinates',
   call('load', { ...load, name: 'replacement.csv' });
   assert.equal(call('plots', { stage: 'load' }).length, 1);
 });
+
+
+test('multiple kept ranges and exclusions retain original timing and mark gap boundaries', () => {
+  const call = createEngine();
+  loadFixture(call);
+  const ranges = [
+    { mode: 'include', start: 10, end: 40 },
+    { mode: 'include', start: 70, end: 150 },
+    { mode: 'exclude', start: 25, end: 30 },
+    { mode: 'exclude', start: 90, end: 95 }
+  ];
+  assert.deepEqual(call('preview_slice', { ranges }), { samples: 500, periods: 4, changed: true });
+  assert.equal(call('info').n, 1400);
+  assert.equal(call('set_slice', { ranges }), true);
+  assert.deepEqual(call('preview_slice', { ranges }), { samples: 500, periods: 4, changed: false });
+  const info = call('info');
+  assert.deepEqual(info.slice.ranges, ranges);
+  assert.deepEqual(info.slice.periods, [
+    { start_s: 10, end_s: 24.8 }, { start_s: 30.2, end_s: 40 },
+    { start_s: 70, end_s: 89.8 }, { start_s: 95.2, end_s: 150 }
+  ]);
+  near(info.rate, 5, 1e-10);
+  const original = call('plots', { stage: 'slice' })[0].series[0];
+  const retained = call('plots', { stage: 'artifact' })[0].series[0];
+  assert.equal(original.x.length, 1400);
+  assert.equal(retained.x.filter(value => value === null).length, 3);
+  assert.deepEqual(retained.x.filter(value => value !== null && value >= 24.8 && value < 30.3), [24.8, 30.2]);
+  assert.equal(call('info').events, 0);
+  assert.throws(() => call('splice', { start: 24, end: 32 }), /within one retained period/);
+
+  // A QC cut adjusts only its own period's baseline and leaves later gaps intact.
+  call('splice', { start: 17, end: 18 });
+  const adjusted = call('plots', { stage: 'artifact' })[0].series[0];
+  const laterSample = adjusted.x.indexOf(69);
+  assert.equal(adjusted.y[laterSample], original.y[original.x.indexOf(70)]);
+  assert.equal(adjusted.x.filter(value => value === null).length, 4);
+  call('reset');
+  assert.equal(call('info').n, 500);
+  assert.equal(call('info').cuts, 0);
+  call('tracking');
+  const speed = call('plots', { stage: 'tracking' })[0].series[1];
+  for (const start of [10,30.2,70,95.2]) assert.equal(speed.y[speed.x.indexOf(start)], null);
+  assert.equal(call('set_slice'), true);
+  assert.equal(call('info').n, 1400);
+});
+
+test('exclude-only drafts use the full recording, combine overlaps and cannot clear all samples', () => {
+  const call = createEngine();
+  loadFixture(call);
+  const ranges = [
+    { mode: 'exclude', start: 10, end: 30 },
+    { mode: 'exclude', start: 20, end: 40 }
+  ];
+  assert.deepEqual(call('preview_slice', { ranges }), { samples: 1249, periods: 2, changed: true });
+  assert.equal(call('set_slice', { ranges }), true);
+  const all = [{ mode: 'exclude', start: 0, end: call('info').raw_last }];
+  assert.deepEqual(call('preview_slice', { ranges: all }), { samples: 0, periods: 0, changed: true });
+  assert.throws(() => call('set_slice', { ranges: all }), /at least six samples/);
+  assert.equal(call('info').n, 1249);
+});

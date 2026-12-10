@@ -106,6 +106,35 @@
   }
 
   const sampleRate = time => 1 / N.median(differences(time));
+
+  function selectionBlocks(time, ranges) {
+    const hasIncludes = ranges.some(range => range.mode === 'include');
+    const changes = new Map([[0, [0, 0]], [time.length, [0, 0]]]);
+    for (const { mode, start, end } of ranges) {
+      if (!['include', 'exclude'].includes(mode) || ![start, end].every(finite)
+          || !(time[0] <= start && start < end && end <= time.at(-1))) {
+        throw Error('Choose a start and end within the original recording.');
+      }
+      const [first, stop] = windowBounds(time, start, end);
+      const group = mode === 'include' ? 0 : 1;
+      for (const [index, delta] of [[first, 1], [stop, -1]]) {
+        if (!changes.has(index)) changes.set(index, [0, 0]);
+        changes.get(index)[group] += delta;
+      }
+    }
+
+    const blocks = [];
+    let last = 0, include = 0, exclude = 0;
+    for (const [index, delta] of [...changes.entries()].sort(([a], [b]) => a - b)) {
+      if (last < index && (!hasIncludes || include > 0) && exclude === 0) {
+        if (blocks.at(-1)?.[1] === last) blocks.at(-1)[1] = index;
+        else blocks.push([last, index]);
+      }
+      [include, exclude] = [include + delta[0], exclude + delta[1]];
+      last = index;
+    }
+    return blocks;
+  }
   const pick = (values, rows) => ArrayBuffer.isView(values) ? Float64Array.from(rows, i => values[i]) : rows.map(i => values[i]);
 
   function* segments(ids) {
@@ -157,7 +186,7 @@
       this.scale = scale;
       this.selection = this.trackRaw = this.trackPreview = null;
       this.settings = { time_unit: unit };
-      this.rawRate = sampleRate(raw.TimeStamp_Sec);
+      this.rawInterval = N.median(differences(raw.TimeStamp_Sec));
       this.reset();
       return this.info();
     }
@@ -166,7 +195,7 @@
       const d = this.data, time = d.TimeStamp_Sec, raw = this.raw.TimeStamp_Sec;
       return {
         name: this.name, n: time.length, duration: time.at(-1) - time[0], first: time[0], last: time.at(-1),
-        rate: this.rate, unit: this.scale === 1000 ? 'ms' : 's', cuts: this.log.length,
+        rate: 1 / this.interval, unit: this.scale === 1000 ? 'ms' : 's', cuts: this.log.length,
         slice: this.settings.slice ?? null, raw_first: raw[0], raw_last: raw.at(-1), raw_n: raw.length,
         events: d.Events?.reduce((count, value) => count + +(value !== ''), 0) ?? 0,
         tracking: this.track !== null, fit: this.fit !== null, motion: this.motion !== null,
@@ -221,34 +250,67 @@
         / this.track[0].length;
     }
 
-    setSlice({ start = null, end = null }) {
+    slicePlan({ ranges = [], start = null, end = null }) {
       const time = this.raw.TimeStamp_Sec;
-      let selection = null;
-      if (start !== null || end !== null) {
-        if (![start, end].every(finite) || !(time[0] <= start && start < end && end <= time.at(-1))) {
-          throw Error('Choose a start and end within the original recording.');
-        }
-        const [first, stop] = windowBounds(time, start, end);
-        if (stop - first < 6) throw Error('The slice must keep at least six samples.');
-        if (stop - first < time.length) selection = [first, stop];
-      }
-      if ((!selection && !this.selection) ||
-          (selection && this.selection && selection.every((value, i) => value === this.selection[i]))) return false;
+      if (start !== null || end !== null) ranges = [{ mode: 'include', start, end }];
+      const blocks = selectionBlocks(time, ranges);
+      const samples = blocks.reduce((sum, [first, stop]) => sum + stop - first, 0);
+      const selection = samples === time.length ? null : blocks;
+      const unchanged = selection === this.selection || (selection && this.selection
+        && selection.length === this.selection.length
+        && selection.every(([first, stop], i) => first === this.selection[i][0] && stop === this.selection[i][1]));
+      return { selection, samples, ranges, changed: !unchanged };
+    }
+
+    previewSlice(args) {
+      const { selection, samples, changed } = this.slicePlan(args);
+      return { samples, periods: selection?.length ?? 1, changed };
+    }
+
+    setSlice(args) {
+      const { selection, samples, ranges, changed } = this.slicePlan(args);
+      if (samples < 6) throw Error('The slice must keep at least six samples.');
       this.selection = selection;
       if (selection) {
-        const [first, stop] = selection;
-        this.settings.slice = { start_s: time[first], end_s: time[stop - 1], samples: stop - first };
+        const time = this.raw.TimeStamp_Sec;
+        const periods = selection.map(([first, stop]) => ({ start_s: time[first], end_s: time[stop - 1] }));
+        this.settings.slice = {
+          start_s: periods[0].start_s, end_s: periods.at(-1).end_s,
+          samples, ranges: ranges.map(range => ({ ...range })), periods
+        };
       } else delete this.settings.slice;
-      this.reset();
-      return true;
+      if (changed) this.reset();
+      return changed;
+    }
+
+    updateInterval() {
+      const { TimeStamp_Sec: time, SpliceSegment: ids } = this.data;
+      if (ids.at(-1) === 0) {
+        this.interval = N.median(differences(time));
+        return;
+      }
+      const intervals = new Float64Array(time.length - ids.at(-1) - 1);
+      let next = 0;
+      for (let i = 1; i < time.length; i++) {
+        if (ids[i] === ids[i - 1]) intervals[next++] = time[i] - time[i - 1];
+      }
+      this.interval = intervals.length ? N.median(intervals) : this.rawInterval;
     }
 
     reset() {
       this.data = Object.assign(Object.create(null), this.raw);
       if (this.selection) {
-        for (const name of Object.keys(this.data)) this.data[name] = this.data[name].slice(...this.selection);
-      }
-      this.rate = this.selection ? sampleRate(this.data.TimeStamp_Sec) : this.rawRate;
+        const rows = [], ids = [];
+        for (const [segment, [first, stop]] of this.selection.entries()) {
+          for (let i = first; i < stop; i++) {
+            rows.push(i);
+            ids.push(segment);
+          }
+        }
+        for (const name of Object.keys(this.data)) this.data[name] = pick(this.data[name], rows);
+        this.data.SpliceSegment = Float64Array.from(ids);
+        this.updateInterval();
+      } else this.interval = this.rawInterval;
       this.log = [];
       this.clearTracking();
       this.clearProcessing();
@@ -261,7 +323,12 @@
           || window <= 0 || first >= stop) {
         throw Error('Select a nonempty interval inside the current trace and positive baseline window.');
       }
-      const pre = bound(time, start - window), post = bound(time, end + window);
+      const segment = old.SpliceSegment[first];
+      if (old.SpliceSegment[stop] !== segment) throw Error('Keep the artifact cut within one retained period.');
+      const segmentStart = bound(old.SpliceSegment, segment);
+      const segmentEnd = bound(old.SpliceSegment, segment, true);
+      const pre = Math.max(segmentStart, bound(time, start - window));
+      const post = Math.min(segmentEnd, bound(time, end + window));
       const removed = stop - first;
       if (Math.min(first - pre, post - stop) < 3 || time.length - removed < 6) {
         throw Error('Need at least three clean samples on each side and six remaining samples.');
@@ -278,7 +345,7 @@
       for (const name of channels) {
         const offset = N.median(old[name].subarray(stop, post)) - N.median(old[name].subarray(pre, first));
         record[name + '_offset_subtracted'] = offset;
-        for (let i = first; i < rows.length; i++) d[name][i] -= offset;
+        for (let i = first; i < segmentEnd - removed; i++) d[name][i] -= offset;
       }
       for (let i = first; i < rows.length; i++) d.TimeStamp_Sec[i] -= removedTime;
       if (!differences(d.TimeStamp_Sec).every(dt => dt > 0)) throw Error('Cut would create non-increasing timestamps.');
@@ -288,7 +355,7 @@
         d.SpliceSegment[i] = d.SpliceSegment[i - 1] + +(d.OriginalSample[i] - d.OriginalSample[i - 1] > 1);
       }
       this.data = d;
-      this.rate = sampleRate(d.TimeStamp_Sec);
+      this.updateInterval();
       this.log.push(record);
       this.clearTracking();
       this.clearProcessing();
@@ -353,7 +420,7 @@
       if (!this.track) throw Error('Upload optional tracking CSV first.');
       if (![box, height, cutoff, order].every(finite) || Math.min(box, height, cutoff) <= 0
           || order < 1 || order > 8 || !Number.isInteger(order)) throw Error('Invalid calibration or filter parameters.');
-      const rate = this.rate;
+      const rate = 1 / this.interval;
       if (cutoff >= rate / 2) throw Error('Cutoff must be below Nyquist frequency.');
       const d = this.data, time = d.TimeStamp_Sec;
       const xy = this.track.map(values => values.map(value => value * box / height));
@@ -392,7 +459,7 @@
         throw Error('Use nonnegative prominence and positive window.');
       }
       const d = this.data, time = d.TimeStamp_Sec, y = d[zColumns[1]];
-      const half = Math.floor(window / N.median(differences(time)));
+      const half = Math.floor(window / this.interval);
       if (half < 1 || half > 100000) throw Error('Peak window incompatible with sampling rate.');
       const relative = Array.from({ length: 2 * half + 1 }, (_, i) => i === 2 * half ? window : -window + i * (window / half));
       const indices = [], prominences = [], average = new Float64Array(relative.length);
@@ -466,7 +533,23 @@
     const d = stage === 'slice' || stage === 'load' ? session.raw : session.data;
     const [first, stop] = windowBounds(d.TimeStamp_Sec, lo, hi);
     const time = d.TimeStamp_Sec.subarray(first, stop);
-    const T = (values, name, color) => trace(time, values.subarray(first, stop), name, color);
+    const segments = d.SpliceSegment.subarray(first, stop);
+    const gaps = segments.length ? segments.at(-1) - segments[0] : 0;
+    const T = (values, name, color) => {
+      const y = values.subarray(first, stop);
+      if (!gaps) return trace(time, y, name, color);
+      const xs = new Float64Array(time.length + gaps), ys = new Float64Array(xs.length);
+      let out = 0;
+      for (let i = 0; i < time.length; i++) {
+        if (i && segments[i] !== segments[i - 1]) {
+          xs[out] = NaN;
+          ys[out++] = NaN;
+        }
+        xs[out] = time[i];
+        ys[out++] = y[i];
+      }
+      return trace(xs, ys, name, color);
+    };
     const P = (title, series, y = 'Signal (AU)', x = 'Time (s)') => ({ title, series, y, x });
     const [green, blue, red, purple, gray] = ['#38ad86', '#659df0', '#ef766f', '#b395e5', '#a0acba'];
     const colors = [green, blue];
@@ -529,6 +612,7 @@
     const operations = {
       load: args => session.load(args),
       load_tracking: args => session.loadTracking(args),
+      preview_slice: args => session.previewSlice(args),
       set_slice: args => session.setSlice(args),
       splice: args => session.splice(args),
       reset: () => session.reset(),
@@ -550,3 +634,4 @@
   root.FPVizEngine = { createEngine };
   if (typeof module !== 'undefined') module.exports = root.FPVizEngine;
 })(globalThis);
+

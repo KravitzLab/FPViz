@@ -5,7 +5,7 @@ Free, open-source, browser-based preprocessing and visualization for RWD fiber p
 **[Launch FPViz](https://kravitzlab.github.io/FPViz/)** · [Report a bug or suggest a feature](https://github.com/KravitzLab/FPViz/issues)
 
 - Load a photometry CSV with optional tracking data, or explore the workflow with the built-in synthetic demo.
-- Preview and keep a time range from the original recording in **Slice data**.
+- Preview the original photometry traces in **Slice data**. Drag to keep or remove time ranges, or enter their bounds manually.
 - Preview and remove artifact intervals in **Quality control**. FPViz closes the gap, aligns the signal baselines across the cut, and preserves the original timestamps and sample IDs for retained rows.
 - Fit double-exponential bleaching curves to the 470 nm and 410 nm channels, then use the debleached 410 nm reference to estimate and subtract motion artifacts.
 - Calculate Z-scores using either the lowest percentile of a selected baseline window (25% by default) or the full corrected trace. Inspect full and zoomed traces at each step.
@@ -18,7 +18,7 @@ Recordings and results stay in your browser. FPViz imports and analyzes recordin
 
 1. Choose **Load synthetic sample data** to explore the workflow, or drag in or browse for an RWD photometry CSV with `Time` or `TimeStamp`, `CH1-470`, and `CH1-410`. The header can be on row 1 or 2. Check the inferred timestamp units or select seconds or milliseconds manually.
 2. To include tracking, select a CSV with `TimeStamp` and `Position` (formatted as `X;Y` in pixels). Check its timestamp units, then choose **Load recording**. The Load data page shows the original photometry signals and the tracking path in pixels.
-3. To keep a specific time range, open **Slice data**, enter its start and end, and choose **Apply slice**. Review the retained traces and apply any artifact cuts in **Quality control**.
+3. In **Slice data**, choose **Keep** or **Remove** and drag horizontally on the original photometry trace. You can also enter start and end times and select **Add range**. Apply the draft with **Apply slice**, then review the retained traces in **Quality control**. Removed periods keep their original position on the time axis as gaps.
 4. Open **Preprocessing** to run and inspect each step. **Run fit → Z-score** runs the double-exponential fit, debleaching, motion correction, and normalization with the current settings.
 5. Review the processed traces in **Inspect**. Run **Tracking** before exporting if you want speed in the processed CSV. Use **Peaks** for peak detection and **Export** to save the processed recording and audit log.
 
