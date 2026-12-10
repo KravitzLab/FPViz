@@ -35,8 +35,15 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 (function (root) {
   function dot(a, b) {
-    let sum = 0;
-    for (let i = 0; i < a.length; i++) sum += a[i] * b[i];
+    let sum = 0, i = 0;
+    const end = a.length - 3;
+    for (; i < end; i += 4) {
+      sum += a[i] * b[i];
+      sum += a[i + 1] * b[i + 1];
+      sum += a[i + 2] * b[i + 2];
+      sum += a[i + 3] * b[i + 3];
+    }
+    for (; i < a.length; i++) sum += a[i] * b[i];
     return sum;
   }
   const norm = a => Math.sqrt(dot(a, a));
@@ -465,5 +472,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   };
   if (typeof module !== 'undefined') module.exports = root.FPVizNumerics;
 })(globalThis);
+
 
 

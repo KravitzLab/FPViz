@@ -2,6 +2,11 @@
 
 FPViz tracks releases as `MAJOR.MINOR.PATCH`. Major releases mark incompatible changes, minor releases add compatible features, and patch releases cover fixes and small refinements.
 
+## 0.11.0
+
+- Group preprocessing plots into three columns and remove the metric tiles.
+- Accelerate solver dot products and render smaller preprocessing previews.
+
 ## 0.10.0
 
 - Show preprocessing plots together in a responsive dashboard, with progress during computation and plotting.

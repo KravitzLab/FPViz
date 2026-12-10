@@ -529,8 +529,8 @@
   }
 
   // Keep min/max values in each bucket so brief transients survive downsampling.
-  function trace(x, y, name, color, kind = 'line') {
-    const limit = 6000, n = x.length;
+  function trace(x, y, name, color, kind = 'line', limit = 6000) {
+    const n = x.length;
     let indices;
     if (n > limit && kind === 'markers') {
       indices = Array.from({ length: limit }, (_, i) => Math.floor(i * (n - 1) / (limit - 1)));
@@ -556,7 +556,7 @@
     return { x: clean(x), y: clean(y), name, color, kind };
   }
 
-  function plots(session, { stage, lo = null, hi = null }) {
+  function plots(session, { stage, lo = null, hi = null, limit = 6000 }) {
     const d = stage === 'slice' || stage === 'load' ? session.raw : session.data;
     const [first, stop] = windowBounds(d.TimeStamp_Sec, lo, hi);
     const time = d.TimeStamp_Sec.subarray(first, stop);
@@ -564,7 +564,7 @@
     const gaps = segments.length ? segments.at(-1) - segments[0] : 0;
     const T = (values, name, color) => {
       const y = values.subarray(first, stop);
-      if (!gaps) return trace(time, y, name, color);
+      if (!gaps) return trace(time, y, name, color, 'line', limit);
       const xs = new Float64Array(time.length + gaps), ys = new Float64Array(xs.length);
       let out = 0;
       for (let i = 0; i < time.length; i++) {
@@ -575,7 +575,7 @@
         xs[out] = time[i];
         ys[out++] = y[i];
       }
-      return trace(xs, ys, name, color);
+      return trace(xs, ys, name, color, 'line', limit);
     };
     const P = (title, series, y = 'Signal (AU)', x = 'Time (s)') => ({ title, series, y, x });
     const [green, blue, red, purple, gray] = ['#38ad86', '#659df0', '#ef766f', '#b395e5', '#a0acba'];
@@ -603,7 +603,7 @@
       const tenth = values => values.filter((_, i) => i % 10 === 0);
       return [
         P('Motion regression', [
-          trace(tenth(uv), tenth(fl), 'Samples', gray, 'markers'),
+          trace(tenth(uv), tenth(fl), 'Samples', gray, 'markers', limit),
           trace(extent, extent.map(value => intercept + slope * value), 'OLS fit', red)
         ], 'Debleached fluorescence', 'Debleached UV'),
         P('Motion correction', [
@@ -667,6 +667,7 @@
   root.FPVizEngine = { createEngine };
   if (typeof module !== 'undefined') module.exports = root.FPVizEngine;
 })(globalThis);
+
 
 
 
