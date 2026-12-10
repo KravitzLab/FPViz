@@ -1,5 +1,11 @@
 # FPViz changelog
 
+## 0.13.1
+
+- Fix startup when the Processing sliders are initialized before data is loaded.
+- Restore tab navigation and file imports when no recording is loaded.
+
+
 ## 0.13.0
 
 - Move bleaching fit and Z-score baseline settings into the Processing sidebar.
