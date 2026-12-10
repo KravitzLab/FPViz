@@ -137,6 +137,12 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   .workflow-tabs { padding-inline: 10px; }
   .workflow-tabs button { padding-inline: 6px; font-size: 12px; }
 }
+.processing-tabs {
+  position: static;
+  padding: 6px 0 0;
+  border: 0;
+  background: transparent;
+}
 </style>
 <script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js" defer></script><script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
@@ -160,18 +166,43 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   </div>
 </header>
 <nav class="workflow-tabs" id="tabs" aria-label="Processing workflow"></nav>
-<div class="layout"><aside class="sidebar"><div class="card"><div class="kicker">Recording</div><div id="fileName" class="file-name muted">No recording</div><div class="metrics"><div class="metric"><span>Samples</span><strong id="mRows">—</strong></div><div class="metric"><span>Duration</span><strong id="mDuration">—</strong></div><div class="metric"><span>Sample rate</span><strong id="mRate">—</strong></div><div class="metric"><span>Artifact cuts</span><strong id="mCuts">—</strong></div></div><p id="trackingLabel" style="margin-bottom:0">Tracking: not loaded</p><p id="timeLabel" style="margin:4px 0 0">Timestamp units: —</p></div><div class="card"><h3>Progress</h3><ul class="workflow" id="workflow"></ul><button id="runAll" class="primary" disabled style="width:100%">Run fit → Z-score</button><p class="hint" style="margin:8px 0 0">Uses current settings. Cuts are manual.</p></div><div class="card"><h3>About</h3><p>Internet required on startup. Refreshing clears data.</p><p style="margin-bottom:0">Preview: validate against notebook. Demo data are synthetic.</p></div></aside>
+<div class="layout"><aside class="sidebar"><div class="card"><div class="kicker">Recording</div><div id="fileName" class="file-name muted">No recording</div><div class="metrics"><div class="metric"><span>Samples</span><strong id="mRows">—</strong></div><div class="metric"><span>Duration</span><strong id="mDuration">—</strong></div><div class="metric"><span>Sample rate</span><strong id="mRate">—</strong></div><div class="metric"><span>Artifact cuts</span><strong id="mCuts">—</strong></div></div><p id="trackingLabel" style="margin-bottom:0">Tracking: not loaded</p><p id="timeLabel" style="margin:4px 0 0">Timestamp units: —</p></div><div class="card"><h3>Progress</h3><ul class="workflow" id="workflow"></ul></div><div class="card"><h3>About</h3><p>Internet required on startup. Refreshing clears data.</p><p style="margin-bottom:0">Preview: validate against notebook. Demo data are synthetic.</p></div></aside>
 <main><div id="status" class="status" role="status" aria-live="polite">Load a CSV or demo.</div>
 <section class="section active" id="load"><div class="card"><h2>Load data</h2><p>RWD CSV: Time/TimeStamp, CH1-470 and CH1-410. Header in row 1 or 2.</p><div class="fields"><div><label for="timeUnit">Time unit</label><select id="timeUnit"><option value="auto">Auto</option><option value="ms">Milliseconds</option><option value="s">Seconds</option></select></div></div><div class="filebox" id="drop"><label for="photo">Photometry CSV</label><input id="photo" type="file" accept=".csv,text/csv"><div class="hint">Auto: assumes ms if max timestamp > 60,000. Verify units.</div></div><div class="filebox"><label for="trackingFile">Tracking CSV (optional)</label><input id="trackingFile" type="file" accept=".csv,text/csv"><div class="fields"><div><label for="trackUnit">Tracking time unit</label><select id="trackUnit"><option value="same">Same as photometry</option><option value="ms">Milliseconds</option><option value="s">Seconds</option></select></div></div><div class="hint">Columns: TimeStamp, Position (X;Y in px). Interpolated to photometry.</div></div><div class="actions"><button id="loadBtn" class="primary">Load</button><button id="demoBtn">Load demo</button></div></div></section>
-<section class="section" id="artifact"><div class="card"><h2>Artifact removal</h2><p>Remove an interval, shift time and align baselines using pre/post medians. Original timestamps and sample IDs are preserved.</p><div class="fields"><div><label for="cutStart">Start (s)</label><input id="cutStart" type="number" step="any" value="0"></div><div><label for="cutEnd">End (s)</label><input id="cutEnd" type="number" step="any" value="0"></div><div><label for="baseWindow">Baseline window (s)</label><input id="baseWindow" type="number" step="any" min="0.01" value="5"></div></div><div class="actions"><button id="previewCut">Preview</button><button id="zoomCut">Zoom to cut</button><button id="fullCut">Full trace</button><button id="applyCut" class="primary">Apply cut</button><button id="resetCut" class="danger">Reset cuts</button></div><p class="hint" style="margin:10px 0 0">Drag to select. Apply cut to remove samples. Re-run processing after cuts.</p><div id="cutLog" class="table-scroll" style="margin-top:12px"></div></div></section>
-<section class="section" id="fit"><div class="card"><h2>Double-exponential fit</h2><p>Run fit over a selected interval; evaluate across the full trace.</p><div class="fields"><div><label for="fitStart">Fit start (s)</label><input id="fitStart" type="number" step="any" value="0"></div><div><label for="fitEnd">Fit end (s)</label><input id="fitEnd" type="number" step="any" value="1800"></div><div><label class="check"><input type="checkbox" id="fitAll" checked> Fit to end</label></div></div><div class="formula">F(t) = C + A_slow · exp(−t / τ_slow) + A_fast · exp(−t / (τ_slow · multiplier))</div><div class="actions"><button class="primary" id="fitBtn">Run fit</button></div><div class="result" id="fitResult"></div></div></section>
-<section class="section" id="debleach"><div class="card"><h2>Debleach</h2><p>Calculated automatically after fitting.</p><div class="formula">Debleached = raw signal − fitted exponential</div><div class="actions"><button id="goFit">Go to fit</button><button id="goMotion" class="primary">Motion correction</button></div></div></section>
-<section class="section" id="motion"><div class="card"><h2>Motion correction</h2><p>Subtract motion estimated by UV regression (OLS).</p><div class="formula">Estimated motion = intercept + slope × UV_debleached<br>Corrected fluorescence = fluorescence_debleached − estimated motion</div><div class="actions"><button id="motionBtn" class="primary">Correct motion</button></div><div id="motionResult" class="result"></div></div></section>
-<section class="section" id="norm"><div class="card"><h2>Z-score</h2><p>Use the bottom percentile of the baseline window (mean and sample SD). Full-trace Z-score is also exported.</p><div class="fields"><div><label for="zStart">Baseline start (s)</label><input id="zStart" type="number" step="any" value="0"></div><div><label for="zEnd">Baseline end (s)</label><input id="zEnd" type="number" step="any" value="1800"></div><div><label for="percentile">Bottom percentile (%)</label><input id="percentile" type="number" min="0.01" max="100" step="any" value="25"></div><div><label class="check"><input id="zAll" type="checkbox" checked> Use to end</label></div></div><div class="actions"><button id="normBtn" class="primary">Calculate Z-score</button></div><div id="normResult" class="result"></div></div></section>
+<section class="section" id="slice">
+  <div class="card">
+    <h2>Slice data</h2>
+    <p>Keep one time range from the original recording. Preview the range on the original trace.</p>
+    <div class="fields two">
+      <div><label for="sliceStart">Start (s)</label><input id="sliceStart" type="number" step="any"></div>
+      <div><label for="sliceEnd">End (s)</label><input id="sliceEnd" type="number" step="any"></div>
+    </div>
+    <div class="actions">
+      <button id="previewSlice" type="button">Preview range</button>
+      <button id="applySlice" class="primary" type="button">Apply slice</button>
+      <button id="resetSlice" type="button">Restore full recording</button>
+    </div>
+    <p id="sliceSummary" class="hint" role="status"></p>
+  </div>
+</section>
+<section class="section" id="artifact"><div class="card"><h2>Quality control</h2><h3>Artifact removal</h3><p>Remove an interval, shift time and align baselines using pre/post medians. Original timestamps and sample IDs are preserved.</p><div class="fields"><div><label for="cutStart">Start (s)</label><input id="cutStart" type="number" step="any" value="0"></div><div><label for="cutEnd">End (s)</label><input id="cutEnd" type="number" step="any" value="0"></div><div><label for="baseWindow">Baseline window (s)</label><input id="baseWindow" type="number" step="any" min="0.01" value="5"></div></div><div class="actions"><button id="previewCut">Preview</button><button id="zoomCut">Zoom to cut</button><button id="fullCut">Full trace</button><button id="applyCut" class="primary">Apply cut</button><button id="resetCut" class="danger">Reset cuts</button></div><p class="hint" style="margin:10px 0 0">Drag to select. Apply cut to remove samples. Re-run processing after cuts.</p><div id="cutLog" class="table-scroll" style="margin-top:12px"></div></div></section>
+<section class="section" id="preprocessing">
+  <div class="card">
+    <div class="splithead">
+      <h2>Preprocessing</h2>
+      <button id="runAll" type="button" class="primary" disabled>Run fit → Z-score</button>
+    </div>
+    <nav class="workflow-tabs processing-tabs" id="processingTabs" aria-label="Preprocessing steps"></nav>
+  </div>
+  <div id="fit" class="processing-panel"><div class="card"><h2>Double-exponential fit</h2><p>Run fit over a selected interval; evaluate across the full trace.</p><div class="fields"><div><label for="fitStart">Fit start (s)</label><input id="fitStart" type="number" step="any" value="0"></div><div><label for="fitEnd">Fit end (s)</label><input id="fitEnd" type="number" step="any" value="1800"></div><div><label class="check"><input type="checkbox" id="fitAll" checked> Fit to end</label></div></div><div class="formula">F(t) = C + A_slow · exp(−t / τ_slow) + A_fast · exp(−t / (τ_slow · multiplier))</div><div class="actions"><button class="primary" id="fitBtn">Run fit</button></div><div class="result" id="fitResult"></div></div></div>
+  <div id="debleach" class="processing-panel" hidden><div class="card"><h2>Debleach</h2><p>Calculated automatically after fitting.</p><div class="formula">Debleached = raw signal − fitted exponential</div></div></div>
+  <div id="motion" class="processing-panel" hidden><div class="card"><h2>Motion correction</h2><p>Subtract motion estimated by UV regression (OLS).</p><div class="formula">Estimated motion = intercept + slope × UV_debleached<br>Corrected fluorescence = fluorescence_debleached − estimated motion</div><div class="actions"><button id="motionBtn" class="primary">Correct motion</button></div><div id="motionResult" class="result"></div></div></div>
+  <div id="norm" class="processing-panel" hidden><div class="card"><h2>Z-score</h2><p>Use the bottom percentile of the baseline window (mean and sample SD). Full-trace Z-score is also exported.</p><div class="fields"><div><label for="zStart">Baseline start (s)</label><input id="zStart" type="number" step="any" value="0"></div><div><label for="zEnd">Baseline end (s)</label><input id="zEnd" type="number" step="any" value="1800"></div><div><label for="percentile">Bottom percentile (%)</label><input id="percentile" type="number" min="0.01" max="100" step="any" value="25"></div><div><label class="check"><input id="zAll" type="checkbox" checked> Use to end</label></div></div><div class="actions"><button id="normBtn" class="primary">Calculate Z-score</button></div><div id="normResult" class="result"></div></div></div>
+</section>
 <section class="section" id="inspect"><div class="card"><h2>Inspect signals</h2><p>Compare full and zoomed traces. Use the camera to save plots.</p><div class="fields"><div><label for="viewStart">Zoom start (s)</label><input id="viewStart" type="number" step="any" value="0"></div><div><label for="viewEnd">Zoom end (s)</label><input id="viewEnd" type="number" step="any" value="240"></div></div><div class="actions"><button id="inspectBtn" class="primary">Update zoom</button></div></div></section>
 <section class="section" id="tracking"><div class="card"><h2>Tracking</h2><p>Convert pixels to cm and filter speed (zero-phase Butterworth). Cuts are excluded.</p><div class="fields"><div><label for="boxHeight">Box height (cm)</label><input id="boxHeight" type="number" min="0.01" step="any" value="17.5"></div><div><label for="videoHeight">Video height (px)</label><input id="videoHeight" type="number" min="1" step="any" value="720"></div><div><label for="cutoff">Low-pass cutoff (Hz)</label><input id="cutoff" type="number" min="0.01" step="any" value="1"></div><div><label for="order">Filter order</label><input id="order" type="number" min="1" max="8" step="1" value="2"></div></div><div class="actions"><button id="trackingBtn" class="primary">Process tracking</button></div><div id="trackingResult" class="result"></div></div></section>
 <section class="section" id="peaks"><div class="card"><h2>Peaks</h2><p>Detect peaks by prominence in percentile Z-scores. Average complete windows; exclude splices.</p><div class="fields"><div><label for="prominence">Prominence (Z-score)</label><input id="prominence" type="number" min="0" step="0.5" value="5"></div><div><label for="peakWindow">Half-window (s)</label><input id="peakWindow" type="number" min="0.01" step="any" value="3"></div></div><div class="actions"><button id="peaksBtn" class="primary">Detect peaks</button><button id="peakDownload">Peaks CSV</button></div><div id="peaksResult" class="result"></div></div></section>
-<section class="section" id="export"><div class="card"><h2>Export</h2><p>Notebook-compatible CSV with events and original sample IDs/timestamps. JSON includes settings and cuts.</p><div class="actions"><button id="exportBtn" class="primary">Processed CSV</button><button id="auditBtn">Audit JSON</button></div><div class="formula">CorrectedFluorescence_Z = full-trace Z-score<br>Corrected_Fluorescence_Z_25 = bottom-percentile Z-score (legacy column name)</div><p class="hint" style="margin-top:12px">Run tracking before export to include speed. Cuts remove events in those rows.</p></div></section>
+<section class="section" id="export"><div class="card"><h2>Export</h2><p>Notebook-compatible CSV with events and original sample IDs/timestamps. JSON includes settings, slice bounds and cuts.</p><div class="actions"><button id="exportBtn" class="primary">Processed CSV</button><button id="auditBtn">Audit JSON</button></div><div class="formula">CorrectedFluorescence_Z = full-trace Z-score<br>Corrected_Fluorescence_Z_25 = bottom-percentile Z-score (legacy column name)</div><p class="hint" style="margin-top:12px">Run tracking before export to include speed. Only events within retained samples are exported.</p></div></section>
 <div id="plotArea" class="plots-grid"><div class="empty">No recording.</div></div>
 <div class="actions" style="justify-content:space-between"><button id="prev" class="secondary">Back</button><button id="next" class="secondary">Next</button></div></main></div><footer>FPViz · Research preview</footer>
 <script id="engine" type="text/plain">"""FPViz preprocessing engine: numerical operations adapted from RWD_Photometry_preprocessing.ipynb."""
@@ -184,7 +215,7 @@ from scipy.signal import butter, filtfilt, find_peaks
 
 class Session:
     def __init__(self):
-        self.raw=None; self.trackraw=None; self.track=None; self.df=None; self.log=[]; self.fit=None; self.motion=None; self.norm=None; self.tracking=None; self.peaks=None; self.name=''; self.scale=1; self.settings={}
+        self.raw=None; self.selection=None; self.trackraw=None; self.track=None; self.df=None; self.log=[]; self.fit=None; self.motion=None; self.norm=None; self.tracking=None; self.peaks=None; self.name=''; self.scale=1; self.settings={}
     def invalidate(self,stage='fit'):
         order=['fit','motion','norm','peaks']; i=order.index(stage)
         for k in order[i:]: setattr(self,k,None); self.settings.pop(k,None)
@@ -215,7 +246,7 @@ class Session:
         return self.info()
     def info(self):
         d=self.df; t=d.TimeStamp_Sec.to_numpy(); dt=np.diff(t)
-        return dict(name=self.name,n=len(t),duration=float(t[-1]-t[0]),first=float(t[0]),last=float(t[-1]),rate=float(1/np.median(dt)),unit='ms' if self.scale==1000 else 's',cuts=len(self.log),events=int(d.Events.notna().sum()) if 'Events' in d else 0,tracking=self.track is not None,fit=self.fit is not None,motion=self.motion is not None,norm=self.norm is not None,tracked=self.tracking is not None,peaks=self.peaks is not None)
+        return dict(name=self.name,n=len(t),duration=float(t[-1]-t[0]),first=float(t[0]),last=float(t[-1]),rate=float(1/np.median(dt)),unit='ms' if self.scale==1000 else 's',cuts=len(self.log),slice=self.settings.get('slice'),raw_first=float(self.raw.TimeStamp_Sec.iloc[0]),raw_last=float(self.raw.TimeStamp_Sec.iloc[-1]),raw_n=len(self.raw),events=int(d.Events.notna().sum()) if 'Events' in d else 0,tracking=self.track is not None,fit=self.fit is not None,motion=self.motion is not None,norm=self.norm is not None,tracked=self.tracking is not None,peaks=self.peaks is not None)
     def load_tracking(self,text,unit='same'):
         if self.raw is None: raise ValueError('Load photometry first.')
         tr=self.read(text,('TimeStamp',))
@@ -242,8 +273,37 @@ class Session:
         if np.any(np.diff(nt)<=0): raise ValueError('Cut would create non-increasing timestamps.')
         d['TimeStamp_Sec']=nt; d['TimeStamp']=nt*self.scale; d['SpliceSegment']=np.r_[0,np.cumsum(np.diff(d.OriginalSample)>1)]
         self.df=d; self.log.append(rec); self.track=self.trackraw[d.OriginalSample.to_numpy(int)] if self.trackraw is not None else None; self.tracking=None; self.settings.pop('tracking',None); self.df.drop(columns=[c for c in self.df if c.startswith('Tracking_')],inplace=True); self.invalidate(); return rec
+    def set_slice(self,start=None,end=None):
+        t=self.raw.TimeStamp_Sec.to_numpy()
+        selection=None
+        if start is not None or end is not None:
+            if start is None or end is None or not np.isfinite([start,end]).all() or not t[0]<=start<end<=t[-1]:
+                raise ValueError('Choose a start and end within the original recording.')
+            first=int(np.searchsorted(t,start,side='left'))
+            stop=int(np.searchsorted(t,end,side='right'))
+            if stop-first<6:
+                raise ValueError('The slice must keep at least six samples.')
+            if stop-first<len(t):
+                selection=(first,stop)
+
+        if selection==self.selection:
+            return False
+        self.selection=selection
+        if selection is None:
+            self.settings.pop('slice',None)
+        else:
+            self.settings['slice']=dict(start_s=float(t[first]),end_s=float(t[stop-1]),samples=stop-first)
+        self.reset()
+        return True
+
     def reset(self):
-        self.df=self.raw.copy(); self.track=self.trackraw.copy() if self.trackraw is not None else None; self.log=[]; self.tracking=None; self.settings.pop('tracking',None); self.invalidate()
+        rows=slice(*self.selection) if self.selection else slice(None)
+        self.df=self.raw.iloc[rows].copy().reset_index(drop=True)
+        self.track=self.trackraw[rows].copy() if self.trackraw is not None else None
+        self.log=[]
+        self.tracking=None
+        self.settings.pop('tracking',None)
+        self.invalidate()
     @staticmethod
     def double_exp(t,c,af,as_,tau,m):
         return c+as_*np.exp(-t/tau)+af*np.exp(-t/(tau*m))
@@ -323,14 +383,14 @@ def trace(x,y,name,color,kind='line',limit=6000):
     return dict(x=clean(x),y=clean(y),name=name,color=color,kind=kind)
 
 def plots(stage,lo=None,hi=None):
-    d=S.df; t=d.TimeStamp_Sec.to_numpy(); mask=np.ones(len(d),dtype=bool)
+    d=S.raw if stage=='slice' else S.df; t=d.TimeStamp_Sec.to_numpy(); mask=np.ones(len(d),dtype=bool)
     if lo is not None: mask&=t>=lo
     if hi is not None: mask&=t<=hi
     def T(y,name,color,kind='line'): return trace(t[mask],np.asarray(y)[mask],name,color,kind)
     def P(title,series,y='Signal (AU)',x='Time (s)'): return dict(title=title,series=series,y=y,x=x)
     green='#38ad86'; blue='#659df0'; red='#ef766f'; purple='#b395e5'; gray='#a0acba'; gold='#e8b45e'
     raw=P('Raw fluorescence and isosbestic',[T(d.Fluorescence,'470 nm',green),T(d.UV,'410 nm',blue)])
-    if stage in ('load','artifact'): return [raw]
+    if stage in ('load','slice','artifact'): return [raw]
     if stage=='fit' and S.fit is not None: return [P(c+' | double exponential',[T(d[c],c,co),T(S.fit[c],'Fit',red)]) for c,co in [('Fluorescence',green),('UV',blue)]]
     if stage=='debleach' and S.fit is not None: return [P(c,[T(d[c],c,co)]) for c,co in [('Debleached Fluorescence',green),('Debleached UV',blue)]]
     if stage=='motion' and S.motion is not None:
@@ -352,12 +412,15 @@ def demo():
     S.load(pd.DataFrame({'TimeStamp':t*1000,'CH1-470':fl,'CH1-410':uv,'Events':events}).to_csv(index=False),'synthetic_demo.csv','ms'); tr=pd.DataFrame({'TimeStamp':t[::2]*1000,'Position':[f'{a:.3f};{b:.3f}' for a,b in zip(350+120*np.sin(t[::2]/8),350+100*np.cos(t[::2]/11))]}); S.load_tracking(tr.to_csv(index=False),'ms'); return S.info()
 
 def dispatch(action,args):
-    args=json.loads(args); funcs={'load':S.load,'load_tracking':S.load_tracking,'splice':S.splice,'reset':S.reset,'fit':S.debleach,'motion':S.correct,'norm':S.normalize,'tracking':S.speed,'peaks':S.detect,'demo':demo,'plots':plots,'info':S.info,'export':S.export,'peak_csv':S.peak_csv,'audit':lambda:json.dumps({'source':S.name,'time_scale':S.scale,'settings':S.settings,'splices':S.log},indent=2),'log':lambda:S.log}
+    args=json.loads(args); funcs={'load':S.load,'load_tracking':S.load_tracking,'set_slice':S.set_slice,'splice':S.splice,'reset':S.reset,'fit':S.debleach,'motion':S.correct,'norm':S.normalize,'tracking':S.speed,'peaks':S.detect,'demo':demo,'plots':plots,'info':S.info,'export':S.export,'peak_csv':S.peak_csv,'audit':lambda:json.dumps({'source':S.name,'time_scale':S.scale,'settings':S.settings,'splices':S.log},indent=2),'log':lambda:S.log}
     result=funcs[action](**args); return json.dumps(result,allow_nan=False,default=lambda x:x.item() if isinstance(x,np.generic) else str(x))
 </script>
 <script>
 'use strict';
-const $=id=>document.getElementById(id), tabs=[['load','Load data'],['artifact','Artifacts'],['fit','Fit exponential'],['debleach','Debleach'],['motion','Motion correction'],['norm','Z-score'],['inspect','Inspect'],['tracking','Tracking'],['peaks','Peaks'],['export','Export']];
+const $=id=>document.getElementById(id);
+const tabs=[['load','Load data'],['slice','Slice data'],['artifact','Quality control'],['preprocessing','Preprocessing'],['inspect','Inspect'],['tracking','Tracking'],['peaks','Peaks'],['export','Export']];
+const processingSteps=[['fit','Fit exponential'],['debleach','Debleach'],['motion','Motion correction'],['norm','Z-score']];
+let processingStep='fit';
 let stage='load',py=null,init=null,info=null,busy=false,results={},cutView=null,renderToken=0,droppedPhoto=null,loadedTrackFile=null,loadedTrackUnit=null;
 const el=(tag,cls,text)=>{let x=document.createElement(tag);if(cls)x.className=cls;if(text!==undefined)x.textContent=text;return x};
 function status(msg,kind=''){ $('status').className='status '+kind;$('status').textContent=msg; }
@@ -367,39 +430,66 @@ function number(id){let v=$(id).value;if(v.trim()===''||!Number.isFinite(Number(
 function basename(){return (info?.name||'photometry').replace(/\.csv$/i,'')}
 function download(name,text,type){let a=el('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function done(k){if(!info)return false;return ({load:true,artifact:info.cuts>0,fit:info.fit,debleach:info.fit,motion:info.motion,norm:info.norm,inspect:info.norm,tracking:info.tracked,peaks:info.peaks,export:info.norm})[k]}
-function update(){let n=info; $('fileName').textContent=n?.name||'No recording';$('mRows').textContent=n?n.n.toLocaleString():'—';$('mDuration').textContent=n?(n.duration/60).toFixed(2)+' min':'—';$('mRate').textContent=n?n.rate.toFixed(2)+' Hz':'—';$('mCuts').textContent=n?n.cuts:'—';$('trackingLabel').textContent='Tracking: '+(n?.tracking?n.tracked?'processed':'loaded':'not loaded');$('timeLabel').textContent='Timestamp units: '+(n?.unit||'—');$('workflow').replaceChildren(...[['load','Load data'],['fit','Fit & debleach'],['motion','Motion correction'],['norm','Z-score'],['tracking','Tracking (optional)'],['peaks','Peaks (optional)']].map(([k,v])=>{let li=el('li'),d=el('i','dot'+(done(k)?' done':''));li.append(d,document.createTextNode(v));return li}));updateTabs();
-const ready={runAll:n,applyCut:n,previewCut:n,zoomCut:n,fullCut:n,resetCut:n,fitBtn:n,motionBtn:n?.fit,normBtn:n?.motion,inspectBtn:n?.norm,trackingBtn:n?.tracking,peaksBtn:n?.norm,peakDownload:n?.peaks,exportBtn:n?.norm,auditBtn:n,goMotion:n?.fit};for(let [k,v] of Object.entries(ready))$(k).disabled=busy||!v;for(let k of ['loadBtn','demoBtn'])$(k).disabled=busy;for(let b of $('tabs').children)b.disabled=busy;$('prev').disabled=busy||stage==='load';$('next').disabled=busy||stage==='export';$('theme').disabled=busy;
+function update(){let n=info; $('fileName').textContent=n?.name||'No recording';$('mRows').textContent=n?n.n.toLocaleString():'—';$('mDuration').textContent=n?(n.duration/60).toFixed(2)+' min':'—';$('mRate').textContent=n?n.rate.toFixed(2)+' Hz':'—';$('mCuts').textContent=n?n.cuts:'—';$('trackingLabel').textContent='Tracking: '+(n?.tracking?n.tracked?'processed':'loaded':'not loaded');$('timeLabel').textContent='Timestamp units: '+(n?.unit||'—');$('workflow').replaceChildren(...[['load','Load data'],['fit','Fit & debleach'],['motion','Motion correction'],['norm','Z-score'],['tracking','Tracking (optional)'],['peaks','Peaks (optional)']].map(([k,v])=>{let li=el('li'),d=el('i','dot'+(done(k)?' done':''));li.append(d,document.createTextNode(v));return li}));updateTabs(tabBar,stage);
+updateTabs(processingBar,processingStep);
+for (const [step] of processingSteps) $(step).hidden=step!==processingStep;
+const selection=n?.slice;
+$('sliceSummary').textContent=selection
+  ? `${selection.samples.toLocaleString()} of ${n.raw_n.toLocaleString()} samples retained (${selection.start_s}–${selection.end_s} s).`
+  : n ? `Full recording · ${n.raw_n.toLocaleString()} samples.` : 'Load a recording to choose a time range.';
+const ready={runAll:n,previewSlice:n,applySlice:n,resetSlice:selection,applyCut:n,previewCut:n,zoomCut:n,fullCut:n,resetCut:n,fitBtn:n,motionBtn:n?.fit,normBtn:n?.motion,inspectBtn:n?.norm,trackingBtn:n?.tracking,peaksBtn:n?.norm,peakDownload:n?.peaks,exportBtn:n?.norm,auditBtn:n};for(let [k,v] of Object.entries(ready))$(k).disabled=busy||!v;for(let k of ['loadBtn','demoBtn'])$(k).disabled=busy;for (const bar of [tabBar,processingBar]) for (const button of bar.children) button.disabled=busy;$('prev').disabled=busy||stage==='load';$('next').disabled=busy||stage==='export';$('theme').disabled=busy;
 for(let [k,id] of [['fit','fitResult'],['motion','motionResult'],['norm','normResult'],['tracking','trackingResult'],['peaks','peaksResult']])if(!done(k)){results[k]=null;$(id).replaceChildren()}}
 function metric(v,k){let a=el('div','metric');a.append(el('span','',k),el('strong','',typeof v==='number'?Number(v.toPrecision(5)).toString():String(v??'—')));return a}
 function showResult(key,r){results[key]=r;let values={fit:{'470 nm R²':r.quality?.Fluorescence?.r2,'410 nm R²':r.quality?.UV?.r2,'470 nm RMSE':r.quality?.Fluorescence?.rmse,'410 nm RMSE':r.quality?.UV?.rmse},motion:{'Pearson r':r.r,'Slope':r.slope,'Intercept':r.intercept,'p-value':r.p},norm:{'Baseline mean':r.mean,'Baseline SD':r.sd,'Baseline samples':r.n,'Threshold':r.threshold},tracking:{'Coverage (%)':r.coverage,'Sample rate (Hz)':r.rate,'Short segments skipped':r.short_segments},peaks:{'Detected peaks':r.count,'Complete windows':r.complete}}[key];$(key+'Result').replaceChildren(...Object.entries(values).map(([k,v])=>metric(v,k)))}
 async function refreshInfo(){info=await call('info');update()}
 function setInitialTimes(){for(let k of ['cutStart','cutEnd','fitStart','zStart','viewStart'])$(k).value=info.first;$('fitEnd').value=Math.min(info.last,info.first+1800);$('zEnd').value=info.last;$('viewEnd').value=Math.min(info.last,info.first+240);cutView=null}
 async function task(fn,msg){if(busy)return;busy=true;update();try{await fn();if(msg)status(msg,'ok')}catch(e){status(String(e.message||e).split('PythonError:').pop().trim(),'error')}finally{busy=false;update()}}
-async function go(k){if(busy)return;stage=k;document.querySelectorAll('.section').forEach(x=>x.classList.toggle('active',x.id===k));update();await render()}
-const tabBar = $('tabs');
-for (const [key, label] of tabs) {
-  const button = el('button', '', label);
-  button.type = 'button';
-  button.dataset.tab = key;
-  button.onclick = () => go(key);
-  tabBar.append(button);
+async function go(k){
+  if(busy)return;
+  showStage(k);
+  await render();
 }
+function showStage(k) {
+  stage=k;
+  document.querySelectorAll('.section').forEach(section=>section.classList.toggle('active',section.id===k));
+  update();
+}
+const tabBar = $('tabs');
+const processingBar = $('processingTabs');
 
-function updateTabs() {
-  const previous = tabBar.querySelector('.active');
-  for (const button of tabBar.children) {
-    const current = button.dataset.tab === stage;
-    button.classList.toggle('active', current);
-    button.setAttribute('aria-current', current ? 'step' : 'false');
-    if (!current || button === previous) continue;
-
-    const tab = button.getBoundingClientRect();
-    const row = tabBar.getBoundingClientRect();
-    if (tab.left < row.left) tabBar.scrollLeft += tab.left - row.left;
-    if (tab.right > row.right) tabBar.scrollLeft += tab.right - row.right;
+function buildTabs(bar,items,select) {
+  for (const [key,label] of items) {
+    const button=el('button','',label);
+    button.type='button';
+    button.dataset.tab=key;
+    button.setAttribute('aria-controls',key);
+    button.onclick=()=>select(key);
+    bar.append(button);
   }
 }
-$('prev').onclick=()=>go(tabs[tabs.findIndex(x=>x[0]===stage)-1]?.[0]||stage);$('next').onclick=()=>go(tabs[tabs.findIndex(x=>x[0]===stage)+1]?.[0]||stage);$('goFit').onclick=()=>go('fit');$('goMotion').onclick=()=>go('motion');
+
+buildTabs(tabBar,tabs,go);
+buildTabs(processingBar,processingSteps,step=>{
+  processingStep=step;
+  update();
+  render();
+});
+
+function updateTabs(bar,selected) {
+  const previous = bar.querySelector('.active');
+  for (const button of bar.children) {
+    const current = button.dataset.tab === selected;
+    button.classList.toggle('active', current);
+    button.setAttribute('aria-current', current ? 'step' : 'false');
+    if (!current || button === previous || !bar.clientWidth) continue;
+
+    const tab = button.getBoundingClientRect();
+    const row = bar.getBoundingClientRect();
+    if (tab.left < row.left) bar.scrollLeft += tab.left - row.left;
+    if (tab.right > row.right) bar.scrollLeft += tab.right - row.right;
+  }
+}
+$('prev').onclick=()=>go(tabs[tabs.findIndex(x=>x[0]===stage)-1]?.[0]||stage);$('next').onclick=()=>go(tabs[tabs.findIndex(x=>x[0]===stage)+1]?.[0]||stage);
 const settings = $('appSettings');
 const settingsToggle = settings.querySelector('summary');
 const themeButton = $('theme');
@@ -432,20 +522,51 @@ document.addEventListener('keydown', event => {
     settings.open = false;
   }
 });
+function resetSliceFields() {
+  $('sliceStart').value=info.slice?.start_s??info.raw_first;
+  $('sliceEnd').value=info.slice?.end_s??info.raw_last;
+}
+
+function sliceRange() {
+  const start=number('sliceStart'),end=number('sliceEnd');
+  if (start<info.raw_first || start>=end || end>info.raw_last) {
+    throw Error('Choose a start and end within the original recording.');
+  }
+  return {start,end};
+}
+
+async function applySlice(range) {
+  if ((info.cuts || info.fit || info.tracked) &&
+      !confirm('Changing the slice resets artifact cuts and processing. Continue?')) return;
+  const changed=await call('set_slice',range);
+  await refreshInfo();
+  resetSliceFields();
+  if (changed) setInitialTimes();
+  await render();
+  status(info.slice ? 'Slice applied. Review the retained trace in Quality control.' : 'Full recording selected.','ok');
+}
+
+$('previewSlice').onclick=()=>task(async()=>{
+  sliceRange();
+  await render();
+});
+$('applySlice').onclick=()=>task(()=>applySlice(sliceRange()));
+$('resetSlice').onclick=()=>task(()=>applySlice({}));
+
 function plotSeries(data){return data.series.map(s=>({x:s.x,y:s.y,name:s.name,type:'scattergl',mode:s.kind==='markers'?'markers':'lines',line:{color:s.color,width:1.4},marker:{color:s.color,size:s.name==='Peaks'?6:3,opacity:s.name==='Peaks'?1:.45},connectgaps:false,hovertemplate:'%{x:.3f}, %{y:.4g}<extra>%{fullData.name}</extra>'}))}
 function plotCard(data,subtitle=''){let wrap=el('div','card plotwrap');wrap.append(el('h3','',data.title+(subtitle?' · '+subtitle:'')));let chart=el('div','plot');wrap.append(chart);$('plotArea').append(wrap);return [chart,data]}
-function draw(chart,data){let css=getComputedStyle(document.documentElement),bg=css.getPropertyValue('--panel').trim(),ink=css.getPropertyValue('--text').trim(),border=css.getPropertyValue('--border').trim();let shapes=[];if(stage==='artifact'){let a=+$('cutStart').value,b=+$('cutEnd').value;if(b>a)shapes.push({type:'rect',xref:'x',yref:'paper',x0:a,x1:b,y0:0,y1:1,fillcolor:'rgba(232,180,94,.22)',line:{color:'#e8b45e',width:1},layer:'below'})}if(stage==='fit'&&results.fit){let r=results.fit;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(stage==='norm'&&results.norm&&data.y==='Z-score'){let r=results.norm;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(data.x.includes('relative'))shapes.push({type:'line',x0:0,x1:0,y0:0,y1:1,yref:'paper',line:{color:'#ef766f',dash:'dot'}});let layout={paper_bgcolor:bg,plot_bgcolor:bg,font:{color:ink,size:11},margin:{l:62,r:20,t:13,b:53},xaxis:{title:data.x,gridcolor:border,zeroline:false},yaxis:{title:data.y,gridcolor:border,zerolinecolor:border},legend:{orientation:'h',y:1.14,x:0,font:{size:11}},showlegend:data.series.length>1,shapes,dragmode:stage==='artifact'?'zoom':'zoom',hovermode:'closest'};return Plotly.newPlot(chart,plotSeries(data),layout,{responsive:true,displaylogo:false,toImageButtonOptions:{format:'png',filename:basename()+'_'+stage,scale:2}}).then(()=>{if(stage==='artifact')chart.on('plotly_relayout',ev=>{if(ev['xaxis.range[0]']!==undefined&&ev['xaxis.range[1]']!==undefined){$('cutStart').value=Number(ev['xaxis.range[0]']).toFixed(4);$('cutEnd').value=Number(ev['xaxis.range[1]']).toFixed(4);}})})}
-async function render(){let token=++renderToken,area=$('plotArea');for(let node of area.querySelectorAll('.plot'))if(window.Plotly)Plotly.purge(node);area.replaceChildren();area.className='plots-grid'+(stage==='inspect'?' inspect':'');if(!info){area.append(el('div','empty','Load data first.'));return}if(stage==='export')return;if(!window.Plotly){area.append(el('div','empty','Plots unavailable. Check internet.'));return}let current=stage;try{let args={stage:current};if(current==='artifact'&&cutView){args.lo=cutView[0];args.hi=cutView[1]}let p=await call('plots',args);if(token!==renderToken)return;if(!p.length){area.append(el('div','empty',current==='tracking'?'Load and process tracking.':'Complete earlier steps first.'));return}let jobs=[];if(current==='inspect'){let lo=number('viewStart'),hi=number('viewEnd');if(hi<=lo)throw Error('Zoom end must be after start.');let zoom=await call('plots',{stage:'inspect',lo,hi});if(token!==renderToken)return;for(let i=0;i<p.length;i++)jobs.push(plotCard(p[i],'Full trace'),plotCard(zoom[i],'Zoomed interval'))}else for(let item of p)jobs.push(plotCard(item));await Promise.all(jobs.map(([c,d])=>draw(c,d)));if(current==='artifact'){let log=await call('log');if(token===renderToken)drawLog(log)}}catch(e){if(token===renderToken)status(String(e.message||e),'error')}}
+function draw(chart,data,current){let css=getComputedStyle(document.documentElement),bg=css.getPropertyValue('--panel').trim(),ink=css.getPropertyValue('--text').trim(),border=css.getPropertyValue('--border').trim();let shapes=[];if(current==='slice'){let a=+$('sliceStart').value,b=+$('sliceEnd').value;if(a<b)shapes.push({type:'rect',xref:'x',yref:'paper',x0:a,x1:b,y0:0,y1:1,fillcolor:'rgba(56,173,134,.18)',line:{width:0},layer:'below'})}if(current==='artifact'){let a=+$('cutStart').value,b=+$('cutEnd').value;if(b>a)shapes.push({type:'rect',xref:'x',yref:'paper',x0:a,x1:b,y0:0,y1:1,fillcolor:'rgba(232,180,94,.22)',line:{color:'#e8b45e',width:1},layer:'below'})}if(current==='fit'&&results.fit){let r=results.fit;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(current==='norm'&&results.norm&&data.y==='Z-score'){let r=results.norm;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(data.x.includes('relative'))shapes.push({type:'line',x0:0,x1:0,y0:0,y1:1,yref:'paper',line:{color:'#ef766f',dash:'dot'}});let layout={paper_bgcolor:bg,plot_bgcolor:bg,font:{color:ink,size:11},margin:{l:62,r:20,t:13,b:53},xaxis:{title:data.x,gridcolor:border,zeroline:false},yaxis:{title:data.y,gridcolor:border,zerolinecolor:border},legend:{orientation:'h',y:1.14,x:0,font:{size:11}},showlegend:data.series.length>1,shapes,dragmode:'zoom',hovermode:'closest'};return Plotly.newPlot(chart,plotSeries(data),layout,{responsive:true,displaylogo:false,toImageButtonOptions:{format:'png',filename:basename()+'_'+current,scale:2}}).then(()=>{if(current==='artifact')chart.on('plotly_relayout',ev=>{if(ev['xaxis.range[0]']!==undefined&&ev['xaxis.range[1]']!==undefined){$('cutStart').value=Number(ev['xaxis.range[0]']).toFixed(4);$('cutEnd').value=Number(ev['xaxis.range[1]']).toFixed(4);}})})}
+async function render(){let token=++renderToken,area=$('plotArea');for(let node of area.querySelectorAll('.plot'))if(window.Plotly)Plotly.purge(node);area.replaceChildren();area.className='plots-grid'+(stage==='inspect'?' inspect':'');if(!info){area.append(el('div','empty','Load data first.'));return}if(stage==='export')return;if(!window.Plotly){area.append(el('div','empty','Plots unavailable. Check internet.'));return}const current=stage==='preprocessing'?processingStep:stage;try{let args={stage:current};if(current==='artifact'&&cutView){args.lo=cutView[0];args.hi=cutView[1]}let p=await call('plots',args);if(token!==renderToken)return;if(!p.length){area.append(el('div','empty',current==='tracking'?'Load and process tracking.':'Complete earlier steps first.'));return}let jobs=[];if(current==='inspect'){let lo=number('viewStart'),hi=number('viewEnd');if(hi<=lo)throw Error('Zoom end must be after start.');let zoom=await call('plots',{stage:'inspect',lo,hi});if(token!==renderToken)return;for(let i=0;i<p.length;i++)jobs.push(plotCard(p[i],'Full trace'),plotCard(zoom[i],'Zoomed interval'))}else for(let item of p)jobs.push(plotCard(item));await Promise.all(jobs.map(([c,d])=>draw(c,d,current)));if(current==='artifact'){let log=await call('log');if(token===renderToken)drawLog(log)}}catch(e){if(token===renderToken)status(String(e.message||e),'error')}}
 function drawLog(log){let box=$('cutLog');box.replaceChildren();if(!log.length){box.append(el('div','hint','No cuts.'));return}let table=el('table'),h=el('tr');for(let v of ['Cut','Current start','Current end','Samples removed','470 offset','410 offset'])h.append(el('th','',v));table.append(h);for(let [i,r] of log.entries()){let tr=el('tr');for(let v of [i+1,r.start_current_s,r.end_current_s,r.removed_samples,r.Fluorescence_offset_subtracted.toFixed(4),r.UV_offset_subtracted.toFixed(4)])tr.append(el('td','',String(v)));table.append(tr)}box.append(table)}
 $('photo').onchange=()=>{droppedPhoto=null};$('drop').ondragover=e=>{e.preventDefault();$('drop').style.borderColor='#38ad86'};$('drop').ondragleave=()=>{$('drop').style.borderColor=''};$('drop').ondrop=e=>{e.preventDefault();$('drop').style.borderColor='';droppedPhoto=e.dataTransfer.files[0];status(droppedPhoto?'Selected '+droppedPhoto.name+'. Click Load.':'No file selected.');$('photo').value=''};
-$('loadBtn').onclick=()=>task(async()=>{let f=droppedPhoto||$('photo').files[0],tr=$('trackingFile').files[0];if(!f&&!info)throw Error('Select a photometry CSV.');if(f){let text=await f.text();await call('load',{text,name:f.name,unit:$('timeUnit').value});results={};await refreshInfo();setInitialTimes();loadedTrackFile=null;loadedTrackUnit=null}if(tr&&(f||tr!==loadedTrackFile||$('trackUnit').value!==loadedTrackUnit)){try{await call('load_tracking',{text:await tr.text(),unit:$('trackUnit').value});loadedTrackFile=tr;loadedTrackUnit=$('trackUnit').value}catch(e){await refreshInfo();await render();throw Error('Tracking failed: '+e.message)}}await refreshInfo();await render();status('Loaded '+info.name+'. Check units ('+info.unit+'), rate and signals.','ok')});
-$('demoBtn').onclick=()=>task(async()=>{await call('demo');results={};droppedPhoto=null;$('photo').value='';$('trackingFile').value='';await refreshInfo();setInitialTimes();$('cutStart').value=108;$('cutEnd').value=110;await render();status('Demo loaded. Try cutting 108–110 s.','ok')});
+$('loadBtn').onclick=()=>task(async()=>{let f=droppedPhoto||$('photo').files[0],tr=$('trackingFile').files[0];if(!f&&!info)throw Error('Select a photometry CSV.');if(f){let text=await f.text();await call('load',{text,name:f.name,unit:$('timeUnit').value});results={};processingStep='fit';await refreshInfo();resetSliceFields();setInitialTimes();loadedTrackFile=null;loadedTrackUnit=null}if(tr&&(f||tr!==loadedTrackFile||$('trackUnit').value!==loadedTrackUnit)){try{await call('load_tracking',{text:await tr.text(),unit:$('trackUnit').value});loadedTrackFile=tr;loadedTrackUnit=$('trackUnit').value}catch(e){await refreshInfo();await render();throw Error('Tracking failed: '+e.message)}}await refreshInfo();await render();status('Loaded '+info.name+'. Check units ('+info.unit+'), rate and signals.','ok')});
+$('demoBtn').onclick=()=>task(async()=>{await call('demo');results={};processingStep='fit';droppedPhoto=null;loadedTrackFile=null;loadedTrackUnit=null;$('photo').value='';$('trackingFile').value='';await refreshInfo();resetSliceFields();setInitialTimes();$('cutStart').value=108;$('cutEnd').value=110;await render();status('Demo loaded. Try cutting 108–110 s.','ok')});
 $('previewCut').onclick=()=>task(async()=>{cutView=null;await render()});$('zoomCut').onclick=()=>task(async()=>{let a=number('cutStart'),b=number('cutEnd'),m=Math.max(10,3*number('baseWindow'));cutView=[a-m,b+m];await render()});$('fullCut').onclick=()=>task(async()=>{cutView=null;await render()});$('applyCut').onclick=()=>task(async()=>{let r=await call('splice',{start:number('cutStart'),end:number('cutEnd'),window:number('baseWindow')});cutView=null;$('cutEnd').value=$('cutStart').value;await refreshInfo();await render();status('Removed '+r.removed_samples+' samples ('+r.removed_s.toFixed(3)+' s). Re-run downstream steps.','ok')});$('resetCut').onclick=()=>task(async()=>{if(!confirm('Reset cuts and processing?'))return;await call('reset');await refreshInfo();setInitialTimes();await render();status('Cuts reset.','ok')});
 function fitArgs(){return {start:number('fitStart'),end:$('fitAll').checked?null:number('fitEnd')}}function normArgs(){return {start:number('zStart'),end:$('zAll').checked?null:number('zEnd'),percentile:number('percentile')}}function ends(){$('fitEnd').disabled=$('fitAll').checked;$('zEnd').disabled=$('zAll').checked}$('fitAll').onchange=ends;$('zAll').onchange=ends;ends();
 async function runFit(){let r=await call('fit',fitArgs());await refreshInfo();showResult('fit',r);let warning=[...r.quality.Fluorescence.warnings,...r.quality.UV.warnings];if(warning.length)status('Fit completed with warnings: '+warning.join('; '),'warn');else status('Fit and debleach complete.','ok')}
 async function runMotion(){let r=await call('motion');await refreshInfo();showResult('motion',r);status('Motion correction complete.','ok')}
 async function runNorm(){let r=await call('norm',normArgs());await refreshInfo();showResult('norm',r);status('Z-score complete.','ok')}
-$('fitBtn').onclick=()=>task(async()=>{status('Fitting…');await runFit();await render()});$('motionBtn').onclick=()=>task(async()=>{await runMotion();await render()});$('normBtn').onclick=()=>task(async()=>{await runNorm();await render()});$('runAll').onclick=()=>task(async()=>{status('Processing…');await runFit();await runMotion();await runNorm();stage='inspect';document.querySelectorAll('.section').forEach(x=>x.classList.toggle('active',x.id===stage));await render();status('Complete. Inspect before export.','ok')});$('inspectBtn').onclick=()=>task(render);
+$('fitBtn').onclick=()=>task(async()=>{status('Fitting…');await runFit();await render()});$('motionBtn').onclick=()=>task(async()=>{await runMotion();await render()});$('normBtn').onclick=()=>task(async()=>{await runNorm();await render()});$('runAll').onclick=()=>task(async()=>{status('Processing…');await runFit();await runMotion();await runNorm();showStage('inspect');await render();status('Complete. Inspect before export.','ok')});$('inspectBtn').onclick=()=>task(render);
 $('trackingBtn').onclick=()=>task(async()=>{let r=await call('tracking',{box:number('boxHeight'),height:number('videoHeight'),cutoff:number('cutoff'),order:number('order')});await refreshInfo();showResult('tracking',r);await render();status('Tracking processed. '+(r.short_segments?'Short segments skipped.':''),r.short_segments?'warn':'ok')});$('peaksBtn').onclick=()=>task(async()=>{let r=await call('peaks',{prominence:number('prominence'),window:number('peakWindow')});await refreshInfo();showResult('peaks',r);await render();status('Detected '+r.count+' peaks; '+r.complete+' complete windows.','ok')});$('peakDownload').onclick=()=>task(async()=>download(basename()+'_peaks.csv',await call('peak_csv'),'text/csv'));$('exportBtn').onclick=()=>task(async()=>{if(info.tracking&&!info.tracked&&!confirm('Tracking unprocessed. Export anyway?'))return;download(basename()+'_processed.csv',await call('export'),'text/csv');status('CSV ready.','ok')});$('auditBtn').onclick=()=>task(async()=>download(basename()+'_processing_audit.json',await call('audit'),'application/json'));
 update();
 </script></body></html>
