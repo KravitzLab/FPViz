@@ -12,7 +12,7 @@ Free, open-source, browser-based preprocessing and visualization for RWD fiber p
 - Process optional tracking data to estimate speed. Detect peaks in the percentile-based Z-score trace and average complete windows around peaks without crossing artifact cuts.
 - Export processed data and peak times as CSV, plots as PNG, and slice bounds, processing settings, and artifact cuts as an audit JSON.
 
-Recordings and results stay in your browser. FPViz needs an internet connection to load its analysis and plotting libraries. Refreshing clears the current recording and results.
+Recordings and results stay in your browser. FPViz imports and analyzes recordings in JavaScript. An internet connection is needed to load Plotly for the interactive plots. Refreshing clears the current recording and results.
 
 ## Quick start
 
@@ -21,6 +21,12 @@ Recordings and results stay in your browser. FPViz needs an internet connection 
 3. To keep a specific time range, open **Slice data**, enter its start and end, and choose **Apply slice**. Review the retained traces and apply any artifact cuts in **Quality control**.
 4. Open **Preprocessing** to run and inspect each step. **Run fit → Z-score** runs the double-exponential fit, debleaching, motion correction, and normalization with the current settings.
 5. Review the processed traces in **Inspect**. Run **Tracking** before exporting if you want speed in the processed CSV. Use **Peaks** for peak detection and **Export** to save the processed recording and audit log.
+
+## Validation
+
+The JavaScript port was compared against FPViz v0.2.0 using its original Pyodide environment. Six synthetic workflows covered full and sliced recordings, artifact cuts, custom fit and baseline windows, irregular timestamps, tracking, and exports. All peak sample IDs and complete peak windows matched. The largest observed differences were 0.00141 signal units in the corrected trace and 0.00966 in percentile Z-scores. Individual fit parameters can differ when multiple parameter combinations produce nearly the same fitted curve.
+
+The regression tests run with `node --test tests/engine.test.js`.
 
 FPViz is a research preview. Compare its output with your RWD preprocessing notebook before relying on it for research analysis.
 

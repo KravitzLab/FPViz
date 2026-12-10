@@ -1,0 +1,94 @@
+{
+  "fit": {
+    "start": 20,
+    "end": 220,
+    "parameters": {
+      "Fluorescence": [
+        112.03222263511906,
+        26.800988418680152,
+        43.25432638212283,
+        145.34375279431595,
+        0.13899381420975523
+      ],
+      "UV": [
+        50.23242244220207,
+        13.252910770438032,
+        23.994619091863505,
+        155.85076010127491,
+        0.12313074613968009
+      ]
+    },
+    "quality": {
+      "Fluorescence": {
+        "r2": 0.996765386756777,
+        "rmse": 0.5518764680384036,
+        "warnings": []
+      },
+      "UV": {
+        "r2": 0.9979602796622058,
+        "rmse": 0.23055627794531894,
+        "warnings": []
+      }
+    }
+  },
+  "motion": {
+    "slope": 1.5881094912862028,
+    "intercept": -0.0031877880880726243,
+    "r": 0.678470240455454,
+    "p": 2.2773756564185556e-149
+  },
+  "norm": {
+    "start": 22,
+    "end": 90,
+    "percentile": 35,
+    "mean": -0.14046599256155645,
+    "sd": 0.027539115869461984,
+    "n": 120,
+    "threshold": -0.10019199815977797
+  },
+  "tracking": {
+    "box": 17.5,
+    "height": 720,
+    "cutoff": 1,
+    "order": 4,
+    "rate": 4.999999999999929,
+    "coverage": 100,
+    "short_segments": 0
+  },
+  "peaks": {
+    "prominence": 10,
+    "window": 1,
+    "count": 1,
+    "complete": 1
+  },
+  "header": "TimeStamp,TimeStamp_Sec,Events,Fluorescence,UV,Debleached Fluorescence,Debleached UV,Estimated Motion,CorrectedFluorescence,CorrectedFluorescence_Z,Corrected_Fluorescence_Z_25,Tracking_X_px,Tracking_Y_px,Tracking_X_cm,Tracking_Y_cm,Tracking_Speed_cm_s_1Hz,TimeStamp_Original,TimeStamp_Sec_Original,OriginalSample,SpliceSegment",
+  "peakIds": [
+    475
+  ],
+  "lowCutoff": [
+    [
+      0,
+      0.0702674218097284
+    ],
+    [
+      100,
+      0.4323373849751503
+    ],
+    [
+      400,
+      0.36489248312171074
+    ],
+    [
+      1200,
+      0.3969551739003809
+    ],
+    [
+      2000,
+      0.3997453673769274
+    ],
+    [
+      2399,
+      0.3997384291584417
+    ]
+  ]
+}

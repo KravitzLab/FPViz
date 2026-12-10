@@ -216,7 +216,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.2.0</span>
+      <span>v0.3.0</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -290,220 +290,15 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <section class="section" id="export"><div class="card"><h2>Export</h2><p>Notebook-compatible CSV with events and original sample IDs/timestamps. JSON includes settings, slice bounds and cuts.</p><div class="actions"><button id="exportBtn" class="primary">Processed CSV</button><button id="auditBtn">Audit JSON</button></div><div class="formula">CorrectedFluorescence_Z = full-trace Z-score<br>Corrected_Fluorescence_Z_25 = bottom-percentile Z-score (legacy column name)</div><p class="hint" style="margin-top:12px">Run tracking before export to include speed. Only events within retained samples are exported.</p></div></section>
 <div id="plotArea" class="plots-grid"></div>
 <div class="actions" id="workflowNav" style="justify-content:space-between" hidden><button id="prev" class="secondary">Back</button><button id="next" class="secondary">Next</button></div></main></div><footer>FPViz · Research preview</footer>
-<script id="engine" type="text/plain">"""FPViz preprocessing engine: numerical operations adapted from RWD_Photometry_preprocessing.ipynb."""
-import io, json, warnings
-import numpy as np
-import pandas as pd
-from scipy.optimize import curve_fit, OptimizeWarning
-from scipy.stats import linregress
-from scipy.signal import butter, filtfilt, find_peaks
-
-class Session:
-    def __init__(self):
-        self.raw=None; self.selection=None; self.trackraw=None; self.track=None; self.df=None; self.log=[]; self.fit=None; self.motion=None; self.norm=None; self.tracking=None; self.peaks=None; self.name=''; self.scale=1; self.settings={}
-    def invalidate(self,stage='fit'):
-        order=['fit','motion','norm','peaks']; i=order.index(stage)
-        for k in order[i:]: setattr(self,k,None); self.settings.pop(k,None)
-        cols=['Debleached Fluorescence','Debleached UV','Estimated Motion','CorrectedFluorescence','CorrectedFluorescence_Z','Corrected_Fluorescence_Z_25']
-        keep={'fit':0,'motion':2,'norm':4,'peaks':6}[stage]
-        self.df.drop(columns=cols[keep:],errors='ignore',inplace=True)
-    @staticmethod
-    def read(text,required):
-        for header in (0,1):
-            try:
-                df=pd.read_csv(io.StringIO(text),header=header)
-                df.columns=df.columns.astype(str).str.strip().str.lstrip('\ufeff')
-                if any(k in df for k in required): return df.loc[:,~df.columns.str.startswith('Unnamed')]
-            except (ValueError,pd.errors.ParserError): pass
-        raise ValueError('CSV header not recognized: expected '+', '.join(required))
-    def load(self,text,name,unit='auto'):
-        d=self.read(text,('Time','TimeStamp')).rename(columns={'CH1-410':'UV','CH1-470':'Fluorescence'})
-        if 'TimeStamp' not in d: d=d.rename(columns={'Time':'TimeStamp'})
-        for c in ['TimeStamp','UV','Fluorescence']:
-            if c not in d: raise ValueError('Missing column: '+c)
-            d[c]=pd.to_numeric(d[c],errors='coerce')
-        t=d.TimeStamp.to_numpy(float)
-        if len(t)<6 or not np.isfinite(t).all() or np.any(np.diff(t)<=0): raise ValueError('Need at least six finite, strictly increasing timestamps.')
-        if not np.isfinite(d[['UV','Fluorescence']].to_numpy()).all(): raise ValueError('Signals contain missing/non-numeric values. Clean the source CSV first.')
-        scale=1000 if unit=='ms' or (unit=='auto' and t.max()>60000) else 1
-        d['TimeStamp_Sec']=t/scale; d['TimeStamp_Original']=t; d['TimeStamp_Sec_Original']=t/scale; d['OriginalSample']=np.arange(len(d)); d['SpliceSegment']=0
-        self.__init__(); self.raw=d.copy(); self.df=d.copy(); self.scale=scale; self.name=name; self.settings['time_unit']=unit
-        return self.info()
-    def info(self):
-        d=self.df; t=d.TimeStamp_Sec.to_numpy(); dt=np.diff(t)
-        return dict(name=self.name,n=len(t),duration=float(t[-1]-t[0]),first=float(t[0]),last=float(t[-1]),rate=float(1/np.median(dt)),unit='ms' if self.scale==1000 else 's',cuts=len(self.log),slice=self.settings.get('slice'),raw_first=float(self.raw.TimeStamp_Sec.iloc[0]),raw_last=float(self.raw.TimeStamp_Sec.iloc[-1]),raw_n=len(self.raw),events=int(d.Events.notna().sum()) if 'Events' in d else 0,tracking=self.track is not None,fit=self.fit is not None,motion=self.motion is not None,norm=self.norm is not None,tracked=self.tracking is not None,peaks=self.peaks is not None)
-    def load_tracking(self,text,unit='same'):
-        if self.raw is None: raise ValueError('Load photometry first.')
-        tr=self.read(text,('TimeStamp',))
-        if 'Position' not in tr: raise ValueError('Tracking CSV must have Position (X;Y) column.')
-        xy=tr.Position.astype(str).str.split(';',n=1,expand=True)
-        if xy.shape[1]!=2: raise ValueError('Position must be X;Y.')
-        x=pd.to_numeric(xy[0],errors='coerce'); y=pd.to_numeric(xy[1],errors='coerce'); t=pd.to_numeric(tr.TimeStamp,errors='coerce')
-        v=pd.DataFrame(dict(t=t,x=x,y=y)).dropna().sort_values('t').drop_duplicates('t')
-        if len(v)<2: raise ValueError('Need at least two valid tracking samples.')
-        sc=self.scale if unit=='same' else (1000 if unit=='ms' else 1)
-        target=self.raw.TimeStamp_Sec.to_numpy(); ts=v.t.to_numpy()/sc
-        a=np.column_stack([np.interp(target,ts,v[c],left=np.nan,right=np.nan) for c in ['x','y']])
-        if not np.isfinite(a).all(axis=1).any(): raise ValueError('No overlap: check tracking and photometry timestamp units.')
-        self.trackraw=a; self.track=a[self.df.OriginalSample.to_numpy(int)]; self.tracking=None; self.settings.pop('tracking',None); self.df.drop(columns=[c for c in self.df if c.startswith('Tracking_')],inplace=True)
-        return dict(rows=len(v),rate=float(1/np.median(np.diff(ts))),coverage=float(np.isfinite(self.track).all(axis=1).mean()*100))
-    def splice(self,start,end,window=5):
-        d=self.df.copy(); t=d.TimeStamp_Sec.to_numpy(); remove=(t>=start)&(t<end); before=(t>=start-window)&(t<start); post=(t>=end)&(t<end+window); after=t>=end
-        if not np.isfinite([start,end,window]).all() or not (t[0]<=start<end<=t[-1]) or window<=0 or not remove.any(): raise ValueError('Select a nonempty interval inside the current trace and positive baseline window.')
-        if min(before.sum(),post.sum())<3 or (~remove).sum()<6: raise ValueError('Need at least three clean samples on each side and six remaining samples.')
-        rec=dict(start_current_s=start,end_current_s=end,removed_s=end-start,baseline_window_s=window,removed_samples=int(remove.sum()))
-        for c in ['Fluorescence','UV']:
-            y=d[c].to_numpy(float); off=float(np.median(y[post])-np.median(y[before])); d[c]=y-np.where(after,off,0); rec[c+'_offset_subtracted']=off
-        d=d.loc[~remove].reset_index(drop=True); nt=t[~remove]-np.where(after[~remove],end-start,0)
-        if np.any(np.diff(nt)<=0): raise ValueError('Cut would create non-increasing timestamps.')
-        d['TimeStamp_Sec']=nt; d['TimeStamp']=nt*self.scale; d['SpliceSegment']=np.r_[0,np.cumsum(np.diff(d.OriginalSample)>1)]
-        self.df=d; self.log.append(rec); self.track=self.trackraw[d.OriginalSample.to_numpy(int)] if self.trackraw is not None else None; self.tracking=None; self.settings.pop('tracking',None); self.df.drop(columns=[c for c in self.df if c.startswith('Tracking_')],inplace=True); self.invalidate(); return rec
-    def set_slice(self,start=None,end=None):
-        t=self.raw.TimeStamp_Sec.to_numpy()
-        selection=None
-        if start is not None or end is not None:
-            if start is None or end is None or not np.isfinite([start,end]).all() or not t[0]<=start<end<=t[-1]:
-                raise ValueError('Choose a start and end within the original recording.')
-            first=int(np.searchsorted(t,start,side='left'))
-            stop=int(np.searchsorted(t,end,side='right'))
-            if stop-first<6:
-                raise ValueError('The slice must keep at least six samples.')
-            if stop-first<len(t):
-                selection=(first,stop)
-
-        if selection==self.selection:
-            return False
-        self.selection=selection
-        if selection is None:
-            self.settings.pop('slice',None)
-        else:
-            self.settings['slice']=dict(start_s=float(t[first]),end_s=float(t[stop-1]),samples=stop-first)
-        self.reset()
-        return True
-
-    def reset(self):
-        rows=slice(*self.selection) if self.selection else slice(None)
-        self.df=self.raw.iloc[rows].copy().reset_index(drop=True)
-        self.track=self.trackraw[rows].copy() if self.trackraw is not None else None
-        self.log=[]
-        self.tracking=None
-        self.settings.pop('tracking',None)
-        self.invalidate()
-    @staticmethod
-    def double_exp(t,c,af,as_,tau,m):
-        return c+as_*np.exp(-t/tau)+af*np.exp(-t/(tau*m))
-    def debleach(self,start=0,end=None):
-        t=self.df.TimeStamp_Sec.to_numpy(); mask=(t>=start)&(t<=t[-1] if end is None else t<=end)
-        if mask.sum()<6: raise ValueError('Fit window needs at least six samples.')
-        fits={}; params={}; quality={}
-        for c in ['Fluorescence','UV']:
-            y=self.df[c].to_numpy(float); maxsig=float(y[mask].max())
-            if maxsig<=0: raise ValueError(c+' fit requires positive maximum signal.')
-            with warnings.catch_warnings(record=True) as ws:
-                warnings.simplefilter('always',OptimizeWarning)
-                p,_=curve_fit(self.double_exp,t[mask],y[mask],p0=[maxsig/2,maxsig/4,maxsig/4,7500,.1],bounds=([0,0,0,0,0],[maxsig,maxsig,maxsig,36000,1]),maxfev=1000)
-            fits[c]=self.double_exp(t,*p); params[c]=p.tolist(); ss=np.sum((y[mask]-y[mask].mean())**2); quality[c]=dict(r2=float(1-np.sum((y[mask]-fits[c][mask])**2)/ss) if ss>0 else None,rmse=float(np.sqrt(np.mean((y[mask]-fits[c][mask])**2))),warnings=[str(w.message) for w in ws])
-        self.invalidate(); self.fit=fits; self.df['Debleached Fluorescence']=self.df.Fluorescence-fits['Fluorescence']; self.df['Debleached UV']=self.df.UV-fits['UV']; self.settings['fit']=dict(start=start,end=end,parameters=params,quality=quality); return self.settings['fit']
-    def correct(self):
-        if self.fit is None: raise ValueError('Run double-exponential fit first.')
-        uv=self.df['Debleached UV']; fl=self.df['Debleached Fluorescence']; r=linregress(uv,fl)
-        self.invalidate('motion'); self.df['Estimated Motion']=r.intercept+r.slope*uv; self.df['CorrectedFluorescence']=fl-self.df['Estimated Motion']; self.motion=dict(slope=float(r.slope),intercept=float(r.intercept),r=float(r.rvalue),p=float(r.pvalue)); self.settings['motion']=self.motion; return self.motion
-    def normalize(self,start=0,end=None,percentile=25):
-        if self.motion is None: raise ValueError('Run motion correction first.')
-        if not 0<percentile<=100: raise ValueError('Percentile must be > 0 and <= 100.')
-        t=self.df.TimeStamp_Sec; y=self.df.CorrectedFluorescence; ref=y[(t>=start)&(t<=t.iloc[-1] if end is None else t<=end)]
-        if len(ref)<2: raise ValueError('Z-score window needs more samples.')
-        threshold=np.percentile(ref,percentile); baseline=ref[ref<=threshold]; sd=baseline.std(ddof=1); allsd=y.std(ddof=1)
-        if not np.isfinite(sd) or sd<=0 or not np.isfinite(allsd) or allsd<=0: raise ValueError('Baseline or full trace SD is zero/undefined.')
-        self.invalidate('norm'); self.df['Corrected_Fluorescence_Z_25']=(y-baseline.mean())/sd; self.df['CorrectedFluorescence_Z']=(y-y.mean())/allsd; self.norm=dict(start=start,end=end,percentile=percentile,mean=float(baseline.mean()),sd=float(sd),n=len(baseline),threshold=float(threshold)); self.settings['norm']=self.norm; return self.norm
-    def speed(self,box=17.5,height=720,cutoff=1,order=2):
-        if self.track is None: raise ValueError('Upload optional tracking CSV first.')
-        if not np.isfinite([box,height,cutoff,order]).all() or min(box,height,cutoff)<=0 or not 1<=order<=8 or int(order)!=order: raise ValueError('Invalid calibration or filter parameters.')
-        t=self.df.TimeStamp_Sec.to_numpy(); seg=self.df.SpliceSegment.to_numpy(); xy=self.track*box/height; dt=np.r_[np.nan,np.diff(t)]; rate=1/np.median(np.diff(t));
-        if cutoff>=rate/2: raise ValueError('Cutoff must be below Nyquist frequency.')
-        raw=np.r_[np.nan,np.linalg.norm(np.diff(xy,axis=0),axis=1)]/dt; raw[1:][np.diff(seg)!=0]=np.nan; filtered=np.full(len(t),np.nan); b,a=butter(int(order),cutoff/(rate/2),btype='low'); short=0
-        # Never filter across a splice or extrapolate outside actual tracking coverage.
-        for s in np.unique(seg):
-            ix=np.flatnonzero((seg==s)&np.isfinite(raw));
-            if not len(ix): continue
-            sl=np.arange(ix[0],ix[-1]+1); vals=np.interp(sl,ix,raw[ix]);
-            if len(vals)<=3*max(len(a),len(b)): short+=1; continue
-            filtered[sl]=np.clip(filtfilt(b,a,vals),0,None)
-        for c,v in zip(['Tracking_X_px','Tracking_Y_px','Tracking_X_cm','Tracking_Y_cm','Tracking_Speed_cm_s_1Hz'],[self.track[:,0],self.track[:,1],xy[:,0],xy[:,1],filtered]): self.df[c]=v
-        self.tracking=dict(raw=raw,filtered=filtered); self.settings['tracking']=dict(box=box,height=height,cutoff=cutoff,order=order,rate=float(rate),coverage=float(np.isfinite(xy).all(axis=1).mean()*100),short_segments=short); return self.settings['tracking']
-    def detect(self,prominence=5,window=3):
-        if self.norm is None: raise ValueError('Run normalization first.')
-        if prominence<0 or window<=0: raise ValueError('Use nonnegative prominence and positive window.')
-        t=self.df.TimeStamp_Sec.to_numpy(); y=self.df.Corrected_Fluorescence_Z_25.to_numpy(); seg=self.df.SpliceSegment.to_numpy(); dt=np.median(np.diff(t)); half=int(window/dt); rel=np.linspace(-window,window,2*half+1); peaks=[]; proms=[]; kinetics=[]
-        if half<1 or half>100000: raise ValueError('Peak window incompatible with sampling rate.')
-        for s in np.unique(seg):
-            ix=np.flatnonzero(seg==s); p,prop=find_peaks(y[ix],prominence=prominence); idx=ix[p]; peaks.extend(idx); proms.extend(prop['prominences'])
-            for j in idx:
-                if t[j]-window>=t[ix[0]] and t[j]+window<=t[ix[-1]]: kinetics.append(np.interp(t[j]+rel,t[ix],y[ix]))
-        p=np.asarray(peaks,dtype=int); self.peaks=dict(indices=p,prominence=np.asarray(proms),relative=rel,mean=np.mean(kinetics,axis=0) if kinetics else np.array([]),sem=np.std(kinetics,axis=0,ddof=1)/np.sqrt(len(kinetics)) if len(kinetics)>1 else np.array([]),n=len(kinetics)); self.settings['peaks']=dict(prominence=prominence,window=window,count=len(p),complete=len(kinetics)); return self.settings['peaks']
-    def export(self):
-        if self.norm is None: raise ValueError('Finish normalization before exporting.')
-        preferred=['TimeStamp','TimeStamp_Sec','Events','Fluorescence','UV','Debleached Fluorescence','Debleached UV','Estimated Motion','CorrectedFluorescence','CorrectedFluorescence_Z','Corrected_Fluorescence_Z_25','Tracking_X_px','Tracking_Y_px','Tracking_X_cm','Tracking_Y_cm','Tracking_Speed_cm_s_1Hz']; cols=[c for c in preferred if c in self.df]+[c for c in self.df if c not in preferred]; return self.df[cols].to_csv(index=False)
-    def peak_csv(self):
-        if self.peaks is None: raise ValueError('Run peak detection first.')
-        p=self.peaks['indices']; d=self.df.iloc[p]; return pd.DataFrame({'TimeStamp_Sec':d.TimeStamp_Sec,'TimeStamp_Sec_Original':d.TimeStamp_Sec_Original,'OriginalSample':d.OriginalSample,'Zscore':d.Corrected_Fluorescence_Z_25,'Prominence':self.peaks['prominence']}).to_csv(index=False)
-
-S=Session()
-# Plotting payloads use min/max envelope downsampling so short transients are preserved.
-def trace(x,y,name,color,kind='line',limit=6000):
-    x=np.asarray(x); y=np.asarray(y); n=len(x)
-    if n>limit:
-        if kind=='markers': ix=np.linspace(0,n-1,limit,dtype=int)
-        else:
-            edges=np.linspace(0,n,max(2,limit//2),dtype=int); picks=[]
-            for a,b in zip(edges[:-1],edges[1:]):
-                if b<=a: continue
-                vals=y[a:b]; finite=np.isfinite(vals)
-                if not finite.any(): picks.append(a); continue
-                picks.extend(sorted({a+int(np.nanargmin(vals)),a+int(np.nanargmax(vals))}));
-                if not finite.all(): picks.append(a+int(np.flatnonzero(~finite)[0]))
-            ix=np.unique(np.r_[0,picks,n-1]).astype(int)
-        x=x[ix]; y=y[ix]
-    def clean(a): return [float(v) if np.isfinite(v) else None for v in a]
-    return dict(x=clean(x),y=clean(y),name=name,color=color,kind=kind)
-
-def plots(stage,lo=None,hi=None):
-    d=S.raw if stage=='slice' else S.df; t=d.TimeStamp_Sec.to_numpy(); mask=np.ones(len(d),dtype=bool)
-    if lo is not None: mask&=t>=lo
-    if hi is not None: mask&=t<=hi
-    def T(y,name,color,kind='line'): return trace(t[mask],np.asarray(y)[mask],name,color,kind)
-    def P(title,series,y='Signal (AU)',x='Time (s)'): return dict(title=title,series=series,y=y,x=x)
-    green='#38ad86'; blue='#659df0'; red='#ef766f'; purple='#b395e5'; gray='#a0acba'; gold='#e8b45e'
-    raw=P('Raw fluorescence and isosbestic',[T(d.Fluorescence,'470 nm',green),T(d.UV,'410 nm',blue)])
-    if stage in ('load','slice','artifact'): return [raw]
-    if stage=='fit' and S.fit is not None: return [P(c+' | double exponential',[T(d[c],c,co),T(S.fit[c],'Fit',red)]) for c,co in [('Fluorescence',green),('UV',blue)]]
-    if stage=='debleach' and S.fit is not None: return [P(c,[T(d[c],c,co)]) for c,co in [('Debleached Fluorescence',green),('Debleached UV',blue)]]
-    if stage=='motion' and S.motion is not None:
-        u=d['Debleached UV'].to_numpy(); f=d['Debleached Fluorescence'].to_numpy(); xx=np.array([u.min(),u.max()]); return [P('Motion regression',[trace(u[::10],f[::10],'Samples',gray,'markers'),trace(xx,S.motion['intercept']+S.motion['slope']*xx,'OLS fit',red)],'Debleached fluorescence','Debleached UV'),P('Motion correction',[T(d['Debleached Fluorescence'],'Debleached',green),T(d['Estimated Motion'],'Estimated motion',purple),T(d.CorrectedFluorescence,'Corrected',blue)])]
-    if stage=='norm' and S.norm is not None: return [P(c,[T(d[c],c,co)],'Z-score' if c.startswith('Corrected_') else 'Signal (AU)') for c,co in [('Debleached Fluorescence',green),('Estimated Motion',purple),('CorrectedFluorescence',blue),('Corrected_Fluorescence_Z_25',red)]]
-    if stage=='inspect' and S.norm is not None: return [P(c+' | raw & fit',[T(d[c],c,co),T(S.fit[c],'Fit',red)]) for c,co in [('Fluorescence',green),('UV',blue)]]+[P('Corrected fluorescence | Z-score',[T(d.Corrected_Fluorescence_Z_25,'Z-score',red)],'Z-score')]
-    if stage=='tracking' and S.tracking is not None: return [P('Locomotor speed',[T(S.tracking['raw'],'Raw speed',gray),T(S.tracking['filtered'],'Filtered speed',green)],'cm/s'),P('Position',[trace(d.Tracking_X_cm,d.Tracking_Y_cm,'Position',blue)],'Y (cm)','X (cm)')]
-    if stage=='peaks' and S.peaks is not None:
-        p=S.peaks; ix=p['indices']; ix=ix[mask[ix]]; q=[P('Detected peaks',[T(d.Corrected_Fluorescence_Z_25,'Z-score',gray),trace(t[ix],d.Corrected_Fluorescence_Z_25.to_numpy()[ix],'Peaks',red,'markers')],'Z-score')];
-        if p['n']: q.append(P('Mean peak-triggered kinetics (n='+str(p['n'])+')',[trace(p['relative'],p['mean'],'Mean',blue)],'Mean Z-score','Time relative to peak (s)'))
-        return q
-    return []
-
-def load_demo(photometry,tracking):
-    S.load(photometry,'synthetic_demo.csv','ms')
-    S.load_tracking(tracking,'ms')
-
-def dispatch(action,args):
-    args=json.loads(args); funcs={'load':S.load,'load_tracking':S.load_tracking,'set_slice':S.set_slice,'splice':S.splice,'reset':S.reset,'fit':S.debleach,'motion':S.correct,'norm':S.normalize,'tracking':S.speed,'peaks':S.detect,'load_demo':load_demo,'plots':plots,'info':S.info,'export':S.export,'peak_csv':S.peak_csv,'audit':lambda:json.dumps({'source':S.name,'time_scale':S.scale,'settings':S.settings,'splices':S.log},indent=2),'log':lambda:S.log}
-    result=funcs[action](**args); return json.dumps(result,allow_nan=False,default=lambda x:x.item() if isinstance(x,np.generic) else str(x))
-</script>
+<script src="numerics.js?v=0.3.0"></script>
+<script src="engine.js?v=0.3.0"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
 const tabs=[['load','Load data'],['slice','Slice data'],['artifact','Quality control'],['preprocessing','Preprocessing'],['inspect','Inspect'],['tracking','Tracking'],['peaks','Peaks'],['export','Export']];
 const processingSteps=[['fit','Fit exponential'],['debleach','Debleach'],['motion','Motion correction'],['norm','Z-score']];
 let processingStep='fit';
-let stage='load',py=null,init=null,info=null,busy=false,results={},cutView=null,renderToken=0,droppedPhoto=null,loadedTrackFile=null,loadedTrackUnit=null;
+let stage='load',info=null,busy=false,results={},cutView=null,renderToken=0,droppedPhoto=null,loadedTrackFile=null,loadedTrackUnit=null;
 const el=(tag,cls,text)=>{let x=document.createElement(tag);if(cls)x.className=cls;if(text!==undefined)x.textContent=text;return x};
 function status(msg,kind=''){
   const output=$('status');
@@ -511,65 +306,7 @@ function status(msg,kind=''){
   output.hidden=!msg;
   output.textContent=msg;
 }
-const pyodideURL='https://cdn.jsdelivr.net/pyodide/v0.27.7/full/';
-let pendingDemo=null;
-
-async function engine() {
-  if (py) return py;
-  if (!init) {
-    init=(async()=>{
-      status('Loading Python libraries…');
-      if (typeof loadPyodide!=='function') {
-        await new Promise((resolve,reject)=>{
-          const script=el('script');
-          script.src=pyodideURL+'pyodide.js';
-          script.onload=resolve;
-          script.onerror=()=>{
-            script.remove();
-            reject(Error('Python failed to load. Check your internet connection and try again.'));
-          };
-          document.head.append(script);
-        });
-      }
-      const runtime=await loadPyodide({indexURL:pyodideURL});
-      await runtime.loadPackage(['numpy','pandas','scipy']);
-      await runtime.runPythonAsync($('engine').textContent);
-      py=runtime;
-      return runtime;
-    })();
-  }
-  try {
-    return await init;
-  } catch (error) {
-    init=null;
-    throw error;
-  }
-}
-
-function pythonCall(runtime,action,args) {
-  const dispatch=runtime.globals.get('dispatch');
-  try {
-    return JSON.parse(dispatch(action,JSON.stringify(args)));
-  } finally {
-    dispatch.destroy();
-  }
-}
-
-async function call(action,args={}) {
-  if (pendingDemo) {
-    if (action==='plots') return demoPlots(pendingDemo,args);
-    if (action==='log') return [];
-    if (action==='info') return info;
-  }
-  const runtime=await engine();
-  if (pendingDemo && action!=='load') {
-    pythonCall(runtime,'load_demo',demoCSVs(pendingDemo));
-    pendingDemo=null;
-  }
-  const result=pythonCall(runtime,action,args);
-  if (action==='load') pendingDemo=null;
-  return result;
-}
+const call=FPVizEngine.createEngine();
 
 function makeDemo() {
   const time=[], fluorescence=[], uv=[], events=[], position=[];
@@ -608,17 +345,6 @@ function demoCSVs(demo) {
   };
 }
 
-function demoPlots(demo,{stage,lo=-Infinity,hi=Infinity}) {
-  if (!['load','slice','artifact'].includes(stage)) return [];
-  const start=demo.time.findIndex(t=>t>=lo);
-  const end=demo.time.findIndex(t=>t>hi);
-  const from=start<0?demo.time.length:start, to=end<0?demo.time.length:end;
-  const x=demo.time.slice(from,to);
-  return [{title:'Raw fluorescence and isosbestic',x:'Time (s)',y:'Signal (AU)',series:[
-    {x,y:demo.fluorescence.slice(from,to),name:'470 nm',color:'#38ad86',kind:'line'},
-    {x,y:demo.uv.slice(from,to),name:'410 nm',color:'#659df0',kind:'line'}
-  ]}];
-}
 function number(id){let v=$(id).value;if(v.trim()===''||!Number.isFinite(Number(v)))throw Error('Enter a valid number for '+id);return +v}
 function basename(){return (info?.name||'photometry').replace(/\.csv$/i,'')}
 function download(name,text,type){let a=el('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
@@ -645,7 +371,7 @@ function metric(v,k){let a=el('div','metric');a.append(el('span','',k),el('stron
 function showResult(key,r){results[key]=r;let values={fit:{'470 nm R²':r.quality?.Fluorescence?.r2,'410 nm R²':r.quality?.UV?.r2,'470 nm RMSE':r.quality?.Fluorescence?.rmse,'410 nm RMSE':r.quality?.UV?.rmse},motion:{'Pearson r':r.r,'Slope':r.slope,'Intercept':r.intercept,'p-value':r.p},norm:{'Baseline mean':r.mean,'Baseline SD':r.sd,'Baseline samples':r.n,'Threshold':r.threshold},tracking:{'Coverage (%)':r.coverage,'Sample rate (Hz)':r.rate,'Short segments skipped':r.short_segments},peaks:{'Detected peaks':r.count,'Complete windows':r.complete}}[key];$(key+'Result').replaceChildren(...Object.entries(values).map(([k,v])=>metric(v,k)))}
 async function refreshInfo(){info=await call('info');update()}
 function setInitialTimes(){for(let k of ['cutStart','cutEnd','fitStart','zStart','viewStart'])$(k).value=info.first;$('fitEnd').value=Math.min(info.last,info.first+1800);$('zEnd').value=info.last;$('viewEnd').value=Math.min(info.last,info.first+240);cutView=null}
-async function task(fn,msg){if(busy)return;busy=true;update();try{await fn();if(msg)status(msg,'ok')}catch(e){status(String(e.message||e).split('PythonError:').pop().trim(),'error')}finally{busy=false;update()}}
+async function task(fn,msg){if(busy)return;busy=true;update();try{await fn();if(msg)status(msg,'ok')}catch(e){status(String(e.message||e),'error')}finally{busy=false;update()}}
 async function go(k){
   if(busy)return;
   showStage(k);
@@ -796,13 +522,9 @@ uploadZone.ondrop=event=>{
 };
 $('loadBtn').onclick=()=>task(async()=>{let f=selectedPhoto(),tr=$('trackingFile').files[0];if(!f&&!info)throw Error('Select a photometry CSV.');if(f){let text=await f.text();await call('load',{text,name:f.name,unit:$('timeUnit').value});results={};processingStep='fit';await refreshInfo();resetSliceFields();setInitialTimes();loadedTrackFile=null;loadedTrackUnit=null}if(tr&&(f||tr!==loadedTrackFile||$('trackUnit').value!==loadedTrackUnit)){try{await call('load_tracking',{text:await tr.text(),unit:$('trackUnit').value});loadedTrackFile=tr;loadedTrackUnit=$('trackUnit').value}catch(e){await refreshInfo();await render();throw Error('Tracking failed: '+e.message)}}await refreshInfo();await render();status('Loaded '+info.name+' · '+info.n.toLocaleString()+' samples · '+info.rate.toFixed(2)+' Hz · timestamps in '+info.unit+'.','ok')});
 $('demoBtn').onclick=()=>task(async()=>{
-  pendingDemo=makeDemo();
-  const n=pendingDemo.time.length, last=pendingDemo.time[n-1];
-  info={
-    name:'synthetic_demo.csv',n,raw_n:n,first:0,last,raw_first:0,raw_last:last,
-    duration:last,rate:20,unit:'ms',cuts:0,slice:null,events:5,tracking:true,
-    fit:false,motion:false,norm:false,tracked:false,peaks:false
-  };
+  const demo=demoCSVs(makeDemo());
+  call('load',{text:demo.photometry,name:'synthetic_demo.csv',unit:'ms'});
+  call('load_tracking',{text:demo.tracking,unit:'ms'});
   results={};
   processingStep='fit';
   droppedPhoto=null;
@@ -810,7 +532,7 @@ $('demoBtn').onclick=()=>task(async()=>{
   loadedTrackUnit=null;
   $('photo').value='';
   $('trackingFile').value='';
-  update();
+  await refreshInfo();
   resetSliceFields();
   setInitialTimes();
   $('cutStart').value=108;
@@ -820,10 +542,11 @@ $('demoBtn').onclick=()=>task(async()=>{
 });
 $('previewCut').onclick=()=>task(async()=>{cutView=null;await render()});$('zoomCut').onclick=()=>task(async()=>{let a=number('cutStart'),b=number('cutEnd'),m=Math.max(10,3*number('baseWindow'));cutView=[a-m,b+m];await render()});$('fullCut').onclick=()=>task(async()=>{cutView=null;await render()});$('applyCut').onclick=()=>task(async()=>{let r=await call('splice',{start:number('cutStart'),end:number('cutEnd'),window:number('baseWindow')});cutView=null;$('cutEnd').value=$('cutStart').value;await refreshInfo();await render();status('Removed '+r.removed_samples+' samples ('+r.removed_s.toFixed(3)+' s). Re-run downstream steps.','ok')});$('resetCut').onclick=()=>task(async()=>{if(!confirm('Reset cuts and processing?'))return;await call('reset');await refreshInfo();setInitialTimes();await render();status('Cuts reset.','ok')});
 function fitArgs(){return {start:number('fitStart'),end:$('fitAll').checked?null:number('fitEnd')}}function normArgs(){return {start:number('zStart'),end:$('zAll').checked?null:number('zEnd'),percentile:number('percentile')}}function ends(){$('fitEnd').disabled=$('fitAll').checked;$('zEnd').disabled=$('zAll').checked}$('fitAll').onchange=ends;$('zAll').onchange=ends;ends();
-async function runFit(){let r=await call('fit',fitArgs());await refreshInfo();showResult('fit',r);let warning=[...r.quality.Fluorescence.warnings,...r.quality.UV.warnings];if(warning.length)status('Fit completed with warnings: '+warning.join('; '),'warn');else status('Fit and debleach complete.','ok')}
+async function runFit(){status('Fitting…');await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));let r=call('fit',fitArgs());await refreshInfo();showResult('fit',r);let warning=[...r.quality.Fluorescence.warnings,...r.quality.UV.warnings];if(warning.length)status('Fit completed with warnings: '+warning.join('; '),'warn');else status('Fit and debleach complete.','ok')}
 async function runMotion(){let r=await call('motion');await refreshInfo();showResult('motion',r);status('Motion correction complete.','ok')}
 async function runNorm(){let r=await call('norm',normArgs());await refreshInfo();showResult('norm',r);status('Z-score complete.','ok')}
-$('fitBtn').onclick=()=>task(async()=>{status('Fitting…');await runFit();await render()});$('motionBtn').onclick=()=>task(async()=>{await runMotion();await render()});$('normBtn').onclick=()=>task(async()=>{await runNorm();await render()});$('runAll').onclick=()=>task(async()=>{status('Processing…');await runFit();await runMotion();await runNorm();showStage('inspect');await render();status('Complete. Inspect before export.','ok')});$('inspectBtn').onclick=()=>task(render);
+$('fitBtn').onclick=()=>task(async()=>{await runFit();await render()});$('motionBtn').onclick=()=>task(async()=>{await runMotion();await render()});$('normBtn').onclick=()=>task(async()=>{await runNorm();await render()});$('runAll').onclick=()=>task(async()=>{status('Processing…');await runFit();await runMotion();await runNorm();showStage('inspect');await render();status('Complete. Inspect before export.','ok')});$('inspectBtn').onclick=()=>task(render);
 $('trackingBtn').onclick=()=>task(async()=>{let r=await call('tracking',{box:number('boxHeight'),height:number('videoHeight'),cutoff:number('cutoff'),order:number('order')});await refreshInfo();showResult('tracking',r);await render();status('Tracking processed. '+(r.short_segments?'Short segments skipped.':''),r.short_segments?'warn':'ok')});$('peaksBtn').onclick=()=>task(async()=>{let r=await call('peaks',{prominence:number('prominence'),window:number('peakWindow')});await refreshInfo();showResult('peaks',r);await render();status('Detected '+r.count+' peaks; '+r.complete+' complete windows.','ok')});$('peakDownload').onclick=()=>task(async()=>download(basename()+'_peaks.csv',await call('peak_csv'),'text/csv'));$('exportBtn').onclick=()=>task(async()=>{if(info.tracking&&!info.tracked&&!confirm('Tracking unprocessed. Export anyway?'))return;download(basename()+'_processed.csv',await call('export'),'text/csv');status('CSV ready.','ok')});$('auditBtn').onclick=()=>task(async()=>download(basename()+'_processing_audit.json',await call('audit'),'application/json'));
 update();
 </script></body></html>
+

@@ -1,0 +1,439 @@
+/* The bounded least-squares implementation follows SciPy's TRF method.
+
+Copyright (c) 2001-2002 Enthought, Inc. 2003, SciPy Developers.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above
+   copyright notice, this list of conditions and the following
+   disclaimer in the documentation and/or other materials provided
+   with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived
+   from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+*/
+'use strict';
+
+(function (root) {
+  const dot = (a, b) => a.reduce((sum, value, i) => sum + value * b[i], 0);
+  const norm = a => Math.sqrt(dot(a, a));
+  const scale = (a, s) => a.map(value => value * s);
+  const add = (a, b, s = 1) => a.map((value, i) => value + s * b[i]);
+
+  // Householder QR keeps the five-column least-squares model well conditioned.
+  function spectrum(columns, residual) {
+    const n = columns.length;
+    const vectors = Array.from({ length: n }, (_, j) => Array.from({ length: n }, (_, i) => +(i === j)));
+    for (let j = 0; j < n; j++) {
+      const reflector = columns[j].subarray(j);
+      const length = norm(reflector);
+      if (!length) continue;
+      const diagonal = reflector[0] < 0 ? length : -length;
+      reflector[0] -= diagonal;
+      const weight = 2 / dot(reflector, reflector);
+      for (const target of [...columns.slice(j + 1), residual]) {
+        const tail = target.subarray(j);
+        const projection = weight * dot(reflector, tail);
+        for (let i = 0; i < tail.length; i++) tail[i] -= projection * reflector[i];
+      }
+      columns[j][j] = diagonal;
+      columns[j].fill(0, j + 1);
+    }
+
+    // One-sided Jacobi SVD of the small triangular factor.
+    const matrix = columns.map(column => Array.from(column.subarray(0, n)));
+    for (let sweep = 0; sweep < 50; sweep++) {
+      let rotated = false;
+      for (let i = 0; i < n - 1; i++) {
+        for (let j = i + 1; j < n; j++) {
+          const a = dot(matrix[i], matrix[i]);
+          const b = dot(matrix[j], matrix[j]);
+          const c = dot(matrix[i], matrix[j]);
+          if (Math.abs(c) <= 4 * Number.EPSILON * Math.sqrt(a * b)) continue;
+          const tau = (b - a) / (2 * c);
+          const t = (tau < 0 ? -1 : 1) / (Math.abs(tau) + Math.hypot(1, tau));
+          const cosine = 1 / Math.hypot(1, t);
+          const sine = t * cosine;
+          for (const basis of [matrix, vectors]) {
+            const u = basis[i], v = basis[j];
+            basis[i] = u.map((value, k) => cosine * value - sine * v[k]);
+            basis[j] = v.map((value, k) => sine * u[k] + cosine * value);
+          }
+          rotated = true;
+        }
+      }
+      if (!rotated) break;
+    }
+    return matrix.map((column, i) => ({
+      vector: vectors[i],
+      singular: norm(column),
+      gradient: dot(column, residual)
+    }));
+  }
+
+  function trustStep(components, radius, alpha, rows) {
+    const values = components.map(({ singular }) => singular * singular);
+    const gradients = components.map(({ gradient }) => gradient);
+    const singulars = components.map(({ singular }) => singular);
+    const rank = Math.min(...singulars) > Number.EPSILON * rows * Math.max(...singulars);
+    const coordinate = damping => gradients.map((gradient, i) => -gradient / (values[i] + damping));
+    const combine = coordinates => components[0].vector.map((_, k) =>
+      components.reduce((sum, { vector }, i) => sum + vector[k] * coordinates[i], 0));
+    if (rank) {
+      const full = coordinate(0);
+      if (norm(full) <= radius) return { direction: combine(full), alpha: 0 };
+    }
+    let upper = norm(gradients) / radius;
+    let lower = 0;
+    if (rank) {
+      const full = coordinate(0);
+      const length = norm(full);
+      const derivative = -full.reduce((sum, value, i) => sum + value * value / values[i], 0) / length;
+      lower = -(length - radius) / derivative;
+    }
+    for (let i = 0; i < 10; i++) {
+      if (alpha < lower || alpha > upper || alpha === 0) {
+        alpha = Math.max(.001 * upper, Math.sqrt(lower * upper));
+      }
+      const point = coordinate(alpha);
+      const length = norm(point);
+      const difference = length - radius;
+      const derivative = -point.reduce((sum, value, j) => sum + value * value / (values[j] + alpha), 0) / length;
+      if (difference < 0) upper = alpha;
+      const shift = difference / derivative;
+      lower = Math.max(lower, alpha - shift);
+      alpha -= length * shift / radius;
+      if (Math.abs(difference) < .01 * radius) break;
+    }
+    const point = coordinate(alpha);
+    return { direction: combine(scale(point, radius / norm(point))), alpha };
+  }
+
+  function boundDistance(point, direction, upper) {
+    return direction.map((value, i) => value > 0
+      ? (upper[i] - point[i]) / value
+      : value < 0 ? -point[i] / value : Infinity);
+  }
+
+  function modelStep(point, upper, scaling, gradient, components, direction, radius, theta) {
+    const unscale = step => step.map((value, i) => value * scaling[i]);
+    const curvature = (a, b) => components.reduce((sum, { vector, singular }) =>
+      sum + singular ** 2 * dot(vector, a) * dot(vector, b), 0);
+    const evaluate = step => dot(gradient, step) + .5 * curvature(step, step);
+    const distances = boundDistance(point, unscale(direction), upper);
+    const bound = Math.min(...distances);
+    if (bound >= 1) return { direction, prediction: -evaluate(direction) };
+
+    const atBound = scale(direction, bound);
+    let best = scale(atBound, theta);
+    let score = evaluate(best);
+    function consider(origin, step, from, to) {
+      if (!(from <= to)) return;
+      const slope = dot(gradient, step) + curvature(origin, step);
+      const bend = curvature(step, step);
+      const distance = bend > 0 ? Math.max(from, Math.min(to, -slope / bend)) : slope < 0 ? to : from;
+      const trial = add(origin, step, distance);
+      const cost = evaluate(trial);
+      if (cost < score) {
+        best = trial;
+        score = cost;
+      }
+    }
+
+    const reflected = direction.map((value, i) => distances[i] === bound ? -value : value);
+    const a = dot(reflected, reflected);
+    const b = dot(atBound, reflected);
+    const c = Math.min(0, dot(atBound, atBound) - radius * radius);
+    const root = Math.sqrt(b * b - a * c);
+    const toRadius = b > 0 ? -c / (b + root) : (root - b) / a;
+    const toWall = Math.min(...boundDistance(add(point, unscale(atBound)), unscale(reflected), upper));
+    const span = Math.min(toRadius, toWall);
+    if (span > 0) consider(atBound, reflected, (1 - theta) * bound / span,
+      toWall <= toRadius ? theta * toWall : toRadius);
+
+    const descent = scale(gradient, -1);
+    const descentRadius = radius / norm(descent);
+    const descentWall = Math.min(...boundDistance(point, unscale(descent), upper));
+    consider(point.map(() => 0), descent, 0, descentWall < descentRadius ? theta * descentWall : descentRadius);
+    return { direction: best, prediction: -score };
+  }
+
+  function doubleExponential(t, [c, fast, slow, tau, multiplier]) {
+    return c + slow * Math.exp(-t / tau) + fast * Math.exp(-t / (tau * multiplier));
+  }
+
+  // Coleman–Li bounded trust-region reflective least squares, with the same
+  // starting point, bounds and stopping criteria as FPViz's original fit.
+  function fitExponential(t, y, maximum) {
+    const upper = [maximum, maximum, maximum, 36000, 1];
+    let point = [maximum / 2, maximum / 4, maximum / 4, 7500, .1];
+    const residualAt = p => Float64Array.from(t, (time, i) => doubleExponential(time, p) - y[i]);
+    const n = point.length, rows = t.length;
+    const tolerance = 1e-8;
+    let residual = residualAt(point);
+    let cost = .5 * dot(residual, residual);
+    let radius, alpha = 0, evaluations = 1;
+
+    while (evaluations < 1000) {
+      const jacobian = point.map((value, j) => {
+        let h = Math.sqrt(Number.EPSILON) * Math.max(1, Math.abs(value));
+        if (value + h > upper[j]) h = -h;
+        const nearby = point.slice();
+        nearby[j] += h;
+        h = nearby[j] - value;
+        const shifted = residualAt(nearby);
+        return shifted.map((r, i) => (r - residual[i]) / h);
+      });
+      const gradient = jacobian.map(column => dot(column, residual));
+      const distance = point.map((value, i) => gradient[i] < 0 ? upper[i] - value : gradient[i] > 0 ? value : 1);
+      const optimum = Math.max(...gradient.map((value, i) => Math.abs(value * distance[i])));
+      if (optimum < tolerance) return point;
+      const scaling = distance.map(Math.sqrt);
+      radius ??= norm(point.map((value, i) => value / scaling[i])) || 1;
+      const scaledGradient = gradient.map((value, i) => value * scaling[i]);
+      const extendedResidual = new Float64Array(rows + n);
+      extendedResidual.set(residual);
+      const extendedColumns = jacobian.map((column, i) => {
+        const scaledColumn = new Float64Array(rows + n);
+        for (let j = 0; j < rows; j++) scaledColumn[j] = column[j] * scaling[i];
+        scaledColumn[rows + i] = Math.sqrt(Math.abs(gradient[i]));
+        return scaledColumn;
+      });
+      const components = spectrum(extendedColumns, extendedResidual);
+
+      while (evaluations < 1000) {
+        const candidate = trustStep(components, radius, alpha, rows);
+        alpha = candidate.alpha;
+        const step = modelStep(point, upper, scaling, scaledGradient, components,
+          candidate.direction, radius, Math.max(.995, 1 - optimum));
+        const delta = step.direction.map((value, i) => value * scaling[i]);
+        const next = point.map((value, i) => {
+          const proposed = value + delta[i];
+          if (proposed <= 0) return Number.MIN_VALUE;
+          if (proposed >= upper[i]) return upper[i] * (1 - Number.EPSILON / 2);
+          return proposed;
+        });
+        const nextResidual = residualAt(next);
+        const nextCost = .5 * dot(nextResidual, nextResidual);
+        evaluations++;
+        const length = norm(step.direction);
+        if (!Number.isFinite(nextCost)) {
+          radius = .25 * length;
+          continue;
+        }
+        const improvement = cost - nextCost;
+        const ratio = step.prediction > 0 ? improvement / step.prediction : +(step.prediction === 0 && improvement === 0);
+        const converged = (improvement < tolerance * cost && ratio > .25)
+          || norm(delta) < tolerance * (tolerance + norm(point));
+        if (improvement > 0) {
+          point = next;
+          residual = nextResidual;
+          cost = nextCost;
+        }
+        if (converged) return point;
+
+        const nextRadius = ratio < .25 ? .25 * length
+          : ratio > .75 && length > .95 * radius ? 2 * radius : radius;
+        alpha *= radius / nextRadius;
+        radius = nextRadius;
+        if (improvement > 0) break;
+      }
+    }
+    throw Error('Optimal parameters not found: The maximum number of function evaluations is exceeded.');
+  }
+
+  function quantile(sorted, fraction) {
+    const index = (sorted.length - 1) * fraction;
+    const lo = Math.floor(index), hi = Math.ceil(index);
+    return sorted[lo] + (sorted[hi] - sorted[lo]) * (index - lo);
+  }
+
+  const median = values => quantile(Array.from(values).sort((a, b) => a - b), .5);
+  const mean = values => values.reduce((sum, value) => sum + value, 0) / values.length;
+  const ss = (values, average) => values.reduce((sum, value) => sum + (value - average) ** 2, 0);
+  const sampleSD = (values, average) => Math.sqrt(ss(values, average) / (values.length - 1));
+
+  function logGamma(x) {
+    const coefficients = [
+      676.5203681218851, -1259.1392167224028, 771.3234287776531, -176.6150291621406,
+      12.5073432786869, -.13857109526572, 9.984369578019572e-6, 1.5056327351493116e-7
+    ];
+    const z = x - 1;
+    const series = coefficients.reduce((sum, value, i) => sum + value / (z + i + 1), .9999999999998099);
+    const t = z + 7.5;
+    return .5 * Math.log(2 * Math.PI) + (z + .5) * Math.log(t) - t + Math.log(series);
+  }
+
+  // Modified Lentz continued fraction for the regularized incomplete beta.
+  function betaFraction(x, a, b) {
+    const guard = value => Math.abs(value) < 1e-300 ? 1e-300 : value;
+    let c = 1, d = 1 / guard(1 - (a + b) * x / (a + 1)), product = d;
+    for (let i = 1; i <= 250; i++) {
+      const even = 2 * i;
+      for (const term of [
+        i * (b - i) * x / ((a + even - 1) * (a + even)),
+        -(a + i) * (a + b + i) * x / ((a + even) * (a + even + 1))
+      ]) {
+        d = 1 / guard(1 + term * d);
+        c = guard(1 + term / c);
+        product *= c * d;
+      }
+      if (Math.abs(c * d - 1) < 1e-14) break;
+    }
+    return product;
+  }
+
+  function regularizedBeta(x, a, b) {
+    if (x <= 0 || x >= 1) return x;
+    const base = Math.exp(logGamma(a + b) - logGamma(a) - logGamma(b) + a * Math.log(x) + b * Math.log1p(-x));
+    return x < (a + 1) / (a + b + 2)
+      ? base * betaFraction(x, a, b) / a
+      : 1 - base * betaFraction(1 - x, b, a) / b;
+  }
+
+  function regression(x, y) {
+    const xMean = mean(x), yMean = mean(y);
+    const sx = ss(x, xMean), sy = ss(y, yMean);
+    if (sx === 0) throw Error('Cannot calculate a linear regression if all x values are identical');
+    const cross = x.reduce((sum, value, i) => sum + (value - xMean) * (y[i] - yMean), 0);
+    const slope = cross / sx;
+    const r = sy === 0 ? 0 : Math.max(-1, Math.min(1, cross / Math.sqrt(sx * sy)));
+    const df = x.length - 2;
+    const complement = (1 - r + 1e-20) * (1 + r + 1e-20);
+    const p = regularizedBeta(complement / (complement + r * r), df / 2, .5);
+    return { slope, intercept: yMean - slope * xMean, r, p };
+  }
+
+  function interpolate(query, x, y, outside = false) {
+    const output = new Float64Array(query.length);
+    let lo = 1, hi = x.length - 1;
+    while (lo < hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (x[mid] < query[0]) lo = mid + 1;
+      else hi = mid;
+    }
+    let right = lo;
+    for (let j = 0; j < query.length; j++) {
+      const q = query[j];
+      if (q < x[0] || q > x.at(-1)) {
+        output[j] = outside ? NaN : q < x[0] ? y[0] : y.at(-1);
+        continue;
+      }
+      while (right < x.length - 1 && x[right] < q) right++;
+      const left = right - 1;
+      output[j] = q === x[right] ? y[right] : y[left] + (q - x[left]) * ((y[right] - y[left]) / (x[right] - x[left]));
+    }
+    return output;
+  }
+
+  // Bilinear transform of analog Butterworth poles. Second-order sections
+  // avoid the round-off from expanding nearly cancelling high-order coefficients.
+  function butterworth(order, cutoff, rate) {
+    const warp = Math.tan(Math.PI * cutoff / rate);
+    const sections = [];
+    if (order % 2) {
+      const gain = warp / (1 + warp);
+      sections.push({ a: [1, (warp - 1) / (warp + 1)], b: [gain, gain] });
+    }
+    for (let k = Math.floor(order / 2) - 1; k >= 0; k--) {
+      const theta = Math.PI * (2 * k + 1) / (2 * order);
+      const real = -warp * Math.sin(theta), imaginary = warp * Math.cos(theta);
+      const denominator = (1 - real) ** 2 + imaginary ** 2;
+      const gain = warp ** 2 / denominator;
+      sections.push({
+        a: [1, -2 * (1 - real ** 2 - imaginary ** 2) / denominator,
+          ((1 + real) ** 2 + imaginary ** 2) / denominator],
+        b: [gain, 2 * gain, gain]
+      });
+    }
+    return { sections, order };
+  }
+
+  function zeroPhase(values, { sections, order }) {
+    const edge = 3 * (order + 1);
+    const last = values.length - 1;
+    const extended = new Float64Array(values.length + 2 * edge);
+    extended.set(values, edge);
+    for (let i = 0; i < edge; i++) {
+      extended[i] = 2 * values[0] - values[edge - i];
+      extended[edge + values.length + i] = 2 * values[last] - values[last - i - 1];
+    }
+    function pass(data) {
+      for (const { a, b } of sections) {
+        // Each section has unity DC gain. Start its delay state at steady state.
+        const state = new Float64Array(a.length - 1);
+        for (let j = state.length - 1; j >= 0; j--) {
+          state[j] = (state[j + 1] ?? 0) + (b[j + 1] - a[j + 1]) * data[0];
+        }
+        for (let i = 0; i < data.length; i++) {
+          const input = data[i], output = b[0] * input + state[0];
+          for (let j = 0; j < state.length; j++) state[j] = (state[j + 1] ?? 0) + b[j + 1] * input - a[j + 1] * output;
+          data[i] = output;
+        }
+      }
+      return data;
+    }
+    return pass(pass(extended).reverse()).reverse().slice(edge, edge + values.length);
+  }
+
+  // The monotone stacks compute each peak's basin minima up to a higher sample.
+  // Collapsing equal heights matches prominence searches that cross a peak of the same height.
+  function basinMinima(values, start, end, reverse) {
+    const minima = new Float64Array(end - start);
+    const stack = [];
+    for (let j = 0; j < minima.length; j++) {
+      const i = reverse ? minima.length - 1 - j : j;
+      const value = values[start + i];
+      let minimum = value;
+      while (stack.length && values[start + stack.at(-1)] <= value) {
+        minimum = Math.min(minimum, minima[stack.pop()]);
+      }
+      minima[i] = minimum;
+      stack.push(i);
+    }
+    return minima;
+  }
+
+  function findPeaks(values, start, end, threshold) {
+    const peaks = [];
+    const left = basinMinima(values, start, end, false);
+    const right = basinMinima(values, start, end, true);
+    for (let i = start + 1; i < end - 1; i++) {
+      const value = values[i];
+      if (!(values[i - 1] < value)) continue;
+      let plateau = i;
+      while (plateau + 1 < end && values[plateau + 1] === value) plateau++;
+      if (plateau + 1 < end && values[plateau + 1] < value) {
+        const prominence = value - Math.max(left[i - start], right[plateau - start]);
+        if (prominence >= threshold) peaks.push([Math.floor((i + plateau) / 2), prominence]);
+      }
+      i = plateau;
+    }
+    return peaks;
+  }
+
+  root.FPVizNumerics = {
+    doubleExponential, fitExponential, quantile, median, mean, ss, sampleSD, regression,
+    interpolate, butterworth, zeroPhase, findPeaks
+  };
+  if (typeof module !== 'undefined') module.exports = root.FPVizNumerics;
+})(globalThis);

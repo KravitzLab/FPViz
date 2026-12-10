@@ -2,6 +2,12 @@
 
 FPViz tracks releases as `MAJOR.MINOR.PATCH`. Major releases mark incompatible changes, minor releases add compatible features, and patch releases cover fixes and small refinements.
 
+## 0.3.0
+
+- Run CSV import, slicing, quality control, preprocessing, tracking, peak detection, and exports entirely in JavaScript.
+- Use second-order Butterworth sections for stable tracking filters at high orders and low cutoffs.
+- Add regression checks using v0.2.0 reference outputs.
+
 ## 0.2.0
 
 - Generate and preview synthetic recordings in JavaScript. Load Python only when a data import or analysis needs it.

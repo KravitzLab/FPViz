@@ -1,0 +1,93 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createEngine } = require('../engine.js');
+const { findPeaks, butterworth, zeroPhase } = require('../numerics.js');
+
+function near(actual, expected, tolerance) {
+  assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} differs from ${expected} by more than ${tolerance}`);
+}
+
+function recording() {
+  const photometry = ['RWD recording', 'TimeStamp,CH1-470,CH1-410,Events'];
+  const tracking = ['TimeStamp,Position'];
+  for (let i = 0; i < 1400; i++) {
+    const t = i / 5;
+    const noise = Math.sin(t * 1.9) + .2 * Math.cos(t * 5.8);
+    const peak = 6 * Math.exp(-(((t - 95) / .8) ** 2));
+    const uv = 50 + 13 * Math.exp(-t / 20) + 24 * Math.exp(-t / 160) + .32 * noise;
+    const fl = 110 + 27 * Math.exp(-t / 25) + 42 * Math.exp(-t / 170) + .55 * noise + peak;
+    photometry.push([i * 200, fl, uv, i === 475 ? '"Pellet, ""taken"""' : ''].join(','));
+    if (i % 2 === 0 && i >= 30) tracking.push(`${i * 200},${300 + 35 * Math.sin(t / 5)};${250 + 23 * Math.cos(t / 7)}`);
+  }
+  return { photometry: photometry.join('\r\n'), tracking: tracking.join('\r\n') };
+}
+
+function loadFixture(call) {
+  const { photometry, tracking } = recording();
+  call('load', { text: photometry, name: 'fixture.csv', unit: 'ms' });
+  call('load_tracking', { text: tracking, unit: 'same' });
+}
+
+test('range and cut operations retain sample IDs and reject invalid changes', () => {
+  const call = createEngine();
+  loadFixture(call);
+  assert.equal(call('info').n, 1400);
+  assert.throws(() => call('set_slice', { start: 20, end: 20.2 }), /six samples/);
+  assert.equal(call('info').n, 1400);
+  assert.ok(call('set_slice', { start: 20, end: 240 }));
+  const cut = call('splice', { start: 118, end: 120 });
+  assert.equal(cut.removed_samples, 10);
+  assert.equal(call('info').n, 1091);
+  assert.equal(call('info').events, 1);
+  assert.equal(call('plots', { stage: 'slice' })[0].series[0].x[0], 0);
+  assert.equal(call('plots', { stage: 'artifact' })[0].series[0].x[0], 20);
+  call('reset');
+  assert.equal(call('info').n, 1101);
+  assert.equal(call('info').cuts, 0);
+  assert.ok(call('set_slice'));
+  assert.equal(call('info').n, 1400);
+});
+
+test('invalid replacement leaves the prior session intact', () => {
+  const call = createEngine();
+  loadFixture(call);
+  assert.throws(() => call('load', { name: 'bad.csv', text: 'Time,CH1-470,CH1-410\n0,1,2\n0,1,2' }), /increasing/);
+  assert.equal(call('info').name, 'fixture.csv');
+  assert.throws(() => call('load_tracking', { text: 'TimeStamp,Position\n0,no position\n10,no position' }), /X;Y/);
+  assert.ok(call('info').tracking);
+});
+
+test('processing and exports match the v0.2.0 Pyodide reference', () => {
+  const call = createEngine();
+  loadFixture(call);
+  call('set_slice', { start: 20, end: 240 });
+  const fit = call('fit', { start: 20, end: 220 });
+  const motion = call('motion');
+  const norm = call('norm', { start: 22, end: 90, percentile: 35 });
+  const tracking = call('tracking', { order: 4 });
+  const peaks = call('peaks', { prominence: 10, window: 1 });
+  const expected = require('./python-reference.json');
+  for (const key of ['Fluorescence', 'UV']) near(fit.quality[key].rmse, expected.fit.quality[key].rmse, 1e-5);
+  near(motion.slope, expected.motion.slope, .0001);
+  near(norm.sd, expected.norm.sd, .0001);
+  near(tracking.coverage, expected.tracking.coverage, 1e-12);
+  assert.deepEqual(peaks, expected.peaks);
+  assert.deepEqual(call('peak_csv').trim().split('\n').slice(1).map(line => Number(line.split(',')[2])), expected.peakIds);
+  const header = call('export').split('\n')[0];
+  assert.equal(header, expected.header);
+  assert.match(call('export'), /"Pellet, ""taken"""/);
+  assert.equal(JSON.parse(call('audit')).settings.slice.samples, 1101);
+});
+
+test('prominence keeps the midpoint of plateaus and crosses equal-height peaks', () => {
+  assert.deepEqual(findPeaks([0,4,4,2,4,4,0], 0, 7, 1), [[1,4],[4,4]]);
+});
+
+test('order-eight filtering remains stable at a low cutoff', () => {
+  const values = Float64Array.from({ length: 2400 }, (_, i) => .4 + Math.sin(i / 20));
+  const actual = zeroPhase(values, butterworth(8, .05, 20));
+  const expected = require('./python-reference.json').lowCutoff;
+  for (const [i, value] of expected) near(actual[i], value, 1e-9);
+});
