@@ -254,7 +254,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.7.0</span>
+      <span>v0.7.1</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -265,13 +265,13 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <section class="section active" id="load" aria-label="Load data">
   <div class="load-grid">
     <div class="card load-controls">
-      <div class="upload-zone" id="drop" title="Drag an RWD photometry CSV (Time or TimeStamp, CH1-470, CH1-410) and optionally a tracking CSV (TimeStamp, Position as X;Y). Timestamps must be in milliseconds.">
+      <div class="upload-zone" id="drop" title="Drag an RWD photometry CSV (Time or TimeStamp, CH1-470, CH1-410) and optionally a tracking CSV (TimeStamp, Position as X;Y). Processed photometry uses time (seconds), fluorescence, and isobestic. Raw RWD and tracking timestamps use milliseconds.">
         <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
         <strong>Drag and drop CSVs here</strong>
         <span class="hint">or</span>
         <input class="upload-input" id="csvFiles" type="file" accept=".csv,text/csv" multiple aria-label="Browse for photometry and tracking CSVs" aria-describedby="csvFormat">
         <label for="csvFiles" class="browse-button">Browse files</label>
-        <span id="csvFormat" hidden>Choose an RWD photometry CSV with Time or TimeStamp, CH1-470, and CH1-410, and optionally a tracking CSV with TimeStamp and Position as X;Y. Timestamps must be in milliseconds.</span>
+        <span id="csvFormat" hidden>Choose an RWD photometry CSV with Time or TimeStamp, CH1-470, and CH1-410, and optionally a tracking CSV with TimeStamp and Position as X;Y. Processed photometry uses time in seconds, fluorescence, and isobestic. Raw RWD and tracking timestamps use milliseconds.</span>
       </div>
       <div id="loadStatus" class="status" role="status" aria-live="polite" hidden></div>
       <div class="sample-data">
@@ -696,7 +696,7 @@ function loadNextImport() {
         return { name:file.name,error:error.message };
       }
     }));
-    const photoFiles=descriptors.filter(file=>file.type==='photometry');
+    const photoFiles=descriptors.filter(file=>file.type==='photometry'||file.type==='processed-photometry');
     const trackFiles=descriptors.filter(file=>file.type==='tracking');
     if (photoFiles.length>1 || trackFiles.length>1) {
       throw Error('Choose one photometry CSV and up to one tracking CSV per import.');
@@ -706,7 +706,7 @@ function loadNextImport() {
     const photo=photoFiles[0], tracking=trackFiles[0]??pendingTracking;
     if (photo) {
       try {
-        call('load',{text:photo.text,name:photo.name,unit:'ms'});
+        call('load',{text:photo.text,name:photo.name,unit:photo.type==='processed-photometry'?'s':'ms'});
       } catch (error) {
         throw Error(photo.name+' · '+error.message);
       }

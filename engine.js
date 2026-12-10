@@ -60,6 +60,8 @@
     if ((columns.has('Time') || columns.has('TimeStamp'))
         && (columns.has('CH1-470') || columns.has('Fluorescence'))
         && (columns.has('CH1-410') || columns.has('UV'))) types.push('photometry');
+    if (columns.has('time') && columns.has('fluorescence')
+        && (columns.has('isobestic') || columns.has('isosbestic'))) types.push('processed-photometry');
     if (columns.has('TimeStamp') && columns.has('Position')) types.push('tracking');
     return types;
   }
@@ -67,7 +69,7 @@
   function classifyCSV({ text }) {
     for (const header of csvRecords(text, 2)) {
       const types = headerTypes(header);
-      if (types.length > 1) throw Error('CSV contains both photometry and tracking headers. Use separate files.');
+      if (types.length > 1) throw Error('CSV mixes file formats. Use separate photometry and tracking files.');
       if (types.length) return types[0];
     }
     throw Error('CSV columns do not match an RWD photometry or tracking file.');
@@ -76,7 +78,7 @@
   function readCSV(text, required, type) {
     const rows = csvRecords(text);
     const headers = rows.slice(0, 2);
-    let header = headers.findIndex(row => headerTypes(row).includes(type));
+    let header = headers.findIndex(row => headerTypes(row).some(candidate => candidate === type || (type === 'photometry' && candidate === 'processed-photometry')));
     if (header < 0) header = headers.findIndex(row => row.some(field => required.includes(field.trim())));
     if (header < 0) throw Error('CSV header not recognized: expected ' + required.join(', '));
     const data = Object.create(null), records = rows.slice(header + 1);
@@ -178,8 +180,11 @@
 
     load({ text, name, unit = 'auto' }) {
       const parsed = readCSV(text, ['Time', 'TimeStamp'], 'photometry');
-      const names = { 'CH1-470': 'Fluorescence', 'CH1-410': 'UV' };
-      if (!('TimeStamp' in parsed)) names.Time = 'TimeStamp';
+      const processed = headerTypes(Object.keys(parsed)).includes('processed-photometry');
+      const names = processed
+        ? { time: 'TimeStamp', fluorescence: 'Fluorescence', isobestic: 'UV', isosbestic: 'UV' }
+        : { 'CH1-470': 'Fluorescence', 'CH1-410': 'UV' };
+      if (!processed && !('TimeStamp' in parsed)) names.Time = 'TimeStamp';
       const raw = Object.create(null);
       for (const [key, values] of Object.entries(parsed)) {
         const target = Object.hasOwn(names, key) ? names[key] : key;
@@ -197,7 +202,7 @@
         throw Error('Signals contain missing/non-numeric values. Clean the source CSV first.');
       }
 
-      const scale = unit === 'ms' || (unit === 'auto' && time.at(-1) > 60000) ? 1000 : 1;
+      const scale = unit === 'ms' || (unit === 'auto' && !processed && time.at(-1) > 60000) ? 1000 : 1;
       raw.TimeStamp_Sec = time.map(value => value / scale);
       raw.TimeStamp_Original = time;
       raw.TimeStamp_Sec_Original = raw.TimeStamp_Sec;

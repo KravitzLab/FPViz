@@ -180,6 +180,25 @@ test('CSV type is determined from the first two header rows, independent of file
   assert.equal(call('classify_csv',{text:tracking}),'tracking');
   assert.equal(call('classify_csv',{text:'RWD metadata\r\n"TimeStamp","Position"\r\n1000,"7;8"'}),'tracking');
   assert.equal(call('classify_csv',{text:'Time,Fluorescence,UV\n0,1,2'}),'photometry');
-  assert.throws(()=>call('classify_csv',{text:'TimeStamp,CH1-470,CH1-410,Position\n0,2,1,7;8'}),/both photometry and tracking/);
+  assert.throws(()=>call('classify_csv',{text:'TimeStamp,CH1-470,CH1-410,Position\n0,2,1,7;8'}),/mixes file formats/);
   assert.throws(()=>call('classify_csv',{text:'TimeStamp,Other\n0,1'}),/do not match/);
+});
+
+test('processed RWD headers use seconds and preserve source annotations', () => {
+  const call=createEngine();
+  const {photometry}=recording();
+  const rows=photometry.split('\r\n').slice(2);
+  const source='time,zscore,fluorescence,isobestic,ToneStart,PelletGrab\n'+rows.map((row,i)=>{
+    const [ms,fl,uv]=row.split(',');
+    return [Number(ms)/1000,1.5,fl,uv,+(i===400),+(i===475)].join(',');
+  }).join('\n');
+  assert.equal(call('classify_csv',{text:source}),'processed-photometry');
+  const info=call('load',{text:source,name:'processed.csv'});
+  assert.equal(info.unit,'s');
+  assert.equal(info.last,279.8);
+  near(info.rate,5,1e-10);
+  call('fit'); call('motion'); call('norm');
+  const csv=call('export');
+  assert.match(csv.split('\n')[0], /zscore,ToneStart,PelletGrab/);
+  assert.equal(csv.split('\n')[401].split(',').slice(-7,-4)[0], '1.5');
 });
