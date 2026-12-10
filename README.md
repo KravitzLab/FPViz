@@ -18,7 +18,7 @@ Recordings and results stay in your browser. FPViz imports and analyzes recordin
 1. Drop or browse for an RWD photometry CSV with `Time` or `TimeStamp`, `CH1-470`, and `CH1-410`. Headers can be on row 1 or 2. Choose **Load synthetic sample data** to try the workflow with demo data.
 2. Drop an optional tracking CSV into the same box, either together with photometry or separately. It needs `TimeStamp` and `Position` (formatted as `X;Y` in pixels). Raw RWD photometry and tracking use milliseconds. Processed photometry with `time`, `fluorescence`, and `isobestic` (or `isosbestic`) uses seconds. Imported Z-scores and event columns are preserved as source columns in processed exports. FPViz identifies and loads the files automatically and shows both previews.
 3. In **Quality Control**, drag horizontally on the original photometry trace to exclude periods. Open **More slice options** to switch to **Keep** or enter exact start and end times. Choose **Apply slice** to use the retained periods for preprocessing. Removed periods keep their original position on the time axis as gaps.
-4. Open **Processing** to run the pipeline and see the final Z-scored trace. Use the sidebar to view bleaching or motion correction. Changes to **Fit and baseline settings** update the relevant results automatically.
+4. Open **Processing** to run the pipeline and see the final Z-scored trace. Use the sidebar to view bleaching or motion correction and adjust the fit window in 300-second steps. The baseline percentile adjusts in 5% steps, and the pipeline updates automatically.
 5. Run **Tracking** before exporting if you want speed in the processed CSV. Use **Peaks** for peak detection and **Export** to save the processed recording and audit log.
 
 ## Validation

@@ -208,8 +208,16 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .slice-ranges li[data-mode="include"] { border-left: 3px solid var(--accent2); }
 .slice-ranges li[data-mode="exclude"] { border-left: 3px solid var(--danger); }
 .slice-ranges button { padding: 2px 5px; line-height: 1.15; }
-.processing-dashboard { display: grid; grid-template-columns: minmax(155px, 205px) minmax(0, 1fr); gap: 12px; align-items: start; }
-.processing-sidebar { display: grid; gap: 5px; padding: 8px; }
+.processing-dashboard { display: grid; grid-template-columns: minmax(215px, 255px) minmax(0, 1fr); gap: 12px; align-items: start; }
+.processing-sidebar { display: grid; align-content: start; gap: 12px; padding: 8px; }
+.processing-sidebar nav { display: grid; gap: 5px; }
+.processing-controls { border-top: 1px solid var(--border); padding: 10px 4px 4px; }
+.processing-controls h3 { font-size: 14px; margin: 0 0 10px; }
+.processing-control { margin: 0 0 12px; }
+.processing-control label { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; margin-bottom: 4px; }
+.processing-control output { color: var(--accent2); font-variant-numeric: tabular-nums; }
+.processing-control input[type="range"] { width: 100%; margin: 5px 0; accent-color: var(--accent); }
+.processing-control .hint { font-size: 11px; margin: 0; }
 .processing-sidebar button { text-align: left; padding: 7px 9px; border-color: transparent; background: transparent; }
 .processing-sidebar button.active { border-color: var(--border); background: var(--panel2); color: var(--accent2); }
 .processing-pane { min-width: 0; padding: 12px; }
@@ -224,8 +232,9 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media (max-width: 1050px) { .processing-pair { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 640px) {
   .processing-dashboard { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .processing-sidebar { display: flex; flex-wrap: wrap; }
+  .processing-sidebar nav { display: flex; flex-wrap: wrap; }
   .processing-sidebar button { font-size: 12px; }
+  .processing-controls { flex: 1 0 100%; }
   #normPlots .plot { height: 300px; }
 }
 .processing-settings { margin: 0; }
@@ -248,7 +257,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.12.0</span>
+      <span>v0.13.0</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -321,7 +330,25 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     <progress id="processingMeter" value="0" max="4" aria-label="Processing progress"></progress>
   </div>
   <div class="processing-dashboard">
-    <nav id="processingViews" class="card processing-sidebar" aria-label="Processing views"></nav>
+    <aside class="card processing-sidebar" aria-label="Processing steps and settings">
+      <nav id="processingViews" aria-label="Processing views"></nav>
+      <div class="processing-controls">
+        <h3>Processing settings</h3>
+        <div class="processing-control">
+          <label for="fitStart">Fit start <output id="fitStartValue">0 s</output></label>
+          <input id="fitStart" type="range" min="0" max="1" step="1" value="0" aria-label="Bleaching fit start time in seconds">
+        </div>
+        <div class="processing-control">
+          <label for="fitEnd">Fit end <output id="fitEndValue">0 s</output></label>
+          <input id="fitEnd" type="range" min="0" max="1" step="1" value="1" aria-label="Bleaching fit end time in seconds">
+        </div>
+        <div class="processing-control">
+          <label for="percentile">Baseline percentile <output id="percentileValue">25%</output></label>
+          <input id="percentile" type="range" min="5" max="100" step="5" value="25" aria-label="Bottom percentile used for baseline Z-scoring">
+          <p class="hint">Z-scoring uses the lowest values across the full trace.</p>
+        </div>
+      </div>
+    </aside>
     <div class="card processing-pane">
       <section id="norm" aria-labelledby="normHeading">
         <h2 id="normHeading">Final Z-scored trace</h2>
@@ -343,40 +370,14 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
       </section>
     </div>
   </div>
-  <div class="card">
-    <details class="processing-settings">
-      <summary>Fit and baseline settings</summary>
-      <div class="processing-settings-grid">
-        <fieldset>
-          <legend>Bleaching fit</legend>
-          <p>Fit a double exponential to both channels within this window.</p>
-          <div class="fields">
-            <div><label for="fitStart">Start (s)</label><input id="fitStart" type="number" step="any" value="0"></div>
-            <div><label for="fitEnd">End (s)</label><input id="fitEnd" type="number" step="any" value="1800"></div>
-          </div>
-          <label class="check"><input type="checkbox" id="fitAll" checked> Fit to end</label>
-        </fieldset>
-        <fieldset>
-          <legend>Z-score baseline</legend>
-          <p>Use the lowest values in this window as the baseline. Exports also include a full-trace Z-score.</p>
-          <div class="fields">
-            <div><label for="zStart">Start (s)</label><input id="zStart" type="number" step="any" value="0"></div>
-            <div><label for="zEnd">End (s)</label><input id="zEnd" type="number" step="any" value="1800"></div>
-            <div><label for="percentile">Bottom percentile (%)</label><input id="percentile" type="number" min="0.01" max="100" step="any" value="25"></div>
-          </div>
-          <label class="check"><input type="checkbox" id="zAll" checked> Use to end</label>
-        </fieldset>
-      </div>
-    </details>
-  </div>
 </section>
 <section class="section" id="tracking"><div class="card"><h2>Tracking</h2><p>Convert pixels to cm and filter speed (zero-phase Butterworth). Cuts are excluded.</p><div class="fields"><div><label for="boxHeight">Box height (cm)</label><input id="boxHeight" type="number" min="0.01" step="any" value="17.5"></div><div><label for="videoHeight">Video height (px)</label><input id="videoHeight" type="number" min="1" step="any" value="720"></div><div><label for="cutoff">Low-pass cutoff (Hz)</label><input id="cutoff" type="number" min="0.01" step="any" value="1"></div><div><label for="order">Filter order</label><input id="order" type="number" min="1" max="8" step="1" value="2"></div></div><div class="actions"><button id="trackingBtn" class="primary">Process tracking</button></div><div id="trackingResult" class="result"></div></div></section>
 <section class="section" id="peaks"><div class="card"><h2>Peaks</h2><p>Detect peaks by prominence in percentile Z-scores. Average complete windows within each retained period.</p><div class="fields"><div><label for="prominence">Prominence (Z-score)</label><input id="prominence" type="number" min="0" step="0.5" value="5"></div><div><label for="peakWindow">Half-window (s)</label><input id="peakWindow" type="number" min="0.01" step="any" value="3"></div></div><div class="actions"><button id="peaksBtn" class="primary">Detect peaks</button><button id="peakDownload">Peaks CSV</button></div><div id="peaksResult" class="result"></div></div></section>
 <section class="section" id="export"><div class="card"><h2>Export</h2><p>Notebook-compatible CSV with events and original sample IDs/timestamps. JSON includes settings and slice bounds.</p><div class="actions"><button id="exportBtn" class="primary">Processed CSV</button><button id="auditBtn">Audit JSON</button></div><div class="formula">CorrectedFluorescence_Z = full-trace Z-score<br>Corrected_Fluorescence_Z_25 = bottom-percentile Z-score (legacy column name)</div><p class="hint" style="margin-top:12px">Run tracking before export to include speed. Only events within retained samples are exported.</p></div></section>
 <div id="plotArea" class="plots-grid"></div>
 </main></div><footer>FPViz · Research preview</footer>
-<script src="numerics.js?v=0.11.0"></script>
-<script src="engine.js?v=0.11.0"></script>
+<script src="numerics.js?v=0.13.0"></script>
+<script src="engine.js?v=0.13.0"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -458,7 +459,25 @@ function showResult(key,r){
   $(key+'Result').replaceChildren(...Object.entries(values).map(([k,v])=>metric(v,k)));
 }
 async function refreshInfo(){info=await call('info');update()}
-function setInitialTimes(){for(let k of ['fitStart','zStart'])$(k).value=info.first;$('fitEnd').value=Math.min(info.last,info.first+1800);$('zEnd').value=info.last}
+function sliderSeconds(id){
+  return Math.min(info.last,info.first+Number($(id).value)*300);
+}
+function setInitialTimes(){
+  const steps=Math.max(1,Math.ceil((info.last-info.first)/300));
+  for (const id of ['fitStart','fitEnd']) {
+    $(id).min=0;
+    $(id).max=steps;
+    $(id).step=1;
+  }
+  $('fitStart').value=0;
+  $('fitEnd').value=steps;
+  syncProcessingSliders();
+}
+function syncProcessingSliders(){
+  $('fitStartValue').textContent=sliderSeconds('fitStart').toLocaleString(undefined,{maximumFractionDigits:1})+' s';
+  $('fitEndValue').textContent=sliderSeconds('fitEnd').toLocaleString(undefined,{maximumFractionDigits:1})+' s';
+  $('percentileValue').textContent=$('percentile').value+'%';
+}
 async function task(fn,msg){if(busy)return;busy=true;update();try{await fn();if(msg)status(msg,'ok')}catch(e){status(String(e.message||e),'error')}finally{busy=false;update();loadNextImport()}}
 async function go(k){
   if(busy)return;
@@ -845,12 +864,19 @@ $('demoBtn').onclick=()=>task(async()=>{
   await render();
   status('Demo loaded. Try excluding 108–110 s in Quality Control.','ok');
 });
-const fitInputs=['fitStart','fitEnd','fitAll'], normInputs=['zStart','zEnd','zAll','percentile'];
+const fitInputs=['fitStart','fitEnd'], normInputs=['percentile'];
 
 function updateProcessingInputs() {
   for (const id of [...fitInputs,...normInputs]) $(id).disabled=busy||!info;
-  $('fitEnd').disabled||=$('fitAll').checked;
-  $('zEnd').disabled||=$('zAll').checked;
+  if (info) {
+    const steps=Math.max(1,Math.ceil((info.last-info.first)/300));
+    for (const id of fitInputs) {
+      $(id).min=0;
+      $(id).max=steps;
+      $(id).step=1;
+    }
+  }
+  syncProcessingSliders();
 }
 
 async function showProcessingStep(message, completed) {
@@ -872,7 +898,7 @@ function processRecording(changedStage) {
       }
       if (!info.fit) {
         await showProcessingStep('Fitting bleaching curves…',0);
-        results.fit=call('fit',{start:number('fitStart'),end:$('fitAll').checked?null:number('fitEnd')});
+        results.fit=call('fit',{start:sliderSeconds('fitStart'),end:Number($('fitEnd').value)==Number($('fitEnd').max)?null:sliderSeconds('fitEnd')});
       }
       if (!info.motion) {
         await showProcessingStep('Correcting motion…',1);
@@ -881,7 +907,7 @@ function processRecording(changedStage) {
       if (!info.norm) {
         await showProcessingStep('Calculating Z-scores…',2);
         results.norm=call('norm',{
-          start:number('zStart'),end:$('zAll').checked?null:number('zEnd'),percentile:number('percentile')
+          start:info.first,end:null,percentile:number('percentile')
         });
       }
     } finally {
@@ -897,7 +923,22 @@ function processRecording(changedStage) {
   });
 }
 
-for (const id of fitInputs) $(id).onchange=()=>processRecording('fit');
+for (const id of fitInputs) {
+  $(id).oninput=()=>{
+    const startStep=Number($('fitStart').value), endStep=Number($('fitEnd').value);
+    if (startStep>=endStep) {
+      if (id==='fitStart') $('fitEnd').value=Math.min(Number($('fitEnd').max),startStep+1);
+      else $('fitStart').value=Math.max(0,endStep-1);
+      if (Number($('fitStart').value)>=Number($('fitEnd').value)) {
+        if (id==='fitStart') $('fitStart').value=0;
+        else $('fitEnd').value=$('fitEnd').max;
+      }
+    }
+    syncProcessingSliders();
+  };
+  $(id).onchange=()=>processRecording('fit');
+}
+for (const id of normInputs) $(id).oninput=()=>syncProcessingSliders();
 for (const id of normInputs) $(id).onchange=()=>processRecording('norm');
 $('trackingBtn').onclick=()=>task(async()=>{let r=await call('tracking',{box:number('boxHeight'),height:number('videoHeight'),cutoff:number('cutoff'),order:number('order')});await refreshInfo();showResult('tracking',r);await render();status('Tracking processed. '+(r.short_segments?'Short segments skipped.':''),r.short_segments?'warn':'ok')});$('peaksBtn').onclick=()=>task(async()=>{let r=await call('peaks',{prominence:number('prominence'),window:number('peakWindow')});await refreshInfo();showResult('peaks',r);await render();status('Detected '+r.count+' peaks; '+r.complete+' complete windows.','ok')});$('peakDownload').onclick=()=>task(async()=>download(basename()+'_peaks.csv',await call('peak_csv'),'text/csv'));$('exportBtn').onclick=()=>task(async()=>{if(info.tracking&&!info.tracked&&!confirm('Tracking unprocessed. Export anyway?'))return;download(basename()+'_processed.csv',await call('export'),'text/csv');status('CSV ready.','ok')});$('auditBtn').onclick=()=>task(async()=>download(basename()+'_processing_audit.json',await call('audit'),'application/json'));
 update();

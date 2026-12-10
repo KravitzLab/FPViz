@@ -1,5 +1,12 @@
 # FPViz changelog
 
+## 0.13.0
+
+- Move bleaching fit and Z-score baseline settings into the Processing sidebar.
+- Use 300-second fit-window sliders and a 5%-step baseline percentile slider.
+- Fit the full recording and use the full trace for baseline Z-scoring by default.
+
+
 FPViz tracks releases as `MAJOR.MINOR.PATCH`. Major releases mark incompatible changes, minor releases add compatible features, and patch releases cover fixes and small refinements.
 
 ## 0.12.0
