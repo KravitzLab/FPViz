@@ -109,12 +109,6 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   .workflow-tabs { padding-inline: 10px; }
   .workflow-tabs button { padding-inline: 6px; font-size: 12px; }
 }
-.processing-tabs {
-  position: static;
-  padding: 6px 0 0;
-  border: 0;
-  background: transparent;
-}
 .load-grid {
   display: grid;
   grid-template-columns: minmax(0, 245px) repeat(2, minmax(0, 1fr));
@@ -214,8 +208,19 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .slice-ranges li[data-mode="include"] { border-left: 3px solid var(--accent2); }
 .slice-ranges li[data-mode="exclude"] { border-left: 3px solid var(--danger); }
 .slice-ranges button { padding: 2px 5px; line-height: 1.15; }
-.preprocessing-card > p { margin: 4px 0 8px; }
-.processing-settings { margin-top: 12px; }
+.processing-dashboard { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.processing-pane { min-width: 0; padding: 10px; }
+.processing-pane h2 { font-size: 14px; margin-bottom: 6px; }
+.processing-pane .plot { height: 205px; overflow: hidden; }
+.processing-pane .result { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin-top: 6px; }
+.processing-pane .metric { padding: 5px 7px; }
+.processing-pane .metric strong { font-size: 13px; }
+.processing-pane .hint { padding: 8px 0; }
+.processing-progress { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.processing-progress progress { width: min(200px, 100%); height: 8px; accent-color: var(--accent); }
+@media (max-width: 1100px) { .processing-dashboard { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 580px) { .processing-dashboard { grid-template-columns: minmax(0, 1fr); } }
+.processing-settings { margin: 0; }
 .processing-settings summary { width: fit-content; cursor: pointer; color: var(--muted); font-size: 13px; }
 .processing-settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
 .processing-settings fieldset { min-width: 0; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
@@ -235,7 +240,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.9.0</span>
+      <span>v0.10.0</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -303,16 +308,17 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   </div>
 </section>
 <section class="section" id="preprocessing">
-  <div class="card preprocessing-card">
-    <div class="splithead">
-      <h2>Preprocessing</h2>
-      <span id="processingStatus" class="hint" role="status"></span>
-    </div>
-    <p>FPViz automatically removes bleaching and motion, then converts the corrected signal to Z-scores.</p>
-    <nav class="workflow-tabs processing-tabs" id="processingTabs" aria-label="Preprocessing plots"></nav>
-    <div class="result" id="normResult" hidden></div>
-    <div class="result" id="fitResult" hidden></div>
-    <div class="result" id="motionResult" hidden></div>
+  <div id="processingProgress" class="status processing-progress" hidden>
+    <span id="processingStatus" role="status" aria-live="polite"></span>
+    <progress id="processingMeter" value="0" max="4" aria-label="Preprocessing progress"></progress>
+  </div>
+  <div class="processing-dashboard">
+    <div class="card processing-pane"><h2>Z-score</h2><div id="normPlots"></div><div class="result" id="normResult" hidden></div></div>
+    <div class="card processing-pane"><h2>Bleaching fit</h2><div id="fitPlots"></div><div class="result" id="fitResult" hidden></div></div>
+    <div class="card processing-pane"><h2>Debleached traces</h2><div id="debleachPlots"></div></div>
+    <div class="card processing-pane"><h2>Motion correction</h2><div id="motionPlots"></div><div class="result" id="motionResult" hidden></div></div>
+  </div>
+  <div class="card">
     <details class="processing-settings">
       <summary>Fit and baseline settings</summary>
       <div class="processing-settings-grid">
@@ -351,8 +357,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 'use strict';
 const $=id=>document.getElementById(id);
 const tabs=[['load','Load data'],['slice','Quality Control'],['preprocessing','Preprocessing'],['inspect','Inspect'],['tracking','Tracking'],['peaks','Peaks'],['export','Export']];
-const processingSteps=[['norm','Z-score'],['fit','Bleaching fit'],['debleach','Debleached traces'],['motion','Motion correction']];
-let processingStep='norm', sliceRanges=[];
+const processingSteps=['norm','fit','debleach','motion'];
+let sliceRanges=[];
 let stage='load',info=null,busy=false,results={},renderToken=0,pendingTracking=null;
 const el=(tag,cls,text)=>{let x=document.createElement(tag);if(cls)x.className=cls;if(text!==undefined)x.textContent=text;return x};
 function status(msg,kind=''){
@@ -407,13 +413,11 @@ function update() {
 const n=info;
 updateUploadControls();
 updateTabs(tabBar,stage);
-updateTabs(processingBar,processingStep);
-$('processingStatus').textContent=n ? busy ? 'Updating results…' : n.norm ? 'Up to date' : '' : '';
 updateProcessingInputs();
 updateSliceControls();
-const ready={inspectBtn:n?.norm,trackingBtn:n?.tracking,peaksBtn:n?.norm,peakDownload:n?.peaks,exportBtn:n?.norm,auditBtn:n};for(let [k,v] of Object.entries(ready))$(k).disabled=busy||!v;for (const bar of [tabBar,processingBar]) for (const button of bar.children) button.disabled=busy;$('theme').disabled=busy;
+const ready={inspectBtn:n?.norm,trackingBtn:n?.tracking,peaksBtn:n?.norm,peakDownload:n?.peaks,exportBtn:n?.norm,auditBtn:n};for(let [k,v] of Object.entries(ready))$(k).disabled=busy||!v;for (const button of tabBar.children) button.disabled=busy;$('theme').disabled=busy;
 for (const [key,available] of Object.entries({fit:n?.fit,motion:n?.motion,norm:n?.norm,tracking:n?.tracked,peaks:n?.peaks})) {
-  if (['fit','motion','norm'].includes(key)) $(key+'Result').hidden=key!==processingStep || !available;
+  if (['fit','motion','norm'].includes(key)) $(key+'Result').hidden=!available;
   if (!available) {
     results[key]=null;
     $(key+'Result').replaceChildren();
@@ -441,7 +445,6 @@ function showStage(k) {
   if (enteringSlice) window.scrollTo(0,0);
 }
 const tabBar = $('tabs');
-const processingBar = $('processingTabs');
 
 function buildTabs(bar,items,select) {
   for (const [key,label] of items) {
@@ -455,11 +458,7 @@ function buildTabs(bar,items,select) {
 }
 
 buildTabs(tabBar,tabs,go);
-buildTabs(processingBar,processingSteps,step=>{
-  processingStep=step;
-  update();
-  render();
-});
+
 
 function updateTabs(bar,selected) {
   const previous = bar.querySelector('.active');
@@ -609,7 +608,7 @@ $('addSliceRange').onclick=()=>{
 $('applySlice').onclick=()=>task(()=>applySlice(sliceRanges));
 $('resetSlice').onclick=()=>task(()=>applySlice([]));
 
-function plotSeries(data){return data.series.map(s=>({x:s.x,y:s.y,name:s.name,type:'scattergl',mode:s.kind==='markers'?'markers':'lines',line:{color:s.color,width:1.4},marker:{color:s.color,size:s.name==='Peaks'?6:3,opacity:s.name==='Peaks'?1:.45},connectgaps:false,hovertemplate:'%{x:.3f}, %{y:.4g}<extra>%{fullData.name}</extra>'}))}
+function plotSeries(data){return data.series.map(s=>({x:s.x,y:s.y,name:s.name,type:'scattergl',mode:s.kind==='markers'?'markers':'lines',line:{color:s.color,width:1.4,dash:s.dash},marker:{color:s.color,size:s.name==='Peaks'?6:3,opacity:s.name==='Peaks'?1:.45},connectgaps:false,hovertemplate:'%{x:.3f}, %{y:.4g}<extra>%{fullData.name}</extra>'}))}
 function plotCard(data,subtitle='',area=$('plotArea')) {
   const chart=el('div','plot');
   const wrap=el('div','card plotwrap');
@@ -617,7 +616,7 @@ function plotCard(data,subtitle='',area=$('plotArea')) {
   area.append(wrap);
   return [chart,data];
 }
-function draw(chart,data,current){let css=getComputedStyle(document.documentElement),bg=css.getPropertyValue('--panel').trim(),ink=css.getPropertyValue('--text').trim(),border=css.getPropertyValue('--border').trim();let shapes=current==='slice'?sliceShapes():[];if(current==='fit'&&results.fit){let r=results.fit;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(current==='norm'&&results.norm&&data.y==='Z-score'){let r=results.norm;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(data.x.includes('relative'))shapes.push({type:'line',x0:0,x1:0,y0:0,y1:1,yref:'paper',line:{color:'#ef766f',dash:'dot'}});let layout={paper_bgcolor:bg,plot_bgcolor:bg,font:{color:ink,size:11},margin:{l:62,r:20,t:13,b:53},xaxis:{title:data.x,gridcolor:border,zeroline:false},yaxis:{title:data.y,gridcolor:border,zerolinecolor:border},legend:{orientation:'h',y:1.14,x:0,font:{size:11}},showlegend:data.series.length>1,shapes,dragmode:current==='slice'?'select':'zoom',selectdirection:current==='slice'?'h':undefined,hovermode:'closest'};if(current==='slice')layout.xaxis.range=[info.raw_first,info.raw_last];if(data.videoCoordinates){layout.yaxis.autorange='reversed';layout.yaxis.scaleanchor='x';layout.yaxis.scaleratio=1}return Plotly.newPlot(chart,plotSeries(data),layout,{responsive:true,displaylogo:false,toImageButtonOptions:{format:'png',filename:basename()+'_'+current,scale:2}}).then(()=>{if(current==='slice')chart.on('plotly_selected',selectSliceRange);})}
+function draw(chart,data,current,compact=false){let css=getComputedStyle(document.documentElement),bg=css.getPropertyValue('--panel').trim(),ink=css.getPropertyValue('--text').trim(),border=css.getPropertyValue('--border').trim();let shapes=current==='slice'?sliceShapes():[];if(current==='fit'&&results.fit){let r=results.fit;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(current==='norm'&&results.norm&&data.y==='Z-score'){let r=results.norm;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(data.x.includes('relative'))shapes.push({type:'line',x0:0,x1:0,y0:0,y1:1,yref:'paper',line:{color:'#ef766f',dash:'dot'}});let layout={paper_bgcolor:bg,plot_bgcolor:bg,font:{color:ink,size:11},margin:compact?{l:52,r:12,t:16,b:42}:{l:62,r:20,t:13,b:53},xaxis:{title:data.x,gridcolor:border,zeroline:false},yaxis:{title:data.y,gridcolor:border,zerolinecolor:border},legend:{orientation:'h',y:compact?1.04:1.14,x:0,font:{size:compact?9:11}},showlegend:data.series.length>1,shapes,dragmode:current==='slice'?'select':'zoom',selectdirection:current==='slice'?'h':undefined,hovermode:'closest'};if(current==='slice')layout.xaxis.range=[info.raw_first,info.raw_last];if(data.videoCoordinates){layout.yaxis.autorange='reversed';layout.yaxis.scaleanchor='x';layout.yaxis.scaleratio=1}return Plotly.newPlot(chart,plotSeries(data),layout,{responsive:true,displaylogo:false,toImageButtonOptions:{format:'png',filename:basename()+'_'+current,scale:2}}).then(()=>{if(current==='slice')chart.on('plotly_selected',selectSliceRange);})}
 function clearPlots(area) {
   if (window.Plotly) for (const plot of area.querySelectorAll('.plot')) Plotly.purge(plot);
   area.replaceChildren();
@@ -661,10 +660,38 @@ async function renderQualityControl(area) {
     await draw(chart,data,'slice');
   }));
 }
+async function renderPreprocessing() {
+  const jobs=[];
+  for (const step of processingSteps) {
+    const container=$(step+'Plots');
+    const plots=info ? call('plots',{stage:step}) : [];
+    if (!plots.length || !window.Plotly) {
+      container.append(el('p','hint',!info ? 'Load data to see this plot.' : plots.length ? 'Plot unavailable.' : 'Awaiting results.'));
+      continue;
+    }
+    if (step==='fit' || step==='debleach') {
+      const series=plots.flatMap((plot,i)=>plot.series.map((trace,j)=>{
+        const channel=i===0?'470':'410';
+        const color=plot.series[0].color;
+        return {...trace,name:step==='fit'?channel+(j===0?' raw':' fit'):channel+' nm',color,dash:j===0?'solid':'dash'};
+      }));
+      plots.splice(0,plots.length,{...plots[0],series});
+    }
+    if (step==='motion') plots.reverse();
+    for (const data of plots) {
+      if (step==='motion' && data.title==='Motion regression') container.append(el('h3','','Motion regression'));
+      const chart=el('div','plot');
+      container.append(chart);
+      jobs.push(draw(chart,data,step,true));
+    }
+  }
+  await Promise.all(jobs);
+}
+
 async function render(){let token=++renderToken;
 const plotArea=$('plotArea'),slicePlot=$('slicePlot'),area=stage==='slice'?slicePlot:plotArea;
 const photo=$('photoPreview'),tracking=$('trackingPreview');
-for (const container of [plotArea,slicePlot,photo,tracking]) clearPlots(container);
+for (const container of [plotArea,slicePlot,photo,tracking,...processingSteps.map(step=>$(step+'Plots'))]) clearPlots(container);
 if(stage==='load'||stage==='slice'){
   try {
     if(stage==='slice') await renderQualityControl(slicePlot);
@@ -673,7 +700,12 @@ if(stage==='load'||stage==='slice'){
   catch(error){ if(token===renderToken) status(String(error.message||error),'error'); }
   return;
 }
-area.className='plots-grid'+(stage==='inspect'?' inspect':'');if(!info){area.append(el('div','empty','Load data first.'));return}if(stage==='export')return;if(!window.Plotly){area.append(el('div','empty','Plots unavailable. Check internet.'));return}const current=stage==='preprocessing'?processingStep:stage;try{const p=await call('plots',{stage:current});if(token!==renderToken)return;if(!p.length){area.append(el('div','empty',current==='tracking'?'Load and process tracking.':'Complete earlier steps first.'));return}let jobs=[];if(current==='inspect'){let lo=number('viewStart'),hi=number('viewEnd');if(hi<=lo)throw Error('Zoom end must be after start.');let zoom=await call('plots',{stage:'inspect',lo,hi});if(token!==renderToken)return;for(let i=0;i<p.length;i++)jobs.push(plotCard(p[i],'Full trace'),plotCard(zoom[i],'Zoomed interval'))}else for(let item of p)jobs.push(plotCard(item,'',area));await Promise.all(jobs.map(([c,d])=>draw(c,d,current)));}catch(e){if(token===renderToken)status(String(e.message||e),'error')}}
+if(stage==='preprocessing'){
+  try { await renderPreprocessing(); }
+  catch(error){ if(token===renderToken) status(String(error.message||error),'error'); }
+  return;
+}
+area.className='plots-grid'+(stage==='inspect'?' inspect':'');if(!info){area.append(el('div','empty','Load data first.'));return}if(stage==='export')return;if(!window.Plotly){area.append(el('div','empty','Plots unavailable. Check internet.'));return}const current=stage;try{const p=await call('plots',{stage:current});if(token!==renderToken)return;if(!p.length){area.append(el('div','empty',current==='tracking'?'Load and process tracking.':'Complete earlier steps first.'));return}let jobs=[];if(current==='inspect'){let lo=number('viewStart'),hi=number('viewEnd');if(hi<=lo)throw Error('Zoom end must be after start.');let zoom=await call('plots',{stage:'inspect',lo,hi});if(token!==renderToken)return;for(let i=0;i<p.length;i++)jobs.push(plotCard(p[i],'Full trace'),plotCard(zoom[i],'Zoomed interval'))}else for(let item of p)jobs.push(plotCard(item,'',area));await Promise.all(jobs.map(([c,d])=>draw(c,d,current)));}catch(e){if(token===renderToken)status(String(e.message||e),'error')}}
 const uploadZone=$('drop');
 const csvInput=$('csvFiles');
 const pendingImports=[];
@@ -685,7 +717,6 @@ function updateUploadControls() {
 
 function initializeRecording() {
   results={};
-  processingStep='norm';
   sliceRanges=[];
   info=call('info');
   resetSliceFields(true);
@@ -784,28 +815,47 @@ function updateProcessingInputs() {
   $('zEnd').disabled||=$('zAll').checked;
 }
 
+async function showProcessingStep(message, completed) {
+  if (stage==='preprocessing') {
+    $('processingProgress').hidden=false;
+    $('processingStatus').textContent=message;
+    $('processingMeter').value=completed;
+  } else status(message);
+  await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+}
+
 function processRecording(changedStage) {
   return task(async()=>{
+    status('');
     try {
       if (changedStage) {
         call('clear_processing',{stage:changedStage});
         await refreshInfo();
       }
-      status('');
       if (!info.fit) {
-        await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+        await showProcessingStep('Fitting bleaching curves…',0);
         const fit=call('fit',{start:number('fitStart'),end:$('fitAll').checked?null:number('fitEnd')});
         showResult('fit',fit);
       }
-      if (!info.motion) showResult('motion',call('motion'));
+      if (!info.motion) {
+        await showProcessingStep('Correcting motion…',1);
+        showResult('motion',call('motion'));
+      }
       if (!info.norm) {
+        await showProcessingStep('Calculating Z-scores…',2);
         showResult('norm',call('norm',{
           start:number('zStart'),end:$('zAll').checked?null:number('zEnd'),percentile:number('percentile')
         }));
       }
     } finally {
-      await refreshInfo();
-      await render();
+      try {
+        await showProcessingStep('Drawing plots…',3);
+        await refreshInfo();
+        if (stage!=='preprocessing') status('');
+        await render();
+      } finally {
+        $('processingProgress').hidden=true;
+      }
     }
   });
 }
@@ -817,6 +867,7 @@ $('trackingBtn').onclick=()=>task(async()=>{let r=await call('tracking',{box:num
 update();
 render();
 </script></body></html>
+
 
 
 

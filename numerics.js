@@ -190,31 +190,30 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   function fitExponential(t, y, maximum) {
     const upper = [maximum, maximum, maximum, 36000, 1];
     let point = [maximum / 2, maximum / 4, maximum / 4, 7500, .1];
-    function residualAt([c, fast, slow, tau, multiplier]) {
-      const residual = new Float64Array(t.length);
+    const n = point.length, rows = t.length;
+    const slowExp = new Float64Array(rows), fastExp = new Float64Array(rows);
+    function residualAt([c, fast, slow, tau, multiplier], residual) {
       const fastTau = tau * multiplier;
       for (let i = 0; i < t.length; i++) {
         const time = -t[i];
-        residual[i] = c + slow * Math.exp(time / tau) + fast * Math.exp(time / fastTau) - y[i];
+        const slowValue = Math.exp(time / tau), fastValue = Math.exp(time / fastTau);
+        slowExp[i] = slowValue;
+        fastExp[i] = fastValue;
+        residual[i] = c + slow * slowValue + fast * fastValue - y[i];
       }
-      return residual;
     }
-    const n = point.length, rows = t.length;
     const tolerance = 1e-8;
-    let residual = residualAt(point);
+    let residual = new Float64Array(rows), trialResidual = new Float64Array(rows);
+    residualAt(point, residual);
+    const extendedResidual = new Float64Array(rows + n);
+    const columns = Array.from({ length: n }, () => new Float64Array(rows + n));
     let cost = .5 * dot(residual, residual);
     let radius, alpha = 0, evaluations = 1;
 
     while (evaluations < 1000) {
       // The finite differences retain the original arithmetic and reuse exponentials
       // whenever the perturbed parameter does not change their time constants.
-      const slowExp = new Float64Array(rows), fastExp = new Float64Array(rows);
-      const slowTau = point[3], fastTau = slowTau * point[4];
-      for (let i = 0; i < rows; i++) {
-        slowExp[i] = Math.exp(-t[i] / slowTau);
-        fastExp[i] = Math.exp(-t[i] / fastTau);
-      }
-      const jacobian = point.map((value, j) => {
+      const gradient = point.map((value, j) => {
         let h = Math.sqrt(Number.EPSILON) * Math.max(1, Math.abs(value));
         if (value + h > upper[j]) h = -h;
         const nearby = point.slice();
@@ -222,30 +221,32 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
         h = nearby[j] - value;
         const [c, fast, slow, tau, multiplier] = nearby;
         const shiftedFastTau = tau * multiplier;
-        const column = new Float64Array(rows);
+        const column = columns[j];
+        let gradient = 0;
         for (let i = 0; i < rows; i++) {
           const slowValue = j === 3 ? Math.exp(-t[i] / tau) : slowExp[i];
           const fastValue = j >= 3 ? Math.exp(-t[i] / shiftedFastTau) : fastExp[i];
-          column[i] = ((c + slow * slowValue + fast * fastValue - y[i]) - residual[i]) / h;
+          const derivative = ((c + slow * slowValue + fast * fastValue - y[i]) - residual[i]) / h;
+          column[i] = derivative;
+          gradient += derivative * residual[i];
         }
-        return column;
+        return gradient;
       });
-      const gradient = jacobian.map(column => dot(column, residual));
       const distance = point.map((value, i) => gradient[i] < 0 ? upper[i] - value : gradient[i] > 0 ? value : 1);
       const optimum = Math.max(...gradient.map((value, i) => Math.abs(value * distance[i])));
       if (optimum < tolerance) return point;
       const scaling = distance.map(Math.sqrt);
       radius ??= norm(point.map((value, i) => value / scaling[i])) || 1;
       const scaledGradient = gradient.map((value, i) => value * scaling[i]);
-      const extendedResidual = new Float64Array(rows + n);
       extendedResidual.set(residual);
-      const extendedColumns = jacobian.map((column, i) => {
-        const scaledColumn = new Float64Array(rows + n);
-        for (let j = 0; j < rows; j++) scaledColumn[j] = column[j] * scaling[i];
-        scaledColumn[rows + i] = Math.sqrt(Math.abs(gradient[i]));
-        return scaledColumn;
-      });
-      const components = spectrum(extendedColumns, extendedResidual);
+      extendedResidual.fill(0, rows);
+      for (let i = 0; i < n; i++) {
+        const column = columns[i];
+        for (let j = 0; j < rows; j++) column[j] *= scaling[i];
+        column.fill(0, rows);
+        column[rows + i] = Math.sqrt(Math.abs(gradient[i]));
+      }
+      const components = spectrum(columns, extendedResidual);
 
       while (evaluations < 1000) {
         const candidate = trustStep(components, radius, alpha, rows);
@@ -259,8 +260,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
           if (proposed >= upper[i]) return upper[i] * (1 - Number.EPSILON / 2);
           return proposed;
         });
-        const nextResidual = residualAt(next);
-        const nextCost = .5 * dot(nextResidual, nextResidual);
+        residualAt(next, trialResidual);
+        const nextCost = .5 * dot(trialResidual, trialResidual);
         evaluations++;
         const length = norm(step.direction);
         if (!Number.isFinite(nextCost)) {
@@ -273,7 +274,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
           || norm(delta) < tolerance * (tolerance + norm(point));
         if (improvement > 0) {
           point = next;
-          residual = nextResidual;
+          [residual, trialResidual] = [trialResidual, residual];
           cost = nextCost;
         }
         if (converged) return point;
@@ -464,4 +465,5 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   };
   if (typeof module !== 'undefined') module.exports = root.FPVizNumerics;
 })(globalThis);
+
 
