@@ -145,8 +145,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 }
 .load-grid {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: 12px;
+  grid-template-columns: minmax(0, 440px) minmax(0, 290px);
+  gap: 10px;
   align-items: start;
 }
 
@@ -155,15 +155,15 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: 7px;
-  min-height: 168px;
-  padding: 18px;
+  gap: 4px;
+  min-height: 108px;
+  padding: 9px 12px;
   border: 1px dashed var(--border);
   border-radius: 8px;
   background: var(--panel2);
   text-align: center;
 }
-.upload-zone > svg { color: var(--accent2); }
+.upload-zone > svg { width: 20px; height: 20px; color: var(--accent2); }
 .upload-zone.drag-over {
   border-color: var(--accent2);
   background: rgba(56, 173, 134, .12);
@@ -178,7 +178,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 }
 .browse-button {
   margin: 0;
-  padding: 6px 12px;
+  padding: 4px 9px;
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--panel);
@@ -190,13 +190,17 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .upload-input:focus-visible + .browse-button { outline: 2px solid var(--accent2); }
 .upload-input:disabled + .browse-button { cursor: not-allowed; opacity: .45; }
 .upload-filename { max-width: 100%; overflow-wrap: anywhere; }
-.load-options h2 { margin-bottom: 12px; }
-.load-options input[type=file] { padding: 6px; }
-@media (max-width: 700px) {
+.load-grid > .card { min-width: 0; padding: 10px 12px; }
+.load-grid p { margin: 5px 0 7px; font-size: 12px; }
+.load-grid .actions { margin-top: 8px; }
+.load-grid button, .load-options select, .load-options input[type=file] { padding: 4px 7px; font-size: 12px; }
+.load-options h2 { margin-bottom: 7px; font-size: 14px; }
+.load-options label { margin-bottom: 3px; }
+@media (max-width: 560px) {
   .load-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }
 </style>
-<script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js" defer></script><script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <details id="appSettings" class="app-settings">
     <summary aria-label="Settings" title="Settings"><span aria-hidden="true">⚙</span></summary>
@@ -212,7 +216,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.1 preview</span>
+      <span>v0.2.0</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -485,15 +489,12 @@ def plots(stage,lo=None,hi=None):
         return q
     return []
 
-def demo():
-    rng=np.random.default_rng(23); t=np.arange(0,180,.05); uv=70+20*np.exp(-t/75)+8*np.exp(-t/6)+.45*np.sin(t*1.7)+rng.normal(0,.12,len(t)); fl=100+35*np.exp(-t/80)+12*np.exp(-t/9)+.8*np.sin(t*1.7)+rng.normal(0,.19,len(t));
-    for at in [24,54,83,127,155]: fl+=3.5*np.exp(-((t-at)/.45)**2)
-    fl[t>=110]+=8; uv[t>=110]+=5; fl[(t>=108)&(t<110)]+=20; uv[(t>=108)&(t<110)]+=12
-    events=np.full(len(t),'',dtype=object); events[np.searchsorted(t,[24,54,83,127,155])]='DemoEvent';
-    S.load(pd.DataFrame({'TimeStamp':t*1000,'CH1-470':fl,'CH1-410':uv,'Events':events}).to_csv(index=False),'synthetic_demo.csv','ms'); tr=pd.DataFrame({'TimeStamp':t[::2]*1000,'Position':[f'{a:.3f};{b:.3f}' for a,b in zip(350+120*np.sin(t[::2]/8),350+100*np.cos(t[::2]/11))]}); S.load_tracking(tr.to_csv(index=False),'ms'); return S.info()
+def load_demo(photometry,tracking):
+    S.load(photometry,'synthetic_demo.csv','ms')
+    S.load_tracking(tracking,'ms')
 
 def dispatch(action,args):
-    args=json.loads(args); funcs={'load':S.load,'load_tracking':S.load_tracking,'set_slice':S.set_slice,'splice':S.splice,'reset':S.reset,'fit':S.debleach,'motion':S.correct,'norm':S.normalize,'tracking':S.speed,'peaks':S.detect,'demo':demo,'plots':plots,'info':S.info,'export':S.export,'peak_csv':S.peak_csv,'audit':lambda:json.dumps({'source':S.name,'time_scale':S.scale,'settings':S.settings,'splices':S.log},indent=2),'log':lambda:S.log}
+    args=json.loads(args); funcs={'load':S.load,'load_tracking':S.load_tracking,'set_slice':S.set_slice,'splice':S.splice,'reset':S.reset,'fit':S.debleach,'motion':S.correct,'norm':S.normalize,'tracking':S.speed,'peaks':S.detect,'load_demo':load_demo,'plots':plots,'info':S.info,'export':S.export,'peak_csv':S.peak_csv,'audit':lambda:json.dumps({'source':S.name,'time_scale':S.scale,'settings':S.settings,'splices':S.log},indent=2),'log':lambda:S.log}
     result=funcs[action](**args); return json.dumps(result,allow_nan=False,default=lambda x:x.item() if isinstance(x,np.generic) else str(x))
 </script>
 <script>
@@ -510,8 +511,114 @@ function status(msg,kind=''){
   output.hidden=!msg;
   output.textContent=msg;
 }
-async function engine(){if(py)return py;if(init)return init;init=(async()=>{status('Loading Python libraries…');if(typeof loadPyodide!=='function')throw Error('Python failed to load. Check internet and reload.');let p=await loadPyodide({indexURL:'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/'});await p.loadPackage(['numpy','pandas','scipy']);await p.runPythonAsync($('engine').textContent);py=p;return p;})();try{return await init}catch(e){init=null;throw e}}
-async function call(action,args={}){let p=await engine();p.globals.set('_action',action);p.globals.set('_args',JSON.stringify(args));return JSON.parse(await p.runPythonAsync('dispatch(_action,_args)'))}
+const pyodideURL='https://cdn.jsdelivr.net/pyodide/v0.27.7/full/';
+let pendingDemo=null;
+
+async function engine() {
+  if (py) return py;
+  if (!init) {
+    init=(async()=>{
+      status('Loading Python libraries…');
+      if (typeof loadPyodide!=='function') {
+        await new Promise((resolve,reject)=>{
+          const script=el('script');
+          script.src=pyodideURL+'pyodide.js';
+          script.onload=resolve;
+          script.onerror=()=>{
+            script.remove();
+            reject(Error('Python failed to load. Check your internet connection and try again.'));
+          };
+          document.head.append(script);
+        });
+      }
+      const runtime=await loadPyodide({indexURL:pyodideURL});
+      await runtime.loadPackage(['numpy','pandas','scipy']);
+      await runtime.runPythonAsync($('engine').textContent);
+      py=runtime;
+      return runtime;
+    })();
+  }
+  try {
+    return await init;
+  } catch (error) {
+    init=null;
+    throw error;
+  }
+}
+
+function pythonCall(runtime,action,args) {
+  const dispatch=runtime.globals.get('dispatch');
+  try {
+    return JSON.parse(dispatch(action,JSON.stringify(args)));
+  } finally {
+    dispatch.destroy();
+  }
+}
+
+async function call(action,args={}) {
+  if (pendingDemo) {
+    if (action==='plots') return demoPlots(pendingDemo,args);
+    if (action==='log') return [];
+    if (action==='info') return info;
+  }
+  const runtime=await engine();
+  if (pendingDemo && action!=='load') {
+    pythonCall(runtime,'load_demo',demoCSVs(pendingDemo));
+    pendingDemo=null;
+  }
+  const result=pythonCall(runtime,action,args);
+  if (action==='load') pendingDemo=null;
+  return result;
+}
+
+function makeDemo() {
+  const time=[], fluorescence=[], uv=[], events=[], position=[];
+  const peakTimes=new Set([480,1080,1660,2540,3100]);
+  let seed=23;
+  function normalNoise() {
+    seed=(seed*16807)%2147483647;
+    const radius=Math.sqrt(-2*Math.log(seed/2147483647));
+    seed=(seed*16807)%2147483647;
+    return radius*Math.cos(2*Math.PI*seed/2147483647);
+  }
+  for (let i=0;i<3600;i++) {
+    const t=i/20;
+    const burst=i>=2160 && i<2200;
+    const step=i>=2200;
+    let signal=100+35*Math.exp(-t/80)+12*Math.exp(-t/9)+.8*Math.sin(t*1.7)+.19*normalNoise();
+    for (const peak of peakTimes) signal+=3.5*Math.exp(-(((i-peak)/9)**2));
+    time.push(t);
+    fluorescence.push(signal+20*burst+8*step);
+    uv.push(70+20*Math.exp(-t/75)+8*Math.exp(-t/6)+.45*Math.sin(t*1.7)+.12*normalNoise()+12*burst+5*step);
+    events.push(peakTimes.has(i)?'DemoEvent':'');
+    if (i%2===0) {
+      const x=(350+120*Math.sin(t/8)).toFixed(3);
+      const y=(350+100*Math.cos(t/11)).toFixed(3);
+      position.push(`${i*50},${x};${y}`);
+    }
+  }
+  return {time,fluorescence,uv,events,position};
+}
+
+function demoCSVs(demo) {
+  const rows=demo.time.map((_,i)=>[i*50,demo.fluorescence[i],demo.uv[i],demo.events[i]].join(','));
+  return {
+    photometry:['TimeStamp,CH1-470,CH1-410,Events',...rows].join('\n'),
+    tracking:['TimeStamp,Position',...demo.position].join('\n')
+  };
+}
+
+function demoPlots(demo,{stage,lo=-Infinity,hi=Infinity}) {
+  if (!['load','slice','artifact'].includes(stage)) return [];
+  const start=demo.time.findIndex(t=>t>=lo);
+  const end=demo.time.findIndex(t=>t>hi);
+  const from=start<0?demo.time.length:start, to=end<0?demo.time.length:end;
+  const x=demo.time.slice(from,to);
+  return [{title:'Raw fluorescence and isosbestic',x:'Time (s)',y:'Signal (AU)',series:[
+    {x,y:demo.fluorescence.slice(from,to),name:'470 nm',color:'#38ad86',kind:'line'},
+    {x,y:demo.uv.slice(from,to),name:'410 nm',color:'#659df0',kind:'line'}
+  ]}];
+}
 function number(id){let v=$(id).value;if(v.trim()===''||!Number.isFinite(Number(v)))throw Error('Enter a valid number for '+id);return +v}
 function basename(){return (info?.name||'photometry').replace(/\.csv$/i,'')}
 function download(name,text,type){let a=el('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
@@ -688,7 +795,29 @@ uploadZone.ondrop=event=>{
   updateUploadControls();
 };
 $('loadBtn').onclick=()=>task(async()=>{let f=selectedPhoto(),tr=$('trackingFile').files[0];if(!f&&!info)throw Error('Select a photometry CSV.');if(f){let text=await f.text();await call('load',{text,name:f.name,unit:$('timeUnit').value});results={};processingStep='fit';await refreshInfo();resetSliceFields();setInitialTimes();loadedTrackFile=null;loadedTrackUnit=null}if(tr&&(f||tr!==loadedTrackFile||$('trackUnit').value!==loadedTrackUnit)){try{await call('load_tracking',{text:await tr.text(),unit:$('trackUnit').value});loadedTrackFile=tr;loadedTrackUnit=$('trackUnit').value}catch(e){await refreshInfo();await render();throw Error('Tracking failed: '+e.message)}}await refreshInfo();await render();status('Loaded '+info.name+' · '+info.n.toLocaleString()+' samples · '+info.rate.toFixed(2)+' Hz · timestamps in '+info.unit+'.','ok')});
-$('demoBtn').onclick=()=>task(async()=>{await call('demo');results={};processingStep='fit';droppedPhoto=null;loadedTrackFile=null;loadedTrackUnit=null;$('photo').value='';$('trackingFile').value='';await refreshInfo();resetSliceFields();setInitialTimes();$('cutStart').value=108;$('cutEnd').value=110;await render();status('Demo loaded. Try cutting 108–110 s.','ok')});
+$('demoBtn').onclick=()=>task(async()=>{
+  pendingDemo=makeDemo();
+  const n=pendingDemo.time.length, last=pendingDemo.time[n-1];
+  info={
+    name:'synthetic_demo.csv',n,raw_n:n,first:0,last,raw_first:0,raw_last:last,
+    duration:last,rate:20,unit:'ms',cuts:0,slice:null,events:5,tracking:true,
+    fit:false,motion:false,norm:false,tracked:false,peaks:false
+  };
+  results={};
+  processingStep='fit';
+  droppedPhoto=null;
+  loadedTrackFile=null;
+  loadedTrackUnit=null;
+  $('photo').value='';
+  $('trackingFile').value='';
+  update();
+  resetSliceFields();
+  setInitialTimes();
+  $('cutStart').value=108;
+  $('cutEnd').value=110;
+  await render();
+  status('Demo loaded. Try cutting 108–110 s.','ok');
+});
 $('previewCut').onclick=()=>task(async()=>{cutView=null;await render()});$('zoomCut').onclick=()=>task(async()=>{let a=number('cutStart'),b=number('cutEnd'),m=Math.max(10,3*number('baseWindow'));cutView=[a-m,b+m];await render()});$('fullCut').onclick=()=>task(async()=>{cutView=null;await render()});$('applyCut').onclick=()=>task(async()=>{let r=await call('splice',{start:number('cutStart'),end:number('cutEnd'),window:number('baseWindow')});cutView=null;$('cutEnd').value=$('cutStart').value;await refreshInfo();await render();status('Removed '+r.removed_samples+' samples ('+r.removed_s.toFixed(3)+' s). Re-run downstream steps.','ok')});$('resetCut').onclick=()=>task(async()=>{if(!confirm('Reset cuts and processing?'))return;await call('reset');await refreshInfo();setInitialTimes();await render();status('Cuts reset.','ok')});
 function fitArgs(){return {start:number('fitStart'),end:$('fitAll').checked?null:number('fitEnd')}}function normArgs(){return {start:number('zStart'),end:$('zAll').checked?null:number('zEnd'),percentile:number('percentile')}}function ends(){$('fitEnd').disabled=$('fitAll').checked;$('zEnd').disabled=$('zAll').checked}$('fitAll').onchange=ends;$('zAll').onchange=ends;ends();
 async function runFit(){let r=await call('fit',fitArgs());await refreshInfo();showResult('fit',r);let warning=[...r.quality.Fluorescence.warnings,...r.quality.UV.warnings];if(warning.length)status('Fit completed with warnings: '+warning.join('; '),'warn');else status('Fit and debleach complete.','ok')}
