@@ -218,6 +218,13 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   .load-controls { grid-row: auto; }
   .preview-body { min-height: 110px; }
 }
+.slice-card > p { margin: 4px 0 8px; }
+.slice-card > .actions { margin-top: 8px; }
+#slicePlot .plot { height: clamp(250px, 40vh, 380px); }
+.slice-options { margin-top: 10px; }
+.slice-options summary { width: fit-content; cursor: pointer; color: var(--muted); }
+.slice-options .slice-controls { margin-top: 6px; }
+.slice-options p { margin: 7px 0 0; }
 .slice-controls {
   display: flex;
   flex-wrap: wrap;
@@ -251,7 +258,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.5.1</span>
+      <span>v0.5.2</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -300,25 +307,30 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   </div>
 </section>
 <section class="section" id="slice">
-  <div class="card">
+  <div class="card slice-card">
     <h2>Slice data</h2>
-    <p>Choose Keep or Remove, then drag horizontally on the original trace. Remove ranges take precedence where ranges overlap.</p>
-    <div class="slice-controls">
-      <fieldset class="slice-mode">
-        <legend>Selection mode</legend>
-        <label><input type="radio" name="sliceMode" id="sliceInclude" checked> Keep</label>
-        <label><input type="radio" name="sliceMode" id="sliceExclude"> Remove</label>
-      </fieldset>
-      <div><label for="sliceStart">Start (s)</label><input id="sliceStart" type="number" step="any"></div>
-      <div><label for="sliceEnd">End (s)</label><input id="sliceEnd" type="number" step="any"></div>
-      <button id="addSliceRange" type="button">Add range</button>
-    </div>
+    <p id="sliceHint">Drag across the trace to exclude data.</p>
+    <div id="slicePlot" class="plots-grid"></div>
     <ul id="sliceRanges" class="slice-ranges" aria-label="Selected ranges" hidden></ul>
+    <p id="sliceSummary" class="hint" role="status"></p>
     <div class="actions">
       <button id="applySlice" class="primary" type="button">Apply slice</button>
       <button id="resetSlice" type="button">Restore full recording</button>
     </div>
-    <p id="sliceSummary" class="hint" role="status"></p>
+    <details id="sliceOptions" class="slice-options">
+      <summary>More slice options</summary>
+      <div class="slice-controls">
+        <fieldset class="slice-mode">
+          <legend>Selection mode</legend>
+          <label><input type="radio" name="sliceMode" id="sliceExclude" checked> Remove</label>
+          <label><input type="radio" name="sliceMode" id="sliceInclude"> Keep</label>
+        </fieldset>
+        <div><label for="sliceStart">Start (s)</label><input id="sliceStart" type="number" step="any"></div>
+        <div><label for="sliceEnd">End (s)</label><input id="sliceEnd" type="number" step="any"></div>
+        <button id="addSliceRange" type="button">Add range</button>
+      </div>
+      <p class="hint">Remove ranges take precedence where ranges overlap.</p>
+    </details>
   </div>
 </section>
 <section class="section" id="artifact"><div class="card"><h2>Quality control</h2><h3>Artifact removal</h3><p>Remove an interval, shift time and align baselines using pre/post medians. Original timestamps and sample IDs are preserved.</p><div class="fields"><div><label for="cutStart">Start (s)</label><input id="cutStart" type="number" step="any" value="0"></div><div><label for="cutEnd">End (s)</label><input id="cutEnd" type="number" step="any" value="0"></div><div><label for="baseWindow">Baseline window (s)</label><input id="baseWindow" type="number" step="any" min="0.01" value="5"></div></div><div class="actions"><button id="previewCut">Preview</button><button id="zoomCut">Zoom to cut</button><button id="fullCut">Full trace</button><button id="applyCut" class="primary">Apply cut</button><button id="resetCut" class="danger">Reset cuts</button></div><p class="hint" style="margin:10px 0 0">Drag to select. Apply cut to remove samples. Re-run processing after cuts.</p><div id="cutLog" class="table-scroll" style="margin-top:12px"></div></div></section>
@@ -426,9 +438,12 @@ async function go(k){
   await render();
 }
 function showStage(k) {
+  const enteringSlice=k==='slice'&&stage!==k;
+  if (enteringSlice) status('');
   stage=k;
   document.querySelectorAll('.section').forEach(section=>section.classList.toggle('active',section.id===k));
   update();
+  if (enteringSlice) window.scrollTo(0,0);
 }
 const tabBar = $('tabs');
 const processingBar = $('processingTabs');
@@ -498,7 +513,11 @@ document.addEventListener('keydown', event => {
     settings.open = false;
   }
 });
-function resetSliceFields() {
+function resetSliceFields(newRecording=false) {
+  if (newRecording) {
+    $('sliceExclude').checked=true;
+    $('sliceOptions').open=false;
+  }
   sliceRanges=info.slice?.ranges.map(range=>({ ...range }))??[];
   $('sliceStart').value=info.raw_first;
   $('sliceEnd').value=info.raw_last;
@@ -518,6 +537,9 @@ function updateSliceControls() {
   $('applySlice').disabled=busy||!dirty||preview.samples<6;
   $('resetSlice').disabled=busy||!(info?.slice||sliceRanges.length);
   for (const button of $('sliceRanges').querySelectorAll('button')) button.disabled=busy;
+  $('sliceHint').textContent=$('sliceInclude').checked
+    ? 'Drag across the trace to keep a period.'
+    : 'Drag across the trace to exclude data.';
   const summary=$('sliceSummary');
   if (!preview) summary.textContent='Load a recording to select time ranges.';
   else if (preview.samples<6) summary.textContent='Keep at least six samples to apply this slice.';
@@ -560,7 +582,7 @@ function drawSliceRanges() {
   updateSliceControls();
 }
 
-function redrawSliceSelections(chart=$('plotArea').querySelector('.plot')) {
+function redrawSliceSelections(chart=$('slicePlot').querySelector('.plot')) {
   if (stage!=='slice' || !chart || !window.Plotly) return;
   Plotly.update(chart,{selectedpoints:null},{shapes:sliceShapes(),selections:[]})
     .catch(error=>status(String(error.message||error),'error'));
@@ -602,6 +624,7 @@ async function applySlice(ranges) {
   status(info.slice ? 'Slice applied. Review the retained trace in Quality control.' : 'Full recording selected.','ok');
 }
 
+$('sliceInclude').onchange=$('sliceExclude').onchange=updateSliceControls;
 $('addSliceRange').onclick=()=>{
   try { addSliceRange(number('sliceStart'),number('sliceEnd')); }
   catch(error) { status(error.message,'error'); }
@@ -610,7 +633,17 @@ $('applySlice').onclick=()=>task(()=>applySlice(sliceRanges));
 $('resetSlice').onclick=()=>task(()=>applySlice([]));
 
 function plotSeries(data){return data.series.map(s=>({x:s.x,y:s.y,name:s.name,type:'scattergl',mode:s.kind==='markers'?'markers':'lines',line:{color:s.color,width:1.4},marker:{color:s.color,size:s.name==='Peaks'?6:3,opacity:s.name==='Peaks'?1:.45},connectgaps:false,hovertemplate:'%{x:.3f}, %{y:.4g}<extra>%{fullData.name}</extra>'}))}
-function plotCard(data,subtitle=''){let wrap=el('div','card plotwrap');wrap.append(el('h3','',data.title+(subtitle?' · '+subtitle:'')));let chart=el('div','plot');wrap.append(chart);$('plotArea').append(wrap);return [chart,data]}
+function plotCard(data,subtitle='',area=$('plotArea')) {
+  const chart=el('div','plot');
+  if(area===$('slicePlot')){
+    area.append(chart);
+  } else {
+    const wrap=el('div','card plotwrap');
+    wrap.append(el('h3','',data.title+(subtitle?' · '+subtitle:'')),chart);
+    area.append(wrap);
+  }
+  return [chart,data];
+}
 function draw(chart,data,current){let css=getComputedStyle(document.documentElement),bg=css.getPropertyValue('--panel').trim(),ink=css.getPropertyValue('--text').trim(),border=css.getPropertyValue('--border').trim();let shapes=current==='slice'?sliceShapes():[];if(current==='artifact'){let a=+$('cutStart').value,b=+$('cutEnd').value;if(b>a)shapes.push({type:'rect',xref:'x',yref:'paper',x0:a,x1:b,y0:0,y1:1,fillcolor:'rgba(232,180,94,.22)',line:{color:'#e8b45e',width:1},layer:'below'})}if(current==='fit'&&results.fit){let r=results.fit;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(current==='norm'&&results.norm&&data.y==='Z-score'){let r=results.norm;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(data.x.includes('relative'))shapes.push({type:'line',x0:0,x1:0,y0:0,y1:1,yref:'paper',line:{color:'#ef766f',dash:'dot'}});let layout={paper_bgcolor:bg,plot_bgcolor:bg,font:{color:ink,size:11},margin:{l:62,r:20,t:13,b:53},xaxis:{title:data.x,gridcolor:border,zeroline:false},yaxis:{title:data.y,gridcolor:border,zerolinecolor:border},legend:{orientation:'h',y:1.14,x:0,font:{size:11}},showlegend:data.series.length>1,shapes,dragmode:current==='slice'?'select':'zoom',selectdirection:current==='slice'?'h':undefined,hovermode:'closest'};if(data.videoCoordinates){layout.yaxis.autorange='reversed';layout.yaxis.scaleanchor='x';layout.yaxis.scaleratio=1}return Plotly.newPlot(chart,plotSeries(data),layout,{responsive:true,displaylogo:false,toImageButtonOptions:{format:'png',filename:basename()+'_'+current,scale:2}}).then(()=>{if(current==='slice')chart.on('plotly_selected',event=>selectSliceRange(event,chart));if(current==='artifact')chart.on('plotly_relayout',ev=>{if(ev['xaxis.range[0]']!==undefined&&ev['xaxis.range[1]']!==undefined){$('cutStart').value=Number(ev['xaxis.range[0]']).toFixed(4);$('cutEnd').value=Number(ev['xaxis.range[1]']).toFixed(4);}})})}
 function clearPlots(area) {
   if (window.Plotly) for (const plot of area.querySelectorAll('.plot')) Plotly.purge(plot);
@@ -634,15 +667,16 @@ async function renderLoadPreviews(photo,tracking) {
   }));
 }
 
-async function render(){let token=++renderToken,area=$('plotArea');
+async function render(){let token=++renderToken;
+const plotArea=$('plotArea'),slicePlot=$('slicePlot'),area=stage==='slice'?slicePlot:plotArea;
 const photo=$('photoPreview'),tracking=$('trackingPreview');
-for (const container of [area,photo,tracking]) clearPlots(container);
+for (const container of [plotArea,slicePlot,photo,tracking]) clearPlots(container);
 if(stage==='load'){
   try { await renderLoadPreviews(photo,tracking); }
   catch(error){ if(token===renderToken) status(String(error.message||error),'error'); }
   return;
 }
-area.className='plots-grid'+(stage==='inspect'?' inspect':'');if(!info){area.append(el('div','empty','Load data first.'));return}if(stage==='export')return;if(!window.Plotly){area.append(el('div','empty','Plots unavailable. Check internet.'));return}const current=stage==='preprocessing'?processingStep:stage;try{let args={stage:current};if(current==='artifact'&&cutView){args.lo=cutView[0];args.hi=cutView[1]}let p=await call('plots',args);if(token!==renderToken)return;if(!p.length){area.append(el('div','empty',current==='tracking'?'Load and process tracking.':'Complete earlier steps first.'));return}let jobs=[];if(current==='inspect'){let lo=number('viewStart'),hi=number('viewEnd');if(hi<=lo)throw Error('Zoom end must be after start.');let zoom=await call('plots',{stage:'inspect',lo,hi});if(token!==renderToken)return;for(let i=0;i<p.length;i++)jobs.push(plotCard(p[i],'Full trace'),plotCard(zoom[i],'Zoomed interval'))}else for(let item of p)jobs.push(plotCard(item));await Promise.all(jobs.map(([c,d])=>draw(c,d,current)));if(current==='artifact'){let log=await call('log');if(token===renderToken)drawLog(log)}}catch(e){if(token===renderToken)status(String(e.message||e),'error')}}
+area.className='plots-grid'+(stage==='inspect'?' inspect':'');if(!info){area.append(el('div','empty','Load data first.'));return}if(stage==='export')return;if(!window.Plotly){area.append(el('div','empty','Plots unavailable. Check internet.'));return}const current=stage==='preprocessing'?processingStep:stage;try{let args={stage:current};if(current==='artifact'&&cutView){args.lo=cutView[0];args.hi=cutView[1]}let p=await call('plots',args);if(token!==renderToken)return;if(!p.length){area.append(el('div','empty',current==='tracking'?'Load and process tracking.':'Complete earlier steps first.'));return}let jobs=[];if(current==='inspect'){let lo=number('viewStart'),hi=number('viewEnd');if(hi<=lo)throw Error('Zoom end must be after start.');let zoom=await call('plots',{stage:'inspect',lo,hi});if(token!==renderToken)return;for(let i=0;i<p.length;i++)jobs.push(plotCard(p[i],'Full trace'),plotCard(zoom[i],'Zoomed interval'))}else for(let item of p)jobs.push(plotCard(item,'',area));await Promise.all(jobs.map(([c,d])=>draw(c,d,current)));if(current==='artifact'){let log=await call('log');if(token===renderToken)drawLog(log)}}catch(e){if(token===renderToken)status(String(e.message||e),'error')}}
 function drawLog(log){let box=$('cutLog');box.replaceChildren();if(!log.length){box.append(el('div','hint','No cuts.'));return}let table=el('table'),h=el('tr');for(let v of ['Cut','Current start','Current end','Samples removed','470 offset','410 offset'])h.append(el('th','',v));table.append(h);for(let [i,r] of log.entries()){let tr=el('tr');for(let v of [i+1,r.start_current_s,r.end_current_s,r.removed_samples,r.Fluorescence_offset_subtracted.toFixed(4),r.UV_offset_subtracted.toFixed(4)])tr.append(el('td','',String(v)));table.append(tr)}box.append(table)}
 const uploadZone=$('drop');
 
@@ -678,7 +712,7 @@ uploadZone.ondrop=event=>{
   $('photo').value='';
   updateUploadControls();
 };
-$('loadBtn').onclick=()=>task(async()=>{let f=selectedPhoto(),tr=$('trackingFile').files[0];if(!f&&!info)throw Error('Select a photometry CSV.');if(f){let text=await f.text();await call('load',{text,name:f.name,unit:$('timeUnit').value});results={};processingStep='fit';sliceRanges=[];await refreshInfo();resetSliceFields();setInitialTimes();loadedTrackFile=null;loadedTrackUnit=null}if(tr&&(f||tr!==loadedTrackFile||$('trackUnit').value!==loadedTrackUnit)){try{await call('load_tracking',{text:await tr.text(),unit:$('trackUnit').value});loadedTrackFile=tr;loadedTrackUnit=$('trackUnit').value}catch(e){await refreshInfo();await render();throw Error('Tracking failed: '+e.message)}}await refreshInfo();await render();status('Loaded '+info.name+' · '+info.n.toLocaleString()+' samples · '+info.rate.toFixed(2)+' Hz · timestamps in '+info.unit+'.','ok')});
+$('loadBtn').onclick=()=>task(async()=>{let f=selectedPhoto(),tr=$('trackingFile').files[0];if(!f&&!info)throw Error('Select a photometry CSV.');if(f){let text=await f.text();await call('load',{text,name:f.name,unit:$('timeUnit').value});results={};processingStep='fit';sliceRanges=[];await refreshInfo();resetSliceFields(true);setInitialTimes();loadedTrackFile=null;loadedTrackUnit=null}if(tr&&(f||tr!==loadedTrackFile||$('trackUnit').value!==loadedTrackUnit)){try{await call('load_tracking',{text:await tr.text(),unit:$('trackUnit').value});loadedTrackFile=tr;loadedTrackUnit=$('trackUnit').value}catch(e){await refreshInfo();await render();throw Error('Tracking failed: '+e.message)}}await refreshInfo();await render();status('Loaded '+info.name+' · '+info.n.toLocaleString()+' samples · '+info.rate.toFixed(2)+' Hz · timestamps in '+info.unit+'.','ok')});
 $('demoBtn').onclick=()=>task(async()=>{
   const demo=demoCSVs(makeDemo());
   call('load',{text:demo.photometry,name:'synthetic_demo.csv',unit:'ms'});
@@ -692,7 +726,7 @@ $('demoBtn').onclick=()=>task(async()=>{
   $('photo').value='';
   $('trackingFile').value='';
   await refreshInfo();
-  resetSliceFields();
+  resetSliceFields(true);
   setInitialTimes();
   $('cutStart').value=108;
   $('cutEnd').value=110;

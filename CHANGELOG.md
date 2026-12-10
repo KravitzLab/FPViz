@@ -2,6 +2,11 @@
 
 FPViz tracks releases as `MAJOR.MINOR.PATCH`. Major releases mark incompatible changes, minor releases add compatible features, and patch releases cover fixes and small refinements.
 
+## 0.5.2
+
+- Show the trace first in Slice data and make drag-to-exclude the default.
+- Move Keep mode and exact time entry under More slice options.
+
 ## 0.5.1
 
 - Simplify the CSV drop zone prompt.
