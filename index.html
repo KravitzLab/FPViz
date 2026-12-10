@@ -31,54 +31,26 @@ html[data-theme="dark"] .app-header { background: #1b2433; }
 .repo-link { display: inline-flex; align-items: center; gap: 6px; color: #305e8c; white-space: nowrap; }
 html[data-theme="dark"] .repo-link { color: #b7d4ee; }
 
-.app-settings { position: relative; z-index: 6; }
-.app-settings > summary {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 6px;
-  cursor: pointer;
-  list-style: none;
-  font-size: 26px;
-  line-height: 1;
+.settings-toggle {
+  display:grid;place-items:center;width:36px;height:36px;
+  padding:0;border-color:transparent;background:transparent;font-size:26px;line-height:1;
 }
-.app-settings > summary::-webkit-details-marker { display: none; }
-.app-settings > summary:hover,
-.app-settings[open] > summary,
-.settings-menu button:hover:not(:disabled) { background: var(--panel2); }
-.settings-menu {
-  position: absolute;
-  inset: calc(100% + 4px) auto auto 0;
-  min-width: 200px;
-  padding: 6px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: 0 5px 20px #0003;
+.settings-toggle:hover:not(:disabled) { background:var(--panel2); }
+.settings-drawer {
+  position:fixed;inset:0 auto 0 0;width:min(300px, 90vw);max-width:none;
+  height:100%;max-height:none;margin:0;padding:16px;
+  color:var(--text);background:var(--panel);border:0;border-right:1px solid var(--border);
 }
-.settings-label {
-  padding: 4px 10px;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 600;
-}
-.settings-menu button {
-  width: 100%;
-  border-color: transparent;
-  background: transparent;
-  padding: 6px 9px;
-  font-size: 13px;
-  text-align: left;
-}
-
+.settings-drawer::backdrop { background:#0007; }
+.settings-drawer h2 { margin:0;font-size:17px; }
+.settings-drawer label { margin-top:18px; }
 @media (max-width: 600px) {
   .app-header { column-gap: 9px; min-height: 56px; padding: 6px 10px; }
   .app-header .brand { gap: 6px; }
   .brand svg { width: 33px; height: 33px; }
   .brand h1 { font-size: 23px; }
   .header-right { font-size: 11px; }
-  .header-right .privacy { display: none; }
+  .header-right { grid-column: 1 / -1; }
 }
 .workflow-tabs {
   position: sticky;
@@ -216,7 +188,12 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 }
 .slice-card > p { margin: 4px 0 8px; }
 .slice-card > .actions { margin-top: 8px; }
-#slicePlot .plot { height: clamp(250px, 40vh, 380px); }
+#slicePlot { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px; }
+.qc-pane { min-width:0;border:1px solid var(--border);border-radius:8px;padding:10px; }
+.qc-pane h3 { margin:0 0 5px; }
+.qc-pane .plot,.qc-pane .empty { height:clamp(250px,40vh,380px); }
+.qc-pane .empty { display:grid;place-items:center; }
+@media(max-width:760px) { #slicePlot { grid-template-columns:minmax(0,1fr); } }
 .slice-options { margin-top: 10px; }
 .slice-options summary { width: fit-content; cursor: pointer; color: var(--muted); }
 .slice-options .slice-controls { margin-top: 6px; }
@@ -240,13 +217,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 </style>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
-  <details id="appSettings" class="app-settings">
-    <summary aria-label="Settings" title="Settings"><span aria-hidden="true">⚙</span></summary>
-    <div class="settings-menu">
-      <div class="settings-label">Appearance</div>
-      <button id="theme" type="button">Light mode</button>
-    </div>
-  </details>
+  <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
   <div class="brand">
     <svg viewBox="0 0 50 50" aria-hidden="true"><rect x="1" y="1" width="48" height="48" rx="12" fill="#263d4d" stroke="#38ad86"/><path d="M6 29 H14 L19 12 L25 37 L31 21 L35 29 H44" fill="none" stroke="#69d2b0" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 34 H44" stroke="#659df0" stroke-width="1" opacity=".7"/></svg>
     <h1>FP<span>Viz</span></h1>
@@ -254,11 +225,16 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.7.1</span>
+      <span>v0.8.0</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
 </header>
+<dialog id="appSettings" class="settings-drawer" aria-labelledby="settingsTitle">
+  <div class="splithead"><h2 id="settingsTitle">Settings</h2><button id="closeSettings" type="button">Close</button></div>
+  <label for="theme">Appearance</label>
+  <select id="theme"><option value="light">Light mode</option><option value="dark">Dark mode</option></select>
+</dialog>
 <nav class="workflow-tabs" id="tabs" aria-label="Processing workflow"></nav>
 <div class="layout">
 <main><div id="status" class="status" role="status" aria-live="polite" hidden></div>
@@ -292,8 +268,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <section class="section" id="slice">
   <div class="card slice-card">
     <h2>Quality Control</h2>
-    <p id="sliceHint">Drag across the trace to exclude data.</p>
-    <div id="slicePlot" class="plots-grid"></div>
+    <p id="sliceHint">Drag across either plot to exclude data.</p>
+    <div id="slicePlot"></div>
     <ul id="sliceRanges" class="slice-ranges" aria-label="Selected ranges" hidden></ul>
     <p id="sliceSummary" class="hint" role="status"></p>
     <div class="actions">
@@ -336,7 +312,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <div id="plotArea" class="plots-grid"></div>
 </main></div><footer>FPViz · Research preview</footer>
 <script src="numerics.js?v=0.5.0"></script>
-<script src="engine.js?v=0.5.0"></script>
+<script src="engine.js?v=0.8.0"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -462,37 +438,17 @@ function updateTabs(bar,selected) {
   }
 }
 const settings = $('appSettings');
-const settingsToggle = settings.querySelector('summary');
-const themeButton = $('theme');
-
-function updateThemeButton() {
-  themeButton.textContent = document.documentElement.dataset.theme === 'dark'
-    ? '☀ Light mode'
-    : '☾ Dark mode';
-}
-
-updateThemeButton();
-themeButton.onclick = () => {
-  const root = document.documentElement;
-  root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
-  try {
-    localStorage.setItem('fpviz-theme', root.dataset.theme);
-  } catch {
-    // Apply the theme for the current page when storage is unavailable.
+const theme = $('theme');
+theme.value = document.documentElement.dataset.theme;
+$('settingsToggle').onclick = () => settings.showModal();
+$('closeSettings').onclick = () => settings.close();
+theme.onchange = () => {
+  document.documentElement.dataset.theme = theme.value;
+  try { localStorage.setItem('fpviz-theme', theme.value); } catch {
+    // The selected theme still applies for this page.
   }
-  updateThemeButton();
   if (info) render();
 };
-
-document.addEventListener('pointerdown', event => {
-  if (settings.open && !settings.contains(event.target)) settings.open = false;
-});
-document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && settings.open) {
-    if (settings.contains(document.activeElement)) settingsToggle.focus();
-    settings.open = false;
-  }
-});
 function resetSliceFields(newRecording=false) {
   if (newRecording) {
     $('sliceExclude').checked=true;
@@ -518,8 +474,8 @@ function updateSliceControls() {
   $('resetSlice').disabled=busy||!(info?.slice||sliceRanges.length);
   for (const button of $('sliceRanges').querySelectorAll('button')) button.disabled=busy;
   $('sliceHint').textContent=$('sliceInclude').checked
-    ? 'Drag across the trace to keep a period.'
-    : 'Drag across the trace to exclude data.';
+    ? 'Drag across either plot to keep a period.'
+    : 'Drag across either plot to exclude data.';
   const summary=$('sliceSummary');
   if (!preview) summary.textContent='Load a recording to select time ranges.';
   else if (preview.samples<6) summary.textContent='Keep at least six samples to apply this slice.';
@@ -562,10 +518,13 @@ function drawSliceRanges() {
   updateSliceControls();
 }
 
-function redrawSliceSelections(chart=$('slicePlot').querySelector('.plot')) {
-  if (stage!=='slice' || !chart || !window.Plotly) return;
-  Plotly.update(chart,{selectedpoints:null},{shapes:sliceShapes(),selections:[]})
-    .catch(error=>status(String(error.message||error),'error'));
+function redrawSliceSelections() {
+  if (stage!=='slice' || !window.Plotly) return;
+  const shapes=sliceShapes();
+  for (const chart of $('slicePlot').querySelectorAll('.js-plotly-plot')) {
+    Plotly.update(chart,{selectedpoints:null},{shapes,selections:[]})
+      .catch(error=>status(String(error.message||error),'error'));
+  }
 }
 
 function addSliceRange(start,end) {
@@ -582,14 +541,14 @@ function addSliceRange(start,end) {
   redrawSliceSelections();
 }
 
-function selectSliceRange(event,chart) {
+function selectSliceRange(event) {
   if (stage!=='slice' || busy || !info) return;
   const limits=event?.range?.x;
   if (!limits || !limits.every(Number.isFinite)) return;
   const start=Math.max(info.raw_first,Math.min(...limits));
   const end=Math.min(info.raw_last,Math.max(...limits));
   if (start<end) addSliceRange(start,end);
-  else redrawSliceSelections(chart);
+  else redrawSliceSelections();
 }
 
 async function applySlice(ranges) {
@@ -615,16 +574,12 @@ $('resetSlice').onclick=()=>task(()=>applySlice([]));
 function plotSeries(data){return data.series.map(s=>({x:s.x,y:s.y,name:s.name,type:'scattergl',mode:s.kind==='markers'?'markers':'lines',line:{color:s.color,width:1.4},marker:{color:s.color,size:s.name==='Peaks'?6:3,opacity:s.name==='Peaks'?1:.45},connectgaps:false,hovertemplate:'%{x:.3f}, %{y:.4g}<extra>%{fullData.name}</extra>'}))}
 function plotCard(data,subtitle='',area=$('plotArea')) {
   const chart=el('div','plot');
-  if(area===$('slicePlot')){
-    area.append(chart);
-  } else {
-    const wrap=el('div','card plotwrap');
-    wrap.append(el('h3','',data.title+(subtitle?' · '+subtitle:'')),chart);
-    area.append(wrap);
-  }
+  const wrap=el('div','card plotwrap');
+  wrap.append(el('h3','',data.title+(subtitle?' · '+subtitle:'')),chart);
+  area.append(wrap);
   return [chart,data];
 }
-function draw(chart,data,current){let css=getComputedStyle(document.documentElement),bg=css.getPropertyValue('--panel').trim(),ink=css.getPropertyValue('--text').trim(),border=css.getPropertyValue('--border').trim();let shapes=current==='slice'?sliceShapes():[];if(current==='fit'&&results.fit){let r=results.fit;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(current==='norm'&&results.norm&&data.y==='Z-score'){let r=results.norm;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(data.x.includes('relative'))shapes.push({type:'line',x0:0,x1:0,y0:0,y1:1,yref:'paper',line:{color:'#ef766f',dash:'dot'}});let layout={paper_bgcolor:bg,plot_bgcolor:bg,font:{color:ink,size:11},margin:{l:62,r:20,t:13,b:53},xaxis:{title:data.x,gridcolor:border,zeroline:false},yaxis:{title:data.y,gridcolor:border,zerolinecolor:border},legend:{orientation:'h',y:1.14,x:0,font:{size:11}},showlegend:data.series.length>1,shapes,dragmode:current==='slice'?'select':'zoom',selectdirection:current==='slice'?'h':undefined,hovermode:'closest'};if(data.videoCoordinates){layout.yaxis.autorange='reversed';layout.yaxis.scaleanchor='x';layout.yaxis.scaleratio=1}return Plotly.newPlot(chart,plotSeries(data),layout,{responsive:true,displaylogo:false,toImageButtonOptions:{format:'png',filename:basename()+'_'+current,scale:2}}).then(()=>{if(current==='slice')chart.on('plotly_selected',event=>selectSliceRange(event,chart));})}
+function draw(chart,data,current){let css=getComputedStyle(document.documentElement),bg=css.getPropertyValue('--panel').trim(),ink=css.getPropertyValue('--text').trim(),border=css.getPropertyValue('--border').trim();let shapes=current==='slice'?sliceShapes():[];if(current==='fit'&&results.fit){let r=results.fit;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(current==='norm'&&results.norm&&data.y==='Z-score'){let r=results.norm;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(data.x.includes('relative'))shapes.push({type:'line',x0:0,x1:0,y0:0,y1:1,yref:'paper',line:{color:'#ef766f',dash:'dot'}});let layout={paper_bgcolor:bg,plot_bgcolor:bg,font:{color:ink,size:11},margin:{l:62,r:20,t:13,b:53},xaxis:{title:data.x,gridcolor:border,zeroline:false},yaxis:{title:data.y,gridcolor:border,zerolinecolor:border},legend:{orientation:'h',y:1.14,x:0,font:{size:11}},showlegend:data.series.length>1,shapes,dragmode:current==='slice'?'select':'zoom',selectdirection:current==='slice'?'h':undefined,hovermode:'closest'};if(current==='slice')layout.xaxis.range=[info.raw_first,info.raw_last];if(data.videoCoordinates){layout.yaxis.autorange='reversed';layout.yaxis.scaleanchor='x';layout.yaxis.scaleratio=1}return Plotly.newPlot(chart,plotSeries(data),layout,{responsive:true,displaylogo:false,toImageButtonOptions:{format:'png',filename:basename()+'_'+current,scale:2}}).then(()=>{if(current==='slice')chart.on('plotly_selected',selectSliceRange);})}
 function clearPlots(area) {
   if (window.Plotly) for (const plot of area.querySelectorAll('.plot')) Plotly.purge(plot);
   area.replaceChildren();
@@ -649,12 +604,34 @@ async function renderLoadPreviews(photo,tracking) {
   }));
 }
 
+async function renderQualityControl(area) {
+  const [photometry, tracking] = info ? call('plots',{stage:'slice'}) : [];
+  const panes = [
+    ['Photometry', photometry, 'Load a photometry CSV to see the signal.'],
+    ['Tracking', tracking, 'No tracking has been uploaded.']
+  ];
+  await Promise.all(panes.map(async ([title,data,empty])=>{
+    const pane=el('section','qc-pane');
+    pane.append(el('h3','',title));
+    area.append(pane);
+    if (!data || !window.Plotly) {
+      pane.append(el('div','empty',data ? 'Plots unavailable. Check your internet connection.' : empty));
+      return;
+    }
+    const chart=el('div','plot');
+    pane.append(chart);
+    await draw(chart,data,'slice');
+  }));
+}
 async function render(){let token=++renderToken;
 const plotArea=$('plotArea'),slicePlot=$('slicePlot'),area=stage==='slice'?slicePlot:plotArea;
 const photo=$('photoPreview'),tracking=$('trackingPreview');
 for (const container of [plotArea,slicePlot,photo,tracking]) clearPlots(container);
-if(stage==='load'){
-  try { await renderLoadPreviews(photo,tracking); }
+if(stage==='load'||stage==='slice'){
+  try {
+    if(stage==='slice') await renderQualityControl(slicePlot);
+    else await renderLoadPreviews(photo,tracking);
+  }
   catch(error){ if(token===renderToken) status(String(error.message||error),'error'); }
   return;
 }

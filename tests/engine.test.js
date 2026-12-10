@@ -202,3 +202,19 @@ test('processed RWD headers use seconds and preserve source annotations', () => 
   assert.match(csv.split('\n')[0], /zscore,ToneStart,PelletGrab/);
   assert.equal(csv.split('\n')[401].split(',').slice(-7,-4)[0], '1.5');
 });
+
+test('Quality Control aligns tracking to the full photometry time axis', () => {
+  const call = createEngine();
+  const { photometry, tracking } = recording();
+  call('load', { text: photometry, name: 'fixture.csv', unit: 'ms' });
+  assert.equal(call('plots', { stage: 'slice' }).length, 1);
+  call('load_tracking', { text: tracking, unit: 'same' });
+  const [photo, position] = call('plots', { stage: 'slice' });
+  assert.equal(position.x, 'Time (s)');
+  assert.deepEqual(position.series.map(series => series.name), ['X', 'Y']);
+  assert.deepEqual(position.series[0].x, photo.series[0].x);
+  assert.equal(position.series[0].y[0], null);
+  assert.ok(Number.isFinite(position.series[0].y[30]));
+  call('set_slice', { ranges: [{ mode: 'exclude', start: 6, end: 10 }] });
+  assert.equal(call('plots', { stage: 'slice' })[1].series[0].x.length, 1400);
+});

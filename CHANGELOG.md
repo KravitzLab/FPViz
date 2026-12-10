@@ -2,6 +2,11 @@
 
 FPViz tracks releases as `MAJOR.MINOR.PATCH`. Major releases mark incompatible changes, minor releases add compatible features, and patch releases cover fixes and small refinements.
 
+## 0.8.0
+
+- Show aligned photometry and tracking plots side by side in Quality Control, with shared time-range exclusions.
+- Put light and dark mode in the header settings drawer.
+
 ## 0.7.1
 
 - Import processed RWD photometry CSVs with timestamps in seconds and preserve their source Z-score and event columns.

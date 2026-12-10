@@ -588,6 +588,11 @@
       if (stage === 'load' && session.trackPreview) {
         previews.push({ ...P('Tracking position', [session.trackPreview], 'Y (px)', 'X (px)'), videoCoordinates: true });
       }
+      if (stage === 'slice' && session.trackRaw) {
+        previews.push(P('Tracking coordinates', [
+          T(session.trackRaw[0], 'X', green), T(session.trackRaw[1], 'Y', blue)
+        ], 'Position (px)'));
+      }
       return previews;
     }
     if (stage === 'fit' && session.fit) return fitted(' | double exponential');
