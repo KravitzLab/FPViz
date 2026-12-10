@@ -34,7 +34,11 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 'use strict';
 
 (function (root) {
-  const dot = (a, b) => a.reduce((sum, value, i) => sum + value * b[i], 0);
+  function dot(a, b) {
+    let sum = 0;
+    for (let i = 0; i < a.length; i++) sum += a[i] * b[i];
+    return sum;
+  }
   const norm = a => Math.sqrt(dot(a, a));
   const scale = (a, s) => a.map(value => value * s);
   const add = (a, b, s = 1) => a.map((value, i) => value + s * b[i]);
@@ -186,7 +190,15 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   function fitExponential(t, y, maximum) {
     const upper = [maximum, maximum, maximum, 36000, 1];
     let point = [maximum / 2, maximum / 4, maximum / 4, 7500, .1];
-    const residualAt = p => Float64Array.from(t, (time, i) => doubleExponential(time, p) - y[i]);
+    function residualAt([c, fast, slow, tau, multiplier]) {
+      const residual = new Float64Array(t.length);
+      const fastTau = tau * multiplier;
+      for (let i = 0; i < t.length; i++) {
+        const time = -t[i];
+        residual[i] = c + slow * Math.exp(time / tau) + fast * Math.exp(time / fastTau) - y[i];
+      }
+      return residual;
+    }
     const n = point.length, rows = t.length;
     const tolerance = 1e-8;
     let residual = residualAt(point);
@@ -194,14 +206,29 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
     let radius, alpha = 0, evaluations = 1;
 
     while (evaluations < 1000) {
+      // The finite differences retain the original arithmetic and reuse exponentials
+      // whenever the perturbed parameter does not change their time constants.
+      const slowExp = new Float64Array(rows), fastExp = new Float64Array(rows);
+      const slowTau = point[3], fastTau = slowTau * point[4];
+      for (let i = 0; i < rows; i++) {
+        slowExp[i] = Math.exp(-t[i] / slowTau);
+        fastExp[i] = Math.exp(-t[i] / fastTau);
+      }
       const jacobian = point.map((value, j) => {
         let h = Math.sqrt(Number.EPSILON) * Math.max(1, Math.abs(value));
         if (value + h > upper[j]) h = -h;
         const nearby = point.slice();
         nearby[j] += h;
         h = nearby[j] - value;
-        const shifted = residualAt(nearby);
-        return shifted.map((r, i) => (r - residual[i]) / h);
+        const [c, fast, slow, tau, multiplier] = nearby;
+        const shiftedFastTau = tau * multiplier;
+        const column = new Float64Array(rows);
+        for (let i = 0; i < rows; i++) {
+          const slowValue = j === 3 ? Math.exp(-t[i] / tau) : slowExp[i];
+          const fastValue = j >= 3 ? Math.exp(-t[i] / shiftedFastTau) : fastExp[i];
+          column[i] = ((c + slow * slowValue + fast * fastValue - y[i]) - residual[i]) / h;
+        }
+        return column;
       });
       const gradient = jacobian.map(column => dot(column, residual));
       const distance = point.map((value, i) => gradient[i] < 0 ? upper[i] - value : gradient[i] > 0 ? value : 1);
@@ -437,3 +464,4 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   };
   if (typeof module !== 'undefined') module.exports = root.FPVizNumerics;
 })(globalThis);
+

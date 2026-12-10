@@ -2,6 +2,12 @@
 
 FPViz tracks releases as `MAJOR.MINOR.PATCH`. Major releases mark incompatible changes, minor releases add compatible features, and patch releases cover fixes and small refinements.
 
+## 0.9.0
+
+- Run preprocessing automatically and open on the normalized fluorescence plot.
+- Move fit and baseline settings into an expandable panel. Reuse the bleaching fit when only the baseline changes.
+- Speed up the existing double-exponential solver by reusing exponentials and streamlining its inner loops.
+
 ## 0.8.0
 
 - Show aligned photometry and tracking plots side by side in Quality Control, with shared time-range exclusions.

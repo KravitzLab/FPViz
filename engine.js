@@ -613,8 +613,7 @@
       ];
     }
     if (stage === 'norm' && session.norm) {
-      return [debleached[0], 'Estimated Motion', 'CorrectedFluorescence', zColumns[1]].map((key, i) =>
-        P(key, [T(d[key], key, [green, purple, blue, red][i])], i === 3 ? 'Z-score' : 'Signal (AU)'));
+      return [P('Normalized fluorescence', [T(d[zColumns[1]], 'Z-score', red)], 'Z-score')];
     }
     if (stage === 'inspect' && session.norm) {
       return [...fitted(' | raw & fit'), P('Corrected fluorescence | Z-score', [T(d[zColumns[1]], 'Z-score', red)], 'Z-score')];
@@ -649,6 +648,7 @@
       set_slice: args => session.setSlice(args),
       splice: args => session.splice(args),
       reset: () => session.reset(),
+      clear_processing: ({ stage }) => session.clearProcessing(stage),
       fit: args => session.debleach(args),
       motion: () => session.correct(),
       norm: args => session.normalize(args),
@@ -667,5 +667,6 @@
   root.FPVizEngine = { createEngine };
   if (typeof module !== 'undefined') module.exports = root.FPVizEngine;
 })(globalThis);
+
 
 
