@@ -5,11 +5,12 @@ Free, open-source, browser-based preprocessing and visualization for RWD fiber p
 **[Launch FPViz](https://kravitzlab.github.io/FPViz/)** · [Report a bug or suggest a feature](https://github.com/KravitzLab/FPViz/issues)
 
 - Load a photometry CSV with optional tracking data, or explore the workflow with the built-in synthetic demo.
-- Preview and remove artifact intervals. FPViz closes the gap, aligns the signal baselines across the cut, and preserves the original timestamps and sample IDs for retained rows.
+- Preview and keep a time range from the original recording in **Slice data**.
+- Preview and remove artifact intervals in **Quality control**. FPViz closes the gap, aligns the signal baselines across the cut, and preserves the original timestamps and sample IDs for retained rows.
 - Fit double-exponential bleaching curves to the 470 nm and 410 nm channels, then use the debleached 410 nm reference to estimate and subtract motion artifacts.
 - Calculate Z-scores using either the lowest percentile of a selected baseline window (25% by default) or the full corrected trace. Inspect full and zoomed traces at each step.
 - Process optional tracking data to estimate speed. Detect peaks in the percentile-based Z-score trace and average complete windows around peaks without crossing artifact cuts.
-- Export processed data and peak times as CSV, plots as PNG, and processing settings and artifact cuts as an audit JSON.
+- Export processed data and peak times as CSV, plots as PNG, and slice bounds, processing settings, and artifact cuts as an audit JSON.
 
 Recordings and results stay in your browser. FPViz needs an internet connection to load its analysis and plotting libraries. Refreshing clears the current recording and results.
 
@@ -17,8 +18,9 @@ Recordings and results stay in your browser. FPViz needs an internet connection 
 
 1. Choose **Load demo** to explore the workflow, or select an RWD photometry CSV with `Time` or `TimeStamp`, `CH1-470`, and `CH1-410`. The header can be on row 1 or 2. Check the inferred timestamp units or select seconds or milliseconds manually.
 2. To include tracking, select a CSV with `TimeStamp` and `Position` (formatted as `X;Y` in pixels). Check its timestamp units, then choose **Load**.
-3. Review the raw traces and apply any artifact cuts in **Artifacts**. Choose **Run fit → Z-score** to run bleaching correction, motion correction, and normalization with the current settings.
-4. Review the processed traces in **Inspect**. Run **Tracking** before exporting if you want speed in the processed CSV. Use **Peaks** for peak detection and **Export** to save the processed recording and audit log.
+3. To keep a specific time range, open **Slice data**, enter its start and end, and choose **Apply slice**. Review the retained traces and apply any artifact cuts in **Quality control**.
+4. Open **Preprocessing** to run and inspect each step. **Run fit → Z-score** runs the double-exponential fit, debleaching, motion correction, and normalization with the current settings.
+5. Review the processed traces in **Inspect**. Run **Tracking** before exporting if you want speed in the processed CSV. Use **Peaks** for peak detection and **Export** to save the processed recording and audit log.
 
 FPViz is a research preview. Compare its output with your RWD preprocessing notebook before relying on it for research analysis.
 
