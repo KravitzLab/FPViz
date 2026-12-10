@@ -2,6 +2,12 @@
 
 FPViz tracks releases as `MAJOR.MINOR.PATCH`. Major releases mark incompatible changes, minor releases add compatible features, and patch releases cover fixes and small refinements.
 
+## 0.6.0
+
+- Automatically identify and load photometry and tracking CSVs from one drop zone or file picker.
+- Use milliseconds for both file types and pair tracking files loaded before photometry.
+- Simplify the upload page with a format tooltip and a sample-data prompt.
+
 ## 0.5.2
 
 - Show the trace first in Slice data and make drag-to-exclude the default.

@@ -18,7 +18,7 @@
     '1.#IND', '1.#QNAN', '<NA>', 'N/A', 'NA', 'NULL', 'NaN', 'None', 'n/a', 'nan', 'null'
   ]);
 
-  function csvRecords(input) {
+  function csvRecords(input, limit = Infinity) {
     const text = input.replace(/^\uFEFF/, '');
     const rows = [];
     let row = [], field = '', quoted = false, lineHasContent = false;
@@ -46,6 +46,7 @@
       } else if (ch === '\n' || ch === '\r') {
         if (ch === '\r' && text[i + 1] === '\n') i++;
         finishRow();
+        if (rows.length === limit) return rows;
       } else field += ch;
     }
     if (quoted) throw Error('CSV contains an unterminated quoted field.');
@@ -53,9 +54,30 @@
     return rows;
   }
 
-  function readCSV(text, required) {
+  function headerTypes(fields) {
+    const columns = new Set(fields.map(field => field.trim()));
+    const types = [];
+    if ((columns.has('Time') || columns.has('TimeStamp'))
+        && (columns.has('CH1-470') || columns.has('Fluorescence'))
+        && (columns.has('CH1-410') || columns.has('UV'))) types.push('photometry');
+    if (columns.has('TimeStamp') && columns.has('Position')) types.push('tracking');
+    return types;
+  }
+
+  function classifyCSV({ text }) {
+    for (const header of csvRecords(text, 2)) {
+      const types = headerTypes(header);
+      if (types.length > 1) throw Error('CSV contains both photometry and tracking headers. Use separate files.');
+      if (types.length) return types[0];
+    }
+    throw Error('CSV columns do not match an RWD photometry or tracking file.');
+  }
+
+  function readCSV(text, required, type) {
     const rows = csvRecords(text);
-    const header = rows.slice(0, 2).findIndex(row => row.some(field => required.includes(field.trim())));
+    const headers = rows.slice(0, 2);
+    let header = headers.findIndex(row => headerTypes(row).includes(type));
+    if (header < 0) header = headers.findIndex(row => row.some(field => required.includes(field.trim())));
     if (header < 0) throw Error('CSV header not recognized: expected ' + required.join(', '));
     const data = Object.create(null), records = rows.slice(header + 1);
     if (records.some(row => row.length > rows[header].length)) throw Error('A CSV row has more fields than the header.');
@@ -155,7 +177,7 @@
     }
 
     load({ text, name, unit = 'auto' }) {
-      const parsed = readCSV(text, ['Time', 'TimeStamp']);
+      const parsed = readCSV(text, ['Time', 'TimeStamp'], 'photometry');
       const names = { 'CH1-470': 'Fluorescence', 'CH1-410': 'UV' };
       if (!('TimeStamp' in parsed)) names.Time = 'TimeStamp';
       const raw = Object.create(null);
@@ -224,7 +246,7 @@
 
     loadTracking({ text, unit = 'same' }) {
       if (!this.raw) throw Error('Load photometry first.');
-      const parsed = readCSV(text, ['TimeStamp']);
+      const parsed = readCSV(text, ['TimeStamp'], 'tracking');
       if (!parsed.Position) throw Error('Tracking CSV must have Position (X;Y) column.');
       const scale = unit === 'same' ? this.scale : unit === 'ms' ? 1000 : 1;
       if (!parsed.Position.some(value => value.includes(';'))) throw Error('Position must be X;Y.');
@@ -610,6 +632,7 @@
   function createEngine() {
     const session = new Session();
     const operations = {
+      classify_csv: classifyCSV,
       load: args => session.load(args),
       load_tracking: args => session.loadTracking(args),
       preview_slice: args => session.previewSlice(args),
@@ -634,4 +657,5 @@
   root.FPVizEngine = { createEngine };
   if (typeof module !== 'undefined') module.exports = root.FPVizEngine;
 })(globalThis);
+
 

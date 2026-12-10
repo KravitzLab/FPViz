@@ -189,7 +189,6 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .browse-button:hover { border-color: var(--accent2); }
 .upload-input:focus-visible + .browse-button { outline: 2px solid var(--accent2); }
 .upload-input:disabled + .browse-button { cursor: not-allowed; opacity: .45; }
-.upload-filename { max-width: 100%; overflow-wrap: anywhere; }
 .load-grid > *, .load-controls { min-width: 0; }
 .load-grid .card { padding: 10px 12px; }
 .load-grid .card h2 { font-size: 14px; }
@@ -205,10 +204,9 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 }
 .preview-body .empty { padding: 18px; }
 .load-grid p { margin: 5px 0 7px; font-size: 12px; }
-.load-grid .actions { margin-top: 8px; }
-.load-grid button, .load-options select, .load-options input[type=file] { padding: 4px 7px; font-size: 12px; }
-.load-options h2 { margin-bottom: 7px; font-size: 14px; }
-.load-options label { margin-bottom: 3px; }
+.sample-data { margin-top: 10px; }
+.sample-data p { margin: 0 0 4px; }
+.sample-data button { padding: 4px 7px; font-size: 12px; }
 @media (max-width: 1080px) {
   .load-grid { grid-template-columns: minmax(0, 245px) minmax(0, 1fr); }
   .load-controls { grid-row: span 2; }
@@ -258,7 +256,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.5.2</span>
+      <span>v0.6.0</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -270,30 +268,18 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="load-grid">
     <div class="load-controls">
       <div class="card">
-        <div class="upload-zone" id="drop">
+        <div class="upload-zone" id="drop" title="Drag an RWD photometry CSV (Time or TimeStamp, CH1-470, CH1-410) and optionally a tracking CSV (TimeStamp, Position as X;Y). Timestamps must be in milliseconds.">
           <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
           <strong>Drag and drop CSVs here</strong>
           <span class="hint">or</span>
-          <input class="upload-input" id="photo" type="file" accept=".csv,text/csv" aria-label="Browse for a photometry CSV" aria-describedby="photoFormat">
-          <label for="photo" class="browse-button">Browse files</label>
-          <span id="photoSelection" class="hint upload-filename" role="status" hidden></span>
+          <input class="upload-input" id="csvFiles" type="file" accept=".csv,text/csv" multiple aria-label="Browse for photometry and tracking CSVs" aria-describedby="csvFormat">
+          <label for="csvFiles" class="browse-button">Browse files</label>
+          <span id="csvFormat" hidden>Choose an RWD photometry CSV with Time or TimeStamp, CH1-470, and CH1-410, and optionally a tracking CSV with TimeStamp and Position as X;Y. Timestamps must be in milliseconds.</span>
         </div>
-        <p id="photoFormat">RWD CSV with Time or TimeStamp, CH1-470, and CH1-410. Headers can be in row 1 or 2.</p>
-        <div class="actions">
-          <button id="loadBtn" class="primary" type="button">Load recording</button>
+        <div class="sample-data">
+          <p>Don't have data yet?</p>
           <button id="demoBtn" type="button">Load synthetic sample data</button>
         </div>
-      </div>
-      <div class="card load-options">
-        <h2>Import options</h2>
-        <label for="timeUnit">Photometry time unit</label>
-        <select id="timeUnit" aria-describedby="timeUnitHint"><option value="auto">Auto</option><option value="ms">Milliseconds</option><option value="s">Seconds</option></select>
-        <p id="timeUnitHint">Auto assumes milliseconds when the largest timestamp exceeds 60,000.</p>
-        <label for="trackingFile">Tracking CSV (optional)</label>
-        <input id="trackingFile" type="file" accept=".csv,text/csv" aria-describedby="trackingFormat">
-        <p id="trackingFormat">TimeStamp and Position columns, with position formatted as X;Y in pixels.</p>
-        <label for="trackUnit">Tracking time unit</label>
-        <select id="trackUnit"><option value="same">Same as photometry</option><option value="ms">Milliseconds</option><option value="s">Seconds</option></select>
       </div>
     </div>
     <section class="card load-preview" aria-labelledby="photoPreviewTitle">
@@ -361,7 +347,7 @@ const $=id=>document.getElementById(id);
 const tabs=[['load','Load data'],['slice','Slice data'],['artifact','Quality control'],['preprocessing','Preprocessing'],['inspect','Inspect'],['tracking','Tracking'],['peaks','Peaks'],['export','Export']];
 const processingSteps=[['fit','Fit exponential'],['debleach','Debleach'],['motion','Motion correction'],['norm','Z-score']];
 let processingStep='fit', sliceRanges=[];
-let stage='load',info=null,busy=false,results={},cutView=null,renderToken=0,droppedPhoto=null,loadedTrackFile=null,loadedTrackUnit=null;
+let stage='load',info=null,busy=false,results={},cutView=null,renderToken=0,pendingTracking=null;
 const el=(tag,cls,text)=>{let x=document.createElement(tag);if(cls)x.className=cls;if(text!==undefined)x.textContent=text;return x};
 function status(msg,kind=''){
   const output=$('status');
@@ -431,7 +417,7 @@ function metric(v,k){let a=el('div','metric');a.append(el('span','',k),el('stron
 function showResult(key,r){results[key]=r;let values={fit:{'470 nm R²':r.quality?.Fluorescence?.r2,'410 nm R²':r.quality?.UV?.r2,'470 nm RMSE':r.quality?.Fluorescence?.rmse,'410 nm RMSE':r.quality?.UV?.rmse},motion:{'Pearson r':r.r,'Slope':r.slope,'Intercept':r.intercept,'p-value':r.p},norm:{'Baseline mean':r.mean,'Baseline SD':r.sd,'Baseline samples':r.n,'Threshold':r.threshold},tracking:{'Coverage (%)':r.coverage,'Sample rate (Hz)':r.rate,'Short segments skipped':r.short_segments},peaks:{'Detected peaks':r.count,'Complete windows':r.complete}}[key];$(key+'Result').replaceChildren(...Object.entries(values).map(([k,v])=>metric(v,k)))}
 async function refreshInfo(){info=await call('info');update()}
 function setInitialTimes(){for(let k of ['cutStart','cutEnd','fitStart','zStart','viewStart'])$(k).value=info.first;$('fitEnd').value=Math.min(info.last,info.first+1800);$('zEnd').value=info.last;$('viewEnd').value=Math.min(info.last,info.first+240);cutView=null}
-async function task(fn,msg){if(busy)return;busy=true;update();try{await fn();if(msg)status(msg,'ok')}catch(e){status(String(e.message||e),'error')}finally{busy=false;update()}}
+async function task(fn,msg){if(busy)return;busy=true;update();try{await fn();if(msg)status(msg,'ok')}catch(e){status(String(e.message||e),'error')}finally{busy=false;update();loadNextImport()}}
 async function go(k){
   if(busy)return;
   showStage(k);
@@ -654,7 +640,9 @@ async function renderLoadPreviews(photo,tracking) {
   const [photometry,position]=info ? call('plots',{stage:'load'}) : [];
   const previews=[
     [photo,photometry,'Load a photometry CSV to see the signal.','photometry-preview'],
-    [tracking,position,'No tracking has been uploaded.','tracking-preview']
+    [tracking,position,pendingTracking
+      ? pendingTracking.name+' is ready. Load a photometry CSV to pair it.'
+      : 'No tracking has been uploaded.','tracking-preview']
   ];
   await Promise.all(previews.map(async ([pane,data,message,filename])=>{
     if (!data || !window.Plotly) {
@@ -679,24 +667,84 @@ if(stage==='load'){
 area.className='plots-grid'+(stage==='inspect'?' inspect':'');if(!info){area.append(el('div','empty','Load data first.'));return}if(stage==='export')return;if(!window.Plotly){area.append(el('div','empty','Plots unavailable. Check internet.'));return}const current=stage==='preprocessing'?processingStep:stage;try{let args={stage:current};if(current==='artifact'&&cutView){args.lo=cutView[0];args.hi=cutView[1]}let p=await call('plots',args);if(token!==renderToken)return;if(!p.length){area.append(el('div','empty',current==='tracking'?'Load and process tracking.':'Complete earlier steps first.'));return}let jobs=[];if(current==='inspect'){let lo=number('viewStart'),hi=number('viewEnd');if(hi<=lo)throw Error('Zoom end must be after start.');let zoom=await call('plots',{stage:'inspect',lo,hi});if(token!==renderToken)return;for(let i=0;i<p.length;i++)jobs.push(plotCard(p[i],'Full trace'),plotCard(zoom[i],'Zoomed interval'))}else for(let item of p)jobs.push(plotCard(item,'',area));await Promise.all(jobs.map(([c,d])=>draw(c,d,current)));if(current==='artifact'){let log=await call('log');if(token===renderToken)drawLog(log)}}catch(e){if(token===renderToken)status(String(e.message||e),'error')}}
 function drawLog(log){let box=$('cutLog');box.replaceChildren();if(!log.length){box.append(el('div','hint','No cuts.'));return}let table=el('table'),h=el('tr');for(let v of ['Cut','Current start','Current end','Samples removed','470 offset','410 offset'])h.append(el('th','',v));table.append(h);for(let [i,r] of log.entries()){let tr=el('tr');for(let v of [i+1,r.start_current_s,r.end_current_s,r.removed_samples,r.Fluorescence_offset_subtracted.toFixed(4),r.UV_offset_subtracted.toFixed(4)])tr.append(el('td','',String(v)));table.append(tr)}box.append(table)}
 const uploadZone=$('drop');
-
-function selectedPhoto() {
-  return droppedPhoto||$('photo').files[0];
-}
+const csvInput=$('csvFiles');
+const pendingImports=[];
 
 function updateUploadControls() {
-  const file=selectedPhoto(), label=$('photoSelection');
-  label.hidden=!file;
-  label.textContent=file?.name||'';
-  for (const id of ['photo','trackingFile','timeUnit','trackUnit','demoBtn']) $(id).disabled=busy;
-  $('loadBtn').disabled=busy||!(file||(info&&$('trackingFile').files.length));
+  csvInput.disabled=busy;
+  $('demoBtn').disabled=busy;
 }
 
-$('photo').onchange=()=>{
-  droppedPhoto=null;
-  updateUploadControls();
+function initializeRecording() {
+  results={};
+  processingStep='fit';
+  sliceRanges=[];
+  info=call('info');
+  resetSliceFields(true);
+  setInitialTimes();
+}
+
+function importCSVs(files) {
+  if (!files.length) return;
+  pendingImports.push(files);
+  loadNextImport();
+}
+
+function loadNextImport() {
+  if (busy || !pendingImports.length) return;
+  const files=pendingImports.shift();
+  return task(async()=>{
+    status('Reading CSVs…');
+    const descriptors=await Promise.all(files.map(async file=>{
+      try {
+        const text=await file.text();
+        return { name:file.name,text,type:call('classify_csv',{text}) };
+      } catch (error) {
+        return { name:file.name,error:error.message };
+      }
+    }));
+    const photoFiles=descriptors.filter(file=>file.type==='photometry');
+    const trackFiles=descriptors.filter(file=>file.type==='tracking');
+    if (photoFiles.length>1 || trackFiles.length>1) {
+      throw Error('Choose one photometry CSV and up to one tracking CSV per import.');
+    }
+
+    const notes=[], errors=descriptors.filter(file=>file.error).map(file=>file.name+' · '+file.error);
+    const photo=photoFiles[0], tracking=trackFiles[0]??pendingTracking;
+    if (photo) {
+      try {
+        call('load',{text:photo.text,name:photo.name,unit:'ms'});
+      } catch (error) {
+        throw Error(photo.name+' · '+error.message);
+      }
+      initializeRecording();
+      notes.push('Loaded '+info.name+' · '+info.n.toLocaleString()+' samples · '+info.rate.toFixed(2)+' Hz.');
+    }
+    if (tracking && (photo || trackFiles.length)) {
+      if (!info) {
+        pendingTracking=tracking;
+        notes.push('Tracking is ready. Drop a photometry CSV to pair it.');
+      } else {
+        pendingTracking=null;
+        try {
+          call('load_tracking',{text:tracking.text,unit:'ms'});
+          notes.push('Loaded tracking · '+tracking.name);
+        } catch (error) {
+          errors.push(tracking.name+' · '+error.message);
+        }
+      }
+    }
+    if (info) await refreshInfo();
+    await render();
+    status([...notes,...errors].join('\n'),errors.length ? notes.length ? 'warn' : 'error' : 'ok');
+  });
+}
+
+csvInput.onchange=()=>{
+  const files=Array.from(csvInput.files);
+  csvInput.value='';
+  importCSVs(files);
 };
-$('trackingFile').onchange=updateUploadControls;
 uploadZone.ondragover=event=>{
   event.preventDefault();
   if (!busy) uploadZone.classList.add('drag-over');
@@ -707,27 +755,14 @@ uploadZone.ondragleave=event=>{
 uploadZone.ondrop=event=>{
   event.preventDefault();
   uploadZone.classList.remove('drag-over');
-  if (busy || !event.dataTransfer.files.length) return;
-  droppedPhoto=event.dataTransfer.files[0];
-  $('photo').value='';
-  updateUploadControls();
+  importCSVs(Array.from(event.dataTransfer.files));
 };
-$('loadBtn').onclick=()=>task(async()=>{let f=selectedPhoto(),tr=$('trackingFile').files[0];if(!f&&!info)throw Error('Select a photometry CSV.');if(f){let text=await f.text();await call('load',{text,name:f.name,unit:$('timeUnit').value});results={};processingStep='fit';sliceRanges=[];await refreshInfo();resetSliceFields(true);setInitialTimes();loadedTrackFile=null;loadedTrackUnit=null}if(tr&&(f||tr!==loadedTrackFile||$('trackUnit').value!==loadedTrackUnit)){try{await call('load_tracking',{text:await tr.text(),unit:$('trackUnit').value});loadedTrackFile=tr;loadedTrackUnit=$('trackUnit').value}catch(e){await refreshInfo();await render();throw Error('Tracking failed: '+e.message)}}await refreshInfo();await render();status('Loaded '+info.name+' · '+info.n.toLocaleString()+' samples · '+info.rate.toFixed(2)+' Hz · timestamps in '+info.unit+'.','ok')});
 $('demoBtn').onclick=()=>task(async()=>{
   const demo=demoCSVs(makeDemo());
   call('load',{text:demo.photometry,name:'synthetic_demo.csv',unit:'ms'});
   call('load_tracking',{text:demo.tracking,unit:'ms'});
-  results={};
-  processingStep='fit';
-  sliceRanges=[];
-  droppedPhoto=null;
-  loadedTrackFile=null;
-  loadedTrackUnit=null;
-  $('photo').value='';
-  $('trackingFile').value='';
-  await refreshInfo();
-  resetSliceFields(true);
-  setInitialTimes();
+  pendingTracking=null;
+  initializeRecording();
   $('cutStart').value=108;
   $('cutEnd').value=110;
   await render();
@@ -743,5 +778,6 @@ $('trackingBtn').onclick=()=>task(async()=>{let r=await call('tracking',{box:num
 update();
 render();
 </script></body></html>
+
 
 

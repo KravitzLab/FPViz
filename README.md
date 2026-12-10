@@ -16,8 +16,8 @@ Recordings and results stay in your browser. FPViz imports and analyzes recordin
 
 ## Quick start
 
-1. Choose **Load synthetic sample data** to explore the workflow, or drag in or browse for an RWD photometry CSV with `Time` or `TimeStamp`, `CH1-470`, and `CH1-410`. The header can be on row 1 or 2. Check the inferred timestamp units or select seconds or milliseconds manually.
-2. To include tracking, select a CSV with `TimeStamp` and `Position` (formatted as `X;Y` in pixels). Check its timestamp units, then choose **Load recording**. The Load data page shows the original photometry signals and the tracking path in pixels.
+1. Drop or browse for an RWD photometry CSV with `Time` or `TimeStamp`, `CH1-470`, and `CH1-410`. Headers can be on row 1 or 2. Choose **Load synthetic sample data** to try the workflow with demo data.
+2. Drop an optional tracking CSV into the same box, either together with photometry or separately. It needs `TimeStamp` and `Position` (formatted as `X;Y` in pixels). Both files use milliseconds. FPViz identifies and loads the files automatically and shows both previews.
 3. In **Slice data**, drag horizontally on the original photometry trace to exclude periods. Open **More slice options** to switch to **Keep** or enter exact start and end times. Apply the draft with **Apply slice**, then review the retained traces in **Quality control**. Removed periods keep their original position on the time axis as gaps.
 4. Open **Preprocessing** to run and inspect each step. **Run fit → Z-score** runs the double-exponential fit, debleaching, motion correction, and normalization with the current settings.
 5. Review the processed traces in **Inspect**. Run **Tracking** before exporting if you want speed in the processed CSV. Use **Peaks** for peak detection and **Export** to save the processed recording and audit log.

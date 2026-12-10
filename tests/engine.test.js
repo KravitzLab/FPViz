@@ -171,3 +171,15 @@ test('exclude-only drafts use the full recording, combine overlaps and cannot cl
   assert.throws(() => call('set_slice', { ranges: all }), /at least six samples/);
   assert.equal(call('info').n, 1249);
 });
+
+
+test('CSV type is determined from the first two header rows, independent of filename', () => {
+  const call=createEngine();
+  const { photometry, tracking }=recording();
+  assert.equal(call('classify_csv',{text:'\uFEFF'+photometry}),'photometry');
+  assert.equal(call('classify_csv',{text:tracking}),'tracking');
+  assert.equal(call('classify_csv',{text:'RWD metadata\r\n"TimeStamp","Position"\r\n1000,"7;8"'}),'tracking');
+  assert.equal(call('classify_csv',{text:'Time,Fluorescence,UV\n0,1,2'}),'photometry');
+  assert.throws(()=>call('classify_csv',{text:'TimeStamp,CH1-470,CH1-410,Position\n0,2,1,7;8'}),/both photometry and tracking/);
+  assert.throws(()=>call('classify_csv',{text:'TimeStamp,Other\n0,1'}),/do not match/);
+});
