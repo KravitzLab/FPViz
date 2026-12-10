@@ -1,5 +1,22 @@
 # FPViz changelog
 
+## 0.14.0
+
+- Reorder the tabs to follow the analysis: Load data, Quality Control, Preprocessing, Tracking, Peak Detection, Event Detection, Perievent Analysis, Export. Rename Processing to Preprocessing and Peaks to Peak Detection.
+- Move every download to the **Export** tab, with one button each for the processed recording, detected peaks, decoded events, perievent traces, and the audit log. Each button becomes available once its step has run, and its row says which step is still needed.
+- Load a whole recording folder by dropping it or choosing **Browse folder**. Photometry, tracking, and events CSVs are identified by their columns. Other CSVs are skipped, and videos and other non-CSV files are never opened. CSVs are identified from their first 64 KB, and only the files used are read in full.
+- Load an RWD Events.csv (TimeStamp, Name, State) with the photometry file or from the new **Event Detection** tab.
+- Define how many event types are labeled, which digital input each uses, and its pulse width and tolerance. Pulses on the same input are assigned to the type with the nearest width. Pulse polarity is auto-detected per input or can be set.
+- Draw decoded events as colored vertical lines on time-axis photometry plots, including Quality Control, Preprocessing, Tracking, and Peak Detection. Events in removed periods are hidden after slicing.
+- Add a **Perievent Analysis** tab that aligns a chosen signal to an event type and shows the mean trace with SEM and a per-trial heatmap, with optional pre-event baseline subtraction or Z-scoring.
+- Click a heatmap row or enter a trial number to view that trial's trace against the mean. The selected row is outlined on the heatmap. Other events inside the trial's window appear as vertical lines in their colors, with other occurrences of the aligned event dashed.
+- Export decoded events as CSV, perievent traces as CSV, and a `DecodedEvents` column in the processed CSV. Event and perievent settings are saved in the audit JSON.
+- Support recordings with several fibers or sensors. Channels are detected from `CHn-410`/`CHn-470` columns (and `CHn-560`, with 410 nm as the reference). A recording with more than one channel opens a dialog to name each channel and pick the colors of its signal and 410 nm traces. Channel 1 uses the single-channel green and blue, and channel 2 light green and light blue, by default. Names and colors are remembered for the next recording and can be changed with **Edit names and colors** on the Load data tab.
+- Process every channel separately: bleaching fits, motion correction, Z-scores, and peak detection. Quality Control overlays all channels. Preprocessing, Peak Detection, and Event Detection show one plot per channel, and the mean peak kinetics of all channels are compared on one plot.
+- In Perievent Analysis, plot each channel's mean ± SEM together, show the channels' trial heatmaps side by side on one color scale, and show every channel in the single-trial view.
+- Zoom and pan plots that share a time axis together, since channels are recorded simultaneously. Each plot keeps its own y range, and double-clicking one resets them all. This links the per-channel plots in every tab, Quality Control's photometry and tracking plots, Preprocessing's bleaching and debleached plots, and Perievent's mean, heatmaps, and single trial.
+- Name exported columns after the channels (for example `NAc_Corrected_Fluorescence_Z_25`), with a `Channel` column in the peak CSV and per-channel columns in the perievent CSV. Single-channel exports are unchanged.
+
 ## 0.13.1
 
 - Fix startup when the Processing sliders are initialized before data is loaded.

@@ -218,3 +218,103 @@ test('Quality Control aligns tracking to the full photometry time axis', () => {
   call('set_slice', { ranges: [{ mode: 'exclude', start: 6, end: 10 }] });
   assert.equal(call('plots', { stage: 'slice' })[1].series[0].x.length, 1400);
 });
+
+function eventsCSV() {
+  const rows = ['TimeStamp,Name,State'];
+  const pulses = [[20, 'Input1', 100], [40, 'Input1', 300], [60, 'Input1', 500], [80, 'Input1', 102], [50, 'Input2', 50], [150, 'Input1', 900]];
+  for (const [seconds, name, width] of pulses) rows.push(`${seconds * 1000},${name},0`, `${seconds * 1000 + width},${name},1`);
+  return rows.join('\n');
+}
+
+test('event detection decodes inputs by pulse width and follows slices', () => {
+  const call = createEngine();
+  loadFixture(call);
+  assert.equal(call('classify_csv', { text: eventsCSV() }), 'events');
+  const summary = call('load_events', { text: eventsCSV(), name: 'Events.csv' });
+  assert.deepEqual(summary.channels.map(channel => [channel.name, channel.active, channel.pulses]), [['Input1', 0, 5], ['Input2', 0, 1]]);
+  const result = call('define_events', { types: [
+    { name: 'Nose poke', channel: 'Input1', width: 100, tolerance: 30, color: '#f2a541' },
+    { name: 'Pellet drop', channel: 'Input1', width: 300, tolerance: 60, color: '#d65db1' },
+    { name: 'Pellet grab', channel: 'Input1', width: 500, tolerance: 100, color: '#2ec4d6' },
+    { name: 'Lever', channel: 'Input2', width: null, color: '#9b7be0' }
+  ] });
+  assert.deepEqual(result.types.map(type => type.count), [2, 1, 1, 1]);
+  assert.deepEqual(result.unmatched, [{ channel: 'Input1', count: 1 }]);
+  assert.throws(() => call('define_events', { types: [{ name: 'A', channel: 'Input1' }, { name: 'A', channel: 'Input2' }] }), /unique/);
+  call('set_slice', { ranges: [{ mode: 'exclude', start: 35, end: 45 }] });
+  const overlay = call('event_overlay', { space: 'data' });
+  assert.deepEqual(overlay.map(type => type.times.length), [2, 0, 1, 1]);
+  near(overlay[0].times[0], 20, 1e-9);
+  assert.equal(call('event_overlay', { space: 'raw' })[1].times.length, 1);
+  call('fit'); call('motion'); call('norm');
+  const peri = call('perievent', { type: 'Nose poke', pre: 2, post: 3, baseline: 'subtract' });
+  assert.equal(peri.complete, 2);
+  const curve = call('perievent_result');
+  assert.equal(curve.relative.length, 26);
+  near(curve.relative[10], 0, 1e-9);
+  assert.equal(curve.channels[0].trials.length, 2);
+  assert.match(call('export').split('\n')[0], /Events,DecodedEvents,/);
+  assert.equal(call('export').split('\n').filter(line => line.includes('Nose poke')).length, 2);
+  assert.equal(call('events_csv').trim().split('\n').length, 6);
+});
+
+function twoChannelRecording() {
+  const rows = ['RWD metadata', 'TimeStamp,Events,CH1-410,CH1-470,CH2-410,CH2-470,'];
+  for (let i = 0; i < 1400; i++) {
+    const t = i / 5;
+    const noise = Math.sin(t * 1.9) + .2 * Math.cos(t * 5.8);
+    const peak = 6 * Math.exp(-(((t - 95) / .8) ** 2));
+    const uv = 50 + 13 * Math.exp(-t / 20) + 24 * Math.exp(-t / 160) + .32 * noise;
+    const fl = 110 + 27 * Math.exp(-t / 25) + 42 * Math.exp(-t / 170) + .55 * noise;
+    rows.push([i * 200, '', uv, fl + peak, uv * 1.1 + 3, fl * .9 + 5 - peak, ''].join(','));
+  }
+  return rows.join('\n');
+}
+
+test('multi-channel recordings run every step per channel and export with channel names', () => {
+  const call = createEngine();
+  const text = twoChannelRecording();
+  assert.equal(call('classify_csv', { text }), 'photometry');
+  const info = call('load', { text, name: 'two.csv', unit: 'ms' });
+  assert.deepEqual(info.channels.map(channel => [channel.id, channel.signal, channel.reference]),
+    [['CH1', 'CH1-470', 'CH1-410'], ['CH2', 'CH2-470', 'CH2-410']]);
+  // Channel 1 keeps the single-channel green and blue; channel 2 uses light green and light blue.
+  assert.deepEqual(call('plots', { stage: 'load' })[0].series.map(series => [series.name, series.color]), [
+    ['CH1 470 nm', '#38ad86'], ['CH1 410 nm', '#659df0'], ['CH2 470 nm', '#88ceb6'], ['CH2 410 nm', '#a3c4f6']
+  ]);
+  assert.throws(() => call('set_channels', { channels: { CH1: { label: 'NAc' }, CH2: { label: 'nac' } } }), /unique/);
+  assert.throws(() => call('set_channels', { channels: { CH1: { label: ' ' } } }), /name/);
+  assert.throws(() => call('set_channels', { channels: { CH2: { colors: { signal: 'green' } } } }), /hex/);
+  call('set_channels', { channels: { CH1: { label: 'NAc' }, CH2: { label: 'VP', colors: { signal: '#E0A030' } } } });
+  assert.deepEqual(call('info').channels.map(channel => [channel.label, channel.colors.signal, channel.colors.reference]),
+    [['NAc', '#38ad86', '#659df0'], ['VP', '#e0a030', '#a3c4f6']]);
+  assert.deepEqual(call('plots', { stage: 'load' })[0].series.map(series => series.color),
+    ['#38ad86', '#659df0', '#e0a030', '#a3c4f6']);
+  const fit = call('fit', {});
+  assert.deepEqual(Object.keys(fit.quality), ['CH1_Fluorescence', 'CH1_UV', 'CH2_Fluorescence', 'CH2_UV']);
+  assert.deepEqual(Object.keys(call('motion')), ['CH1', 'CH2']);
+  assert.deepEqual(Object.keys(call('norm', {}).channels), ['CH1', 'CH2']);
+  assert.equal(call('plots', { stage: 'fit' }).length, 2);
+  assert.deepEqual(call('plots', { stage: 'motion' }).map(plot => plot.channel), ['NAc', 'NAc', 'VP', 'VP']);
+  assert.deepEqual(call('plots', { stage: 'norm' }).map(plot => [plot.channel, plot.title]),
+    [['NAc', 'NAc · Normalized fluorescence'], ['VP', 'VP · Normalized fluorescence']]);
+  const peaks = call('peaks', { prominence: 3, window: 1 });
+  assert.deepEqual(peaks.channels.map(channel => channel.label), ['NAc', 'VP']);
+  assert.ok(call('peak_csv').startsWith('Channel,'));
+  assert.deepEqual(call('plots', { stage: 'peaks' }).map(plot => plot.title),
+    ['NAc · Detected peaks', 'VP · Detected peaks', 'Mean peak-triggered kinetics']);
+  const header = call('export').split('\n')[0].split(',');
+  assert.deepEqual(header.slice(0, 4), ['TimeStamp', 'TimeStamp_Sec', 'Events', 'NAc_Fluorescence']);
+  assert.ok(header.includes('VP_Corrected_Fluorescence_Z_25'));
+  assert.ok(!header.some(name => /^CH\d/.test(name)));
+  const rows = ['TimeStamp,Name,State', '95000,Input1,0', '95100,Input1,1', '150000,Input1,0', '150100,Input1,1'];
+  call('load_events', { text: rows.join('\n') });
+  call('define_events', { types: [{ name: 'Cue', channel: 'Input1', width: 100, tolerance: 30, color: '#f2a541' }] });
+  assert.equal(call('perievent', { type: 'Cue', pre: 2, post: 2 }).complete, 2);
+  const curve = call('perievent_result');
+  assert.deepEqual(curve.channels.map(channel => [channel.label, channel.trials.length]), [['NAc', 2], ['VP', 2]]);
+  // The VP signal dips where NAc peaks.
+  assert.ok(curve.channels[0].mean[10] > curve.channels[0].mean[0]);
+  assert.ok(curve.channels[1].mean[10] < curve.channels[1].mean[0]);
+  assert.match(call('perievent_csv').split('\n')[0], /^Time_Relative_s,NAc_Mean,NAc_SEM,NAc_Trial_1/);
+});

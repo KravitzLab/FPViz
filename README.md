@@ -4,22 +4,28 @@ Free, open-source, browser-based preprocessing and visualization for RWD fiber p
 
 **[Launch FPViz](https://kravitzlab.github.io/FPViz/)** · [Report a bug or suggest a feature](https://github.com/KravitzLab/FPViz/issues)
 
-- Load a photometry CSV with optional tracking data, or explore the workflow with the built-in synthetic demo.
+- Load a whole RWD recording folder at once, or a photometry CSV with optional tracking and events data. You can also explore the workflow with the built-in synthetic demo.
 - Preview the original photometry traces in **Quality Control**. Drag to keep or remove time ranges, or enter their bounds manually.
 - Fit double-exponential bleaching curves to the 470 nm and 410 nm channels, then use the debleached 410 nm reference to estimate and subtract motion artifacts.
+- Process recordings with several fibers or sensors. FPViz detects each channel, asks you to name it (for example by brain region) and choose its colors, and processes and plots each channel separately. Plots of simultaneous channels zoom and pan together.
 - Calculate Z-scores using either the lowest percentile of a selected baseline window (25% by default) or the full corrected trace. Inspect full and zoomed traces at each step.
+- Load an RWD Events.csv and decode TTL pulses on up to four digital inputs into named event types by pulse width (for example, a 100 ms nose poke and a 300 ms pellet drop on the same input). Events appear as colored lines on the photometry traces.
+- Average the processed signal around any event type in **Perievent Analysis** and view the mean ± SEM with a per-trial heatmap. Click a heatmap row or enter a trial number to see that trial on its own, with any other events in its window marked.
 - Process optional tracking data to estimate speed. Detect peaks in the percentile-based Z-score trace and average complete windows around peaks within each retained period.
-- Export processed data and peak times as CSV, plots as PNG, and slice bounds and processing settings as an audit JSON.
+- Download processed data, peak times, decoded events, and perievent traces as CSV, and slice bounds and processing settings as an audit JSON, all from the **Export** tab. Save any plot as PNG from its toolbar.
 
 Recordings and results stay in your browser. FPViz imports and analyzes recordings in JavaScript. An internet connection is needed to load Plotly for the interactive plots. Refreshing clears the current recording and results.
 
 ## Quick start
 
-1. Drop or browse for an RWD photometry CSV with `Time` or `TimeStamp`, `CH1-470`, and `CH1-410`. Headers can be on row 1 or 2. Choose **Load synthetic sample data** to try the workflow with demo data.
+1. Drop an RWD recording folder on the upload box, or choose **Browse folder**. FPViz picks out `Fluorescence.csv`, `Track.csv`, and `Events.csv` by their columns. It skips other CSVs (such as `Fluorescence-unaligned.csv` and `Outputs.csv`) and never opens videos or other non-CSV files. Choose one recording folder at a time. Your browser may ask to confirm an "upload" of the folder, but files stay on your computer. You can also drop or browse for individual CSVs: a photometry CSV needs `Time` or `TimeStamp`, `CH1-470`, and `CH1-410`, with headers on row 1 or 2. If the file has more channels (`CH2-470`, `CH2-410`, and so on, or `CHn-560`), FPViz asks you to name each one. You can also pick the colors of each channel's traces. The names label the plots and prefix the exported columns, and you can change names and colors later with **Edit names and colors**. Choose **Load synthetic sample data** to try the workflow with demo data.
 2. Drop an optional tracking CSV into the same box, either together with photometry or separately. It needs `TimeStamp` and `Position` (formatted as `X;Y` in pixels). Raw RWD photometry and tracking use milliseconds. Processed photometry with `time`, `fluorescence`, and `isobestic` (or `isosbestic`) uses seconds. Imported Z-scores and event columns are preserved as source columns in processed exports. FPViz identifies and loads the files automatically and shows both previews.
 3. In **Quality Control**, drag horizontally on the original photometry trace to exclude periods. Open **More slice options** to switch to **Keep** or enter exact start and end times. Choose **Apply slice** to use the retained periods for preprocessing. Removed periods keep their original position on the time axis as gaps.
-4. Open **Processing** to run the pipeline and see the final Z-scored trace. Use the sidebar to view bleaching or motion correction and adjust the fit window in 300-second steps. The baseline percentile adjusts in 5% steps, and the pipeline updates automatically.
-5. Run **Tracking** before exporting if you want speed in the processed CSV. Use **Peaks** for peak detection and **Export** to save the processed recording and audit log.
+4. Open **Preprocessing** to run the pipeline and see the final Z-scored trace. Use the sidebar to view bleaching or motion correction and adjust the fit window in 300-second steps. The baseline percentile adjusts in 5% steps, and the pipeline updates automatically.
+5. Run **Tracking** if you loaded tracking data and want speed in the processed CSV. Use **Peak Detection** to find peaks by prominence and average the signal around them.
+6. To label behavioral events, drop the recording's `Events.csv` (columns `TimeStamp`, `Name`, `State`) with the photometry file, or load it in **Event Detection**. Enter how many event types are labeled, then pick each type's input (`Input1`–`Input4`), pulse width in ms, and tolerance. The table of inputs shows the pulse widths found in the file. Leave the width blank to label every pulse on an input. Choose **Apply event types** to draw the events on the traces.
+7. Use **Perievent Analysis** to average the signal around an event type (mean ± SEM).
+8. Open **Export** to download results. Each export has its own button and becomes available once its step has run: the processed recording, detected peaks, decoded events, and perievent traces as CSV, plus the audit log as JSON.
 
 ## Validation
 

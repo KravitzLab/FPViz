@@ -8,11 +8,44 @@
   const trackingColumns = [
     'Tracking_X_px', 'Tracking_Y_px', 'Tracking_X_cm', 'Tracking_Y_cm', 'Tracking_Speed_cm_s_1Hz'
   ];
-  const preferred = [
-    'TimeStamp', 'TimeStamp_Sec', 'Events', ...channels, ...debleached,
-    'Estimated Motion', 'CorrectedFluorescence', ...zColumns, ...trackingColumns
+  // Per-channel columns, in export order. A one-channel recording uses these names as they are;
+  // with several channels each is prefixed with the channel ID (CH1_Fluorescence) and exported with its label.
+  const channelColumns = [
+    ...channels, ...debleached, 'Estimated Motion', 'CorrectedFluorescence', ...zColumns
   ];
+  const leading = ['TimeStamp', 'TimeStamp_Sec', 'Events', 'DecodedEvents'];
+  // Default colors for each channel's signal (470 or 560 nm) and its 410 nm reference.
+  // Channel 1 uses the single-channel green and blue, and channel 2 lighter shades of them.
+  const channelPalette = [
+    { signal: '#38ad86', reference: '#659df0' },
+    { signal: '#88ceb6', reference: '#a3c4f6' },
+    { signal: '#e0a030', reference: '#b395e5' },
+    { signal: '#ef766f', reference: '#3fb8c4' }
+  ];
+  const hexColor = /^#[0-9a-f]{6}$/i;
   const finite = Number.isFinite;
+
+  // RWD writes a 410 nm column and one or more signal columns (470, 560) per fiber: CH1-410, CH1-470, CH2-410, ...
+  // Each signal column paired with its fiber's 410 nm reference becomes one channel.
+  function detectChannels(columns) {
+    const fibers = new Map();
+    for (const column of columns) {
+      const match = /^CH(\d+)-(\d{3})$/.exec(column.trim());
+      if (!match) continue;
+      if (!fibers.has(match[1])) fibers.set(match[1], {});
+      fibers.get(match[1])[match[2]] = column;
+    }
+    const found = [];
+    for (const [number, waves] of [...fibers].sort(([a], [b]) => a - b)) {
+      const signals = Object.keys(waves).filter(wave => wave !== '410').sort();
+      if (!waves['410']) continue;
+      for (const wave of signals) {
+        const id = signals.length > 1 ? `CH${number}-${wave}` : `CH${number}`;
+        found.push({ id, label: id, wave, signal: waves[wave], reference: waves['410'] });
+      }
+    }
+    return found;
+  }
   const csvMissing = new Set([
     '', '#N/A', '#N/A N/A', '#NA', '-1.#IND', '-1.#QNAN', '-NaN', '-nan',
     '1.#IND', '1.#QNAN', '<NA>', 'N/A', 'NA', 'NULL', 'NaN', 'None', 'n/a', 'nan', 'null'
@@ -58,11 +91,11 @@
     const columns = new Set(fields.map(field => field.trim()));
     const types = [];
     if ((columns.has('Time') || columns.has('TimeStamp'))
-        && (columns.has('CH1-470') || columns.has('Fluorescence'))
-        && (columns.has('CH1-410') || columns.has('UV'))) types.push('photometry');
+        && (detectChannels(columns).length || (columns.has('Fluorescence') && columns.has('UV')))) types.push('photometry');
     if (columns.has('time') && columns.has('fluorescence')
         && (columns.has('isobestic') || columns.has('isosbestic'))) types.push('processed-photometry');
     if (columns.has('TimeStamp') && columns.has('Position')) types.push('tracking');
+    if (columns.has('TimeStamp') && columns.has('Name') && columns.has('State')) types.push('events');
     return types;
   }
 
@@ -72,7 +105,7 @@
       if (types.length > 1) throw Error('CSV mixes file formats. Use separate photometry and tracking files.');
       if (types.length) return types[0];
     }
-    throw Error('CSV columns do not match an RWD photometry or tracking file.');
+    throw Error('CSV columns do not match an RWD photometry, tracking, or events file.');
   }
 
   function readCSV(text, required, type) {
@@ -100,13 +133,13 @@
     return /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(trimmed) ? Number(trimmed) : NaN;
   }
 
-  function writeCSV(data, names = Object.keys(data)) {
+  function writeCSV(data, names = Object.keys(data), headers = names) {
     function quote(value) {
       if (typeof value === 'number' && !finite(value)) return '';
       const text = String(value ?? '');
       return /[",\r\n]/.test(text) ? '"' + text.replaceAll('"', '""') + '"' : text;
     }
-    const rows = [names.map(quote).join(',')];
+    const rows = [headers.map(quote).join(',')];
     for (let i = 0; i < data[names[0]].length; i++) rows.push(names.map(name => quote(data[name][i])).join(','));
     return rows.join('\n') + '\n';
   }
@@ -170,35 +203,94 @@
     }
   }
 
+  // Pair each transition into the active state with the next transition out of it.
+  function channelPulses({ times, states }, active) {
+    const pulses = [];
+    for (let i = 0; i < times.length; i++) {
+      if (states[i] !== active) continue;
+      let j = i + 1;
+      while (j < times.length && states[j] === active) j++;
+      pulses.push({ onset: times[i], width: j < times.length ? (times[j] - times[i]) * 1000 : NaN });
+      i = j - 1;
+    }
+    return pulses;
+  }
+
+  // The active state is the one with shorter runs: TTL pulses are brief compared with the gaps between them.
+  function activeState({ times, states }) {
+    const runs = [[], []];
+    for (let i = 0; i + 1 < times.length; i++) {
+      const state = states[i];
+      if ((state === 0 || state === 1) && states[i + 1] !== state) runs[state].push(times[i + 1] - times[i]);
+    }
+    if (!runs[1].length) return 0;
+    if (!runs[0].length) return 1;
+    return N.median(Float64Array.from(runs[1])) < N.median(Float64Array.from(runs[0])) ? 1 : 0;
+  }
+
+  function widthClusters(widths) {
+    const sorted = widths.filter(finite).sort((a, b) => a - b), clusters = [];
+    let start = 0;
+    for (let i = 1; i <= sorted.length; i++) {
+      if (i < sorted.length && sorted[i] <= sorted[i - 1] * 1.25 + 10) continue;
+      const group = Float64Array.from(sorted.slice(start, i));
+      clusters.push({ width: N.median(group), min: group[0], max: group.at(-1), count: group.length });
+      start = i;
+    }
+    return clusters.sort((a, b) => b.count - a.count);
+  }
+
   class Session {
     constructor() {
       this.raw = this.data = this.selection = this.trackRaw = this.track = this.trackPreview = null;
       this.fit = this.motion = this.norm = this.tracking = this.peaks = null;
+      this.eventSource = this.eventTypes = this.perievent = null;
+      this.channels = [];
       this.log = [];
       this.settings = {};
+    }
+
+    // Column key for one channel: plain names for a single channel, CH2_Fluorescence and so on for several.
+    col(channel, base) {
+      return this.channels.length === 1 ? base : channel.id + '_' + base;
     }
 
     load({ text, name, unit = 'auto' }) {
       const parsed = readCSV(text, ['Time', 'TimeStamp'], 'photometry');
       const processed = headerTypes(Object.keys(parsed)).includes('processed-photometry');
-      const names = processed
-        ? { time: 'TimeStamp', fluorescence: 'Fluorescence', isobestic: 'UV', isosbestic: 'UV' }
-        : { 'CH1-470': 'Fluorescence', 'CH1-410': 'UV' };
-      if (!processed && !('TimeStamp' in parsed)) names.Time = 'TimeStamp';
-      const raw = Object.create(null);
-      for (const [key, values] of Object.entries(parsed)) {
-        const target = Object.hasOwn(names, key) ? names[key] : key;
-        if (Object.hasOwn(raw, target)) throw Error('Duplicate CSV column: ' + target);
-        raw[target] = ['TimeStamp', ...channels].includes(target) ? Float64Array.from(values, number) : values;
+      let found;
+      if (processed) {
+        const reference = 'isobestic' in parsed ? 'isobestic' : 'isosbestic';
+        found = [{ id: 'CH1', label: 'CH1', wave: '470', signal: 'fluorescence', reference }];
+      } else {
+        found = detectChannels(Object.keys(parsed));
+        if (!found.length && 'Fluorescence' in parsed && 'UV' in parsed) {
+          found = [{ id: 'CH1', label: 'CH1', wave: '470', signal: 'Fluorescence', reference: 'UV' }];
+        }
       }
-      for (const key of ['TimeStamp', 'UV', 'Fluorescence']) {
-        if (!(key in raw)) throw Error('Missing column: ' + key);
+      if (!found.length) throw Error('Missing column: Fluorescence (CH1-470) and UV (CH1-410)');
+      const key = (channel, base) => found.length === 1 ? base : channel.id + '_' + base;
+      const sources = new Set(found.flatMap(channel => [channel.signal, channel.reference]));
+      const timeColumn = processed ? 'time' : 'TimeStamp' in parsed ? 'TimeStamp' : 'Time';
+      const raw = Object.create(null);
+      for (const [column, values] of Object.entries(parsed)) {
+        if (sources.has(column)) continue;
+        const target = column === timeColumn ? 'TimeStamp' : column;
+        if (Object.hasOwn(raw, target)) throw Error('Duplicate CSV column: ' + target);
+        raw[target] = target === 'TimeStamp' ? Float64Array.from(values, number) : values;
+      }
+      if (!('TimeStamp' in raw)) throw Error('Missing column: TimeStamp');
+      for (const channel of found) {
+        for (const [base, column] of [[channels[0], channel.signal], [channels[1], channel.reference]]) {
+          if (Object.hasOwn(raw, key(channel, base))) throw Error('Duplicate CSV column: ' + key(channel, base));
+          raw[key(channel, base)] = Float64Array.from(parsed[column], number);
+        }
       }
       const time = raw.TimeStamp;
       if (time.length < 6 || !time.every(finite) || !differences(time).every(dt => dt > 0)) {
         throw Error('Need at least six finite, strictly increasing timestamps.');
       }
-      if (!channels.every(key => raw[key].every(finite))) {
+      if (!found.every(channel => channels.every(base => raw[key(channel, base)].every(finite)))) {
         throw Error('Signals contain missing/non-numeric values. Clean the source CSV first.');
       }
 
@@ -211,8 +303,13 @@
       this.raw = raw;
       this.name = name;
       this.scale = scale;
+      this.channels = found.map((channel, i) => {
+        const defaults = channelPalette[i % channelPalette.length];
+        return { ...channel, colors: { ...defaults }, defaults };
+      });
       this.selection = this.trackRaw = this.trackPreview = null;
-      this.settings = { time_unit: unit };
+      this.eventSource = this.eventTypes = null;
+      this.settings = { time_unit: unit, channels: this.channelSettings() };
       this.rawInterval = N.median(differences(raw.TimeStamp_Sec));
       this.reset();
       return this.info();
@@ -226,19 +323,54 @@
         slice: this.settings.slice ?? null, raw_first: raw[0], raw_last: raw.at(-1), raw_n: raw.length,
         events: d.Events?.reduce((count, value) => count + +(value !== ''), 0) ?? 0,
         tracking: this.track !== null, fit: this.fit !== null, motion: this.motion !== null,
-        norm: this.norm !== null, tracked: this.tracking !== null, peaks: this.peaks !== null
+        norm: this.norm !== null, tracked: this.tracking !== null, peaks: this.peaks !== null,
+        event_file: this.eventSource?.name ?? null, event_rows: this.eventSource?.rows ?? 0,
+        event_types: this.eventTypes?.map(({ name, color, times }) => ({ name, color, count: times.length })) ?? [],
+        perievent: this.perievent !== null,
+        channels: this.channels.map(({ id, label, wave, signal, reference, colors, defaults }) => ({
+          id, label, wave, signal, reference, colors: { ...colors }, default_colors: { ...defaults }
+        }))
       };
+    }
+
+    channelSettings() {
+      return this.channels.map(({ id, label, signal, reference, colors }) => ({
+        id, label, signal_column: signal, reference_column: reference, signal_color: colors.signal, reference_color: colors.reference
+      }));
+    }
+
+    // Name and color channels, e.g. { CH1: { label: 'NAc', colors: { signal: '#38ad86', reference: '#659df0' } } }.
+    // Channels left out keep their current name and colors.
+    setChannels({ channels: updates = {} }) {
+      const next = this.channels.map(channel => {
+        const { label = channel.label, colors = {} } = updates[channel.id] ?? {};
+        return {
+          label: String(label).trim(),
+          colors: { signal: colors.signal ?? channel.colors.signal, reference: colors.reference ?? channel.colors.reference }
+        };
+      });
+      if (next.some(({ label }) => !label)) throw Error('Give each channel a name.');
+      if (new Set(next.map(({ label }) => label.toLowerCase())).size !== next.length) throw Error('Channel names must be unique.');
+      if (!next.every(({ colors }) => hexColor.test(colors.signal) && hexColor.test(colors.reference))) {
+        throw Error('Channel colors must be hex colors such as #38ad86.');
+      }
+      this.channels.forEach((channel, i) => {
+        channel.label = next[i].label;
+        channel.colors = { signal: next[i].colors.signal.toLowerCase(), reference: next[i].colors.reference.toLowerCase() };
+      });
+      this.settings.channels = this.channelSettings();
+      return this.info().channels;
     }
 
     clearProcessing(stage = 'fit') {
       const sections = {
-        fit: debleached, motion: ['Estimated Motion', 'CorrectedFluorescence'], norm: zColumns, peaks: []
+        fit: debleached, motion: ['Estimated Motion', 'CorrectedFluorescence'], norm: zColumns, peaks: [], perievent: []
       };
       const entries = Object.entries(sections);
       for (const [key, columns] of entries.slice(entries.findIndex(([key]) => key === stage))) {
         this[key] = null;
         delete this.settings[key];
-        for (const name of columns) delete this.data[name];
+        for (const base of columns) for (const channel of this.channels) delete this.data[this.col(channel, base)];
       }
     }
 
@@ -369,7 +501,7 @@
         start_current_s: start, end_current_s: end, removed_s: removedTime,
         baseline_window_s: window, removed_samples: removed
       };
-      for (const name of channels) {
+      for (const name of this.channels.flatMap(channel => channels.map(base => this.col(channel, base)))) {
         const offset = N.median(old[name].subarray(stop, post)) - N.median(old[name].subarray(pre, first));
         record[name + '_offset_subtracted'] = offset;
         for (let i = first; i < segmentEnd - removed; i++) d[name][i] -= offset;
@@ -394,7 +526,7 @@
       const [lo, hi] = windowBounds(time, start, end);
       if (hi - lo < 6) throw Error('Fit window needs at least six samples.');
       const fit = {}, parameters = {}, quality = {};
-      for (const key of channels) {
+      for (const key of this.channels.flatMap(channel => channels.map(base => this.col(channel, base)))) {
         const y = d[key].subarray(lo, hi);
         const maximum = y.reduce((largest, value) => Math.max(largest, value), -Infinity);
         if (maximum <= 0) throw Error(key + ' fit requires positive maximum signal.');
@@ -408,38 +540,60 @@
       }
       this.clearProcessing();
       this.fit = fit;
-      channels.forEach((name, j) => {
-        d[debleached[j]] = d[name].map((value, i) => value - fit[name][i]);
-      });
+      for (const channel of this.channels) {
+        channels.forEach((base, j) => {
+          const name = this.col(channel, base);
+          d[this.col(channel, debleached[j])] = d[name].map((value, i) => value - fit[name][i]);
+        });
+      }
       return this.settings.fit = { start, end, parameters, quality };
+    }
+
+    // Per-channel results are keyed by channel ID. A single channel reports its result directly, as before.
+    perChannel(results) {
+      return this.channels.length === 1 ? results[this.channels[0].id] : results;
     }
 
     correct() {
       if (!this.fit) throw Error('Run double-exponential fit first.');
-      const d = this.data, fl = d[debleached[0]], uv = d[debleached[1]];
-      const motion = N.regression(uv, fl);
+      const d = this.data, motion = {};
+      for (const channel of this.channels) {
+        motion[channel.id] = N.regression(d[this.col(channel, debleached[1])], d[this.col(channel, debleached[0])]);
+      }
       this.clearProcessing('motion');
-      d['Estimated Motion'] = uv.map(value => motion.intercept + motion.slope * value);
-      d.CorrectedFluorescence = fl.map((value, i) => value - d['Estimated Motion'][i]);
+      for (const channel of this.channels) {
+        const fl = d[this.col(channel, debleached[0])], uv = d[this.col(channel, debleached[1])];
+        const { intercept, slope } = motion[channel.id];
+        const estimated = d[this.col(channel, 'Estimated Motion')] = uv.map(value => intercept + slope * value);
+        d[this.col(channel, 'CorrectedFluorescence')] = fl.map((value, i) => value - estimated[i]);
+      }
       this.motion = motion;
-      return this.settings.motion = motion;
+      return this.settings.motion = this.perChannel(motion);
     }
 
     normalize({ start = 0, end = null, percentile = 25 }) {
       if (!this.motion) throw Error('Run motion correction first.');
       if (!(percentile > 0 && percentile <= 100)) throw Error('Percentile must be > 0 and <= 100.');
-      const d = this.data, y = d.CorrectedFluorescence;
-      const window = y.subarray(...windowBounds(d.TimeStamp_Sec, start, end));
-      if (window.length < 2) throw Error('Z-score window needs more samples.');
-      const threshold = N.quantile(window.slice().sort(), percentile / 100);
-      const selected = window.filter(value => value <= threshold);
-      const avg = N.mean(selected), sd = N.sampleSD(selected, avg);
-      const fullMean = N.mean(y), fullSD = N.sampleSD(y, fullMean);
-      if (!finite(sd) || sd <= 0 || !finite(fullSD) || fullSD <= 0) throw Error('Baseline or full trace SD is zero/undefined.');
+      const d = this.data, stats = {}, scores = {};
+      for (const channel of this.channels) {
+        const y = d[this.col(channel, 'CorrectedFluorescence')];
+        const window = y.subarray(...windowBounds(d.TimeStamp_Sec, start, end));
+        if (window.length < 2) throw Error('Z-score window needs more samples.');
+        const threshold = N.quantile(window.slice().sort(), percentile / 100);
+        const selected = window.filter(value => value <= threshold);
+        const avg = N.mean(selected), sd = N.sampleSD(selected, avg);
+        const fullMean = N.mean(y), fullSD = N.sampleSD(y, fullMean);
+        if (!finite(sd) || sd <= 0 || !finite(fullSD) || fullSD <= 0) {
+          throw Error((this.channels.length > 1 ? channel.label + ': ' : '') + 'Baseline or full trace SD is zero/undefined.');
+        }
+        stats[channel.id] = { mean: avg, sd, n: selected.length, threshold };
+        scores[channel.id] = [y.map(value => (value - fullMean) / fullSD), y.map(value => (value - avg) / sd)];
+      }
       this.clearProcessing('norm');
-      d[zColumns[0]] = y.map(value => (value - fullMean) / fullSD);
-      d[zColumns[1]] = y.map(value => (value - avg) / sd);
-      this.norm = { start, end, percentile, mean: avg, sd, n: selected.length, threshold };
+      for (const channel of this.channels) zColumns.forEach((base, j) => { d[this.col(channel, base)] = scores[channel.id][j]; });
+      this.norm = this.channels.length === 1
+        ? { start, end, percentile, ...stats[this.channels[0].id] }
+        : { start, end, percentile, channels: stats };
       return this.settings.norm = this.norm;
     }
 
@@ -485,42 +639,302 @@
       if (![prominence, window].every(finite) || prominence < 0 || window <= 0) {
         throw Error('Use nonnegative prominence and positive window.');
       }
-      const d = this.data, time = d.TimeStamp_Sec, y = d[zColumns[1]];
+      const d = this.data, time = d.TimeStamp_Sec;
       const half = Math.floor(window / this.interval);
       if (half < 1 || half > 100000) throw Error('Peak window incompatible with sampling rate.');
       const relative = Array.from({ length: 2 * half + 1 }, (_, i) => i === 2 * half ? window : -window + i * (window / half));
-      const indices = [], prominences = [], average = new Float64Array(relative.length);
-      let complete = 0;
-      for (const [start, end] of segments(d.SpliceSegment)) {
-        const found = N.findPeaks(y, start, end, prominence);
-        const tx = time.subarray(start, end), ty = y.subarray(start, end);
-        for (const [i, value] of found) {
-          indices.push(i);
-          prominences.push(value);
-          if (time[i] - window >= tx[0] && time[i] + window <= tx.at(-1)) {
-            const kinetics = N.interpolate(relative.map(value => time[i] + value), tx, ty);
-            complete++;
-            for (let j = 0; j < average.length; j++) average[j] += kinetics[j];
+      const byChannel = {};
+      for (const channel of this.channels) {
+        const y = d[this.col(channel, zColumns[1])];
+        const indices = [], prominences = [], average = new Float64Array(relative.length);
+        let complete = 0;
+        for (const [start, end] of segments(d.SpliceSegment)) {
+          const found = N.findPeaks(y, start, end, prominence);
+          const tx = time.subarray(start, end), ty = y.subarray(start, end);
+          for (const [i, value] of found) {
+            indices.push(i);
+            prominences.push(value);
+            if (time[i] - window >= tx[0] && time[i] + window <= tx.at(-1)) {
+              const kinetics = N.interpolate(relative.map(value => time[i] + value), tx, ty);
+              complete++;
+              for (let j = 0; j < average.length; j++) average[j] += kinetics[j];
+            }
           }
         }
+        byChannel[channel.id] = { indices, prominences, mean: average.map(value => value / complete), n: complete };
       }
-      this.peaks = { indices, prominences, relative, mean: average.map(value => value / complete), n: complete };
-      return this.settings.peaks = { prominence, window, count: indices.length, complete };
+      this.peaks = { relative, channels: byChannel };
+      const results = Object.values(byChannel);
+      const summary = {
+        prominence, window,
+        count: results.reduce((sum, result) => sum + result.indices.length, 0),
+        complete: results.reduce((sum, result) => sum + result.n, 0)
+      };
+      if (this.channels.length > 1) {
+        summary.channels = this.channels.map(({ id, label }) => ({ id, label, count: byChannel[id].indices.length, complete: byChannel[id].n }));
+      }
+      return this.settings.peaks = summary;
+    }
+
+    loadEvents({ text, name = 'Events.csv' }) {
+      if (!this.raw) throw Error('Load photometry first.');
+      const parsed = readCSV(text, ['TimeStamp', 'Name', 'State'], 'events');
+      for (const key of ['TimeStamp', 'Name', 'State']) {
+        if (!parsed[key]) throw Error('Events CSV needs TimeStamp, Name, and State columns.');
+      }
+      const rows = parsed.TimeStamp.map((value, i) => [number(value), parsed.Name[i].trim(), number(parsed.State[i])])
+        .filter(([time, label, state]) => finite(time) && label && finite(state));
+      if (!rows.length) throw Error('Events CSV has no valid rows.');
+      // RWD event files use the photometry clock. Pick whichever unit places more events inside the recording.
+      const raw = this.raw.TimeStamp_Sec, first = raw[0], last = raw.at(-1);
+      const inside = scale => rows.reduce((count, [time]) => count + +(time / scale >= first && time / scale <= last), 0);
+      const scale = inside(this.scale) >= inside(this.scale === 1000 ? 1 : 1000) ? this.scale : this.scale === 1000 ? 1 : 1000;
+      if (!inside(scale)) throw Error('No events fall within the photometry recording. Check that the files belong together.');
+      const channels = new Map();
+      for (const [time, label, state] of rows.sort((a, b) => a[0] - b[0])) {
+        if (!channels.has(label)) channels.set(label, { times: [], states: [] });
+        channels.get(label).times.push(time / scale);
+        channels.get(label).states.push(state);
+      }
+      this.eventSource = { name, rows: rows.length, scale, channels };
+      this.eventTypes = this.perievent = null;
+      delete this.settings.events;
+      delete this.settings.perievent;
+      return this.eventSummary();
+    }
+
+    eventPolarity(channel, polarity) {
+      return polarity === 0 || polarity === 1 ? polarity : activeState(this.eventSource.channels.get(channel));
+    }
+
+    eventSummary({ polarity = 'auto' } = {}) {
+      if (!this.eventSource) return null;
+      const { name, rows, channels } = this.eventSource;
+      return {
+        name, rows,
+        channels: [...channels.keys()].sort().map(label => {
+          const active = this.eventPolarity(label, polarity);
+          const pulses = channelPulses(channels.get(label), active);
+          return { name: label, active, pulses: pulses.length, clusters: widthClusters(pulses.map(pulse => pulse.width)) };
+        })
+      };
+    }
+
+    // Types with a pulse width take the nearest matching pulses on their channel; types without one take every pulse.
+    defineEvents({ types = [], polarity = 'auto' }) {
+      if (!this.eventSource) throw Error('Load an events CSV first.');
+      const names = new Set();
+      const decoded = types.map(({ name, channel, width = null, tolerance = 0, color }) => {
+        name = String(name ?? '').trim();
+        if (!name) throw Error('Give each event type a name.');
+        if (names.has(name)) throw Error('Event type names must be unique: ' + name);
+        names.add(name);
+        if (width !== null && !(finite(width) && width > 0)) throw Error('Pulse width must be positive for ' + name + '.');
+        if (width !== null && !(finite(tolerance) && tolerance >= 0)) throw Error('Tolerance must be zero or more for ' + name + '.');
+        return { name, channel, width, tolerance, color, times: [], widths: [] };
+      });
+      const unmatched = [];
+      for (const channel of new Set(decoded.map(type => type.channel))) {
+        const source = this.eventSource.channels.get(channel);
+        if (!source) continue;
+        const onChannel = decoded.filter(type => type.channel === channel);
+        const anyWidth = onChannel.filter(type => type.width === null);
+        const byWidth = onChannel.filter(type => type.width !== null);
+        let missed = 0;
+        for (const pulse of channelPulses(source, this.eventPolarity(channel, polarity))) {
+          const matches = [...anyWidth];
+          if (byWidth.length) {
+            let best = null;
+            for (const type of byWidth) {
+              const distance = Math.abs(pulse.width - type.width);
+              if (distance <= type.tolerance && (!best || distance < Math.abs(pulse.width - best.width))) best = type;
+            }
+            if (best) matches.push(best);
+            else missed++;
+          }
+          for (const type of matches) {
+            type.times.push(pulse.onset);
+            type.widths.push(pulse.width);
+          }
+        }
+        if (byWidth.length) unmatched.push({ channel, count: missed });
+      }
+      this.eventTypes = decoded;
+      this.perievent = null;
+      delete this.settings.perievent;
+      this.settings.events = {
+        source: this.eventSource.name, polarity,
+        types: decoded.map(({ name, channel, width, tolerance, times }) => ({
+          name, channel, width_ms: width, tolerance_ms: width === null ? null : tolerance, count: times.length
+        }))
+      };
+      return { types: decoded.map(({ name, times }) => ({ name, count: times.length })), unmatched };
+    }
+
+    // Map recording times onto the current trace. Events in removed periods are dropped.
+    mapEvents(times) {
+      const raw = this.raw.TimeStamp_Sec, d = this.data, original = d.OriginalSample, time = d.TimeStamp_Sec;
+      const mapped = [];
+      times.forEach((t, index) => {
+        const k = bound(raw, t, true) - 1;
+        if (k < 0) return;
+        const row = bound(original, k);
+        if (row >= original.length || original[row] !== k) return;
+        const fraction = k + 1 < raw.length ? (t - raw[k]) / (raw[k + 1] - raw[k]) : 0;
+        if (fraction === 0) {
+          mapped.push({ t: time[row], row, nearest: row, index });
+          return;
+        }
+        if (row + 1 >= original.length || original[row + 1] !== k + 1
+            || d.SpliceSegment[row + 1] !== d.SpliceSegment[row]) return;
+        mapped.push({ t: time[row] + fraction * (time[row + 1] - time[row]), row, nearest: fraction < 0.5 ? row : row + 1, index });
+      });
+      return mapped;
+    }
+
+    eventOverlay({ space = 'data' }) {
+      if (!this.eventTypes || !this.raw) return [];
+      const raw = this.raw.TimeStamp_Sec;
+      return this.eventTypes.map(({ name, color, times }) => ({
+        name, color,
+        times: space === 'raw' ? times.filter(t => t >= raw[0] && t <= raw.at(-1)) : this.mapEvents(times).map(event => event.t)
+      }));
+    }
+
+    eventsCSV() {
+      if (!this.eventTypes) throw Error('Define event types first.');
+      const rows = [];
+      for (const { name, channel, times, widths } of this.eventTypes) {
+        const current = new Float64Array(times.length).fill(NaN);
+        for (const { t, index } of this.mapEvents(times)) current[index] = t;
+        times.forEach((t, i) => rows.push([name, channel, t, current[i], widths[i]]));
+      }
+      rows.sort((a, b) => a[2] - b[2]);
+      const column = j => rows.map(row => row[j]);
+      return writeCSV({
+        EventType: column(0), Channel: column(1), TimeStamp_Sec_Original: column(2),
+        TimeStamp_Sec: column(3), PulseWidth_ms: column(4)
+      });
+    }
+
+    perieventAnalysis({ type, pre = 5, post = 10, column = zColumns[1], baseline = 'none' }) {
+      if (!this.norm) throw Error('Run Preprocessing first.');
+      const event = this.eventTypes?.find(candidate => candidate.name === type);
+      if (!event) throw Error('Choose an event type defined in Event Detection.');
+      if (![pre, post].every(finite) || pre < 0 || post <= 0) {
+        throw Error('Use a nonnegative pre-event window and a positive post-event window.');
+      }
+      if (!['none', 'subtract', 'zscore'].includes(baseline)) throw Error('Unknown baseline option.');
+      const d = this.data, time = d.TimeStamp_Sec;
+      if (![...zColumns, 'CorrectedFluorescence'].includes(column) || !this.channels.every(channel => d[this.col(channel, column)])) {
+        throw Error('Signal not available: ' + column);
+      }
+      const step = this.interval, before = Math.round(pre / step), after = Math.round(post / step);
+      if (baseline !== 'none' && before < 2) throw Error('Baseline correction needs at least two pre-event samples.');
+      if (before + after + 1 > 100000) throw Error('Perievent window incompatible with sampling rate.');
+      const relative = Float64Array.from({ length: before + after + 1 }, (_, i) => (i - before) * step);
+      const bounds = [];
+      for (const [start, end] of segments(d.SpliceSegment)) bounds.push([start, end]);
+      const segmentOf = row => bounds.find(([start, end]) => row >= start && row < end);
+      // Which windows are complete depends only on time, so every channel shares the same trials.
+      const windows = [], onsets = [];
+      const mapped = this.mapEvents(event.times);
+      for (const { t, row } of mapped) {
+        const [start, end] = segmentOf(row);
+        if (t + relative[0] < time[start] || t + relative.at(-1) > time[end - 1]) continue;
+        windows.push({ start, end, query: Array.from(relative, offset => t + offset) });
+        onsets.push(t);
+      }
+      const n = windows.length;
+      const results = this.channels.map(channel => {
+        const y = d[this.col(channel, column)];
+        const trials = windows.map(({ start, end, query }) => {
+          const values = N.interpolate(query, time.subarray(start, end), y.subarray(start, end));
+          if (baseline !== 'none') {
+            const reference = values.slice(0, before), avg = N.mean(reference);
+            const sd = baseline === 'zscore' ? N.sampleSD(reference, avg) : 1;
+            for (let j = 0; j < values.length; j++) values[j] = (values[j] - avg) / sd;
+          }
+          return values;
+        });
+        const mean = new Float64Array(relative.length).fill(NaN), sem = mean.slice();
+        for (let j = 0; n && j < relative.length; j++) {
+          const values = Float64Array.from(trials, trial => trial[j]);
+          mean[j] = N.mean(values);
+          if (n > 1) sem[j] = N.sampleSD(values, mean[j]) / Math.sqrt(n);
+        }
+        return { id: channel.id, trials, mean, sem };
+      });
+      this.perievent = { type, color: event.color, pre, post, column, baseline, relative, onsets, channels: results };
+      return this.settings.perievent = {
+        type, pre, post, column, baseline, events: event.times.length, retained: mapped.length,
+        complete: n, excluded: event.times.length - n
+      };
+    }
+
+    perieventResult() {
+      if (!this.perievent) return null;
+      const { relative, onsets, type, color, column, baseline, channels: results } = this.perievent;
+      const clean = values => Array.from(values, value => finite(value) ? value : null);
+      return {
+        type, color, column, baseline, relative: clean(relative), onsets,
+        channels: results.map(({ id, trials, mean, sem }) => {
+          const { label, colors } = this.channels.find(channel => channel.id === id);
+          return { id, label, color: colors.signal, mean: clean(mean), sem: clean(sem), trials: trials.map(clean) };
+        })
+      };
+    }
+
+    perieventCSV() {
+      if (!this.perievent) throw Error('Run perievent analysis first.');
+      const { relative, onsets, channels: results } = this.perievent;
+      const data = { Time_Relative_s: relative };
+      for (const { id, trials, mean, sem } of results) {
+        const prefix = this.channels.length > 1 ? this.channels.find(channel => channel.id === id).label + '_' : '';
+        data[prefix + 'Mean'] = mean;
+        data[prefix + 'SEM'] = sem;
+        trials.forEach((values, i) => { data[`${prefix}Trial_${i + 1}_at_${onsets[i].toFixed(3)}s`] = values; });
+      }
+      return writeCSV(data);
     }
 
     exportCSV() {
       if (!this.norm) throw Error('Finish normalization before exporting.');
-      const d = this.data, names = [...preferred.filter(key => key in d), ...Object.keys(d).filter(key => !preferred.includes(key))];
-      return writeCSV(d, names);
+      let d = this.data;
+      if (this.eventTypes) {
+        const labels = Array(d.TimeStamp_Sec.length).fill('');
+        for (const { name, times } of this.eventTypes) {
+          for (const { nearest } of this.mapEvents(times)) labels[nearest] = labels[nearest] ? labels[nearest] + ';' + name : name;
+        }
+        d = Object.assign(Object.create(null), d, { DecodedEvents: labels });
+      }
+      const order = [
+        ...leading, ...this.channels.flatMap(channel => channelColumns.map(base => this.col(channel, base))), ...trackingColumns
+      ];
+      const names = [...order.filter(key => key in d), ...Object.keys(d).filter(key => !order.includes(key))];
+      // Several channels export as Label_Column, using the names given to each channel.
+      const headers = this.channels.length === 1 ? names : names.map(name => {
+        const channel = this.channels.find(candidate => name.startsWith(candidate.id + '_'));
+        return channel ? channel.label + name.slice(channel.id.length) : name;
+      });
+      return writeCSV(d, names, headers);
     }
 
     peakCSV() {
       if (!this.peaks) throw Error('Run peak detection first.');
-      const d = this.data, { indices, prominences } = this.peaks;
-      return writeCSV({
-        TimeStamp_Sec: pick(d.TimeStamp_Sec, indices), TimeStamp_Sec_Original: pick(d.TimeStamp_Sec_Original, indices),
-        OriginalSample: pick(d.OriginalSample, indices), Zscore: pick(d[zColumns[1]], indices), Prominence: prominences
-      });
+      const d = this.data, multiple = this.channels.length > 1;
+      const table = { Channel: [], TimeStamp_Sec: [], TimeStamp_Sec_Original: [], OriginalSample: [], Zscore: [], Prominence: [] };
+      for (const channel of this.channels) {
+        const { indices, prominences } = this.peaks.channels[channel.id];
+        table.Channel.push(...indices.map(() => channel.label));
+        table.TimeStamp_Sec.push(...pick(d.TimeStamp_Sec, indices));
+        table.TimeStamp_Sec_Original.push(...pick(d.TimeStamp_Sec_Original, indices));
+        table.OriginalSample.push(...pick(d.OriginalSample, indices));
+        table.Zscore.push(...pick(d[this.col(channel, zColumns[1])], indices));
+        table.Prominence.push(...prominences);
+      }
+      if (!multiple) delete table.Channel;
+      return writeCSV(table);
     }
 
     audit() {
@@ -577,14 +991,30 @@
       }
       return trace(xs, ys, name, color, 'line', limit);
     };
-    const P = (title, series, y = 'Signal (AU)', x = 'Time (s)') => ({ title, series, y, x });
+    // Time-axis plots carry eventSpace so the page can overlay decoded events.
+    const space = stage === 'slice' || stage === 'load' ? 'raw' : 'data';
+    const P = (title, series, y = 'Signal (AU)', x = 'Time (s)') => ({
+      title, series, y, x, ...(x === 'Time (s)' ? { eventSpace: space } : {})
+    });
     const [green, blue, red, purple, gray] = ['#38ad86', '#659df0', '#ef766f', '#b395e5', '#a0acba'];
-    const colors = [green, blue];
-    const fitted = suffix => channels.map((key, i) => P(key + suffix, [
-      T(d[key], key, colors[i]), T(session.fit[key], 'Fit', red)
-    ]));
+    // One channel keeps the original trace names. Several channels get their label in each trace name.
+    // Raw traces use each channel's signal and reference colors (green and blue for channel 1).
+    const list = session.channels, many = list.length > 1;
+    const K = (channel, base) => session.col(channel, base);
+    const named = (channel, text) => many ? channel.label + ' ' + text : text;
+    const signalColor = channel => channel.colors.signal;
+    const referenceColor = channel => channel.colors.reference;
+    const dashed = (series, dash = 'dash') => ({ ...series, dash });
+    // Processing steps draw one plot per channel, tagged with its label.
+    const perChannel = build => list.flatMap(channel => [].concat(build(channel))
+      .map(chart => many ? { ...chart, channel: channel.label } : chart));
+    const rawSeries = channel => [
+      T(d[K(channel, channels[0])], named(channel, channel.wave + ' nm'), signalColor(channel)),
+      T(d[K(channel, channels[1])], named(channel, '410 nm'), referenceColor(channel))
+    ];
+    const titled = (channel, title) => many ? channel.label + ' · ' + title : title;
     if (stage === 'load' || stage === 'slice' || stage === 'artifact') {
-      const previews = [P('Raw fluorescence and isosbestic', [T(d.Fluorescence, '470 nm', green), T(d.UV, '410 nm', blue)])];
+      const previews = [P('Raw fluorescence and isosbestic', list.flatMap(rawSeries))];
       if (stage === 'load' && session.trackPreview) {
         previews.push({ ...P('Tracking position', [session.trackPreview], 'Y (px)', 'X (px)'), videoCoordinates: true });
       }
@@ -595,28 +1025,49 @@
       }
       return previews;
     }
-    if (stage === 'fit' && session.fit) return fitted(' | double exponential');
-    if (stage === 'debleach' && session.fit) return debleached.map((key, i) => P(key, [T(d[key], key, colors[i])]));
+    if (stage === 'events') {
+      return perChannel(channel => session.norm
+        ? P(titled(channel, 'Decoded events on Z-scored trace'), [T(d[K(channel, zColumns[1])], 'Z-score', many ? signalColor(channel) : gray)], 'Z-score')
+        : P(titled(channel, 'Decoded events on photometry trace'), rawSeries(channel)));
+    }
+    if (stage === 'fit' && session.fit) {
+      return perChannel(channel => {
+        const [signal, reference] = channels.map(base => K(channel, base));
+        return P(titled(channel, 'Bleaching fits'), [
+          T(d[signal], named(channel, channel.wave + ' raw'), signalColor(channel)),
+          dashed(T(session.fit[signal], named(channel, channel.wave + ' fit'), signalColor(channel))),
+          T(d[reference], named(channel, '410 raw'), referenceColor(channel)),
+          dashed(T(session.fit[reference], named(channel, '410 fit'), referenceColor(channel)))
+        ]);
+      });
+    }
+    if (stage === 'debleach' && session.fit) {
+      return perChannel(channel => P(titled(channel, 'Debleached traces'), [
+        T(d[K(channel, debleached[0])], named(channel, channel.wave + ' nm'), signalColor(channel)),
+        dashed(T(d[K(channel, debleached[1])], named(channel, '410 nm'), referenceColor(channel)))
+      ]));
+    }
     if (stage === 'motion' && session.motion) {
-      const uv = d[debleached[1]], fl = d[debleached[0]], { intercept, slope } = session.motion;
-      const extent = uv.reduce(([min, max], v) => [Math.min(min, v), Math.max(max, v)], [Infinity, -Infinity]);
       const tenth = values => values.filter((_, i) => i % 10 === 0);
-      return [
-        P('Motion regression', [
-          trace(tenth(uv), tenth(fl), 'Samples', gray, 'markers', limit),
-          trace(extent, extent.map(value => intercept + slope * value), 'OLS fit', red)
-        ], 'Debleached fluorescence', 'Debleached UV'),
-        P('Motion correction', [
-          T(fl, 'Debleached', green), T(d['Estimated Motion'], 'Estimated motion', purple),
-          T(d.CorrectedFluorescence, 'Corrected', blue)
-        ])
-      ];
+      return perChannel(channel => {
+        const uv = d[K(channel, debleached[1])], fl = d[K(channel, debleached[0])];
+        const { intercept, slope } = session.motion[channel.id];
+        const extent = uv.reduce(([min, max], v) => [Math.min(min, v), Math.max(max, v)], [Infinity, -Infinity]);
+        return [
+          { ...P(titled(channel, 'Motion regression'), [
+            trace(tenth(uv), tenth(fl), 'Samples', gray, 'markers', limit),
+            trace(extent, extent.map(value => intercept + slope * value), 'OLS fit', red)
+          ], 'Debleached fluorescence', 'Debleached UV'), panel: 'regression' },
+          P(titled(channel, 'Motion correction'), [
+            T(fl, 'Debleached', green), T(d[K(channel, 'Estimated Motion')], 'Estimated motion', purple),
+            T(d[K(channel, 'CorrectedFluorescence')], 'Corrected', blue)
+          ])
+        ];
+      });
     }
     if (stage === 'norm' && session.norm) {
-      return [P('Normalized fluorescence', [T(d[zColumns[1]], 'Z-score', red)], 'Z-score')];
-    }
-    if (stage === 'inspect' && session.norm) {
-      return [...fitted(' | raw & fit'), P('Corrected fluorescence | Z-score', [T(d[zColumns[1]], 'Z-score', red)], 'Z-score')];
+      return perChannel(channel => P(titled(channel, 'Normalized fluorescence'),
+        [T(d[K(channel, zColumns[1])], 'Z-score', many ? signalColor(channel) : red)], 'Z-score'));
     }
     if (stage === 'tracking' && session.tracking) {
       return [
@@ -625,14 +1076,20 @@
       ];
     }
     if (stage === 'peaks' && session.peaks) {
-      const y = d[zColumns[1]], { indices, n, relative, mean } = session.peaks;
-      const shown = indices.filter(i => i >= first && i < stop);
-      const charts = [P('Detected peaks', [
-        T(y, 'Z-score', gray), trace(pick(d.TimeStamp_Sec, shown), pick(y, shown), 'Peaks', red, 'markers')
-      ], 'Z-score')];
-      if (n) charts.push(P('Mean peak-triggered kinetics (n=' + n + ')', [
-        trace(relative, mean, 'Mean', blue)
-      ], 'Mean Z-score', 'Time relative to peak (s)'));
+      // One detection plot per channel, then the mean kinetics of every channel on one plot to compare.
+      const kinetics = [], { relative } = session.peaks;
+      const charts = perChannel(channel => {
+        const y = d[K(channel, zColumns[1])], { indices, n, mean } = session.peaks.channels[channel.id];
+        const shown = indices.filter(i => i >= first && i < stop);
+        if (n) kinetics.push(trace(relative, mean, many ? `${channel.label} (n=${n})` : 'Mean', many ? signalColor(channel) : blue));
+        return P(titled(channel, 'Detected peaks'), [
+          T(y, 'Z-score', many ? signalColor(channel) : gray),
+          { ...trace(pick(d.TimeStamp_Sec, shown), pick(y, shown), 'Peaks', red, 'markers'), peaks: true }
+        ], 'Z-score');
+      });
+      const single = !many && session.peaks.channels[list[0].id].n;
+      if (kinetics.length) charts.push(P('Mean peak-triggered kinetics' + (single ? ' (n=' + single + ')' : ''),
+        kinetics, 'Mean Z-score', 'Time relative to peak (s)'));
       return charts;
     }
     return [];
@@ -644,6 +1101,15 @@
       classify_csv: classifyCSV,
       load: args => session.load(args),
       load_tracking: args => session.loadTracking(args),
+      set_channels: args => session.setChannels(args),
+      load_events: args => session.loadEvents(args),
+      event_summary: args => session.eventSummary(args),
+      define_events: args => session.defineEvents(args),
+      event_overlay: args => session.eventOverlay(args),
+      events_csv: () => session.eventsCSV(),
+      perievent: args => session.perieventAnalysis(args),
+      perievent_result: () => session.perieventResult(),
+      perievent_csv: () => session.perieventCSV(),
       preview_slice: args => session.previewSlice(args),
       set_slice: args => session.setSlice(args),
       splice: args => session.splice(args),

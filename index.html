@@ -154,6 +154,35 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   font-size: 13px;
 }
 .browse-button:hover { border-color: var(--accent2); }
+.browse-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.channel-summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 10px; font-size: 12px; }
+.channel-summary button { padding: 4px 9px; font-size: 12px; }
+.channel-dialog { width: min(440px, 92vw); padding: 18px; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 10px; }
+.channel-dialog::backdrop { background: #0008; }
+.channel-dialog h2 { margin: 0 0 4px; font-size: 17px; }
+.channel-dialog .hint { margin: 0 0 12px; }
+.channel-fields { display: grid; gap: 14px; }
+.channel-fields .channel-field { display: grid; gap: 5px; }
+.channel-fields label { margin: 0; }
+.channel-fields input:not([type=color]) { width: 100%; }
+.channel-colors { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; }
+.channel-colors .color-pick { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.channel-colors input[type=color] { width: 34px; height: 24px; padding: 2px; cursor: pointer; }
+.channel-colors small { flex-basis: 100%; color: var(--muted); font-size: 11px; }
+.channel-chip { white-space: nowrap; }
+.channel-chip .swatch { margin-right: 2px; }
+.channel-chip .swatch + .swatch { margin-right: 5px; }
+.channel-dialog .status { margin: 10px 0 0; }
+.channel-caption { margin: 6px 0 0 4px; font-size: 13px; color: var(--muted); }
+.export-list { display: grid; gap: 8px; margin: 14px 0; }
+.export-item { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 12px; background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; }
+.export-text { min-width: 0; }
+.export-item h3 { margin: 0; font-size: 14px; }
+.card .export-item p { margin: 2px 0 4px; font-size: 12px; }
+.export-status { display: block; font-size: 11px; color: var(--muted); }
+.export-status.ready { color: var(--accent2); }
+.export-item button { flex: none; min-width: 128px; }
+@media (max-width: 520px) { .export-item { flex-direction: column; align-items: stretch; } }
 .upload-input:focus-visible + .browse-button { outline: 2px solid var(--accent2); }
 .upload-input:disabled + .browse-button { cursor: not-allowed; opacity: .45; }
 .load-grid > * { min-width: 0; }
@@ -246,6 +275,38 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media (max-width: 700px) {
   .processing-settings-grid { grid-template-columns: minmax(0, 1fr); }
 }
+.events-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px; align-items: start; }
+.events-layout h3 { font-size: 14px; margin: 0 0 6px; }
+.events-file { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.events-file .upload-input { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; clip-path: inset(50%); }
+.data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.data-table th { text-align: left; color: var(--muted); font-weight: 600; padding: 4px 6px; border-bottom: 1px solid var(--border); }
+.data-table td { padding: 4px 6px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.data-table td input, .data-table td select { padding: 4px 6px; font-size: 12px; }
+.data-table td select { min-width: 92px; }
+.data-table input[type="color"] { width: 42px; height: 28px; padding: 2px; }
+.data-table .num { font-variant-numeric: tabular-nums; }
+.event-fields { display: flex; gap: 12px; flex-wrap: wrap; margin: 0 0 10px; }
+.event-fields > div { flex: 0 1 220px; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+@media (max-width: 1000px) { .events-layout { grid-template-columns: minmax(0, 1fr); } }
+.perievent-plots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.perievent-plots .plot { height: clamp(300px, 50vh, 520px); }
+.perievent-plots .perievent-trial, .perievent-plots .perievent-wide { grid-column: 1 / -1; }
+.perievent-plots .perievent-trial .plot { height: clamp(260px, 40vh, 420px); }
+.perievent-trial .hint { margin: 2px 0 0 4px; }
+.perievent-heat .nsewdrag { cursor: pointer !important; }
+/* The trial controls sit on their own row, left-aligned under the title, so the buttons stay put
+   while the event text after them changes length. On narrow screens the text wraps below them. */
+.trial-head { display: grid; gap: 6px; padding-left: 4px; }
+.trial-head h3 { margin: 0; }
+.trial-controls { display: flex; align-items: center; gap: 4px 16px; flex-wrap: wrap; }
+.trial-nav { display: flex; align-items: center; gap: 6px; }
+.trial-controls label { margin: 0; }
+.trial-controls input { width: 80px; padding: 4px 6px; }
+.trial-controls button { padding: 3px 10px; line-height: 1.2; }
+.trial-controls .hint { flex: 1 1 240px; min-width: 0; margin: 0; }
+@media (max-width: 1000px) { .perievent-plots { grid-template-columns: minmax(0, 1fr); } }
 </style>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
@@ -257,7 +318,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.13.1</span>
+      <span>v0.14.0</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -267,21 +328,42 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <label for="theme">Appearance</label>
   <select id="theme"><option value="light">Light mode</option><option value="dark">Dark mode</option></select>
 </dialog>
+<dialog id="channelDialog" class="channel-dialog" aria-labelledby="channelDialogTitle">
+  <form id="channelForm">
+    <h2 id="channelDialogTitle">Name and color the channels</h2>
+    <p id="channelDialogIntro" class="hint"></p>
+    <div id="channelFields" class="channel-fields"></div>
+    <p id="channelError" class="status error" role="alert" hidden></p>
+    <div class="actions">
+      <button type="submit" class="primary">Save</button>
+      <button type="button" id="channelDefaults">Default colors</button>
+      <button type="button" id="channelCancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
 <nav class="workflow-tabs" id="tabs" aria-label="Processing workflow"></nav>
 <div class="layout">
 <main><div id="status" class="status" role="status" aria-live="polite" hidden></div>
 <section class="section active" id="load" aria-label="Load data">
   <div class="load-grid">
     <div class="card load-controls">
-      <div class="upload-zone" id="drop" title="Drag an RWD photometry CSV (Time or TimeStamp, CH1-470, CH1-410) and optionally a tracking CSV (TimeStamp, Position as X;Y). Processed photometry uses time (seconds), fluorescence, and isobestic. Raw RWD and tracking timestamps use milliseconds.">
+      <div class="upload-zone" id="drop" title="Drag an RWD recording folder, or an RWD photometry CSV (Time or TimeStamp, CH1-470, CH1-410) with an optional tracking CSV (TimeStamp, Position as X;Y) and events CSV (TimeStamp, Name, State). Videos and other non-CSV files are skipped. Processed photometry uses time (seconds), fluorescence, and isobestic. Raw RWD and tracking timestamps use milliseconds.">
         <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
-        <strong>Drag and drop CSVs here</strong>
+        <strong>Drag and drop a recording folder or CSVs here</strong>
         <span class="hint">or</span>
-        <input class="upload-input" id="csvFiles" type="file" accept=".csv,text/csv" multiple aria-label="Browse for photometry and tracking CSVs" aria-describedby="csvFormat">
-        <label for="csvFiles" class="browse-button">Browse files</label>
-        <span id="csvFormat" hidden>Choose an RWD photometry CSV with Time or TimeStamp, CH1-470, and CH1-410, and optionally a tracking CSV with TimeStamp and Position as X;Y. Processed photometry uses time in seconds, fluorescence, and isobestic. Raw RWD and tracking timestamps use milliseconds.</span>
+        <div class="browse-row">
+          <input class="upload-input" id="csvFolder" type="file" webkitdirectory multiple aria-label="Browse for a recording folder" aria-describedby="csvFormat">
+          <label for="csvFolder" class="browse-button">Browse folder</label>
+          <input class="upload-input" id="csvFiles" type="file" accept=".csv,text/csv" multiple aria-label="Browse for photometry, tracking, and events CSVs" aria-describedby="csvFormat">
+          <label for="csvFiles" class="browse-button">Browse files</label>
+        </div>
+        <span id="csvFormat" hidden>Choose an RWD recording folder, or an RWD photometry CSV with Time or TimeStamp, CH1-470, and CH1-410, optionally with a tracking CSV with TimeStamp and Position as X;Y and an events CSV with TimeStamp, Name, and State. Videos and other non-CSV files in a folder are skipped and never read. Processed photometry uses time in seconds, fluorescence, and isobestic. Raw RWD and tracking timestamps use milliseconds.</span>
       </div>
       <div id="loadStatus" class="status" role="status" aria-live="polite" hidden></div>
+      <div id="channelSummary" class="channel-summary" hidden>
+        <span id="channelSummaryText"></span>
+        <button id="renameChannels" type="button">Edit names and colors</button>
+      </div>
       <div class="sample-data">
         <p>Don't have data yet?</p>
         <button id="demoBtn" type="button">Load synthetic sample data</button>
@@ -327,13 +409,13 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <section class="section" id="processing">
   <div id="processingProgress" class="status processing-progress" hidden>
     <span id="processingStatus" role="status" aria-live="polite"></span>
-    <progress id="processingMeter" value="0" max="4" aria-label="Processing progress"></progress>
+    <progress id="processingMeter" value="0" max="4" aria-label="Preprocessing progress"></progress>
   </div>
   <div class="processing-dashboard">
-    <aside class="card processing-sidebar" aria-label="Processing steps and settings">
-      <nav id="processingViews" aria-label="Processing views"></nav>
+    <aside class="card processing-sidebar" aria-label="Preprocessing steps and settings">
+      <nav id="processingViews" aria-label="Preprocessing views"></nav>
       <div class="processing-controls">
-        <h3>Processing settings</h3>
+        <h3>Preprocessing settings</h3>
         <div class="processing-control">
           <label for="fitStart">Fit start <output id="fitStartValue">0 s</output></label>
           <input id="fitStart" type="range" min="0" max="1" step="1" value="0" aria-label="Bleaching fit start time in seconds">
@@ -371,17 +453,129 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     </div>
   </div>
 </section>
+<section class="section" id="events">
+  <div class="card">
+    <h2>Event Detection</h2>
+    <p>Decode TTL pulses from an RWD Events.csv (TimeStamp, Name, State). Pulses on the same digital input are told apart by their width.</p>
+    <div class="events-file">
+      <input class="upload-input" id="eventsFile" type="file" accept=".csv,text/csv" aria-label="Browse for an events CSV">
+      <label for="eventsFile" class="browse-button">Load events CSV</label>
+      <span id="eventsFileName" class="hint">You can also drop Events.csv with the photometry file on Load data.</span>
+    </div>
+    <div class="events-layout">
+      <div>
+        <h3>Inputs in this file</h3>
+        <div id="eventChannels"><p class="hint">No events loaded.</p></div>
+      </div>
+      <div>
+        <h3>Event types</h3>
+        <div class="event-fields">
+          <div><label for="eventCount">How many event types are labeled?</label><input id="eventCount" type="number" min="0" max="16" step="1" value="0"></div>
+          <div><label for="eventPolarity">Pulse polarity</label><select id="eventPolarity"><option value="auto">Auto-detect per input</option><option value="0">Active low (pulse = state 0)</option><option value="1">Active high (pulse = state 1)</option></select></div>
+        </div>
+        <table class="data-table" id="eventTypesTable" hidden>
+          <thead><tr><th>Name</th><th>Input</th><th>Pulse width (ms)</th><th>Tolerance (± ms)</th><th>Color</th></tr></thead>
+          <tbody id="eventTypesBody"></tbody>
+        </table>
+        <p class="hint">Leave the pulse width blank to label every pulse on that input. Each pulse goes to the type with the nearest width inside its tolerance.</p>
+        <div class="actions"><button id="eventsApply" class="primary" type="button">Apply event types</button></div>
+        <div id="eventsResult" class="result"></div>
+      </div>
+    </div>
+  </div>
+</section>
 <section class="section" id="tracking"><div class="card"><h2>Tracking</h2><p>Convert pixels to cm and filter speed (zero-phase Butterworth). Cuts are excluded.</p><div class="fields"><div><label for="boxHeight">Box height (cm)</label><input id="boxHeight" type="number" min="0.01" step="any" value="17.5"></div><div><label for="videoHeight">Video height (px)</label><input id="videoHeight" type="number" min="1" step="any" value="720"></div><div><label for="cutoff">Low-pass cutoff (Hz)</label><input id="cutoff" type="number" min="0.01" step="any" value="1"></div><div><label for="order">Filter order</label><input id="order" type="number" min="1" max="8" step="1" value="2"></div></div><div class="actions"><button id="trackingBtn" class="primary">Process tracking</button></div><div id="trackingResult" class="result"></div></div></section>
-<section class="section" id="peaks"><div class="card"><h2>Peaks</h2><p>Detect peaks by prominence in percentile Z-scores. Average complete windows within each retained period.</p><div class="fields"><div><label for="prominence">Prominence (Z-score)</label><input id="prominence" type="number" min="0" step="0.5" value="5"></div><div><label for="peakWindow">Half-window (s)</label><input id="peakWindow" type="number" min="0.01" step="any" value="3"></div></div><div class="actions"><button id="peaksBtn" class="primary">Detect peaks</button><button id="peakDownload">Peaks CSV</button></div><div id="peaksResult" class="result"></div></div></section>
-<section class="section" id="export"><div class="card"><h2>Export</h2><p>Notebook-compatible CSV with events and original sample IDs/timestamps. JSON includes settings and slice bounds.</p><div class="actions"><button id="exportBtn" class="primary">Processed CSV</button><button id="auditBtn">Audit JSON</button></div><div class="formula">CorrectedFluorescence_Z = full-trace Z-score<br>Corrected_Fluorescence_Z_25 = bottom-percentile Z-score (legacy column name)</div><p class="hint" style="margin-top:12px">Run tracking before export to include speed. Only events within retained samples are exported.</p></div></section>
+<section class="section" id="peaks"><div class="card"><h2>Peak Detection</h2><p>Detect peaks by prominence in percentile Z-scores. Average complete windows within each retained period.</p><div class="fields"><div><label for="prominence">Prominence (Z-score)</label><input id="prominence" type="number" min="0" step="0.5" value="5"></div><div><label for="peakWindow">Half-window (s)</label><input id="peakWindow" type="number" min="0.01" step="any" value="3"></div></div><div class="actions"><button id="peaksBtn" class="primary">Detect peaks</button></div><div id="peaksResult" class="result"></div></div></section>
+<section class="section" id="perievent">
+  <div class="card">
+    <h2>Perievent Analysis</h2>
+    <p>Align the processed signal to an event type from Event Detection and average complete windows. Windows that run past the recording or a removed period are left out.</p>
+    <div class="fields">
+      <div><label for="periType">Align to event</label><select id="periType"></select></div>
+      <div><label for="periSignal">Signal</label><select id="periSignal"><option value="Corrected_Fluorescence_Z_25">Baseline-percentile Z-score</option><option value="CorrectedFluorescence_Z">Full-trace Z-score</option><option value="CorrectedFluorescence">Motion-corrected fluorescence</option></select></div>
+      <div><label for="periPre">Before event (s)</label><input id="periPre" type="number" min="0" step="any" value="5"></div>
+      <div><label for="periPost">After event (s)</label><input id="periPost" type="number" min="0.01" step="any" value="10"></div>
+      <div><label for="periBaseline">Trial baseline</label><select id="periBaseline"><option value="none">None</option><option value="subtract">Subtract pre-event mean</option><option value="zscore">Z-score to pre-event window</option></select></div>
+    </div>
+    <div class="actions"><button id="periBtn" class="primary" type="button">Run perievent analysis</button></div>
+    <div id="perieventResult" class="result"></div>
+  </div>
+  <div id="perieventPlots" class="perievent-plots"></div>
+</section>
+<section class="section" id="export">
+  <div class="card">
+    <h2>Export</h2>
+    <p>Download the results of each step. Each export becomes available once its step has run.</p>
+    <div class="export-list">
+      <div class="export-item">
+        <div class="export-text">
+          <h3>Processed recording</h3>
+          <p>Notebook-compatible CSV with every processed column, the events, and the original sample IDs and timestamps. Run Tracking first to include speed.</p>
+          <span id="exportBtnStatus" class="export-status"></span>
+        </div>
+        <button id="exportBtn" type="button">Download CSV</button>
+      </div>
+      <div class="export-item">
+        <div class="export-text">
+          <h3>Detected peaks</h3>
+          <p>Time, Z-score, and prominence of each peak from Peak Detection.</p>
+          <span id="peakDownloadStatus" class="export-status"></span>
+        </div>
+        <button id="peakDownload" type="button">Download CSV</button>
+      </div>
+      <div class="export-item">
+        <div class="export-text">
+          <h3>Decoded events</h3>
+          <p>Type, input, pulse width, and time of each event from Event Detection.</p>
+          <span id="eventsDownloadStatus" class="export-status"></span>
+        </div>
+        <button id="eventsDownload" type="button">Download CSV</button>
+      </div>
+      <div class="export-item">
+        <div class="export-text">
+          <h3>Perievent traces</h3>
+          <p>Mean, SEM, and every trial from the latest Perievent Analysis.</p>
+          <span id="periDownloadStatus" class="export-status"></span>
+        </div>
+        <button id="periDownload" type="button">Download CSV</button>
+      </div>
+      <div class="export-item">
+        <div class="export-text">
+          <h3>Audit log</h3>
+          <p>JSON with the slice bounds and the settings used at each step.</p>
+          <span id="auditBtnStatus" class="export-status"></span>
+        </div>
+        <button id="auditBtn" type="button">Download JSON</button>
+      </div>
+    </div>
+    <div class="formula">CorrectedFluorescence_Z = full-trace Z-score<br>Corrected_Fluorescence_Z_25 = bottom-percentile Z-score (legacy column name)</div>
+    <p class="hint" style="margin-top:12px">Only events within retained samples are exported.</p>
+  </div>
+</section>
 <div id="plotArea" class="plots-grid"></div>
 </main></div><footer>FPViz · Research preview</footer>
-<script src="numerics.js?v=0.13.1"></script>
-<script src="engine.js?v=0.13.1"></script>
+<script src="numerics.js?v=0.14.0"></script>
+<script src="engine.js?v=0.14.0"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
-const tabs=[['load','Load data'],['slice','Quality Control'],['processing','Processing'],['tracking','Tracking'],['peaks','Peaks'],['export','Export']];
+// Every download on the Export tab, in workflow order, with what is still missing before it can run.
+const exportItems=[
+  ['exportBtn',n=>!n?.norm && 'Run Preprocessing first.'],
+  ['peakDownload',n=>!n?.peaks && 'Run Peak Detection first.'],
+  ['eventsDownload',n=>!n?.event_types.length && 'Define event types in Event Detection first.'],
+  ['periDownload',n=>!n?.perievent && 'Run Perievent Analysis first.'],
+  ['auditBtn',()=>false]
+];
+function updateExports(n) {
+  for (const [id,missing] of exportItems) {
+    const reason=!n ? 'Load data first.' : missing(n);
+    $(id).disabled=busy||!!reason;
+    $(id+'Status').textContent=reason||'Ready to download.';
+    $(id+'Status').classList.toggle('ready',!reason);
+  }
+}
+const tabs=[['load','Load data'],['slice','Quality Control'],['processing','Preprocessing'],['tracking','Tracking'],['peaks','Peak Detection'],['events','Event Detection'],['perievent','Perievent Analysis'],['export','Export']];
 const processingViews=[['fit','Bleaching correction'],['motion','Motion correction'],['norm','Final Z-scored trace']];
 const processingPlots=['fit','debleach','motion','norm'];
 let processingView='norm';
@@ -444,10 +638,12 @@ updateTabs(processingNav,processingView);
 for (const [key] of processingViews) $(key).hidden=key!==processingView;
 updateProcessingInputs();
 updateSliceControls();
-const ready={trackingBtn:n?.tracking,peaksBtn:n?.norm,peakDownload:n?.peaks,exportBtn:n?.norm,auditBtn:n};for(let [k,v] of Object.entries(ready))$(k).disabled=busy||!v;for (const bar of [tabBar,processingNav]) for (const button of bar.children) button.disabled=busy;$('theme').disabled=busy;
+updateEventControls();
+updateChannelSummary();
+const ready={trackingBtn:n?.tracking,peaksBtn:n?.norm,eventsApply:n?.event_file,periBtn:n?.norm&&n.event_types.length};updateExports(n);for(let [k,v] of Object.entries(ready))$(k).disabled=busy||!v;for (const bar of [tabBar,processingNav]) for (const button of bar.children) button.disabled=busy;$('theme').disabled=busy;
 if (!n?.fit) results.fit=null;
 if (!n?.norm) results.norm=null;
-for (const [key,available] of Object.entries({tracking:n?.tracked,peaks:n?.peaks})) {
+for (const [key,available] of Object.entries({tracking:n?.tracked,peaks:n?.peaks,perievent:n?.perievent,events:n?.event_types.length})) {
   if (!available) $(key+'Result').replaceChildren();
 }
 }
@@ -455,7 +651,8 @@ function metric(v,k){let a=el('div','metric');a.append(el('span','',k),el('stron
 function showResult(key,r){
   const values=key==='tracking'
     ? {'Coverage (%)':r.coverage,'Sample rate (Hz)':r.rate,'Short segments skipped':r.short_segments}
-    : {'Detected peaks':r.count,'Complete windows':r.complete};
+    : {'Detected peaks':r.count,'Complete windows':r.complete,
+      ...Object.fromEntries((r.channels??[]).map(channel=>[`${channel.label} peaks`,channel.count]))};
   $(key+'Result').replaceChildren(...Object.entries(values).map(([k,v])=>metric(v,k)));
 }
 async function refreshInfo(){info=await call('info');update()}
@@ -483,7 +680,7 @@ async function task(fn,msg){if(busy)return;busy=true;update();try{await fn();if(
 async function go(k){
   if(busy)return;
   showStage(k);
-  if (info && !info.norm && ['processing','peaks','export'].includes(k)) {
+  if (info && !info.norm && ['processing','peaks','events','perievent','export'].includes(k)) {
     await processRecording();
   } else await render();
 }
@@ -666,7 +863,37 @@ $('addSliceRange').onclick=()=>{
 $('applySlice').onclick=()=>task(()=>applySlice(sliceRanges));
 $('resetSlice').onclick=()=>task(()=>applySlice([]));
 
-function plotSeries(data){return data.series.map(s=>({x:s.x,y:s.y,name:s.name,type:'scattergl',mode:s.kind==='markers'?'markers':'lines',line:{color:s.color,width:1.4,dash:s.dash},marker:{color:s.color,size:s.name==='Peaks'?6:3,opacity:s.name==='Peaks'?1:.45},connectgaps:false,hovertemplate:'%{x:.3f}, %{y:.4g}<extra>%{fullData.name}</extra>'}))}
+function plotSeries(data){return data.series.map(s=>({x:s.x,y:s.y,name:s.name,type:'scattergl',mode:s.kind==='markers'?'markers':'lines',line:{color:s.color,width:1.4,dash:s.dash},marker:{color:s.color,size:s.peaks?6:3,opacity:s.peaks?1:.45},connectgaps:false,hovertemplate:'%{x:.3f}, %{y:.4g}<extra>%{fullData.name}</extra>'}))}
+// Channels are recorded simultaneously, so plots that share a time axis zoom and pan together.
+// Each plot joins the group named by its x-axis title. Only the x range is shared; each plot keeps its own y range.
+let syncingZoom=false;
+function xRangeUpdate(event) {
+  for (const key of Object.keys(event)) {
+    const axis=key.match(/^(xaxis\d*)\./)?.[1];
+    if (!axis) continue;
+    if (event[axis+'.autorange']) return {'xaxis.autorange':true};
+    const range=event[axis+'.range'] ?? [event[axis+'.range[0]'],event[axis+'.range[1]']];
+    if (range.every(Number.isFinite)) return {'xaxis.range':[...range]};
+  }
+  return null;
+}
+function linkTimeAxis(chart,group) {
+  chart.dataset.zoomGroup=group;
+  chart.on('plotly_relayout',event=>{
+    const update=xRangeUpdate(event);
+    if (syncingZoom || !update) return;
+    const same=other=>{
+      const axis=other.layout.xaxis??{};
+      return update['xaxis.autorange'] ? axis.autorange===true
+        : !axis.autorange && axis.range?.[0]===update['xaxis.range'][0] && axis.range?.[1]===update['xaxis.range'][1];
+    };
+    const others=[...document.querySelectorAll('.js-plotly-plot')]
+      .filter(other=>other!==chart && other.isConnected && other.dataset.zoomGroup===group && !same(other));
+    if (!others.length) return;
+    syncingZoom=true;
+    Promise.all(others.map(other=>Plotly.relayout(other,update))).finally(()=>{ syncingZoom=false; });
+  });
+}
 function plotCard(data,subtitle='',area=$('plotArea')) {
   const chart=el('div','plot');
   const wrap=el('div','card plotwrap');
@@ -674,7 +901,204 @@ function plotCard(data,subtitle='',area=$('plotArea')) {
   area.append(wrap);
   return [chart,data];
 }
-function draw(chart,data,current,compact=false){let css=getComputedStyle(document.documentElement),bg=css.getPropertyValue('--panel').trim(),ink=css.getPropertyValue('--text').trim(),border=css.getPropertyValue('--border').trim();let shapes=current==='slice'?sliceShapes():[];if(current==='fit'&&results.fit){let r=results.fit;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(current==='norm'&&results.norm&&data.y==='Z-score'){let r=results.norm;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(data.x.includes('relative'))shapes.push({type:'line',x0:0,x1:0,y0:0,y1:1,yref:'paper',line:{color:'#ef766f',dash:'dot'}});let layout={paper_bgcolor:bg,plot_bgcolor:bg,font:{color:ink,size:11},margin:compact?{l:52,r:12,t:16,b:42}:{l:62,r:20,t:13,b:53},xaxis:{title:data.x,gridcolor:border,zeroline:false},yaxis:{title:data.y,gridcolor:border,zerolinecolor:border},legend:{orientation:'h',y:compact?1.04:1.14,x:0,font:{size:compact?9:11}},showlegend:data.series.length>1,shapes,dragmode:current==='slice'?'select':'zoom',selectdirection:current==='slice'?'h':undefined,hovermode:'closest'};if(current==='slice')layout.xaxis.range=[info.raw_first,info.raw_last];if(data.videoCoordinates){layout.yaxis.autorange='reversed';layout.yaxis.scaleanchor='x';layout.yaxis.scaleratio=1}return Plotly.newPlot(chart,plotSeries(data),layout,{responsive:true,displaylogo:false,toImageButtonOptions:{format:'png',filename:basename()+'_'+current,scale:2}}).then(()=>{if(current==='slice')chart.on('plotly_selected',selectSliceRange);})}
+function draw(chart,data,current,compact=false){let css=getComputedStyle(document.documentElement),bg=css.getPropertyValue('--panel').trim(),ink=css.getPropertyValue('--text').trim(),border=css.getPropertyValue('--border').trim();let shapes=current==='slice'?sliceShapes():[];if(current==='fit'&&results.fit){let r=results.fit;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(current==='norm'&&results.norm&&data.y==='Z-score'){let r=results.norm;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(data.x.includes('relative'))shapes.push({type:'line',x0:0,x1:0,y0:0,y1:1,yref:'paper',line:{color:'#ef766f',dash:'dot'}});let layout={paper_bgcolor:bg,plot_bgcolor:bg,font:{color:ink,size:11},margin:compact?{l:52,r:12,t:16,b:42}:{l:62,r:20,t:13,b:53},xaxis:{title:data.x,gridcolor:border,zeroline:false},yaxis:{title:data.y,gridcolor:border,zerolinecolor:border},legend:{orientation:'h',y:compact?1.04:1.14,x:0,font:{size:compact?9:11}},showlegend:data.series.length>1,shapes,dragmode:current==='slice'?'select':'zoom',selectdirection:current==='slice'?'h':undefined,hovermode:'closest'};if(current==='slice')layout.xaxis.range=[info.raw_first,info.raw_last];if(data.videoCoordinates){layout.yaxis.autorange='reversed';layout.yaxis.scaleanchor='x';layout.yaxis.scaleratio=1}return Plotly.newPlot(chart,[...plotSeries(data),...eventTraces(data,layout)],layout,{responsive:true,displaylogo:false,toImageButtonOptions:{format:'png',filename:basename()+'_'+current,scale:2}}).then(()=>{if(current==='slice')chart.on('plotly_selected',selectSliceRange);if(/^Time/.test(data.x))linkTimeAxis(chart,data.x);})}
+// Draw each event type as one trace of vertical lines on a hidden 0–1 axis, so the legend can toggle it.
+function eventTraces(data,layout) {
+  if (!data.eventSpace || !info?.event_types.length) return [];
+  const overlay=call('event_overlay',{space:data.eventSpace}).filter(type=>type.times.length);
+  if (!overlay.length) return [];
+  layout.yaxis2={overlaying:'y',range:[0,1],visible:false,fixedrange:true};
+  layout.showlegend=true;
+  return overlay.map(({name,color,times})=>{
+    const x=[], y=[];
+    for (const t of times) x.push(t,t,null), y.push(0,1,null);
+    return {
+      x,y,name:`${name} (${times.length})`,type:'scatter',mode:'lines',yaxis:'y2',
+      line:{color,width:1.1},opacity:.6,hovertemplate:`${name.replaceAll('%','%%')} · %{x:.2f} s<extra></extra>`
+    };
+  });
+}
+
+function themeLayout(xTitle,yTitle) {
+  const css=getComputedStyle(document.documentElement);
+  const bg=css.getPropertyValue('--panel').trim(), ink=css.getPropertyValue('--text').trim(), border=css.getPropertyValue('--border').trim();
+  return {
+    paper_bgcolor:bg,plot_bgcolor:bg,font:{color:ink,size:11},margin:{l:62,r:20,t:13,b:53},
+    xaxis:{title:xTitle,gridcolor:border,zeroline:false},yaxis:{title:yTitle,gridcolor:border,zerolinecolor:border},
+    legend:{orientation:'h',y:1.12,x:0},hovermode:'closest',
+    shapes:[{type:'line',x0:0,x1:0,y0:0,y1:1,yref:'paper',line:{color:ink,dash:'dot',width:1}}]
+  };
+}
+
+function rgba(hex,alpha) {
+  const value=parseInt(hex.slice(1),16);
+  return `rgba(${value>>16&255},${value>>8&255},${value&255},${alpha})`;
+}
+
+const perieventAxis='Time relative to event (s)';
+async function renderPerievent(area) {
+  const result=info?.perievent ? call('perievent_result') : null;
+  if (!result) {
+    area.append(el('div','empty',!info ? 'Load data first.' : !info.event_types.length
+      ? 'Define event types in Event Detection first.' : 'Choose an event type and run the analysis.'));
+    return;
+  }
+  if (!window.Plotly) {
+    area.append(el('div','empty','Plots unavailable. Check internet.'));
+    return;
+  }
+  const signal={CorrectedFluorescence:'Corrected fluorescence (AU)',CorrectedFluorescence_Z:'Z-score',Corrected_Fluorescence_Z_25:'Z-score'}[result.column];
+  const yTitle={none:signal,subtract:'Δ from pre-event mean',zscore:'Z-score vs pre-event'}[result.baseline];
+  const n=result.onsets.length, many=result.channels.length>1;
+  // One channel keeps the event's color. Several channels use their own colors.
+  const colorOf=channel=>many ? channel.color : result.color;
+  const [meanChart]=plotCard({title:`Mean perievent trace · ${result.type} (n=${n})`},'',area);
+  const [heatChart]=plotCard({title:`Individual trials · ${result.type}`},'',area);
+  // Side-by-side heatmaps need the full width.
+  if (many) for (const card of area.querySelectorAll('.plotwrap')) card.classList.add('perievent-wide');
+  const x=result.relative;
+  const band=(channel,sign)=>channel.mean.map((m,i)=>m===null||channel.sem[i]===null?null:m+sign*channel.sem[i]);
+  const options=name=>({responsive:true,displaylogo:false,toImageButtonOptions:{format:'png',filename:basename()+'_perievent_'+name,scale:2}});
+  const meanLayout=themeLayout(perieventAxis,yTitle);
+  const heatLayout=themeLayout(perieventAxis,'Trial');
+  heatLayout.yaxis.autorange='reversed';
+  heatLayout.yaxis.gridcolor='rgba(0,0,0,0)';
+  // Clip the color range to the 2nd–98th percentiles so a few extreme samples do not wash out the trials.
+  // All channels share one color scale, so their heatmaps can be compared directly.
+  const values=result.channels.flatMap(channel=>channel.trials.flat()).filter(value=>value!==null).sort((a,b)=>a-b);
+  const at=fraction=>values[Math.min(values.length-1,Math.floor(fraction*values.length))];
+  const limit=Math.max(Math.abs(at(.02)),Math.abs(at(.98)));
+  heatLayout.coloraxis={
+    ...(result.baseline!=='none' ? {colorscale:'RdBu',cmin:-limit,cmax:limit} : {colorscale:'Viridis',cmin:at(.02),cmax:at(.98)}),
+    colorbar:{title:{text:yTitle,side:'right'},thickness:12}
+  };
+  // Several channels: one heatmap per channel, side by side, sharing the trial axis.
+  const gap=.07, width=(1-gap*(result.channels.length-1))/result.channels.length;
+  const axisName=i=>i ? 'x'+(i+1) : 'x';
+  if (many) {
+    heatLayout.margin.t=28;
+    heatLayout.shapes=[];
+    heatLayout.annotations=[];
+    result.channels.forEach((channel,i)=>{
+      const domain=[i*(width+gap),i*(width+gap)+width];
+      heatLayout[i ? 'xaxis'+(i+1) : 'xaxis']={...heatLayout.xaxis,title:'Time (s)',domain,anchor:'y',...(i ? {matches:'x'} : {})};
+      heatLayout.shapes.push({type:'line',xref:axisName(i),x0:0,x1:0,yref:'paper',y0:0,y1:1,line:{color:meanLayout.font.color,dash:'dot',width:1}});
+      heatLayout.annotations.push({text:channel.label,xref:'paper',yref:'paper',x:(domain[0]+domain[1])/2,y:1,yanchor:'bottom',showarrow:false,font:{size:12}});
+    });
+  }
+  const meanTraces=result.channels.flatMap(channel=>{
+    const color=colorOf(channel), group=channel.id, prefix=many ? channel.label+' ' : '';
+    return [
+      {x,y:band(channel,1),type:'scatter',mode:'lines',line:{width:0},hoverinfo:'skip',showlegend:false,legendgroup:group},
+      {x,y:band(channel,-1),type:'scatter',mode:'lines',line:{width:0},fill:'tonexty',fillcolor:rgba(color,.28),name:prefix+'± SEM',hoverinfo:'skip',legendgroup:group},
+      {x,y:channel.mean,type:'scatter',mode:'lines',line:{color,width:2.2},name:prefix+'mean',legendgroup:group,
+        hovertemplate:`%{x:.2f} s, %{y:.3g}<extra>${(prefix+'mean').replaceAll('%','%%')}</extra>`}
+    ];
+  });
+  const heatTraces=result.channels.map((channel,i)=>({
+    z:channel.trials,x,y:channel.trials.map((_,j)=>j+1),type:'heatmap',coloraxis:'coloraxis',xaxis:axisName(i),yaxis:'y',
+    customdata:channel.trials.map((_,j)=>x.map(()=>result.onsets[j])),
+    hovertemplate:`${many ? channel.label.replaceAll('%','%%')+' · ' : ''}Trial %{y} at %{customdata:.2f} s<br>%{x:.2f} s: %{z:.3g}<br>Click to view this trial<extra></extra>`
+  }));
+  await Promise.all([
+    Plotly.newPlot(meanChart,meanTraces,meanLayout,options('mean')),
+    n ? Plotly.newPlot(heatChart,heatTraces,heatLayout,options('trials')) : null
+  ]);
+  // The mean, the heatmaps, and the single trial share the time around the event, so they zoom together.
+  linkTimeAxis(meanChart,perieventAxis);
+  if (n) {
+    heatChart.classList.add('perievent-heat');
+    linkTimeAxis(heatChart,perieventAxis);
+    await renderTrialViewer(area,result,heatChart,heatLayout.shapes,yTitle,options);
+  }
+}
+
+// Show one trial against the mean. Clicking a heatmap row or entering a number selects the trial.
+function renderTrialViewer(area,result,heatChart,heatShapes,yTitle,options) {
+  const n=result.onsets.length, x=result.relative, many=result.channels.length>1;
+  perieventTrial=Math.min(Math.max(1,perieventTrial),n);
+  const card=el('section','card plotwrap perievent-trial'), head=el('div','trial-head');
+  const title=el('h3'), controls=el('div','trial-controls');
+  const label=el('label','',`Trial (1–${n})`), input=el('input');
+  const prev=el('button','','‹'), next=el('button','','›'), when=el('span','hint');
+  input.type='number';
+  input.id='trialNumber';
+  input.min=1;
+  input.max=n;
+  input.step=1;
+  label.htmlFor=input.id;
+  prev.type=next.type='button';
+  prev.setAttribute('aria-label','Previous trial');
+  next.setAttribute('aria-label','Next trial');
+  const nav=el('div','trial-nav');
+  nav.append(label,prev,input,next);
+  controls.append(nav,when);
+  head.append(title,controls);
+  const chart=el('div','plot');
+  card.append(head,el('p','hint','Click a row in the heatmap or enter a trial number.'),chart);
+  area.append(card);
+  const ink=getComputedStyle(document.documentElement).getPropertyValue('--text').trim();
+  const layout=themeLayout(perieventAxis,yTitle);
+  layout.yaxis2={overlaying:'y',range:[0,1],visible:false,fixedrange:true};
+  // Event times on the current trace, the same clock as the trial onsets.
+  const overlay=call('event_overlay',{space:'data'});
+  // Other events inside this trial's window, as vertical lines relative to its onset.
+  // Other occurrences of the aligned type are dashed so they stand apart from the event at 0.
+  const nearbyEvents=onset=>overlay.map(({name,color,times})=>{
+    const offsets=times.map(t=>t-onset).filter(offset=>offset>=x[0] && offset<=x.at(-1) && !(name===result.type && offset===0));
+    return {name,color,offsets,same:name===result.type};
+  }).filter(type=>type.offsets.length);
+  const eventLines=nearby=>nearby.map(({name,color,offsets,same})=>{
+    const lineX=[], lineY=[];
+    for (const offset of offsets) lineX.push(offset,offset,null), lineY.push(0,1,null);
+    const label=same ? `${name} (other, ${offsets.length})` : `${name} (${offsets.length})`;
+    return {
+      x:lineX,y:lineY,type:'scatter',mode:'lines',yaxis:'y2',name:label,opacity:.75,
+      line:{color,width:1.6,dash:same?'dash':'solid'},
+      hovertemplate:`${name.replaceAll('%','%%')} at %{x:.2f} s<extra></extra>`
+    };
+  });
+  const show=k=>{
+    if (!Number.isFinite(k)) return;
+    k=Math.min(Math.max(1,Math.round(k)),n);
+    perieventTrial=k;
+    input.value=k;
+    prev.disabled=k===1;
+    next.disabled=k===n;
+    title.textContent=`Single trial · ${result.type} · trial ${k}`;
+    const nearby=nearbyEvents(result.onsets[k-1]);
+    const others=nearby.reduce((sum,type)=>sum+type.offsets.length,0);
+    when.textContent=`Event at ${result.onsets[k-1].toFixed(2)} s · `
+      +(others ? `${others} other ${others===1?'event':'events'} in window` : 'no other events in window');
+    const outline={type:'rect',xref:'paper',x0:0,x1:1,yref:'y',y0:k-.5,y1:k+.5,line:{color:ink,width:2},fillcolor:'rgba(0,0,0,0)'};
+    return Promise.all([
+      Plotly.relayout(heatChart,{shapes:[...heatShapes,outline]}),
+      Plotly.react(chart,[
+        // Each channel: its mean of all trials (dotted) and this trial (solid).
+        ...result.channels.flatMap(channel=>{
+          const name=many ? `${channel.label} trial ${k}` : `Trial ${k}`;
+          const meanName=many ? `${channel.label} mean` : `Mean of ${n} trials`;
+          return [
+            {x,y:channel.mean,type:'scatter',mode:'lines',line:{color:many?channel.color:'#a0acba',width:1.4,dash:'dot'},opacity:many?.7:1,
+              name:meanName,legendgroup:channel.id,hovertemplate:`%{x:.2f} s, %{y:.3g}<extra>${meanName.replaceAll('%','%%')}</extra>`},
+            {x,y:channel.trials[k-1],type:'scatter',mode:'lines',line:{color:many?channel.color:result.color,width:2},
+              name,legendgroup:channel.id,hovertemplate:`%{x:.2f} s, %{y:.3g}<extra>${name.replaceAll('%','%%')}</extra>`}
+          ];
+        }),
+        ...eventLines(nearby)
+      ],layout,options('trial_'+k))
+    ]);
+  };
+  input.onchange=()=>{ if (input.value!=='') show(Number(input.value)); else input.value=perieventTrial; };
+  prev.onclick=()=>show(perieventTrial-1);
+  next.onclick=()=>show(perieventTrial+1);
+  heatChart.on('plotly_click',event=>{
+    const point=event.points?.[0];
+    if (point) show(point.y);
+  });
+  return show(perieventTrial).then(()=>linkTimeAxis(chart,perieventAxis));
+}
+
 function clearPlots(area) {
   if (window.Plotly) for (const plot of area.querySelectorAll('.plot')) Plotly.purge(plot);
   area.replaceChildren();
@@ -727,16 +1151,10 @@ async function renderPreprocessing() {
       container.append(el('p','hint',!info ? 'Load data to see this plot.' : plots.length ? 'Plot unavailable.' : 'Awaiting results.'));
       continue;
     }
-    if (step==='fit' || step==='debleach') {
-      const series=plots.flatMap((plot,i)=>plot.series.map((trace,j)=>{
-        const channel=i===0?'470':'410';
-        const color=plot.series[0].color;
-        return {...trace,name:step==='fit'?channel+(j===0?' raw':' fit'):channel+' nm',color,dash:j===0?'solid':'dash'};
-      }));
-      plots.splice(0,plots.length,{...plots[0],series});
-    }
     for (const data of plots) {
-      const target=step==='motion' && data.title==='Motion regression'?$('motionFitPlots'):container;
+      const target=step==='motion' && data.panel==='regression'?$('motionFitPlots'):container;
+      // With several channels each processing step has one plot per channel, captioned with its label.
+      if (data.channel) target.append(el('h4','channel-caption',data.channel));
       const chart=el('div','plot');
       target.append(chart);
       jobs.push(draw(chart,data,step,true));
@@ -748,7 +1166,12 @@ async function renderPreprocessing() {
 async function render(){let token=++renderToken;
 const plotArea=$('plotArea'),slicePlot=$('slicePlot'),area=stage==='slice'?slicePlot:plotArea;
 const photo=$('photoPreview'),tracking=$('trackingPreview');
-for (const container of [plotArea,slicePlot,photo,tracking,$('motionFitPlots'),...processingPlots.map(step=>$(step+'Plots'))]) clearPlots(container);
+for (const container of [plotArea,slicePlot,photo,tracking,$('motionFitPlots'),$('perieventPlots'),...processingPlots.map(step=>$(step+'Plots'))]) clearPlots(container);
+if(stage==='perievent'){
+  try { await renderPerievent($('perieventPlots')); }
+  catch(error){ if(token===renderToken) status(String(error.message||error),'error'); }
+  return;
+}
 if(stage==='load'||stage==='slice'){
   try {
     if(stage==='slice') await renderQualityControl(slicePlot);
@@ -768,9 +1191,13 @@ const csvInput=$('csvFiles');
 const pendingImports=[];
 
 function updateUploadControls() {
-  csvInput.disabled=busy;
+  csvInput.disabled=$('csvFolder').disabled=busy;
   $('demoBtn').disabled=busy;
 }
+
+// Only CSVs are ever opened. Videos and other files in a recording folder are skipped by name before anything is read.
+const isCSV=name=>/\.csv$/i.test(name) && !name.startsWith('.');
+const folderOf=path=>path.includes('/') ? path.slice(0,path.lastIndexOf('/')) : '';
 
 function initializeRecording() {
   results={};
@@ -781,32 +1208,72 @@ function initializeRecording() {
   setInitialTimes();
 }
 
-function importCSVs(files) {
-  if (!files.length) return;
-  pendingImports.push(files);
+// files holds File objects or {file,path} pairs. skipped counts non-CSV files already left out while walking a folder.
+function importCSVs(files,folder=false,skipped=0) {
+  const entries=files.map(item=>item instanceof File ? {file:item,path:item.webkitRelativePath||item.name} : item);
+  const csvs=entries.filter(entry=>isCSV(entry.file.name));
+  skipped+=entries.length-csvs.length;
+  if (!csvs.length) {
+    if (entries.length || skipped) status(`No CSV files found. Skipped ${skipped} other ${skipped===1?'file':'files'}.`,'error');
+    return;
+  }
+  pendingImports.push({entries:csvs,folder:folder||csvs.some(entry=>entry.path.includes('/')),skipped});
   loadNextImport();
+}
+
+// Walk dropped folders without opening any file. Only CSV entries become File objects.
+async function collectEntries(roots) {
+  const entries=[];
+  let skipped=0;
+  async function walk(entry) {
+    if (entry.isDirectory) {
+      const reader=entry.createReader();
+      for (;;) {
+        const batch=await new Promise((resolve,reject)=>reader.readEntries(resolve,reject));
+        if (!batch.length) break;
+        for (const child of batch) await walk(child);
+      }
+    } else if (isCSV(entry.name)) {
+      const file=await new Promise((resolve,reject)=>entry.file(resolve,reject));
+      entries.push({file,path:entry.fullPath.replace(/^\//,'')});
+    } else skipped++;
+  }
+  for (const root of roots) await walk(root);
+  return {entries,skipped};
 }
 
 function loadNextImport() {
   if (busy || !pendingImports.length) return;
-  const files=pendingImports.shift();
+  const {entries,folder,skipped}=pendingImports.shift();
   return task(async()=>{
     status('Reading CSVs…');
-    const descriptors=await Promise.all(files.map(async file=>{
+    // Classify each CSV from its first 64 KB, then read in full only the files that are used.
+    const descriptors=await Promise.all(entries.map(async ({file,path})=>{
       try {
-        const text=await file.text();
-        return { name:file.name,text,type:call('classify_csv',{text}) };
+        const head=await file.slice(0,65536).text();
+        return { name:file.name,path,file,type:call('classify_csv',{text:head}) };
       } catch (error) {
-        return { name:file.name,error:error.message };
+        return { name:file.name,path,error:error.message };
       }
     }));
     const photoFiles=descriptors.filter(file=>file.type==='photometry'||file.type==='processed-photometry');
     const trackFiles=descriptors.filter(file=>file.type==='tracking');
-    if (photoFiles.length>1 || trackFiles.length>1) {
-      throw Error('Choose one photometry CSV and up to one tracking CSV per import.');
+    const eventFiles=descriptors.filter(file=>file.type==='events');
+    const recordings=[...new Set(photoFiles.map(file=>folderOf(file.path)))];
+    if (folder && recordings.length>1) {
+      throw Error(`This folder holds ${recordings.length} recordings (${recordings.map(path=>path.split('/').pop()).join(', ')}). Choose one recording folder at a time.`);
     }
+    if (photoFiles.length>1 || trackFiles.length>1 || eventFiles.length>1) {
+      throw Error('Choose one photometry CSV, up to one tracking CSV, and up to one events CSV per import.');
+    }
+    for (const file of [photoFiles[0],trackFiles[0],eventFiles[0]]) if (file) file.text=await file.file.text();
 
-    const notes=[], errors=descriptors.filter(file=>file.error).map(file=>file.name+' · '+file.error);
+    const notes=[], unused=descriptors.filter(file=>file.error);
+    const errors=folder ? [] : unused.map(file=>file.name+' · '+file.error);
+    const skippedParts=folder ? [
+      ...(unused.length ? [unused.map(file=>file.name).join(', ')] : []),
+      ...(skipped ? [`${skipped} other ${skipped===1?'file':'files'}`] : [])
+    ] : [];
     const photo=photoFiles[0], tracking=trackFiles[0]??pendingTracking;
     if (photo) {
       try {
@@ -818,6 +1285,10 @@ function loadNextImport() {
       const inHours=info.duration>=3600;
       const duration=(info.duration/(inHours?3600:60)).toLocaleString(undefined,{maximumFractionDigits:2});
       notes.push('Loaded '+info.name+' · '+info.rate.toFixed(2)+' Hz · '+duration+(inHours?' h.':' min.'));
+      if (info.channels.length>1) {
+        notes.push(`Found ${info.channels.length} channels: ${info.channels.map(channel=>channel.id).join(', ')}.`);
+        channelPromptPending=true;
+      }
     }
     if (tracking && (photo || trackFiles.length)) {
       if (!info) {
@@ -833,9 +1304,41 @@ function loadNextImport() {
         }
       }
     }
+    const events=eventFiles[0]??(photo?pendingEvents:null);
+    if (events) {
+      if (!info) {
+        pendingEvents=events;
+        notes.push('Events are ready. Drop a photometry CSV to pair them.');
+      } else {
+        pendingEvents=null;
+        try {
+          const summary=call('load_events',{text:events.text,name:events.name});
+          const inputs=summary.channels.map(channel=>channel.name).join(', ');
+          notes.push(`Loaded events · ${events.name} · ${inputs}`);
+          info=call('info');
+          if (eventDefs.length) {
+            try { applyEventTypes(); }
+            catch (error) { errors.push('Event types · '+error.message); }
+          } else notes.push('Set up event types in Event Detection.');
+        } catch (error) {
+          errors.push(events.name+' · '+error.message);
+        }
+      }
+    }
+    if (folder && !photo && !trackFiles.length && !eventFiles.length) {
+      errors.push('No photometry, tracking, or events CSV was found in this folder.');
+    }
     if (info) await refreshInfo();
+    refreshEventSummary();
     await render();
+    if (skippedParts.length) notes.push('Skipped '+skippedParts.join(' and ')+'.');
     status([...notes,...errors].join('\n'),errors.length ? notes.length ? 'warn' : 'error' : 'ok');
+  }).then(()=>{
+    // Ask for channel names once the import has finished, so saving them is not blocked.
+    if (channelPromptPending && !busy) {
+      channelPromptPending=false;
+      openChannelDialog(true);
+    }
   });
 }
 
@@ -843,6 +1346,11 @@ csvInput.onchange=()=>{
   const files=Array.from(csvInput.files);
   csvInput.value='';
   importCSVs(files);
+};
+$('csvFolder').onchange=()=>{
+  const files=Array.from($('csvFolder').files);
+  $('csvFolder').value='';
+  importCSVs(files,true);
 };
 uploadZone.ondragover=event=>{
   event.preventDefault();
@@ -854,14 +1362,26 @@ uploadZone.ondragleave=event=>{
 uploadZone.ondrop=event=>{
   event.preventDefault();
   uploadZone.classList.remove('drag-over');
-  importCSVs(Array.from(event.dataTransfer.files));
+  if (busy) return;
+  // Entries must be taken while the drop event is still active.
+  const roots=Array.from(event.dataTransfer.items??[]).filter(item=>item.kind==='file')
+    .map(item=>item.webkitGetAsEntry?.()).filter(Boolean);
+  if (!roots.some(root=>root.isDirectory)) {
+    importCSVs(Array.from(event.dataTransfer.files));
+    return;
+  }
+  status('Scanning folder…');
+  collectEntries(roots)
+    .then(({entries,skipped})=>importCSVs(entries,true,skipped))
+    .catch(error=>status('Could not read the folder · '+(error.message||error),'error'));
 };
 $('demoBtn').onclick=()=>task(async()=>{
   const demo=demoCSVs(makeDemo());
   call('load',{text:demo.photometry,name:'synthetic_demo.csv',unit:'ms'});
   call('load_tracking',{text:demo.tracking,unit:'ms'});
-  pendingTracking=null;
+  pendingTracking=pendingEvents=null;
   initializeRecording();
+  refreshEventSummary();
   await render();
   status('Demo loaded. Try excluding 108–110 s in Quality Control.','ok');
 });
@@ -942,6 +1462,309 @@ for (const id of fitInputs) {
 for (const id of normInputs) $(id).oninput=()=>syncProcessingSliders();
 for (const id of normInputs) $(id).onchange=()=>processRecording('norm');
 $('trackingBtn').onclick=()=>task(async()=>{let r=await call('tracking',{box:number('boxHeight'),height:number('videoHeight'),cutoff:number('cutoff'),order:number('order')});await refreshInfo();showResult('tracking',r);await render();status('Tracking processed. '+(r.short_segments?'Short segments skipped.':''),r.short_segments?'warn':'ok')});$('peaksBtn').onclick=()=>task(async()=>{let r=await call('peaks',{prominence:number('prominence'),window:number('peakWindow')});await refreshInfo();showResult('peaks',r);await render();status('Detected '+r.count+' peaks; '+r.complete+' complete windows.','ok')});$('peakDownload').onclick=()=>task(async()=>download(basename()+'_peaks.csv',await call('peak_csv'),'text/csv'));$('exportBtn').onclick=()=>task(async()=>{if(info.tracking&&!info.tracked&&!confirm('Tracking unprocessed. Export anyway?'))return;download(basename()+'_processed.csv',await call('export'),'text/csv');status('CSV ready.','ok')});$('auditBtn').onclick=()=>task(async()=>download(basename()+'_processing_audit.json',await call('audit'),'application/json'));
+
+// Event Detection: decode TTL pulses into named event types.
+const eventPalette=['#f2a541','#d65db1','#2ec4d6','#9b7be0','#ff7f3f','#a3c94a','#ff6fa1','#e9d758','#4f9dde','#8fd694','#c9a0dc','#f0e68c','#ffb3a7','#7fdbca','#b0bec5','#ffd166'];
+const digitalInputs=['Input1','Input2','Input3','Input4'];
+let eventDefs=[], eventSummary=null, pendingEvents=null, periTypesKey='', perieventTrial=1;
+
+function eventPolarity() {
+  const value=$('eventPolarity').value;
+  return value==='auto' ? 'auto' : Number(value);
+}
+
+function roundWidth(width) {
+  return width>=20 ? Math.round(width/10)*10 : Math.round(width);
+}
+
+function defaultTolerance(width) {
+  return width ? Math.max(20,Math.round(width*.3)) : '';
+}
+
+function formatWidth(width) {
+  return Number(width.toPrecision(3)).toLocaleString();
+}
+
+function refreshEventSummary() {
+  eventSummary=info?.event_file ? call('event_summary',{polarity:eventPolarity()}) : null;
+  drawEventChannels();
+  drawEventTypes();
+}
+
+function drawEventChannels() {
+  const box=$('eventChannels');
+  $('eventsFileName').textContent=eventSummary
+    ? `${eventSummary.name} · ${eventSummary.rows.toLocaleString()} transitions`
+    : 'You can also drop Events.csv with the photometry file on Load data.';
+  if (!eventSummary) {
+    box.replaceChildren(el('p','hint',info ? 'No events loaded.' : 'Load a photometry CSV first, then its Events.csv.'));
+    return;
+  }
+  const table=el('table','data-table'), head=el('tr'), body=el('tbody');
+  for (const label of ['Input','Active state','Pulses','Observed pulse widths']) head.append(el('th','',label));
+  table.append(el('thead'),body);
+  table.tHead.append(head);
+  for (const channel of eventSummary.channels) {
+    const row=el('tr');
+    const widths=channel.clusters.slice(0,4).map(cluster=>cluster.min===cluster.max
+      ? `${formatWidth(cluster.width)} ms ×${cluster.count}`
+      : `~${formatWidth(cluster.width)} ms (${formatWidth(cluster.min)}–${formatWidth(cluster.max)}) ×${cluster.count}`);
+    if (channel.clusters.length>4) widths.push(`+${channel.clusters.length-4} more`);
+    row.append(el('td','',channel.name),el('td','num',String(channel.active)),el('td','num',channel.pulses.toLocaleString()),el('td','',widths.join(' · ')||'—'));
+    body.append(row);
+  }
+  box.replaceChildren(table,el('p','hint','Widths are grouped when they are within about 25% of each other. Use them to fill in the event types.'));
+}
+
+// Suggest the most common unused pulse width on each input for new rows.
+function suggestedEvent() {
+  const used=new Set(eventDefs.map(def=>def.channel+'|'+def.width));
+  const options=(eventSummary?.channels??[]).flatMap(channel=>channel.clusters
+    .filter(cluster=>cluster.count>=3)
+    .map(cluster=>({channel:channel.name,width:roundWidth(cluster.width),count:cluster.count})))
+    .sort((a,b)=>b.count-a.count);
+  return options.find(option=>!used.has(option.channel+'|'+option.width));
+}
+
+function setEventCount(count) {
+  while (eventDefs.length<count) {
+    const i=eventDefs.length, suggestion=suggestedEvent();
+    eventDefs.push({
+      name:`Event ${i+1}`,channel:suggestion?.channel??'Input1',width:suggestion?.width??'',
+      tolerance:defaultTolerance(suggestion?.width),color:eventPalette[i%eventPalette.length]
+    });
+  }
+  eventDefs.length=count;
+  drawEventTypes();
+}
+
+function drawEventTypes() {
+  const body=$('eventTypesBody');
+  body.replaceChildren();
+  $('eventTypesTable').hidden=!eventDefs.length;
+  $('eventCount').value=eventDefs.length;
+  const channels=[...digitalInputs,...(eventSummary?.channels??[]).map(channel=>channel.name).filter(name=>!digitalInputs.includes(name))];
+  eventDefs.forEach((def,i)=>{
+    const row=el('tr');
+    const name=el('input');
+    name.value=def.name;
+    name.setAttribute('aria-label',`Event type ${i+1} name`);
+    name.oninput=()=>{ def.name=name.value; };
+    const channel=el('select');
+    for (const option of channels.includes(def.channel) ? channels : [...channels,def.channel]) {
+      const item=el('option','',option);
+      item.value=option;
+      channel.append(item);
+    }
+    channel.value=def.channel;
+    channel.setAttribute('aria-label',`Event type ${i+1} input`);
+    channel.onchange=()=>{ def.channel=channel.value; };
+    const width=el('input'), tolerance=el('input');
+    width.type=tolerance.type='number';
+    width.min=tolerance.min='0';
+    width.step=tolerance.step='any';
+    width.placeholder='Any';
+    width.dataset.role='width';
+    tolerance.dataset.role='tolerance';
+    width.value=def.width;
+    tolerance.value=def.tolerance;
+    tolerance.disabled=def.width==='';
+    width.setAttribute('aria-label',`Event type ${i+1} pulse width in milliseconds`);
+    tolerance.setAttribute('aria-label',`Event type ${i+1} width tolerance in milliseconds`);
+    width.oninput=()=>{
+      def.width=width.value;
+      tolerance.disabled=def.width==='';
+      if (def.width!=='' && tolerance.value==='') tolerance.value=def.tolerance=defaultTolerance(Number(def.width));
+    };
+    tolerance.oninput=()=>{ def.tolerance=tolerance.value; };
+    const color=el('input');
+    color.type='color';
+    color.value=def.color;
+    color.setAttribute('aria-label',`Event type ${i+1} color`);
+    color.oninput=()=>{ def.color=color.value; };
+    for (const control of [name,channel,width,tolerance,color]) {
+      const cell=el('td');
+      cell.append(control);
+      row.append(cell);
+    }
+    body.append(row);
+  });
+  updateEventControls();
+}
+
+function updateEventControls() {
+  for (const control of [$('eventCount'),$('eventPolarity'),...$('eventTypesBody').querySelectorAll('input,select')]) {
+    control.disabled=busy || (control.dataset.role==='tolerance' && control.closest('tr').querySelector('[data-role=width]').value==='');
+  }
+  $('eventsFile').disabled=busy||!info;
+  // Keep the perievent event list in step with the defined types.
+  const types=info?.event_types??[];
+  const key=types.map(type=>type.name).join('\n');
+  if (key!==periTypesKey) {
+    const select=$('periType'), previous=select.value;
+    select.replaceChildren(...types.map(type=>{
+      const option=el('option','',`${type.name} (${type.count})`);
+      option.value=type.name;
+      return option;
+    }));
+    if (!types.length) select.append(el('option','','No event types defined'));
+    if (types.some(type=>type.name===previous)) select.value=previous;
+    periTypesKey=key;
+  }
+  for (const id of ['periType','periSignal','periPre','periPost','periBaseline']) $(id).disabled=busy||!types.length;
+}
+
+function eventTypesForEngine() {
+  return eventDefs.map(def=>{
+    const width=def.width==='' ? null : Number(def.width);
+    return {
+      name:def.name,channel:def.channel,width,
+      tolerance:width===null ? 0 : def.tolerance==='' ? defaultTolerance(width) : Number(def.tolerance),
+      color:def.color
+    };
+  });
+}
+
+function applyEventTypes() {
+  const result=call('define_events',{types:eventTypesForEngine(),polarity:eventPolarity()});
+  info=call('info');
+  const tiles=result.types.map(type=>metric(type.count,type.name));
+  for (const {channel,count} of result.unmatched) if (count) tiles.push(metric(count,`Unmatched on ${channel}`));
+  $('eventsResult').replaceChildren(...tiles);
+  return result;
+}
+
+$('eventCount').onchange=()=>{
+  const count=Math.max(0,Math.min(16,Math.round(Number($('eventCount').value)||0)));
+  setEventCount(count);
+};
+$('eventPolarity').onchange=()=>task(async()=>{
+  refreshEventSummary();
+  if (info?.event_types.length) applyEventTypes();
+  await render();
+});
+$('eventsFile').onchange=()=>{
+  const files=Array.from($('eventsFile').files);
+  $('eventsFile').value='';
+  importCSVs(files);
+};
+$('eventsApply').onclick=()=>task(async()=>{
+  const result=applyEventTypes();
+  await refreshInfo();
+  await render();
+  const total=result.types.reduce((sum,type)=>sum+type.count,0);
+  const missed=result.unmatched.reduce((sum,item)=>sum+item.count,0);
+  status(`Labeled ${total.toLocaleString()} events in ${result.types.length} ${result.types.length===1?'type':'types'}.`
+    +(missed ? ` ${missed.toLocaleString()} pulses did not match any width. Check the widths and tolerances.` : ''),missed?'warn':'ok');
+});
+$('eventsDownload').onclick=()=>task(async()=>download(basename()+'_events.csv',call('events_csv'),'text/csv'));
+$('periBtn').onclick=()=>task(async()=>{
+  perieventTrial=1;
+  const r=call('perievent',{
+    type:$('periType').value,pre:number('periPre'),post:number('periPost'),
+    column:$('periSignal').value,baseline:$('periBaseline').value
+  });
+  await refreshInfo();
+  $('perieventResult').replaceChildren(metric(r.events,'Events'),metric(r.complete,'Complete windows'),metric(r.excluded,'Excluded'));
+  await render();
+  status(`Averaged ${r.complete} of ${r.events} ${r.type} events.`+(r.excluded?` ${r.excluded} were outside retained data or too close to an edge.`:''),r.complete?(r.excluded?'warn':'ok'):'error');
+});
+$('periDownload').onclick=()=>task(async()=>download(basename()+'_perievent.csv',call('perievent_csv'),'text/csv'));
+
+// Channels: a recording with several fibers or sensors is named and colored once, after loading.
+// Names and colors are remembered by channel ID (CH1, CH2, ...) and offered again for the next recording.
+const channelMemoryKey='fpviz-channels';
+let channelPromptPending=false;
+
+function rememberedChannels() {
+  try { return JSON.parse(localStorage.getItem(channelMemoryKey))||{}; }
+  catch { return {}; }
+}
+
+function rememberChannels(channels) {
+  try { localStorage.setItem(channelMemoryKey,JSON.stringify({...rememberedChannels(),...channels})); }
+  catch {
+    // The names and colors still apply to this recording when browser storage is unavailable.
+  }
+}
+
+function colorSwatch(color) {
+  const swatch=el('span','swatch');
+  swatch.style.background=color;
+  return swatch;
+}
+
+function updateChannelSummary() {
+  const list=info?.channels??[];
+  $('channelSummary').hidden=list.length<2;
+  $('renameChannels').disabled=busy;
+  if (list.length<2) return;
+  $('channelSummaryText').replaceChildren(`${list.length} channels`,...list.flatMap(channel=>{
+    const chip=el('span','channel-chip');
+    chip.append(colorSwatch(channel.colors.signal),colorSwatch(channel.colors.reference),
+      channel.label===channel.id ? channel.id : `${channel.label} (${channel.id})`);
+    return [' · ',chip];
+  }));
+}
+
+// Right after loading, offer the names and colors used last time. Afterwards, start from the current ones.
+function openChannelDialog(fromLoad=false) {
+  const list=info?.channels??[];
+  if (list.length<2) return;
+  const remembered=fromLoad ? rememberedChannels() : {};
+  $('channelDialogIntro').textContent=`This recording has ${list.length} channels. Name each one, for example by brain region or sensor, and pick the colors of its traces. The names label the plots and the exported columns.`;
+  $('channelFields').replaceChildren(...list.map(channel=>{
+    const saved=remembered[channel.id]??{};
+    const row=el('div','channel-field'), name=el('input'), colors=el('div','channel-colors');
+    row.dataset.channel=channel.id;
+    name.id='channel-'+channel.id;
+    name.name='label';
+    name.maxLength=40;
+    name.autocomplete='off';
+    name.value=saved.label??channel.label;
+    const label=el('label','',channel.id);
+    label.htmlFor=name.id;
+    for (const [kind,wave] of [['signal',channel.wave],['reference','410']]) {
+      const pick=el('label','color-pick'), input=el('input');
+      input.type='color';
+      input.name=kind;
+      input.value=saved.colors?.[kind]??channel.colors[kind];
+      input.dataset.default=channel.default_colors[kind];
+      pick.append(input,`${wave} nm`);
+      colors.append(pick);
+    }
+    colors.append(el('small','',`${channel.signal} with ${channel.reference} as the isosbestic reference`));
+    row.append(label,name,colors);
+    return row;
+  }));
+  $('channelError').hidden=true;
+  $('channelDialog').showModal();
+  $('channelFields').querySelector('input')?.select();
+}
+
+$('channelForm').onsubmit=event=>{
+  event.preventDefault();
+  if (busy) return;
+  const channels=Object.fromEntries([...$('channelFields').querySelectorAll('.channel-field')].map(row=>{
+    const value=name=>row.querySelector(`[name=${name}]`).value;
+    return [row.dataset.channel,{label:value('label').trim(),colors:{signal:value('signal'),reference:value('reference')}}];
+  }));
+  try {
+    call('set_channels',{channels});
+  } catch (error) {
+    $('channelError').textContent=error.message;
+    $('channelError').hidden=false;
+    return;
+  }
+  rememberChannels(channels);
+  $('channelDialog').close();
+  task(async()=>{ await refreshInfo(); await render(); },'Saved channels: '+Object.values(channels).map(channel=>channel.label).join(', ')+'.');
+};
+$('channelDefaults').onclick=()=>{
+  for (const input of $('channelFields').querySelectorAll('input[type=color]')) input.value=input.dataset.default;
+};
+$('channelCancel').onclick=()=>$('channelDialog').close();
+$('renameChannels').onclick=()=>openChannelDialog();
 update();
 render();
 </script></body></html>
