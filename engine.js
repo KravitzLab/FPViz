@@ -119,7 +119,7 @@
 
   class Session {
     constructor() {
-      this.raw = this.data = this.selection = this.trackRaw = this.track = null;
+      this.raw = this.data = this.selection = this.trackRaw = this.track = this.trackPreview = null;
       this.fit = this.motion = this.norm = this.tracking = this.peaks = null;
       this.log = [];
       this.settings = {};
@@ -155,7 +155,7 @@
       this.raw = raw;
       this.name = name;
       this.scale = scale;
-      this.selection = this.trackRaw = null;
+      this.selection = this.trackRaw = this.trackPreview = null;
       this.settings = { time_unit: unit };
       this.rawRate = sampleRate(raw.TimeStamp_Sec);
       this.reset();
@@ -207,9 +207,11 @@
         .filter((row, i, sorted) => i === 0 || row[0] !== sorted[i - 1][0]);
       if (rows.length < 2) throw Error('Need at least two valid tracking samples.');
       const time = rows.map(row => row[0]);
-      const track = [1, 2].map(i => N.interpolate(this.raw.TimeStamp_Sec, time, rows.map(row => row[i]), true));
+      const position = [1, 2].map(i => rows.map(row => row[i]));
+      const track = position.map(values => N.interpolate(this.raw.TimeStamp_Sec, time, values, true));
       if (!track[0].some(finite)) throw Error('No overlap: check tracking and photometry timestamp units.');
       this.trackRaw = track;
+      this.trackPreview = trace(...position, 'Position', '#659df0');
       this.clearTracking();
       return { rows: rows.length, rate: sampleRate(time), coverage: this.trackingCoverage() };
     }
@@ -461,7 +463,7 @@
   }
 
   function plots(session, { stage, lo = null, hi = null }) {
-    const d = stage === 'slice' ? session.raw : session.data;
+    const d = stage === 'slice' || stage === 'load' ? session.raw : session.data;
     const [first, stop] = windowBounds(d.TimeStamp_Sec, lo, hi);
     const time = d.TimeStamp_Sec.subarray(first, stop);
     const T = (values, name, color) => trace(time, values.subarray(first, stop), name, color);
@@ -472,7 +474,11 @@
       T(d[key], key, colors[i]), T(session.fit[key], 'Fit', red)
     ]));
     if (stage === 'load' || stage === 'slice' || stage === 'artifact') {
-      return [P('Raw fluorescence and isosbestic', [T(d.Fluorescence, '470 nm', green), T(d.UV, '410 nm', blue)])];
+      const previews = [P('Raw fluorescence and isosbestic', [T(d.Fluorescence, '470 nm', green), T(d.UV, '410 nm', blue)])];
+      if (stage === 'load' && session.trackPreview) {
+        previews.push({ ...P('Tracking position', [session.trackPreview], 'Y (px)', 'X (px)'), videoCoordinates: true });
+      }
+      return previews;
     }
     if (stage === 'fit' && session.fit) return fitted(' | double exponential');
     if (stage === 'debleach' && session.fit) return debleached.map((key, i) => P(key, [T(d[key], key, colors[i])]));

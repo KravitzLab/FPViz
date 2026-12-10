@@ -145,7 +145,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 }
 .load-grid {
   display: grid;
-  grid-template-columns: minmax(0, 440px) minmax(0, 290px);
+  grid-template-columns: minmax(0, 245px) repeat(2, minmax(0, 1fr));
   gap: 10px;
   align-items: start;
 }
@@ -190,14 +190,33 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .upload-input:focus-visible + .browse-button { outline: 2px solid var(--accent2); }
 .upload-input:disabled + .browse-button { cursor: not-allowed; opacity: .45; }
 .upload-filename { max-width: 100%; overflow-wrap: anywhere; }
-.load-grid > .card { min-width: 0; padding: 10px 12px; }
+.load-grid > *, .load-controls { min-width: 0; }
+.load-grid .card { padding: 10px 12px; }
+.load-grid .card h2 { font-size: 14px; }
+.load-controls .actions button { min-width: 0; }
+.load-preview .plot { height: 300px; }
+.preview-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  min-height: 300px;
+  min-width: 0;
+  overflow: hidden;
+}
+.preview-body .empty { padding: 18px; }
 .load-grid p { margin: 5px 0 7px; font-size: 12px; }
 .load-grid .actions { margin-top: 8px; }
 .load-grid button, .load-options select, .load-options input[type=file] { padding: 4px 7px; font-size: 12px; }
 .load-options h2 { margin-bottom: 7px; font-size: 14px; }
 .load-options label { margin-bottom: 3px; }
-@media (max-width: 560px) {
+@media (max-width: 1080px) {
+  .load-grid { grid-template-columns: minmax(0, 245px) minmax(0, 1fr); }
+  .load-controls { grid-row: span 2; }
+}
+@media (max-width: 650px) {
   .load-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .load-controls { grid-row: auto; }
+  .preview-body { min-height: 110px; }
 }
 </style>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
@@ -216,7 +235,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.3.0</span>
+      <span>v0.4.0</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -226,32 +245,42 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <main><div id="status" class="status" role="status" aria-live="polite" hidden></div>
 <section class="section active" id="load" aria-label="Load data">
   <div class="load-grid">
-    <div class="card">
-      <div class="upload-zone" id="drop">
-        <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
-        <strong>Drag &amp; drop a photometry CSV here</strong>
-        <span class="hint">or</span>
-        <input class="upload-input" id="photo" type="file" accept=".csv,text/csv" aria-label="Browse for a photometry CSV" aria-describedby="photoFormat">
-        <label for="photo" class="browse-button">Browse files</label>
-        <span id="photoSelection" class="hint upload-filename" role="status" hidden></span>
+    <div class="load-controls">
+      <div class="card">
+        <div class="upload-zone" id="drop">
+          <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
+          <strong>Drag &amp; drop a photometry CSV here</strong>
+          <span class="hint">or</span>
+          <input class="upload-input" id="photo" type="file" accept=".csv,text/csv" aria-label="Browse for a photometry CSV" aria-describedby="photoFormat">
+          <label for="photo" class="browse-button">Browse files</label>
+          <span id="photoSelection" class="hint upload-filename" role="status" hidden></span>
+        </div>
+        <p id="photoFormat">RWD CSV with Time or TimeStamp, CH1-470, and CH1-410. Headers can be in row 1 or 2.</p>
+        <div class="actions">
+          <button id="loadBtn" class="primary" type="button">Load recording</button>
+          <button id="demoBtn" type="button">Load synthetic sample data</button>
+        </div>
       </div>
-      <p id="photoFormat">RWD CSV with Time or TimeStamp, CH1-470, and CH1-410. Headers can be in row 1 or 2.</p>
-      <div class="actions">
-        <button id="loadBtn" class="primary" type="button">Load recording</button>
-        <button id="demoBtn" type="button">Load synthetic sample data</button>
+      <div class="card load-options">
+        <h2>Import options</h2>
+        <label for="timeUnit">Photometry time unit</label>
+        <select id="timeUnit" aria-describedby="timeUnitHint"><option value="auto">Auto</option><option value="ms">Milliseconds</option><option value="s">Seconds</option></select>
+        <p id="timeUnitHint">Auto assumes milliseconds when the largest timestamp exceeds 60,000.</p>
+        <label for="trackingFile">Tracking CSV (optional)</label>
+        <input id="trackingFile" type="file" accept=".csv,text/csv" aria-describedby="trackingFormat">
+        <p id="trackingFormat">TimeStamp and Position columns, with position formatted as X;Y in pixels.</p>
+        <label for="trackUnit">Tracking time unit</label>
+        <select id="trackUnit"><option value="same">Same as photometry</option><option value="ms">Milliseconds</option><option value="s">Seconds</option></select>
       </div>
     </div>
-    <div class="card load-options">
-      <h2>Import options</h2>
-      <label for="timeUnit">Photometry time unit</label>
-      <select id="timeUnit" aria-describedby="timeUnitHint"><option value="auto">Auto</option><option value="ms">Milliseconds</option><option value="s">Seconds</option></select>
-      <p id="timeUnitHint">Auto assumes milliseconds when the largest timestamp exceeds 60,000.</p>
-      <label for="trackingFile">Tracking CSV (optional)</label>
-      <input id="trackingFile" type="file" accept=".csv,text/csv" aria-describedby="trackingFormat">
-      <p id="trackingFormat">TimeStamp and Position columns, with position formatted as X;Y in pixels.</p>
-      <label for="trackUnit">Tracking time unit</label>
-      <select id="trackUnit"><option value="same">Same as photometry</option><option value="ms">Milliseconds</option><option value="s">Seconds</option></select>
-    </div>
+    <section class="card load-preview" aria-labelledby="photoPreviewTitle">
+      <h2 id="photoPreviewTitle">Photometry preview</h2>
+      <div id="photoPreview" class="preview-body"></div>
+    </section>
+    <section class="card load-preview" aria-labelledby="trackingPreviewTitle">
+      <h2 id="trackingPreviewTitle">Tracking preview</h2>
+      <div id="trackingPreview" class="preview-body"></div>
+    </section>
   </div>
 </section>
 <section class="section" id="slice">
@@ -290,8 +319,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <section class="section" id="export"><div class="card"><h2>Export</h2><p>Notebook-compatible CSV with events and original sample IDs/timestamps. JSON includes settings, slice bounds and cuts.</p><div class="actions"><button id="exportBtn" class="primary">Processed CSV</button><button id="auditBtn">Audit JSON</button></div><div class="formula">CorrectedFluorescence_Z = full-trace Z-score<br>Corrected_Fluorescence_Z_25 = bottom-percentile Z-score (legacy column name)</div><p class="hint" style="margin-top:12px">Run tracking before export to include speed. Only events within retained samples are exported.</p></div></section>
 <div id="plotArea" class="plots-grid"></div>
 <div class="actions" id="workflowNav" style="justify-content:space-between" hidden><button id="prev" class="secondary">Back</button><button id="next" class="secondary">Next</button></div></main></div><footer>FPViz · Research preview</footer>
-<script src="numerics.js?v=0.3.0"></script>
-<script src="engine.js?v=0.3.0"></script>
+<script src="numerics.js?v=0.4.0"></script>
+<script src="engine.js?v=0.4.0"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -483,8 +512,38 @@ $('resetSlice').onclick=()=>task(()=>applySlice({}));
 
 function plotSeries(data){return data.series.map(s=>({x:s.x,y:s.y,name:s.name,type:'scattergl',mode:s.kind==='markers'?'markers':'lines',line:{color:s.color,width:1.4},marker:{color:s.color,size:s.name==='Peaks'?6:3,opacity:s.name==='Peaks'?1:.45},connectgaps:false,hovertemplate:'%{x:.3f}, %{y:.4g}<extra>%{fullData.name}</extra>'}))}
 function plotCard(data,subtitle=''){let wrap=el('div','card plotwrap');wrap.append(el('h3','',data.title+(subtitle?' · '+subtitle:'')));let chart=el('div','plot');wrap.append(chart);$('plotArea').append(wrap);return [chart,data]}
-function draw(chart,data,current){let css=getComputedStyle(document.documentElement),bg=css.getPropertyValue('--panel').trim(),ink=css.getPropertyValue('--text').trim(),border=css.getPropertyValue('--border').trim();let shapes=[];if(current==='slice'){let a=+$('sliceStart').value,b=+$('sliceEnd').value;if(a<b)shapes.push({type:'rect',xref:'x',yref:'paper',x0:a,x1:b,y0:0,y1:1,fillcolor:'rgba(56,173,134,.18)',line:{width:0},layer:'below'})}if(current==='artifact'){let a=+$('cutStart').value,b=+$('cutEnd').value;if(b>a)shapes.push({type:'rect',xref:'x',yref:'paper',x0:a,x1:b,y0:0,y1:1,fillcolor:'rgba(232,180,94,.22)',line:{color:'#e8b45e',width:1},layer:'below'})}if(current==='fit'&&results.fit){let r=results.fit;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(current==='norm'&&results.norm&&data.y==='Z-score'){let r=results.norm;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(data.x.includes('relative'))shapes.push({type:'line',x0:0,x1:0,y0:0,y1:1,yref:'paper',line:{color:'#ef766f',dash:'dot'}});let layout={paper_bgcolor:bg,plot_bgcolor:bg,font:{color:ink,size:11},margin:{l:62,r:20,t:13,b:53},xaxis:{title:data.x,gridcolor:border,zeroline:false},yaxis:{title:data.y,gridcolor:border,zerolinecolor:border},legend:{orientation:'h',y:1.14,x:0,font:{size:11}},showlegend:data.series.length>1,shapes,dragmode:'zoom',hovermode:'closest'};return Plotly.newPlot(chart,plotSeries(data),layout,{responsive:true,displaylogo:false,toImageButtonOptions:{format:'png',filename:basename()+'_'+current,scale:2}}).then(()=>{if(current==='artifact')chart.on('plotly_relayout',ev=>{if(ev['xaxis.range[0]']!==undefined&&ev['xaxis.range[1]']!==undefined){$('cutStart').value=Number(ev['xaxis.range[0]']).toFixed(4);$('cutEnd').value=Number(ev['xaxis.range[1]']).toFixed(4);}})})}
-async function render(){let token=++renderToken,area=$('plotArea');for(let node of area.querySelectorAll('.plot'))if(window.Plotly)Plotly.purge(node);area.replaceChildren();area.className='plots-grid'+(stage==='inspect'?' inspect':'');if(!info){if(stage!=='load')area.append(el('div','empty','Load data first.'));return}if(stage==='export')return;if(!window.Plotly){area.append(el('div','empty','Plots unavailable. Check internet.'));return}const current=stage==='preprocessing'?processingStep:stage;try{let args={stage:current};if(current==='artifact'&&cutView){args.lo=cutView[0];args.hi=cutView[1]}let p=await call('plots',args);if(token!==renderToken)return;if(!p.length){area.append(el('div','empty',current==='tracking'?'Load and process tracking.':'Complete earlier steps first.'));return}let jobs=[];if(current==='inspect'){let lo=number('viewStart'),hi=number('viewEnd');if(hi<=lo)throw Error('Zoom end must be after start.');let zoom=await call('plots',{stage:'inspect',lo,hi});if(token!==renderToken)return;for(let i=0;i<p.length;i++)jobs.push(plotCard(p[i],'Full trace'),plotCard(zoom[i],'Zoomed interval'))}else for(let item of p)jobs.push(plotCard(item));await Promise.all(jobs.map(([c,d])=>draw(c,d,current)));if(current==='artifact'){let log=await call('log');if(token===renderToken)drawLog(log)}}catch(e){if(token===renderToken)status(String(e.message||e),'error')}}
+function draw(chart,data,current){let css=getComputedStyle(document.documentElement),bg=css.getPropertyValue('--panel').trim(),ink=css.getPropertyValue('--text').trim(),border=css.getPropertyValue('--border').trim();let shapes=[];if(current==='slice'){let a=+$('sliceStart').value,b=+$('sliceEnd').value;if(a<b)shapes.push({type:'rect',xref:'x',yref:'paper',x0:a,x1:b,y0:0,y1:1,fillcolor:'rgba(56,173,134,.18)',line:{width:0},layer:'below'})}if(current==='artifact'){let a=+$('cutStart').value,b=+$('cutEnd').value;if(b>a)shapes.push({type:'rect',xref:'x',yref:'paper',x0:a,x1:b,y0:0,y1:1,fillcolor:'rgba(232,180,94,.22)',line:{color:'#e8b45e',width:1},layer:'below'})}if(current==='fit'&&results.fit){let r=results.fit;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(current==='norm'&&results.norm&&data.y==='Z-score'){let r=results.norm;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(data.x.includes('relative'))shapes.push({type:'line',x0:0,x1:0,y0:0,y1:1,yref:'paper',line:{color:'#ef766f',dash:'dot'}});let layout={paper_bgcolor:bg,plot_bgcolor:bg,font:{color:ink,size:11},margin:{l:62,r:20,t:13,b:53},xaxis:{title:data.x,gridcolor:border,zeroline:false},yaxis:{title:data.y,gridcolor:border,zerolinecolor:border},legend:{orientation:'h',y:1.14,x:0,font:{size:11}},showlegend:data.series.length>1,shapes,dragmode:'zoom',hovermode:'closest'};if(data.videoCoordinates){layout.yaxis.autorange='reversed';layout.yaxis.scaleanchor='x';layout.yaxis.scaleratio=1}return Plotly.newPlot(chart,plotSeries(data),layout,{responsive:true,displaylogo:false,toImageButtonOptions:{format:'png',filename:basename()+'_'+current,scale:2}}).then(()=>{if(current==='artifact')chart.on('plotly_relayout',ev=>{if(ev['xaxis.range[0]']!==undefined&&ev['xaxis.range[1]']!==undefined){$('cutStart').value=Number(ev['xaxis.range[0]']).toFixed(4);$('cutEnd').value=Number(ev['xaxis.range[1]']).toFixed(4);}})})}
+function clearPlots(area) {
+  if (window.Plotly) for (const plot of area.querySelectorAll('.plot')) Plotly.purge(plot);
+  area.replaceChildren();
+}
+
+async function renderLoadPreviews(photo,tracking) {
+  const [photometry,position]=info ? call('plots',{stage:'load'}) : [];
+  const previews=[
+    [photo,photometry,'Load a photometry CSV to see the signal.','photometry-preview'],
+    [tracking,position,'No tracking has been uploaded.','tracking-preview']
+  ];
+  await Promise.all(previews.map(async ([pane,data,message,filename])=>{
+    if (!data || !window.Plotly) {
+      pane.append(el('div','empty',data ? 'Preview unavailable. Check your internet connection.' : message));
+      return;
+    }
+    const plot=el('div','plot');
+    pane.append(plot);
+    await draw(plot,data,filename);
+  }));
+}
+
+async function render(){let token=++renderToken,area=$('plotArea');
+const photo=$('photoPreview'),tracking=$('trackingPreview');
+for (const container of [area,photo,tracking]) clearPlots(container);
+if(stage==='load'){
+  try { await renderLoadPreviews(photo,tracking); }
+  catch(error){ if(token===renderToken) status(String(error.message||error),'error'); }
+  return;
+}
+area.className='plots-grid'+(stage==='inspect'?' inspect':'');if(!info){area.append(el('div','empty','Load data first.'));return}if(stage==='export')return;if(!window.Plotly){area.append(el('div','empty','Plots unavailable. Check internet.'));return}const current=stage==='preprocessing'?processingStep:stage;try{let args={stage:current};if(current==='artifact'&&cutView){args.lo=cutView[0];args.hi=cutView[1]}let p=await call('plots',args);if(token!==renderToken)return;if(!p.length){area.append(el('div','empty',current==='tracking'?'Load and process tracking.':'Complete earlier steps first.'));return}let jobs=[];if(current==='inspect'){let lo=number('viewStart'),hi=number('viewEnd');if(hi<=lo)throw Error('Zoom end must be after start.');let zoom=await call('plots',{stage:'inspect',lo,hi});if(token!==renderToken)return;for(let i=0;i<p.length;i++)jobs.push(plotCard(p[i],'Full trace'),plotCard(zoom[i],'Zoomed interval'))}else for(let item of p)jobs.push(plotCard(item));await Promise.all(jobs.map(([c,d])=>draw(c,d,current)));if(current==='artifact'){let log=await call('log');if(token===renderToken)drawLog(log)}}catch(e){if(token===renderToken)status(String(e.message||e),'error')}}
 function drawLog(log){let box=$('cutLog');box.replaceChildren();if(!log.length){box.append(el('div','hint','No cuts.'));return}let table=el('table'),h=el('tr');for(let v of ['Cut','Current start','Current end','Samples removed','470 offset','410 offset'])h.append(el('th','',v));table.append(h);for(let [i,r] of log.entries()){let tr=el('tr');for(let v of [i+1,r.start_current_s,r.end_current_s,r.removed_samples,r.Fluorescence_offset_subtracted.toFixed(4),r.UV_offset_subtracted.toFixed(4)])tr.append(el('td','',String(v)));table.append(tr)}box.append(table)}
 const uploadZone=$('drop');
 
@@ -548,5 +607,6 @@ async function runNorm(){let r=await call('norm',normArgs());await refreshInfo()
 $('fitBtn').onclick=()=>task(async()=>{await runFit();await render()});$('motionBtn').onclick=()=>task(async()=>{await runMotion();await render()});$('normBtn').onclick=()=>task(async()=>{await runNorm();await render()});$('runAll').onclick=()=>task(async()=>{status('Processing…');await runFit();await runMotion();await runNorm();showStage('inspect');await render();status('Complete. Inspect before export.','ok')});$('inspectBtn').onclick=()=>task(render);
 $('trackingBtn').onclick=()=>task(async()=>{let r=await call('tracking',{box:number('boxHeight'),height:number('videoHeight'),cutoff:number('cutoff'),order:number('order')});await refreshInfo();showResult('tracking',r);await render();status('Tracking processed. '+(r.short_segments?'Short segments skipped.':''),r.short_segments?'warn':'ok')});$('peaksBtn').onclick=()=>task(async()=>{let r=await call('peaks',{prominence:number('prominence'),window:number('peakWindow')});await refreshInfo();showResult('peaks',r);await render();status('Detected '+r.count+' peaks; '+r.complete+' complete windows.','ok')});$('peakDownload').onclick=()=>task(async()=>download(basename()+'_peaks.csv',await call('peak_csv'),'text/csv'));$('exportBtn').onclick=()=>task(async()=>{if(info.tracking&&!info.tracked&&!confirm('Tracking unprocessed. Export anyway?'))return;download(basename()+'_processed.csv',await call('export'),'text/csv');status('CSV ready.','ok')});$('auditBtn').onclick=()=>task(async()=>download(basename()+'_processing_audit.json',await call('audit'),'application/json'));
 update();
+render();
 </script></body></html>
 

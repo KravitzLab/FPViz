@@ -2,6 +2,11 @@
 
 FPViz tracks releases as `MAJOR.MINOR.PATCH`. Major releases mark incompatible changes, minor releases add compatible features, and patch releases cover fixes and small refinements.
 
+## 0.4.0
+
+- Stack import options below the compact upload controls and show photometry and tracking previews alongside them.
+- Show an empty-state notice when tracking has not been loaded.
+
 ## 0.3.0
 
 - Run CSV import, slicing, quality control, preprocessing, tracking, peak detection, and exports entirely in JavaScript.

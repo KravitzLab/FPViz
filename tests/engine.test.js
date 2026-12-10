@@ -91,3 +91,23 @@ test('order-eight filtering remains stable at a low cutoff', () => {
   const expected = require('./python-reference.json').lowCutoff;
   for (const [i, value] of expected) near(actual[i], value, 1e-9);
 });
+
+test('load previews show original photometry and uploaded tracking coordinates', () => {
+  const call = createEngine();
+  const { photometry, tracking } = recording();
+  const load = { text: photometry, name: 'fixture.csv', unit: 'ms' };
+  call('load', load);
+  assert.equal(call('plots', { stage: 'load' }).length, 1);
+  call('load_tracking', { text: tracking, unit: 'same' });
+  const [photo, position] = call('plots', { stage: 'load' });
+  assert.deepEqual(photo.series.map(series => series.name), ['470 nm', '410 nm']);
+  assert.deepEqual([position.x, position.y, position.videoCoordinates], ['X (px)', 'Y (px)', true]);
+  assert.equal(position.series[0].x.length, 685);
+  assert.equal(position.series[0].x[0], 300 + 35 * Math.sin(6 / 5));
+  call('set_slice', { start: 20, end: 240 });
+  assert.equal(call('plots', { stage: 'load' })[0].series[0].x[0], 0);
+  assert.equal(call('plots', { stage: 'artifact' })[0].series[0].x[0], 20);
+  assert.deepEqual(call('plots', { stage: 'load' })[1], position);
+  call('load', { ...load, name: 'replacement.csv' });
+  assert.equal(call('plots', { stage: 'load' }).length, 1);
+});
