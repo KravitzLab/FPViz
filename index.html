@@ -454,7 +454,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 </section>
 <section class="section" id="slice">
   <div class="card slice-card">
-    <h2>Quality Control</h2>
+    <h2>Exclude artifacts</h2>
     <p id="sliceHint">Drag across either plot to exclude data.</p>
     <div id="slicePlot"></div>
     <ul id="sliceRanges" class="slice-ranges" aria-label="Selected ranges" hidden></ul>
@@ -531,6 +531,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     <h2>Signal quality</h2>
     <p>Metrics use the retained, uncorrected fluorescence channel. The 410 nm reference is shown alongside it in the amplitude and spectrum plots.</p>
     <p class="quality-caveat"><strong>Interpret with care.</strong> These describe signal shape, not whether a recording is biologically good. Neural transients, dips, sustained activity, bleaching, and movement can all affect them. Compare matched time windows and inspect both the uncorrected signal and reference; do not exclude recordings from a single metric.</p>
+    <p class="hint">Transient plots use a 5 s moving-average detrend, a 3× robust-noise prominence threshold, 0.5 s event spacing, and ±3 s waveform windows.</p>
   </div>
   <div id="qualityPanels" class="quality-channel-grid"></div>
 </section>
@@ -1366,7 +1367,7 @@ async function renderSignalQuality(area) {
     ['Excess kurtosis','Weight of extreme values relative to a normal distribution.'],
     ['Percentile tail ratio','(99th percentile − median) ÷ (median − 1st percentile). Values above 1 indicate a longer positive tail.'],
     ['Median transient SNR','Median event prominence divided by robust high-frequency noise.'],
-    ['High-frequency power','Fraction of signal power above 2 Hz (or 80% of Nyquist at low sampling rates).'],
+    ['High-frequency power fraction','Fraction of signal power above 2 Hz (or 80% of Nyquist at low sampling rates).'],
     ['Transient asymmetry','(Positive events − negative events) ÷ total events; ranges from −1 to +1.']
   ];
   const metricKeys=['skewness','excess_kurtosis','tail_ratio','median_snr','hf_fraction','transient_asymmetry'];
