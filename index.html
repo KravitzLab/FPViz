@@ -352,6 +352,34 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .trial-controls button { padding: 3px 10px; line-height: 1.2; }
 .trial-controls .hint { flex: 1 1 240px; min-width: 0; margin: 0; }
 @media (max-width: 1000px) { .perievent-plots { grid-template-columns: minmax(0, 1fr); } }
+
+.quality-intro { margin-bottom:12px; }
+.quality-caveat { padding:10px 12px; border-left:3px solid var(--warn); border-radius:4px; background:var(--panel2); }
+.quality-channel-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,560px),1fr)); gap:12px; align-items:start; }
+.quality-channel { min-width:0; }
+.quality-channel h2 { display:flex; align-items:center; gap:8px; }
+.quality-swatch { width:10px; height:10px; display:inline-block; border-radius:50%; }
+.quality-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:10px 0 12px; }
+.quality-metric { min-width:0; padding:9px 10px; border:1px solid var(--border); border-radius:7px; background:var(--panel2); }
+.quality-metric strong { display:block; font-size:17px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.quality-metric span { display:block; color:var(--text); font-size:12px; font-weight:650; }
+.quality-metric small { display:block; margin-top:2px; color:var(--muted); font-size:10px; line-height:1.35; }
+.quality-diagnostics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+.quality-plot-card { min-width:0; padding:9px; border:1px solid var(--border); border-radius:8px; background:var(--panel2); }
+.quality-plot-card h3 { margin:0 0 4px; font-size:13px; }
+.quality-plot { height:205px; min-width:0; }
+.quality-timeseries { grid-column:1/-1; }
+.quality-window-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
+.quality-window-tile { min-width:0; padding:6px; border:1px solid var(--border); border-radius:6px; background:var(--panel); }
+.quality-window-tile h4 { margin:0; font-size:11px; color:var(--muted); }
+.quality-window-plot { height:145px; min-width:0; }
+@media(max-width:650px) {
+ .quality-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .quality-diagnostics { grid-template-columns:minmax(0,1fr); }
+ .quality-timeseries { grid-column:auto; }
+ .quality-window-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .quality-plot { height:190px; }
+}
 </style>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
@@ -363,7 +391,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.18.7</span>
+      <span>v0.19.0</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -498,6 +526,14 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     </div>
   </div>
 </section>
+<section class="section" id="quality">
+  <div class="card quality-intro">
+    <h2>Signal quality</h2>
+    <p>Metrics use the retained, uncorrected fluorescence channel. The 410 nm reference is shown alongside it in the amplitude and spectrum plots.</p>
+    <p class="quality-caveat"><strong>Interpret with care.</strong> These describe signal shape, not whether a recording is biologically good. Neural transients, dips, sustained activity, bleaching, and movement can all affect them. Compare matched time windows and inspect both the uncorrected signal and reference; do not exclude recordings from a single metric.</p>
+  </div>
+  <div id="qualityPanels" class="quality-channel-grid"></div>
+</section>
 <section class="section" id="events">
   <div class="card">
     <h2>Event Detection</h2>
@@ -539,7 +575,6 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     <div id="eventsSummary"></div>
   </div>
 </section>
-<section class="section" id="tracking"><div class="card"><h2>Tracking</h2><p>Convert pixels to cm and filter speed (zero-phase Butterworth). Cuts are excluded.</p><div class="fields"><div><label for="boxHeight">Box height (cm)</label><input id="boxHeight" type="number" min="0.01" step="any" value="17.5"></div><div><label for="videoHeight">Video height (px)</label><input id="videoHeight" type="number" min="1" step="any" value="720"></div><div><label for="cutoff">Low-pass cutoff (Hz)</label><input id="cutoff" type="number" min="0.01" step="any" value="1"></div><div><label for="order">Filter order</label><input id="order" type="number" min="1" max="8" step="1" value="2"></div></div><div class="actions"><button id="trackingBtn" class="primary">Process tracking</button></div><div id="trackingResult" class="result"></div></div></section>
 <section class="section" id="peaks">
   <div class="peak-analysis-layout">
     <aside class="card peak-settings" aria-label="Peak prominence settings">
@@ -596,7 +631,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
       <div class="export-item">
         <div class="export-text">
           <h3>Processed recording</h3>
-          <p>Notebook-compatible CSV with every processed column, the events, and the original sample IDs and timestamps. Run Tracking first to include speed.</p>
+          <p>Notebook-compatible CSV with every processed photometry column, event labels, and original sample IDs and timestamps.</p>
           <span id="exportBtnStatus" class="export-status"></span>
         </div>
         <button id="exportBtn" type="button">Download CSV</button>
@@ -661,7 +696,7 @@ function updateExports(n) {
     $(id+'Status').classList.toggle('ready',!reason);
   }
 }
-const tabs=[['load','Load data'],['slice','Quality Control'],['processing','Preprocessing'],['tracking','Tracking'],['peaks','Peak Detection'],['events','Event Detection'],['perievent','Perievent Analysis'],['export','Export']];
+const tabs=[['load','Load data'],['slice','Exclude artifacts'],['processing','Preprocessing'],['quality','Quality Control'],['peaks','Peak Detection'],['events','Event Detection'],['perievent','Perievent Analysis'],['export','Export']];
 const processingViews=[['fit','Bleaching correction'],['motion','Motion correction'],['norm','Final Z-scored trace']];
 const processingPlots=['fit','debleach','motion','norm'];
 let processingView='norm';
@@ -730,10 +765,10 @@ updateProcessingInputs();
 updateSliceControls();
 updateEventControls();
 updateChannelSummary();
-const ready={trackingBtn:n?.tracking,eventsApply:n?.event_file,periBtn:n?.norm&&n.event_types.length};updateExports(n);for(let [k,v] of Object.entries(ready))$(k).disabled=busy||!v;for (const bar of [tabBar,processingNav]) for (const button of bar.children) button.disabled=busy;$('theme').disabled=busy;$('prominence').disabled=!n?.norm;
+const ready={eventsApply:n?.event_file,periBtn:n?.norm&&n.event_types.length};updateExports(n);for(let [k,v] of Object.entries(ready))$(k).disabled=busy||!v;for (const bar of [tabBar,processingNav]) for (const button of bar.children) button.disabled=busy;$('theme').disabled=busy;$('prominence').disabled=!n?.norm;
 if (!n?.fit) results.fit=null;
 if (!n?.norm) results.norm=null;
-for (const [key,available] of Object.entries({tracking:n?.tracked,perievent:n?.perievent,events:n?.event_types.length})) {
+for (const [key,available] of Object.entries({perievent:n?.perievent,events:n?.event_types.length})) {
   if (!available) $(key+'Result').replaceChildren();
 }
 }
@@ -1321,10 +1356,79 @@ async function renderPreprocessing() {
   await Promise.all(jobs);
 }
 
+
+async function renderSignalQuality(area) {
+  if(!info){area.append(el('div','empty','Load data first.'));return}
+  if(!window.Plotly){area.append(el('div','empty','Plots unavailable. Check internet.'));return}
+  const channels=call('quality_data');
+  const definitions=[
+    ['Skewness','Asymmetry of the signal amplitude distribution.'],
+    ['Excess kurtosis','Weight of extreme values relative to a normal distribution.'],
+    ['Percentile tail ratio','(99th percentile − median) ÷ (median − 1st percentile). Values above 1 indicate a longer positive tail.'],
+    ['Median transient SNR','Median event prominence divided by robust high-frequency noise.'],
+    ['High-frequency power','Fraction of signal power above 2 Hz (or 80% of Nyquist at low sampling rates).'],
+    ['Transient asymmetry','(Positive events − negative events) ÷ total events; ranges from −1 to +1.']
+  ];
+  const metricKeys=['skewness','excess_kurtosis','tail_ratio','median_snr','hf_fraction','transient_asymmetry'];
+  const metricFormats=[v=>qualityFormat(v),v=>qualityFormat(v),v=>qualityFormat(v),v=>qualityFormat(v),v=>Number.isFinite(v)?(100*v).toFixed(1)+'%':'—',v=>qualityFormat(v)];
+  const jobs=[];
+  function addPlot(parent,title,series,x,y,{mini=false,transient=false}={}) {
+    const card=el('section',mini?'quality-window-tile':'quality-plot-card');
+    card.append(el(mini?'h4':'h3','',title));
+    const chart=el('div',mini?'quality-window-plot':'quality-plot');
+    card.append(chart); parent.append(card);
+    jobs.push(draw(chart,{series,x,y,qualityMini:mini,transient},'quality',true));
+  }
+  for(const channel of channels){
+    const card=el('section','card quality-channel');
+    const title=el('h2');
+    const swatch=el('span','quality-swatch');swatch.style.background=channel.signal_color;
+    title.append(swatch,document.createTextNode(channel.label+' · '+channel.wave+' nm'));
+    card.append(title);
+    const metrics=el('div','quality-metrics');
+    for(let i=0;i<definitions.length;i++){
+      const tile=el('div','quality-metric');
+      tile.append(el('span','',definitions[i][0]),el('strong','',metricFormats[i](channel.metrics[metricKeys[i]])),el('small','',definitions[i][1]));
+      metrics.append(tile);
+    }
+    card.append(metrics);
+    const diagnostics=el('div','quality-diagnostics');
+    const hist=channel.histogram;
+    addPlot(diagnostics,'Signal amplitude distribution',[
+      {x:hist.x,y:hist.signal,name:channel.wave+' nm',color:channel.signal_color,kind:'line'},
+      {x:hist.x,y:hist.reference,name:'410 nm reference',color:channel.reference_color,kind:'line'}
+    ],'Signal (AU)','Samples');
+    const psd=channel.spectrum;
+    addPlot(diagnostics,'Power spectral density · high-frequency cutoff '+psd.cutoff.toFixed(2)+' Hz',[
+      {x:psd.frequency,y:psd.signal,name:channel.wave+' nm',color:channel.signal_color,kind:'line'},
+      {x:psd.frequency,y:psd.reference,name:'410 nm reference',color:channel.reference_color,kind:'line'}
+    ],'Frequency (Hz)','Power (dB/Hz)');
+    const transient=channel.transients;
+    addPlot(diagnostics,'Positive and negative average transients · +'+transient.positive_n+', −'+transient.negative_n,[
+      {x:transient.relative,y:transient.positive,name:'Positive events',color:channel.signal_color,kind:'line',width:2},
+      {x:transient.relative,y:transient.negative,name:'Negative events',color:'#ef766f',kind:'line',width:2,dash:'dash'}
+    ],'Time from event (s)','Δ signal (AU)',{transient:true});
+    const windowCard=el('section','quality-plot-card quality-timeseries');
+    windowCard.append(el('h3','','Signal quality across 5-minute windows'));
+    const windowGrid=el('div','quality-window-grid');
+    const windows=channel.windows;
+    for(let i=0;i<definitions.length;i++){
+      const series=[{x:windows.map(w=>w.minute),y:windows.map(w=>w.metrics[metricKeys[i]]),name:definitions[i][0],color:channel.signal_color,kind:'line',width:1.7}];
+      addPlot(windowGrid,definitions[i][0],series,'Time (min)',metricKeys[i]==='hf_fraction'?'Fraction':metricKeys[i]==='median_snr'?'SNR':metricKeys[i]==='transient_asymmetry'?'Index':'Value',{mini:true});
+    }
+    windowCard.append(windowGrid);diagnostics.append(windowCard);
+    card.append(diagnostics);area.append(card);
+  }
+  await Promise.all(jobs);
+}
+function qualityFormat(value) {
+  return Number.isFinite(value)?Number(value.toPrecision(4)).toString():'—';
+}
+
 async function render(){let token=++renderToken;
-const plotArea=$('plotArea'),slicePlot=$('slicePlot'),peakPlot=$('peakPlots'),peakSummaryPlot=$('peakSummaryPlots'),area=stage==='slice'?slicePlot:stage==='peaks'?peakPlot:plotArea;
+const plotArea=$('plotArea'),slicePlot=$('slicePlot'),peakPlot=$('peakPlots'),peakSummaryPlot=$('peakSummaryPlots'),qualityPanels=$('qualityPanels'),area=stage==='slice'?slicePlot:stage==='peaks'?peakPlot:plotArea;
 const photo=$('photoPreview'),tracking=$('trackingPreview');
-for (const container of [plotArea,slicePlot,peakPlot,peakSummaryPlot,photo,tracking,$('motionFitPlots'),$('perieventPlots'),...processingPlots.map(step=>$(step+'Plots'))]) clearPlots(container);
+for (const container of [plotArea,slicePlot,peakPlot,peakSummaryPlot,qualityPanels,photo,tracking,$('motionFitPlots'),$('perieventPlots'),...processingPlots.map(step=>$(step+'Plots'))]) clearPlots(container);
 if(stage==='perievent'){
   try { await renderPerievent($('perieventPlots')); }
   catch(error){ if(token===renderToken) status(String(error.message||error),'error'); }
@@ -1340,6 +1444,11 @@ if(stage==='load'||stage==='slice'){
 }
 if(stage==='processing'){
   try { await renderPreprocessing(); }
+  catch(error){ if(token===renderToken) status(String(error.message||error),'error'); }
+  return;
+}
+if(stage==='quality'){
+  try { await renderSignalQuality(qualityPanels); }
   catch(error){ if(token===renderToken) status(String(error.message||error),'error'); }
   return;
 }
@@ -1541,7 +1650,7 @@ $('demoBtn').onclick=()=>task(async()=>{
   initializeRecording();
   refreshEventSummary();
   await render();
-  status('Demo loaded. Try excluding 108–110 s in Quality Control.','ok');
+  status('Demo loaded. Try excluding 108–110 s in Exclude artifacts.','ok');
 });
 const fitInputs=['fitStart','fitEnd'], normInputs=['percentile'];
 
@@ -1619,7 +1728,7 @@ for (const id of fitInputs) {
 }
 for (const id of normInputs) $(id).oninput=()=>syncProcessingSliders();
 for (const id of normInputs) $(id).onchange=()=>processRecording('norm');
-$('trackingBtn').onclick=()=>task(async()=>{let r=await call('tracking',{box:number('boxHeight'),height:number('videoHeight'),cutoff:number('cutoff'),order:number('order')});await refreshInfo();showResult('tracking',r);await render();status('Tracking processed. '+(r.short_segments?'Short segments skipped.':''),r.short_segments?'warn':'ok')});
+
 function schedulePeakDetection(){
   $('prominenceValue').textContent=$('prominence').value;
   clearTimeout(peakRunTimer);
@@ -1641,7 +1750,7 @@ $('prominence').oninput=schedulePeakDetection;
 document.querySelectorAll('[data-peak-span]').forEach(button=>button.onclick=()=>choosePeakZoom(button.dataset.peakSpan==='all'?null:Number(button.dataset.peakSpan)));
 $('peakZoomBack').onclick=()=>choosePeakZoom(peakZoomSpan,-1);
 $('peakZoomForward').onclick=()=>choosePeakZoom(peakZoomSpan,1);
-$('peakDownload').onclick=()=>task(async()=>download(basename()+'_peaks.csv',await call('peak_csv'),'text/csv'));$('exportBtn').onclick=()=>task(async()=>{if(info.tracking&&!info.tracked&&!confirm('Tracking unprocessed. Export anyway?'))return;download(basename()+'_processed.csv',await call('export'),'text/csv');status('CSV ready.','ok')});$('auditBtn').onclick=()=>task(async()=>download(basename()+'_processing_audit.json',await call('audit'),'application/json'));
+$('peakDownload').onclick=()=>task(async()=>download(basename()+'_peaks.csv',await call('peak_csv'),'text/csv'));$('exportBtn').onclick=()=>task(async()=>{download(basename()+'_processed.csv',await call('export'),'text/csv');status('CSV ready.','ok')});$('auditBtn').onclick=()=>task(async()=>download(basename()+'_processing_audit.json',await call('audit'),'application/json'));
 
 // Event Detection: decode TTL pulses into named event types.
 const eventPalette=['#f2a541','#d65db1','#2ec4d6','#9b7be0','#ff7f3f','#a3c94a','#ff6fa1','#e9d758','#4f9dde','#8fd694','#c9a0dc','#f0e68c','#ffb3a7','#7fdbca','#b0bec5','#ffd166'];
