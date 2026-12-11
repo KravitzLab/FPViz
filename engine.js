@@ -23,6 +23,22 @@
     { signal: '#ef766f', reference: '#3fb8c4' }
   ];
   const hexColor = /^#[0-9a-f]{6}$/i;
+  function signalColorsShareHue(colors) {
+    const hues = colors.map(color => {
+      const rgb = [1, 3, 5].map(index => parseInt(color.slice(index, index + 2), 16) / 255);
+      const [r, g, b] = rgb, max = Math.max(r, g, b), min = Math.min(r, g, b), delta = max - min;
+      if (!delta || max === 0) return { hue: 0, saturation: 0 };
+      let hue = max === r ? 60 * (((g - b) / delta) % 6)
+        : max === g ? 60 * ((b - r) / delta + 2)
+        : 60 * ((r - g) / delta + 4);
+      if (hue < 0) hue += 360;
+      return { hue, saturation: delta / max };
+    });
+    return hues.some((current, index) => hues.slice(index + 1).some(other => {
+      const distance = Math.abs(current.hue - other.hue);
+      return current.saturation >= .25 && other.saturation >= .25 && Math.min(distance, 360 - distance) < 55;
+    }));
+  }
   const finite = Number.isFinite;
 
   // RWD writes a 410 nm column and one or more signal columns (470, 560) per fiber: CH1-410, CH1-470, CH2-410, ...
@@ -350,7 +366,7 @@
         };
       });
       const signals = next.map(channel => channel.colors.signal);
-      if (new Set(signals).size !== signals.length) {
+      if (new Set(signals).size !== signals.length || signalColorsShareHue(signals)) {
         next.forEach((channel, index) => { channel.colors = { ...this.channels[index].defaults }; });
       }
       if (next.some(({ label }) => !label)) throw Error('Give each channel a name.');
