@@ -1427,6 +1427,242 @@
     return [];
   }
 
+
+  function qualityFFT(real, imag) {
+    const n = real.length;
+    for (let i = 1, j = 0; i < n; i++) {
+      let bit = n >> 1;
+      for (; j & bit; bit >>= 1) j ^= bit;
+      j ^= bit;
+      if (i < j) {
+        [real[i], real[j]] = [real[j], real[i]];
+        [imag[i], imag[j]] = [imag[j], imag[i]];
+      }
+    }
+    for (let size = 2; size <= n; size <<= 1) {
+      const angle = -2 * Math.PI / size, stepR = Math.cos(angle), stepI = Math.sin(angle);
+      for (let start = 0; start < n; start += size) {
+        let wr = 1, wi = 0;
+        for (let j = 0; j < size / 2; j++) {
+          const even = start + j, odd = even + size / 2;
+          const tr = wr * real[odd] - wi * imag[odd], ti = wr * imag[odd] + wi * real[odd];
+          real[odd] = real[even] - tr; imag[odd] = imag[even] - ti;
+          real[even] += tr; imag[even] += ti;
+          [wr, wi] = [wr * stepR - wi * stepI, wr * stepI + wi * stepR];
+        }
+      }
+    }
+  }
+
+  function qualityPSD(values, ids, rate) {
+    const runs = [...segments(ids)].map(([start, end]) => values.subarray(start, end));
+    const longest = Math.max(0, ...runs.map(run => run.length));
+    const size = 2 ** Math.floor(Math.log2(Math.min(1024, longest)));
+    const cutoff = Math.min(rate * .4, 2);
+    if (size < 16 || !(rate > 0)) return { frequency: [], power: [], fraction: null, cutoff };
+    const hop = size >> 1, bins = size >> 1, power = new Float64Array(bins + 1);
+    const possible = runs.reduce((sum, run) => sum + Math.max(0, Math.floor((run.length - size) / hop) + 1), 0);
+    const stride = Math.max(1, Math.ceil(possible / 256));
+    let frame = 0, accepted = 0;
+    const window = Float64Array.from({ length: size }, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / (size - 1)));
+    const windowPower = window.reduce((sum, value) => sum + value * value, 0);
+    for (const run of runs) {
+      let localFrame = 0;
+      for (let start = 0; start + size <= run.length; start += hop, localFrame++, frame++) {
+        if (localFrame % stride) continue;
+        const real = new Float64Array(size), imag = new Float64Array(size);
+        let avg = 0;
+        for (let i = 0; i < size; i++) avg += run[start + i];
+        avg /= size;
+        for (let i = 0; i < size; i++) real[i] = (run[start + i] - avg) * window[i];
+        qualityFFT(real, imag);
+        for (let k = 0; k <= bins; k++) {
+          const edge = k === 0 || k === bins ? 1 : 2;
+          power[k] += edge * (real[k] ** 2 + imag[k] ** 2) / (rate * windowPower);
+        }
+        accepted++;
+      }
+    }
+    if (!accepted) return { frequency: [], power: [], fraction: null, cutoff };
+    for (let k = 0; k <= bins; k++) power[k] /= accepted;
+    const total = power.slice(1).reduce((sum, value) => sum + value, 0);
+    const high = power.reduce((sum, value, k) => sum + (k * rate / size >= cutoff ? value : 0), 0);
+    return {
+      frequency: Array.from({ length: bins + 1 }, (_, k) => k * rate / size),
+      power: Array.from(power, value => 10 * Math.log10(Math.max(value, 1e-30))),
+      fraction: total > 0 ? high / total : null,
+      cutoff
+    };
+  }
+
+  function qualityResidual(values, radius) {
+    const n = values.length, prefix = new Float64Array(n + 1), residual = new Float64Array(n);
+    for (let i = 0; i < n; i++) prefix[i + 1] = prefix[i] + values[i];
+    for (let i = 0; i < n; i++) {
+      const start = Math.max(0, i - radius), end = Math.min(n, i + radius + 1);
+      residual[i] = values[i] - (prefix[end] - prefix[start]) / (end - start);
+    }
+    return residual;
+  }
+
+  function qualityPeaks(residual, sigma, rate) {
+    if (!(sigma > 0) || residual.length < 5) return [];
+    const candidates = N.findPeaks(residual, 1, residual.length - 1, 3 * sigma);
+    const distance = Math.max(1, Math.round(.5 * rate)), peaks = [];
+    for (const peak of candidates) {
+      const last = peaks.at(-1);
+      if (last && peak[0] - last[0] < distance) {
+        if (peak[1] > last[1]) peaks[peaks.length - 1] = peak;
+      } else peaks.push(peak);
+    }
+    return peaks;
+  }
+
+  function qualityStats(values, time, ids, rate, includeWaveforms = false) {
+    const n = values.length, sorted = Array.from(values).sort((a, b) => a - b);
+    const mean = N.mean(values), variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / n;
+    const sd = Math.sqrt(variance);
+    const skewness = sd ? values.reduce((sum, value) => sum + ((value - mean) / sd) ** 3, 0) / n : null;
+    const excessKurtosis = sd ? values.reduce((sum, value) => sum + ((value - mean) / sd) ** 4, 0) / n - 3 : null;
+    const p01 = N.quantile(sorted, .01), p50 = N.quantile(sorted, .5), p99 = N.quantile(sorted, .99);
+    const tailRatio = p50 > p01 ? (p99 - p50) / (p50 - p01) : null;
+    const psd = qualityPSD(values, ids, rate);
+    const radius = Math.max(1, Math.round(rate * 2.5));
+    const deltas = [], positive = [], negative = [], snrs = [];
+    let positiveWaveCount = 0, negativeWaveCount = 0;
+    const half = includeWaveforms ? Math.max(1, Math.round(rate * 3)) : 0;
+    const relative = includeWaveforms ? Array.from({ length: 2 * half + 1 }, (_, i) => (i - half) / rate) : [];
+    const waveSum = includeWaveforms ? [new Float64Array(relative.length), new Float64Array(relative.length)] : [];
+    const addWave = (kind, peaks, residual, segmentTime) => {
+      if (!includeWaveforms || peaks.length < 1) return;
+      const target = waveSum[kind];
+      const stride = Math.max(1, Math.ceil(peaks.length / 250));
+      for (let p = 0; p < peaks.length; p += stride) {
+        const center = peaks[p][0], onset = segmentTime[center];
+        if (onset - 3 < segmentTime[0] || onset + 3 > segmentTime.at(-1)) continue;
+        const query = relative.map(offset => onset + offset);
+        const wave = N.interpolate(query, segmentTime, residual);
+        for (let j = 0; j < wave.length; j++) target[j] += wave[j];
+        if (kind === 0) positiveWaveCount++; else negativeWaveCount++;
+      }
+    };
+    for (const [start, end] of segments(ids)) {
+      const segmentValues = values.subarray(start, end), segmentTime = time.subarray(start, end);
+      if (segmentValues.length < 5) continue;
+      const residual = qualityResidual(segmentValues, radius);
+      const stride = Math.max(1, Math.ceil((residual.length - 1) / 50000));
+      for (let i = 1; i < residual.length; i += stride) deltas.push(residual[i] - residual[i - 1]);
+      // Detrending removes slow bleaching before detecting events and estimating high-frequency noise.
+      const pos = qualityPeaks(residual, 0, rate);
+      const inverted = Float64Array.from(residual, value => -value);
+      positive.push(...pos);
+      negative.push(...qualityPeaks(inverted, 0, rate));
+      addWave(0, pos, residual, segmentTime);
+      // Recompute thresholds after the pooled robust noise estimate below.
+    }
+    const deltaMedian = deltas.length ? N.median(deltas) : 0;
+    const sigma = deltas.length ? 1.4826 * N.median(Float64Array.from(deltas, value => Math.abs(value - deltaMedian))) / Math.sqrt(2) : 0;
+    const bySegment = [];
+    if (sigma > 0) {
+      for (const [start, end] of segments(ids)) {
+        const segmentValues = values.subarray(start, end), segmentTime = time.subarray(start, end);
+        if (segmentValues.length < 5) continue;
+        const residual = qualityResidual(segmentValues, radius);
+        const pos = qualityPeaks(residual, sigma, rate);
+        const neg = qualityPeaks(Float64Array.from(residual, value => -value), sigma, rate);
+        bySegment.push({ pos, neg, residual, segmentTime });
+      }
+    }
+    const positiveEvents = bySegment.reduce((sum, segment) => sum + segment.pos.length, 0);
+    const negativeEvents = bySegment.reduce((sum, segment) => sum + segment.neg.length, 0);
+    const eventProminence = bySegment.flatMap(segment => [...segment.pos, ...segment.neg].map(peak => peak[1] / sigma));
+    const medianSNR = eventProminence.length ? N.median(eventProminence) : null;
+    let posCount = 0, negCount = 0;
+    if (includeWaveforms) {
+      for (const segment of bySegment) {
+        const add = (kind, peaks, residual, segmentTime) => {
+          const target = waveSum[kind], stride = Math.max(1, Math.ceil(peaks.length / 250));
+          for (let p = 0; p < peaks.length; p += stride) {
+            const onset = segmentTime[peaks[p][0]];
+            if (onset - 3 < segmentTime[0] || onset + 3 > segmentTime.at(-1)) continue;
+            const wave = N.interpolate(relative.map(offset => onset + offset), segmentTime, residual);
+            for (let j = 0; j < wave.length; j++) target[j] += wave[j];
+            if (kind === 0) posCount++; else negCount++;
+          }
+        };
+        add(0, segment.pos, segment.residual, segment.segmentTime);
+        add(1, segment.neg, segment.residual.map(value => -value), segment.segmentTime);
+      }
+      for (let j = 0; j < relative.length; j++) {
+        waveSum[0][j] = posCount ? waveSum[0][j] / posCount : NaN;
+        waveSum[1][j] = negCount ? waveSum[1][j] / negCount : NaN;
+      }
+    }
+    return {
+      metrics: {
+        skewness, excess_kurtosis: excessKurtosis, tail_ratio: tailRatio, median_snr: medianSNR,
+        hf_fraction: psd.fraction, transient_asymmetry: positiveEvents + negativeEvents
+          ? (positiveEvents - negativeEvents) / (positiveEvents + negativeEvents) : null
+      },
+      positive_events: positiveEvents, negative_events: negativeEvents, sigma, psd,
+      relative, positive_wave: Array.from(waveSum[0] ?? [], value => finite(value) ? value : null),
+      negative_wave: Array.from(waveSum[1] ?? [], value => finite(value) ? value : null),
+      wave_counts: [posCount, negCount]
+    };
+  }
+
+  function qualityHistogram(signal, reference, bins = 60) {
+    let min = Infinity, max = -Infinity;
+    for (const values of [signal, reference]) for (const value of values) {
+      if (value < min) min = value;
+      if (value > max) max = value;
+    }
+    if (!finite(min) || !finite(max)) return { x: [], signal: [], reference: [] };
+    if (max === min) { min -= .5; max += .5; }
+    const width = (max - min) / bins, signalCounts = new Array(bins).fill(0), referenceCounts = new Array(bins).fill(0);
+    for (const [values, counts] of [[signal, signalCounts], [reference, referenceCounts]]) {
+      for (const value of values) counts[Math.min(bins - 1, Math.max(0, Math.floor((value - min) / width)))]++;
+    }
+    return { x: Array.from({ length: bins }, (_, i) => min + (i + .5) * width), signal: signalCounts, reference: referenceCounts };
+  }
+
+  function lowerBound(values, target) {
+    let low = 0, high = values.length;
+    while (low < high) { const mid = low + high >> 1; if (values[mid] < target) low = mid + 1; else high = mid; }
+    return low;
+  }
+
+  function qualityData(session) {
+    if (!session.data || !session.channels.length) throw Error('Load photometry first.');
+    const d = session.data, time = d.TimeStamp_Sec, ids = d.SpliceSegment, rate = 1 / session.interval;
+    const output = [];
+    for (const channel of session.channels) {
+      const signal = d[session.col(channel, channels[0])], reference = d[session.col(channel, channels[1])];
+      const summary = qualityStats(signal, time, ids, rate, true);
+      const referenceSpectrum = qualityPSD(reference, ids, rate);
+      const windows = [];
+      for (let start = time[0]; start < time.at(-1); start += 300) {
+        const a = lowerBound(time, start), b = lowerBound(time, start + 300);
+        if (b <= a || time[b - 1] - time[a] < 60) continue;
+        const stats = qualityStats(signal.subarray(a, b), time.subarray(a, b), ids.subarray(a, b), rate);
+        windows.push({ minute: (time[a] - time[0]) / 60, metrics: stats.metrics });
+      }
+      output.push({
+        id: channel.id, label: channel.label, wave: channel.wave,
+        signal_color: channel.colors.signal, reference_color: channel.colors.reference,
+        metrics: summary.metrics, positive_events: summary.positive_events, negative_events: summary.negative_events,
+        histogram: qualityHistogram(signal, reference),
+        spectrum: { frequency: summary.psd.frequency, signal: summary.psd.power, reference: referenceSpectrum.power, cutoff: summary.psd.cutoff },
+        transients: {
+          relative: summary.relative, positive: summary.positive_wave, negative: summary.negative_wave,
+          positive_n: summary.wave_counts[0], negative_n: summary.wave_counts[1]
+        },
+        windows
+      });
+    }
+    return output;
+  }
+
   function createEngine() {
     const session = new Session();
     const operations = {
@@ -1452,6 +1688,7 @@
       motion: () => session.correct(),
       norm: args => session.normalize(args),
       tracking: args => session.speed(args),
+      quality_data: () => qualityData(session),
       peaks: args => session.detect(args),
       plots: args => plots(session, args),
       peak_summary_plots: () => plots(session, { stage: 'peaks', summaryOnly: true }),
