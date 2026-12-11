@@ -280,8 +280,11 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .peak-settings { align-self: start; }
 .peak-settings h2, .peak-main h2 { margin-bottom: 6px; }
 .peak-settings p, .peak-main > p { margin-top: 0; color: var(--muted); }
-.peak-settings .fields { grid-template-columns: minmax(0, 1fr); }
-.peak-settings .actions button { width: 100%; }
+.peak-slider label { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+.peak-slider output { color: var(--accent2); font-variant-numeric: tabular-nums; }
+.peak-slider input[type="range"] { width: 100%; margin: 12px 0 2px; accent-color: var(--accent); }
+.peak-slider-ticks { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; }
+.peak-settings .hint { margin: 10px 0 0; }
 .peak-main { min-height: 0; }
 .peak-main #peakPlots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 8px; margin-top: 8px; align-content: start; }
 .peak-main #peakPlots .plotwrap { min-width: 0; padding: 6px 8px 2px; }
@@ -332,7 +335,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.16.1</span>
+      <span>v0.17.0</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -501,18 +504,18 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <section class="section" id="tracking"><div class="card"><h2>Tracking</h2><p>Convert pixels to cm and filter speed (zero-phase Butterworth). Cuts are excluded.</p><div class="fields"><div><label for="boxHeight">Box height (cm)</label><input id="boxHeight" type="number" min="0.01" step="any" value="17.5"></div><div><label for="videoHeight">Video height (px)</label><input id="videoHeight" type="number" min="1" step="any" value="720"></div><div><label for="cutoff">Low-pass cutoff (Hz)</label><input id="cutoff" type="number" min="0.01" step="any" value="1"></div><div><label for="order">Filter order</label><input id="order" type="number" min="1" max="8" step="1" value="2"></div></div><div class="actions"><button id="trackingBtn" class="primary">Process tracking</button></div><div id="trackingResult" class="result"></div></div></section>
 <section class="section" id="peaks">
   <div class="peak-analysis-layout">
-    <aside class="card peak-settings" aria-label="Peak detection settings">
-      <h2>Settings</h2>
-      <p>Find peaks in the baseline-percentile Z-score. The signal must rise by at least the prominence value, then average complete windows around each peak.</p>
-      <div class="fields">
-        <div><label for="prominence">Minimum prominence (Z-score)</label><input id="prominence" type="number" min="1" max="10" step="1" value="5"></div>
+    <aside class="card peak-settings" aria-label="Peak prominence settings">
+      <h2>Peak settings</h2>
+      <div class="peak-slider">
+        <label for="prominence">Minimum prominence <output id="prominenceValue">5</output></label>
+        <input id="prominence" type="range" min="1" max="10" step="1" value="5" aria-label="Minimum peak prominence in Z-score units">
+        <div class="peak-slider-ticks" aria-hidden="true"><span>1</span><span>10</span></div>
       </div>
-      <p class="hint">Averaging uses a fixed ±3-second window.</p>
-      <div class="actions"><button id="peaksBtn" class="primary" type="button">Detect peaks</button></div>
+      <p class="hint">Higher values detect fewer peaks. Mean traces use ±3 s.</p>
     </aside>
     <section class="card peak-main" aria-labelledby="peakMainHeading">
       <h2 id="peakMainHeading">Detected peaks</h2>
-      <p>Gray curves show mean traces at integer prominence thresholds 1–10. The highlighted curve matches the selected threshold.</p>
+      <p>Gray lines compare thresholds 1–10; color marks the selected threshold.</p>
       <div id="peakPlots" class="plots-grid"></div>
     </section>
   </div>
@@ -585,8 +588,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 </section>
 <div id="plotArea" class="plots-grid"></div>
 </main></div><footer>FPViz · Research preview</footer>
-<script src="numerics.js?v=0.16.1"></script>
-<script src="engine.js?v=0.16.1"></script>
+<script src="numerics.js?v=0.17.0"></script>
+<script src="engine.js?v=0.17.0"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -671,7 +674,7 @@ updateProcessingInputs();
 updateSliceControls();
 updateEventControls();
 updateChannelSummary();
-const ready={trackingBtn:n?.tracking,peaksBtn:n?.norm,eventsApply:n?.event_file,periBtn:n?.norm&&n.event_types.length};updateExports(n);for(let [k,v] of Object.entries(ready))$(k).disabled=busy||!v;for (const bar of [tabBar,processingNav]) for (const button of bar.children) button.disabled=busy;$('theme').disabled=busy;
+const ready={trackingBtn:n?.tracking,eventsApply:n?.event_file,periBtn:n?.norm&&n.event_types.length};updateExports(n);for(let [k,v] of Object.entries(ready))$(k).disabled=busy||!v;for (const bar of [tabBar,processingNav]) for (const button of bar.children) button.disabled=busy;$('theme').disabled=busy;$('prominence').disabled=busy||!n?.norm;
 if (!n?.fit) results.fit=null;
 if (!n?.norm) results.norm=null;
 for (const [key,available] of Object.entries({tracking:n?.tracked,perievent:n?.perievent,events:n?.event_types.length})) {
@@ -680,10 +683,7 @@ for (const [key,available] of Object.entries({tracking:n?.tracked,perievent:n?.p
 }
 function metric(v,k){let a=el('div','metric');a.append(el('span','',k),el('strong','',typeof v==='number'?Number(v.toPrecision(5)).toString():String(v??'—')));return a}
 function showResult(key,r){
-  const values=key==='tracking'
-    ? {'Coverage (%)':r.coverage,'Sample rate (Hz)':r.rate,'Short segments skipped':r.short_segments}
-    : {'Detected peaks':r.count,'Complete windows':r.complete,
-      ...Object.fromEntries((r.channels??[]).map(channel=>[`${channel.label} peaks`,channel.count]))};
+  const values={'Coverage (%)':r.coverage,'Sample rate (Hz)':r.rate,'Short segments skipped':r.short_segments};
   $(key+'Result').replaceChildren(...Object.entries(values).map(([k,v])=>metric(v,k)));
 }
 async function refreshInfo(){info=await call('info');update()}
@@ -1500,13 +1500,13 @@ $('trackingBtn').onclick=()=>task(async()=>{let r=await call('tracking',{box:num
 async function runPeakDetection(){
   if (!info?.norm) return;
   await task(async()=>{
-    const r=await call('peaks',{prominence:number('prominence')});
+    await call('peaks',{prominence:number('prominence')});
     await refreshInfo();
     await render();
     status('Peak detection complete.','ok');
   });
 }
-$('peaksBtn').onclick=runPeakDetection;
+$('prominence').oninput=()=>{$('prominenceValue').textContent=$('prominence').value};
 $('prominence').onchange=runPeakDetection;$('peakDownload').onclick=()=>task(async()=>download(basename()+'_peaks.csv',await call('peak_csv'),'text/csv'));$('exportBtn').onclick=()=>task(async()=>{if(info.tracking&&!info.tracked&&!confirm('Tracking unprocessed. Export anyway?'))return;download(basename()+'_processed.csv',await call('export'),'text/csv');status('CSV ready.','ok')});$('auditBtn').onclick=()=>task(async()=>download(basename()+'_processing_audit.json',await call('audit'),'application/json'));
 
 // Event Detection: decode TTL pulses into named event types.

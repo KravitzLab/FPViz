@@ -1,5 +1,11 @@
 # FPViz changelog
 
+## 0.17.0
+
+- Replace the prominence number field with a 1–10 integer slider that updates peak detection automatically.
+- Simplify Peak Detection settings and remove the redundant run button.
+
+
 ## 0.16.1
 
 - Move the prominence-comparison legend to the right of its plot and size it to show all threshold labels.
