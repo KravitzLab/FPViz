@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.18.7
+
+- Restore the distinct green and purple channel palette when remembered channel signal colors are identical or too similar in hue.
+- Keep the corrected channel colors in browser preferences after saving, instead of overwriting them with the pre-correction color choices.
+
 ## 0.18.6
 
 - Restyle time-window controls as a subtle chart toolbar and shorten channel and transient plots to reduce scrolling.
