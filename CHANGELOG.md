@@ -1,5 +1,11 @@
 # FPViz changelog
 
+## 0.18.1
+
+- Replace rise and fall times in the prominence summaries with amplitude-normalized rise and fall rates (% of peak amplitude per second).
+- These normalized slopes describe waveform speed without depending on the peak's absolute size.
+
+
 ## 0.18.0
 
 - Add scatter summaries below the peak waveform for spike count, mean rise time, and mean fall time across prominence thresholds 1–10.
