@@ -1,5 +1,11 @@
 # FPViz changelog
 
+## 0.17.1
+
+- Update peak detection and comparison graphs as the prominence slider moves.
+- Keep the slider interactive while graphs redraw, and coalesce rapid drag events.
+
+
 ## 0.17.0
 
 - Replace the prominence number field with a 1–10 integer slider that updates peak detection automatically.
