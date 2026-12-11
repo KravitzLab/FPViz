@@ -1146,37 +1146,29 @@
           P('Normalized fall slope (100–50%) by prominence', summaries.fall, 'Slope (% peak/s)', x)
         ];
       }
-      const kinetics = [];
       const charts = perChannel(channel => {
         const y = d[K(channel, zColumns[1])], { indices, thresholds } = session.peaks.channels[channel.id];
         const shown = indices.filter(i => i >= first && i < stop);
+        const transientSeries = [];
         for (let level = 1; level <= 10; level++) {
           const { mean, n } = thresholds[level];
           if (!n) continue;
           const selected = level === prominence;
-          const suffix = selected ? ' (selected)' : '';
-          const name = many
-            ? channel.label + ' · P' + level + suffix + ' (n=' + n + ')'
-            : 'P' + level + suffix + ' (n=' + n + ')';
-          kinetics.push({
-            ...trace(relative, mean, name, selected ? (many ? signalColor(channel) : green) : gray),
-            width: selected ? 2.6 : 1.1,
-            opacity: selected ? 1 : .55
+          transientSeries.push({
+            ...trace(relative, mean, 'P' + level + (selected ? ' selected' : ''), selected ? (many ? signalColor(channel) : green) : gray),
+            width: selected ? 2.8 : 1.2,
+            opacity: selected ? 1 : .5,
+            showlegend: false
           });
         }
-        return P(titled(channel, 'Detected peaks'), [
+        const raw = P(titled(channel, 'Detected peaks'), [
           T(y, 'Z-score', many ? signalColor(channel) : gray),
           { ...trace(pick(d.TimeStamp_Sec, shown), pick(y, shown), 'Peaks', red, 'markers'), peaks: true }
         ], 'Z-score');
+        const transient = P(titled(channel, 'Mean transient'), transientSeries, 'Mean Z-score', 'Time from peak (s)');
+        transient.transient = true;
+        return [raw, transient];
       });
-      const selectedN = list.reduce((sum, channel) => sum + session.peaks.channels[channel.id].thresholds[prominence].n, 0);
-      const kineticsTitle = 'Mean peak-triggered kinetics' + (!many && selectedN ? ' (n=' + selectedN + ')' : '');
-      if (kinetics.length) {
-        const plot = P(kineticsTitle, kinetics, 'Mean Z-score', 'Time relative to peak (s)');
-        plot.multiChannel = many;
-        if (many) for (const series of plot.series) series.showlegend = series.name.includes('(selected)');
-        charts.push(plot);
-      }
       return charts;
     }
     return [];
