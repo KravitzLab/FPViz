@@ -1094,28 +1094,26 @@
       const { relative, prominence } = session.peaks;
       if (summaryOnly) {
         const levels = Array.from({ length: 10 }, (_, i) => i + 1);
-        const transitionTimes = values => {
+        const halfPeakTimes = values => {
           if (!values.length || values.some(value => !finite(value))) return [NaN, NaN];
           let peakIndex = 0;
           for (let i = 1; i < values.length; i++) if (values[i] > values[peakIndex]) peakIndex = i;
           const baseline = (values[0] + values.at(-1)) / 2;
           const amplitude = values[peakIndex] - baseline;
           if (!(amplitude > 0) || peakIndex < 1 || peakIndex >= values.length - 1) return [NaN, NaN];
-          const low = baseline + amplitude * .1, high = baseline + amplitude * .9;
+          const half = baseline + amplitude * .5;
           const atLevel = (i, level) => {
             const delta = values[i] - values[i - 1];
             return delta ? relative[i - 1] + (level - values[i - 1]) * (relative[i] - relative[i - 1]) / delta : relative[i];
           };
-          let rise10 = NaN, rise90 = NaN, fall90 = NaN, fall10 = NaN;
+          let riseHalf = NaN, fallHalf = NaN;
           for (let i = 1; i <= peakIndex; i++) {
-            if (values[i - 1] < low && values[i] >= low) rise10 = atLevel(i, low);
-            if (values[i - 1] < high && values[i] >= high) rise90 = atLevel(i, high);
+            if (values[i - 1] < half && values[i] >= half) riseHalf = atLevel(i, half);
           }
           for (let i = peakIndex + 1; i < values.length; i++) {
-            if (!finite(fall90) && values[i - 1] > high && values[i] <= high) fall90 = atLevel(i, high);
-            if (!finite(fall10) && values[i - 1] > low && values[i] <= low) fall10 = atLevel(i, low);
+            if (!finite(fallHalf) && values[i - 1] > half && values[i] <= half) fallHalf = atLevel(i, half);
           }
-          return [rise90 - rise10, fall10 - fall90];
+          return [relative[peakIndex] - riseHalf, fallHalf - relative[peakIndex]];
         };
         const summaries = { count: [], rise: [], fall: [] };
         for (const channel of list) {
@@ -1124,9 +1122,9 @@
           for (const level of levels) {
             const stats = byLevel[level];
             counts.push(stats.count);
-            const [riseTime, fallTime] = stats.n ? transitionTimes(stats.mean) : [NaN, NaN];
-            rise.push(riseTime > 0 ? 80 / riseTime : NaN);
-            fall.push(fallTime > 0 ? 80 / fallTime : NaN);
+            const [riseTime, fallTime] = stats.n ? halfPeakTimes(stats.mean) : [NaN, NaN];
+            rise.push(riseTime > 0 ? 50 / riseTime : NaN);
+            fall.push(fallTime > 0 ? 50 / fallTime : NaN);
           }
           const name = many ? channel.label : 'Peaks';
           const color = many ? signalColor(channel) : green;
@@ -1142,8 +1140,8 @@
         const x = 'Prominence threshold (Z-score)';
         return [
           P('Peak count by prominence', summaries.count, 'Number of peaks', x),
-          P('Normalized rise rate (10–90%) by prominence', summaries.rise, 'Slope (% peak/s)', x),
-          P('Normalized fall rate (90–10%) by prominence', summaries.fall, 'Slope (% peak/s)', x)
+          P('Normalized rise slope (50–100%) by prominence', summaries.rise, 'Slope (% peak/s)', x),
+          P('Normalized fall slope (100–50%) by prominence', summaries.fall, 'Slope (% peak/s)', x)
         ];
       }
       const kinetics = [];
