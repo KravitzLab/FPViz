@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.18.2
+
+- Measure amplitude-normalized rise and fall slopes from half height to the peak, focusing both summaries on the waveform region closest to the peak.
+
+
 ## 0.18.1
 
 - Replace rise and fall times in the prominence summaries with amplitude-normalized rise and fall rates (% of peak amplitude per second).
