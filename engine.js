@@ -15,10 +15,10 @@
   ];
   const leading = ['TimeStamp', 'TimeStamp_Sec', 'Events', 'DecodedEvents'];
   // Default colors for each channel's signal (470 or 560 nm) and its 410 nm reference.
-  // Channel 1 uses the single-channel green and blue, and channel 2 lighter shades of them.
+  // Use green for the first channel and purple for the second, with separate reference shades.
   const channelPalette = [
     { signal: '#38ad86', reference: '#659df0' },
-    { signal: '#88ceb6', reference: '#a3c4f6' },
+    { signal: '#a77be0', reference: '#c5a8ef' },
     { signal: '#e0a030', reference: '#b395e5' },
     { signal: '#ef766f', reference: '#3fb8c4' }
   ];
@@ -1165,6 +1165,7 @@
           T(y, 'Z-score', many ? signalColor(channel) : gray),
           { ...trace(pick(d.TimeStamp_Sec, shown), pick(y, shown), 'Peaks', red, 'markers'), peaks: true }
         ], 'Z-score');
+        raw.peakRaw = true;
         const transient = P(titled(channel, 'Mean transient'), transientSeries, 'Mean Z-score', 'Time from peak (s)');
         transient.transient = true;
         return [raw, transient];
