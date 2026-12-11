@@ -1,5 +1,12 @@
 # FPViz changelog
 
+## 0.19.0
+
+- Rename the slicing workflow tab to Exclude artifacts and add a separate Quality Control tab after Preprocessing, replacing the Tracking tab.
+- Add six per-channel signal metrics: skewness, excess kurtosis, percentile tail ratio, median transient SNR, high-frequency power fraction, and transient asymmetry.
+- Add amplitude distributions and power spectra with the 410 nm reference, positive/negative average transient waveforms, and six metrics tracked across five-minute windows.
+- Explain that these descriptive measures are context for review, not automatic recording-exclusion criteria.
+
 ## Unreleased
 
 - Add derived events in Event Detection: context rules (followed by, not followed by, preceded by, not preceded by, within a time window) and bout rules (events grouped by a maximum gap, with a minimum and maximum size). Rules can use earlier derived types. Outcomes that depend on time outside the recording are counted as unmatched.
