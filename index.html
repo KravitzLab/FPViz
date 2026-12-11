@@ -292,6 +292,11 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .peak-main #peakPlots .plot { height: clamp(280px, 35vh, 360px); }
 @media (max-width: 1050px) { .peak-main #peakPlots { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .peak-analysis-layout { grid-template-columns: minmax(0, 1fr); } .peak-settings, .peak-main { min-height: 0; } .peak-main #peakPlots { grid-template-columns: minmax(0, 1fr); } .peak-main #peakPlots .plot { height: 280px; } }
+.peak-summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.peak-summary-grid > .plotwrap { min-width: 0; padding: 6px 8px 2px; }
+.peak-summary-grid > .plotwrap h3 { font-size: 13px; }
+.peak-summary-grid .plot { height: 240px; }
+@media (max-width: 760px) { .peak-summary-grid { grid-template-columns: minmax(0, 1fr); } }
 .events-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px; align-items: start; }
 .events-layout h3 { font-size: 14px; margin: 0 0 6px; }
 .events-file { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
@@ -335,7 +340,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.17.2</span>
+      <span>v0.18.0</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -511,12 +516,11 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
         <input id="prominence" type="range" min="1" max="10" step="1" value="5" aria-label="Minimum peak prominence in Z-score units">
         <div class="peak-slider-ticks" aria-hidden="true"><span>1</span><span>10</span></div>
       </div>
-      <p class="hint">Higher values detect fewer peaks. Mean traces use ±3 s.</p>
     </aside>
     <section class="card peak-main" aria-labelledby="peakMainHeading">
       <h2 id="peakMainHeading">Detected peaks</h2>
-      <p>Gray lines compare thresholds 1–10; color marks the selected threshold.</p>
       <div id="peakPlots" class="plots-grid"></div>
+      <div id="peakSummaryPlots" class="peak-summary-grid"></div>
     </section>
   </div>
 </section>
@@ -588,8 +592,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 </section>
 <div id="plotArea" class="plots-grid"></div>
 </main></div><footer>FPViz · Research preview</footer>
-<script src="numerics.js?v=0.17.2"></script>
-<script src="engine.js?v=0.17.2"></script>
+<script src="numerics.js?v=0.18.0"></script>
+<script src="engine.js?v=0.18.0"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -896,7 +900,7 @@ $('addSliceRange').onclick=()=>{
 $('applySlice').onclick=()=>task(()=>applySlice(sliceRanges));
 $('resetSlice').onclick=()=>task(()=>applySlice([]));
 
-function plotSeries(data){return data.series.map(s=>({x:s.x,y:s.y,name:s.name,type:'scattergl',mode:s.kind==='markers'?'markers':'lines',line:{color:s.color,width:s.width??1.4,dash:s.dash},opacity:s.opacity??1,marker:{color:s.color,size:s.peaks?6:3,opacity:s.peaks?1:.45},connectgaps:false,hovertemplate:'%{x:.3f}, %{y:.4g}<extra>%{fullData.name}</extra>'}))}
+function plotSeries(data){return data.series.map(s=>({x:s.x,y:s.y,name:s.name,type:'scattergl',mode:s.kind==='markers'?'markers':'lines',line:{color:s.color,width:s.width??1.4,dash:s.dash},opacity:s.opacity??1,marker:{color:s.pointColors??s.color,size:s.markerSize??(s.peaks?6:3),opacity:s.markerOpacity??(s.peaks?1:.45)},connectgaps:false,hovertemplate:'%{x:.3f}, %{y:.4g}<extra>%{fullData.name}</extra>'}))}
 // Channels are recorded simultaneously, so plots that share a time axis zoom and pan together.
 // Each plot joins the group named by its x-axis title. Only the x range is shared; each plot keeps its own y range.
 let syncingZoom=false;
@@ -1200,9 +1204,9 @@ async function renderPreprocessing() {
 }
 
 async function render(){let token=++renderToken;
-const plotArea=$('plotArea'),slicePlot=$('slicePlot'),peakPlot=$('peakPlots'),area=stage==='slice'?slicePlot:stage==='peaks'?peakPlot:plotArea;
+const plotArea=$('plotArea'),slicePlot=$('slicePlot'),peakPlot=$('peakPlots'),peakSummaryPlot=$('peakSummaryPlots'),area=stage==='slice'?slicePlot:stage==='peaks'?peakPlot:plotArea;
 const photo=$('photoPreview'),tracking=$('trackingPreview');
-for (const container of [plotArea,slicePlot,peakPlot,photo,tracking,$('motionFitPlots'),$('perieventPlots'),...processingPlots.map(step=>$(step+'Plots'))]) clearPlots(container);
+for (const container of [plotArea,slicePlot,peakPlot,peakSummaryPlot,photo,tracking,$('motionFitPlots'),$('perieventPlots'),...processingPlots.map(step=>$(step+'Plots'))]) clearPlots(container);
 if(stage==='perievent'){
   try { await renderPerievent($('perieventPlots')); }
   catch(error){ if(token===renderToken) status(String(error.message||error),'error'); }
@@ -1221,7 +1225,7 @@ if(stage==='processing'){
   catch(error){ if(token===renderToken) status(String(error.message||error),'error'); }
   return;
 }
-area.className='plots-grid';if(!info){area.append(el('div','empty','Load data first.'));return}if(stage==='peaks'&&!info.peaks){area.append(el('div','empty','Adjust the settings and choose Detect peaks to view results.'));return}if(stage==='export')return;if(!window.Plotly){area.append(el('div','empty','Plots unavailable. Check internet.'));return}const current=stage;try{const p=await call('plots',{stage:current});if(token!==renderToken)return;if(!p.length){area.append(el('div','empty',current==='tracking'?'Load and process tracking.':'Complete earlier steps first.'));return}const jobs=p.map(item=>plotCard(item,'',area));await Promise.all(jobs.map(([c,d])=>draw(c,d,current)));}catch(e){if(token===renderToken)status(String(e.message||e),'error')}}
+area.className='plots-grid';if(!info){area.append(el('div','empty','Load data first.'));return}if(stage==='peaks'&&!info.peaks){area.append(el('div','empty','Move the prominence slider to view results.'));return}if(stage==='export')return;if(!window.Plotly){area.append(el('div','empty','Plots unavailable. Check internet.'));return}const current=stage;try{const p=await call('plots',{stage:current});if(token!==renderToken)return;if(!p.length){area.append(el('div','empty',current==='tracking'?'Load and process tracking.':'Complete earlier steps first.'));return}const jobs=p.map(item=>plotCard(item,'',area));if(current==='peaks'){const summaries=await call('peak_summary_plots');if(token!==renderToken)return;jobs.push(...summaries.map(item=>plotCard(item,'',peakSummaryPlot)));}await Promise.all(jobs.map(([c,d])=>draw(c,d,current)));}catch(e){if(token===renderToken)status(String(e.message||e),'error')}}
 const uploadZone=$('drop');
 const csvInput=$('csvFiles');
 const pendingImports=[];
