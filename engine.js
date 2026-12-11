@@ -985,7 +985,7 @@
     return { x: clean(x), y: clean(y), name, color, kind };
   }
 
-  function plots(session, { stage, lo = null, hi = null, limit = 6000 }) {
+  function plots(session, { stage, lo = null, hi = null, limit = 6000, summaryOnly = false }) {
     const d = stage === 'slice' || stage === 'load' ? session.raw : session.data;
     const [first, stop] = windowBounds(d.TimeStamp_Sec, lo, hi);
     const time = d.TimeStamp_Sec.subarray(first, stop);
@@ -1091,8 +1091,62 @@
       ];
     }
     if (stage === 'peaks' && session.peaks) {
-      // Plot selected-threshold markers and mean waveforms for integer thresholds 1–10.
-      const kinetics = [], { relative, prominence } = session.peaks;
+      const { relative, prominence } = session.peaks;
+      if (summaryOnly) {
+        const levels = Array.from({ length: 10 }, (_, i) => i + 1);
+        const transitionTimes = values => {
+          if (!values.length || values.some(value => !finite(value))) return [NaN, NaN];
+          let peakIndex = 0;
+          for (let i = 1; i < values.length; i++) if (values[i] > values[peakIndex]) peakIndex = i;
+          const baseline = (values[0] + values.at(-1)) / 2;
+          const amplitude = values[peakIndex] - baseline;
+          if (!(amplitude > 0) || peakIndex < 1 || peakIndex >= values.length - 1) return [NaN, NaN];
+          const low = baseline + amplitude * .1, high = baseline + amplitude * .9;
+          const atLevel = (i, level) => {
+            const delta = values[i] - values[i - 1];
+            return delta ? relative[i - 1] + (level - values[i - 1]) * (relative[i] - relative[i - 1]) / delta : relative[i];
+          };
+          let rise10 = NaN, rise90 = NaN, fall90 = NaN, fall10 = NaN;
+          for (let i = 1; i <= peakIndex; i++) {
+            if (values[i - 1] < low && values[i] >= low) rise10 = atLevel(i, low);
+            if (values[i - 1] < high && values[i] >= high) rise90 = atLevel(i, high);
+          }
+          for (let i = peakIndex + 1; i < values.length; i++) {
+            if (!finite(fall90) && values[i - 1] > high && values[i] <= high) fall90 = atLevel(i, high);
+            if (!finite(fall10) && values[i - 1] > low && values[i] <= low) fall10 = atLevel(i, low);
+          }
+          return [rise90 - rise10, fall10 - fall90];
+        };
+        const summaries = { count: [], rise: [], fall: [] };
+        for (const channel of list) {
+          const byLevel = session.peaks.channels[channel.id].thresholds;
+          const counts = [], rise = [], fall = [];
+          for (const level of levels) {
+            const stats = byLevel[level];
+            counts.push(stats.count);
+            const [riseTime, fallTime] = stats.n ? transitionTimes(stats.mean) : [NaN, NaN];
+            rise.push(riseTime);
+            fall.push(fallTime);
+          }
+          const name = many ? channel.label : 'Peaks';
+          const color = many ? signalColor(channel) : green;
+          const colors = levels.map(level => level === prominence ? color : gray);
+          const series = values => ({
+            ...trace(levels, values, name, color, 'markers'),
+            pointColors: colors, markerSize: 7, markerOpacity: 1
+          });
+          summaries.count.push(series(counts));
+          summaries.rise.push(series(rise));
+          summaries.fall.push(series(fall));
+        }
+        const x = 'Prominence threshold (Z-score)';
+        return [
+          P('Peak count by prominence', summaries.count, 'Number of peaks', x),
+          P('Rise time (10–90%) by prominence', summaries.rise, 'Rise time (s)', x),
+          P('Fall time (90–10%) by prominence', summaries.fall, 'Fall time (s)', x)
+        ];
+      }
+      const kinetics = [];
       const charts = perChannel(channel => {
         const y = d[K(channel, zColumns[1])], { indices, thresholds } = session.peaks.channels[channel.id];
         const shown = indices.filter(i => i >= first && i < stop);
@@ -1149,6 +1203,7 @@
       tracking: args => session.speed(args),
       peaks: args => session.detect(args),
       plots: args => plots(session, args),
+      peak_summary_plots: () => plots(session, { stage: 'peaks', summaryOnly: true }),
       info: () => session.info(),
       export: () => session.exportCSV(),
       peak_csv: () => session.peakCSV(),
