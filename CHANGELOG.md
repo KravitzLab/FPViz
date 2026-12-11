@@ -1,5 +1,11 @@
 # FPViz changelog
 
+## 0.15.1
+
+- Run peak detection automatically when the Peak Detection tab is opened.
+- Lay out peak plots in a compact responsive grid so typical results fit in one desktop view.
+
+
 ## 0.15.0
 
 - Rework Peak Detection into a settings sidebar and a main results pane.
