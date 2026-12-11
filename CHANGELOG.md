@@ -1,5 +1,11 @@
 # FPViz changelog
 
+## 0.18.5
+
+- Use distinct green and purple colors for the first two channels.
+- Add shared 1m, 5m, 15m, 30m, 1h, and All time windows with backward/forward navigation above the raw channel plots; default to the first five minutes.
+
+
 ## 0.18.4
 
 - Arrange Peak Detection as one row per channel, with a wide raw trace beside a compact mean transient plot.
