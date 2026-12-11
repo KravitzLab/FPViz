@@ -1,5 +1,12 @@
 # FPViz changelog
 
+## 0.16.0
+
+- Remove the peak half-window setting and use a fixed ±3-second averaging window.
+- Compare mean peak-triggered traces across integer prominence thresholds 1–10, highlighting the selected threshold.
+- Detect peaks once and reuse the results for all thresholds to keep the comparison efficient.
+
+
 ## 0.15.1
 
 - Run peak detection automatically when the Peak Detection tab is opened.

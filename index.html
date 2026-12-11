@@ -332,7 +332,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.15.1</span>
+      <span>v0.16.0</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -505,14 +505,14 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
       <h2>Settings</h2>
       <p>Find peaks in the baseline-percentile Z-score. The signal must rise by at least the prominence value, then average complete windows around each peak.</p>
       <div class="fields">
-        <div><label for="prominence">Prominence (Z-score)</label><input id="prominence" type="number" min="0" step="0.5" value="5"></div>
-        <div><label for="peakWindow">Half-window (s)</label><input id="peakWindow" type="number" min="0.01" step="any" value="3"></div>
+        <div><label for="prominence">Minimum prominence (Z-score)</label><input id="prominence" type="number" min="1" max="10" step="1" value="5"></div>
       </div>
+      <p class="hint">Averaging uses a fixed ±3-second window.</p>
       <div class="actions"><button id="peaksBtn" class="primary" type="button">Detect peaks</button></div>
     </aside>
     <section class="card peak-main" aria-labelledby="peakMainHeading">
       <h2 id="peakMainHeading">Detected peaks</h2>
-      <p>Review peak markers on each channel and compare the average signal around detected peaks.</p>
+      <p>Gray curves show mean traces at integer prominence thresholds 1–10. The highlighted curve matches the selected threshold.</p>
       <div id="peaksResult" class="result"></div>
       <div id="peakPlots" class="plots-grid"></div>
     </section>
@@ -586,8 +586,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 </section>
 <div id="plotArea" class="plots-grid"></div>
 </main></div><footer>FPViz · Research preview</footer>
-<script src="numerics.js?v=0.15.1"></script>
-<script src="engine.js?v=0.15.1"></script>
+<script src="numerics.js?v=0.16.0"></script>
+<script src="engine.js?v=0.16.0"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -896,7 +896,7 @@ $('addSliceRange').onclick=()=>{
 $('applySlice').onclick=()=>task(()=>applySlice(sliceRanges));
 $('resetSlice').onclick=()=>task(()=>applySlice([]));
 
-function plotSeries(data){return data.series.map(s=>({x:s.x,y:s.y,name:s.name,type:'scattergl',mode:s.kind==='markers'?'markers':'lines',line:{color:s.color,width:1.4,dash:s.dash},marker:{color:s.color,size:s.peaks?6:3,opacity:s.peaks?1:.45},connectgaps:false,hovertemplate:'%{x:.3f}, %{y:.4g}<extra>%{fullData.name}</extra>'}))}
+function plotSeries(data){return data.series.map(s=>({x:s.x,y:s.y,name:s.name,type:'scattergl',mode:s.kind==='markers'?'markers':'lines',line:{color:s.color,width:s.width??1.4,dash:s.dash},opacity:s.opacity??1,marker:{color:s.color,size:s.peaks?6:3,opacity:s.peaks?1:.45},connectgaps:false,hovertemplate:'%{x:.3f}, %{y:.4g}<extra>%{fullData.name}</extra>'}))}
 // Channels are recorded simultaneously, so plots that share a time axis zoom and pan together.
 // Each plot joins the group named by its x-axis title. Only the x range is shared; each plot keeps its own y range.
 let syncingZoom=false;
@@ -1498,14 +1498,15 @@ $('trackingBtn').onclick=()=>task(async()=>{let r=await call('tracking',{box:num
 async function runPeakDetection(){
   if (!info?.norm) return;
   await task(async()=>{
-    const r=await call('peaks',{prominence:number('prominence'),window:number('peakWindow')});
+    const r=await call('peaks',{prominence:number('prominence')});
     await refreshInfo();
     showResult('peaks',r);
     await render();
     status('Detected '+r.count+' peaks; '+r.complete+' complete windows.','ok');
   });
 }
-$('peaksBtn').onclick=runPeakDetection;$('peakDownload').onclick=()=>task(async()=>download(basename()+'_peaks.csv',await call('peak_csv'),'text/csv'));$('exportBtn').onclick=()=>task(async()=>{if(info.tracking&&!info.tracked&&!confirm('Tracking unprocessed. Export anyway?'))return;download(basename()+'_processed.csv',await call('export'),'text/csv');status('CSV ready.','ok')});$('auditBtn').onclick=()=>task(async()=>download(basename()+'_processing_audit.json',await call('audit'),'application/json'));
+$('peaksBtn').onclick=runPeakDetection;
+$('prominence').onchange=runPeakDetection;$('peakDownload').onclick=()=>task(async()=>download(basename()+'_peaks.csv',await call('peak_csv'),'text/csv'));$('exportBtn').onclick=()=>task(async()=>{if(info.tracking&&!info.tracked&&!confirm('Tracking unprocessed. Export anyway?'))return;download(basename()+'_processed.csv',await call('export'),'text/csv');status('CSV ready.','ok')});$('auditBtn').onclick=()=>task(async()=>download(basename()+'_processing_audit.json',await call('audit'),'application/json'));
 
 // Event Detection: decode TTL pulses into named event types.
 const eventPalette=['#f2a541','#d65db1','#2ec4d6','#9b7be0','#ff7f3f','#a3c94a','#ff6fa1','#e9d758','#4f9dde','#8fd694','#c9a0dc','#f0e68c','#ffb3a7','#7fdbca','#b0bec5','#ffd166'];

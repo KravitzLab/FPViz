@@ -636,34 +636,50 @@
 
     detect({ prominence = 5, window = 3 }) {
       if (!this.norm) throw Error('Run normalization first.');
-      if (![prominence, window].every(finite) || prominence < 0 || window <= 0) {
-        throw Error('Use nonnegative prominence and positive window.');
+      if (!Number.isInteger(prominence) || prominence < 1 || prominence > 10 || !finite(window) || window <= 0) {
+        throw Error('Choose an integer prominence from 1 to 10 and a positive peak window.');
       }
       const d = this.data, time = d.TimeStamp_Sec;
       const half = Math.floor(window / this.interval);
       if (half < 1 || half > 100000) throw Error('Peak window incompatible with sampling rate.');
       const relative = Array.from({ length: 2 * half + 1 }, (_, i) => i === 2 * half ? window : -window + i * (window / half));
+      const levels = Array.from({ length: 10 }, (_, i) => i + 1);
       const byChannel = {};
       for (const channel of this.channels) {
         const y = d[this.col(channel, zColumns[1])];
-        const indices = [], prominences = [], average = new Float64Array(relative.length);
-        let complete = 0;
+        const indices = [], prominences = [];
+        const accumulators = Object.fromEntries(levels.map(level => [level, { mean: new Float64Array(relative.length), count: 0, complete: 0 }]));
         for (const [start, end] of segments(d.SpliceSegment)) {
-          const found = N.findPeaks(y, start, end, prominence);
+          const found = N.findPeaks(y, start, end, levels[0]);
           const tx = time.subarray(start, end), ty = y.subarray(start, end);
           for (const [i, value] of found) {
-            indices.push(i);
-            prominences.push(value);
-            if (time[i] - window >= tx[0] && time[i] + window <= tx.at(-1)) {
-              const kinetics = N.interpolate(relative.map(value => time[i] + value), tx, ty);
-              complete++;
-              for (let j = 0; j < average.length; j++) average[j] += kinetics[j];
+            if (value >= prominence) {
+              indices.push(i);
+              prominences.push(value);
+            }
+            let kinetics = null;
+            for (const level of levels) {
+              if (value < level) continue;
+              const stats = accumulators[level];
+              stats.count++;
+              if (!kinetics && time[i] - window >= tx[0] && time[i] + window <= tx.at(-1)) {
+                kinetics = N.interpolate(relative.map(offset => time[i] + offset), tx, ty);
+              }
+              if (kinetics) {
+                stats.complete++;
+                for (let j = 0; j < stats.mean.length; j++) stats.mean[j] += kinetics[j];
+              }
             }
           }
         }
-        byChannel[channel.id] = { indices, prominences, mean: average.map(value => value / complete), n: complete };
+        const thresholds = Object.fromEntries(levels.map(level => {
+          const stats = accumulators[level];
+          return [level, { mean: stats.mean.map(value => value / stats.complete), count: stats.count, n: stats.complete }];
+        }));
+        const selected = thresholds[prominence];
+        byChannel[channel.id] = { indices, prominences, mean: selected.mean, n: selected.n, thresholds };
       }
-      this.peaks = { relative, channels: byChannel };
+      this.peaks = { relative, prominence, channels: byChannel };
       const results = Object.values(byChannel);
       const summary = {
         prominence, window,
@@ -675,7 +691,6 @@
       }
       return this.settings.peaks = summary;
     }
-
     loadEvents({ text, name = 'Events.csv' }) {
       if (!this.raw) throw Error('Load photometry first.');
       const parsed = readCSV(text, ['TimeStamp', 'Name', 'State'], 'events');
@@ -1076,20 +1091,33 @@
       ];
     }
     if (stage === 'peaks' && session.peaks) {
-      // One detection plot per channel, then the mean kinetics of every channel on one plot to compare.
-      const kinetics = [], { relative } = session.peaks;
+      // Plot selected-threshold markers and mean waveforms for integer thresholds 1–10.
+      const kinetics = [], { relative, prominence } = session.peaks;
       const charts = perChannel(channel => {
-        const y = d[K(channel, zColumns[1])], { indices, n, mean } = session.peaks.channels[channel.id];
+        const y = d[K(channel, zColumns[1])], { indices, thresholds } = session.peaks.channels[channel.id];
         const shown = indices.filter(i => i >= first && i < stop);
-        if (n) kinetics.push(trace(relative, mean, many ? `${channel.label} (n=${n})` : 'Mean', many ? signalColor(channel) : blue));
+        for (let level = 1; level <= 10; level++) {
+          const { mean, n } = thresholds[level];
+          if (!n) continue;
+          const selected = level === prominence;
+          const suffix = selected ? ' (selected)' : '';
+          const name = many
+            ? channel.label + ' · P' + level + suffix + ' (n=' + n + ')'
+            : 'P' + level + suffix + ' (n=' + n + ')';
+          kinetics.push({
+            ...trace(relative, mean, name, selected ? (many ? signalColor(channel) : green) : gray),
+            width: selected ? 2.6 : 1.1,
+            opacity: selected ? 1 : .55
+          });
+        }
         return P(titled(channel, 'Detected peaks'), [
           T(y, 'Z-score', many ? signalColor(channel) : gray),
           { ...trace(pick(d.TimeStamp_Sec, shown), pick(y, shown), 'Peaks', red, 'markers'), peaks: true }
         ], 'Z-score');
       });
-      const single = !many && session.peaks.channels[list[0].id].n;
-      if (kinetics.length) charts.push(P('Mean peak-triggered kinetics' + (single ? ' (n=' + single + ')' : ''),
-        kinetics, 'Mean Z-score', 'Time relative to peak (s)'));
+      const selectedN = list.reduce((sum, channel) => sum + session.peaks.channels[channel.id].thresholds[prominence].n, 0);
+      const kineticsTitle = 'Mean peak-triggered kinetics' + (!many && selectedN ? ' (n=' + selectedN + ')' : '');
+      if (kinetics.length) charts.push(P(kineticsTitle, kinetics, 'Mean Z-score', 'Time relative to peak (s)'));
       return charts;
     }
     return [];
