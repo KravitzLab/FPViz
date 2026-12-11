@@ -277,7 +277,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 }
 .peak-analysis-layout { display: grid; grid-template-columns: minmax(220px, 270px) minmax(0, 1fr); gap: 12px; align-items: stretch; }
 .peak-settings, .peak-main { min-width: 0; }
-.peak-settings { align-self: start; }
+.peak-settings { align-self: stretch; }
 .peak-settings h2, .peak-main h2 { margin-bottom: 6px; }
 .peak-settings p, .peak-main > p { margin-top: 0; color: var(--muted); }
 .peak-slider label { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
@@ -285,13 +285,13 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .peak-slider input[type="range"] { width: 100%; margin: 12px 0 2px; accent-color: var(--accent); }
 .peak-slider-ticks { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; }
 .peak-settings .hint { margin: 10px 0 0; }
-.peak-main { min-height: 0; }
+.peak-main { min-height: clamp(500px, 65vh, 700px); }
 .peak-main #peakPlots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 8px; margin-top: 8px; align-content: start; }
 .peak-main #peakPlots .plotwrap { min-width: 0; padding: 6px 8px 2px; }
 .peak-main #peakPlots .plotwrap h3 { font-size: 13px; }
-.peak-main #peakPlots .plot { height: clamp(180px, 25vh, 235px); }
+.peak-main #peakPlots .plot { height: clamp(280px, 35vh, 360px); }
 @media (max-width: 1050px) { .peak-main #peakPlots { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 760px) { .peak-analysis-layout { grid-template-columns: minmax(0, 1fr); } .peak-main #peakPlots { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) { .peak-analysis-layout { grid-template-columns: minmax(0, 1fr); } .peak-settings, .peak-main { min-height: 0; } .peak-main #peakPlots { grid-template-columns: minmax(0, 1fr); } .peak-main #peakPlots .plot { height: 280px; } }
 .events-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px; align-items: start; }
 .events-layout h3 { font-size: 14px; margin: 0 0 6px; }
 .events-file { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
@@ -335,7 +335,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.17.1</span>
+      <span>v0.17.2</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -588,8 +588,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 </section>
 <div id="plotArea" class="plots-grid"></div>
 </main></div><footer>FPViz · Research preview</footer>
-<script src="numerics.js?v=0.17.1"></script>
-<script src="engine.js?v=0.17.1"></script>
+<script src="numerics.js?v=0.17.2"></script>
+<script src="engine.js?v=0.17.2"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -931,7 +931,7 @@ function plotCard(data,subtitle='',area=$('plotArea')) {
   const chart=el('div','plot');
   const wrap=el('div','card plotwrap');
   if (data.title.startsWith('Mean peak-triggered kinetics')) {
-    chart.style.height=Math.max(220,Math.min(360,data.series.length*14+55))+'px';
+    chart.style.height=Math.max(280,Math.min(420,data.series.length*14+110))+'px';
   }
   wrap.append(el('h3','',data.title+(subtitle?' · '+subtitle:'')),chart);
   area.append(wrap);

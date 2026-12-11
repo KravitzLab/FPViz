@@ -1,5 +1,11 @@
 # FPViz changelog
 
+## 0.17.2
+
+- Match the height of the Peak settings and results panes and give both more vertical space.
+- Increase peak plot height on desktop while keeping the stacked mobile layout compact.
+
+
 ## 0.17.1
 
 - Update peak detection and comparison graphs as the prominence slider moves.
