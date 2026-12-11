@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.18.3
+
+- Make two-channel peak plots easier to read: show a compact legend for the selected channel traces, keep the 20 threshold curves visible without listing each one, and color summary points by channel with the selected threshold emphasized.
+
+
 ## 0.18.2
 
 - Measure amplitude-normalized rise and fall slopes from half height to the peak, focusing both summaries on the waveform region closest to the peak.
