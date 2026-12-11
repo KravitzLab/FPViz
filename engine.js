@@ -1528,50 +1528,23 @@
     const tailRatio = p50 > p01 ? (p99 - p50) / (p50 - p01) : null;
     const psd = qualityPSD(values, ids, rate);
     const radius = Math.max(1, Math.round(rate * 2.5));
-    const deltas = [], positive = [], negative = [], snrs = [];
-    let positiveWaveCount = 0, negativeWaveCount = 0;
+    const deltas = [], bySegment = [];
     const half = includeWaveforms ? Math.max(1, Math.round(rate * 3)) : 0;
     const relative = includeWaveforms ? Array.from({ length: 2 * half + 1 }, (_, i) => (i - half) / rate) : [];
     const waveSum = includeWaveforms ? [new Float64Array(relative.length), new Float64Array(relative.length)] : [];
-    const addWave = (kind, peaks, residual, segmentTime) => {
-      if (!includeWaveforms || peaks.length < 1) return;
-      const target = waveSum[kind];
-      const stride = Math.max(1, Math.ceil(peaks.length / 250));
-      for (let p = 0; p < peaks.length; p += stride) {
-        const center = peaks[p][0], onset = segmentTime[center];
-        if (onset - 3 < segmentTime[0] || onset + 3 > segmentTime.at(-1)) continue;
-        const query = relative.map(offset => onset + offset);
-        const wave = N.interpolate(query, segmentTime, residual);
-        for (let j = 0; j < wave.length; j++) target[j] += wave[j];
-        if (kind === 0) positiveWaveCount++; else negativeWaveCount++;
-      }
-    };
     for (const [start, end] of segments(ids)) {
       const segmentValues = values.subarray(start, end), segmentTime = time.subarray(start, end);
       if (segmentValues.length < 5) continue;
       const residual = qualityResidual(segmentValues, radius);
       const stride = Math.max(1, Math.ceil((residual.length - 1) / 50000));
       for (let i = 1; i < residual.length; i += stride) deltas.push(residual[i] - residual[i - 1]);
-      // Detrending removes slow bleaching before detecting events and estimating high-frequency noise.
-      const pos = qualityPeaks(residual, 0, rate);
-      const inverted = Float64Array.from(residual, value => -value);
-      positive.push(...pos);
-      negative.push(...qualityPeaks(inverted, 0, rate));
-      addWave(0, pos, residual, segmentTime);
-      // Recompute thresholds after the pooled robust noise estimate below.
+      bySegment.push({ residual, segmentTime, pos: [], neg: [] });
     }
     const deltaMedian = deltas.length ? N.median(deltas) : 0;
     const sigma = deltas.length ? 1.4826 * N.median(Float64Array.from(deltas, value => Math.abs(value - deltaMedian))) / Math.sqrt(2) : 0;
-    const bySegment = [];
-    if (sigma > 0) {
-      for (const [start, end] of segments(ids)) {
-        const segmentValues = values.subarray(start, end), segmentTime = time.subarray(start, end);
-        if (segmentValues.length < 5) continue;
-        const residual = qualityResidual(segmentValues, radius);
-        const pos = qualityPeaks(residual, sigma, rate);
-        const neg = qualityPeaks(Float64Array.from(residual, value => -value), sigma, rate);
-        bySegment.push({ pos, neg, residual, segmentTime });
-      }
+    if (sigma > 0) for (const segment of bySegment) {
+      segment.pos = qualityPeaks(segment.residual, sigma, rate);
+      segment.neg = qualityPeaks(Float64Array.from(segment.residual, value => -value), sigma, rate);
     }
     const positiveEvents = bySegment.reduce((sum, segment) => sum + segment.pos.length, 0);
     const negativeEvents = bySegment.reduce((sum, segment) => sum + segment.neg.length, 0);
