@@ -1,5 +1,11 @@
 # FPViz changelog
 
+## 0.18.4
+
+- Arrange Peak Detection as one row per channel, with a wide raw trace beside a compact mean transient plot.
+- Place prominence count and slope summaries beneath the channel rows.
+
+
 ## 0.18.3
 
 - Make two-channel peak plots easier to read: show a compact legend for the selected channel traces, keep the 20 threshold curves visible without listing each one, and color summary points by channel with the selected threshold emphasized.
