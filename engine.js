@@ -1125,8 +1125,8 @@
             const stats = byLevel[level];
             counts.push(stats.count);
             const [riseTime, fallTime] = stats.n ? transitionTimes(stats.mean) : [NaN, NaN];
-            rise.push(riseTime);
-            fall.push(fallTime);
+            rise.push(riseTime > 0 ? 80 / riseTime : NaN);
+            fall.push(fallTime > 0 ? 80 / fallTime : NaN);
           }
           const name = many ? channel.label : 'Peaks';
           const color = many ? signalColor(channel) : green;
@@ -1142,8 +1142,8 @@
         const x = 'Prominence threshold (Z-score)';
         return [
           P('Peak count by prominence', summaries.count, 'Number of peaks', x),
-          P('Rise time (10–90%) by prominence', summaries.rise, 'Rise time (s)', x),
-          P('Fall time (90–10%) by prominence', summaries.fall, 'Fall time (s)', x)
+          P('Normalized rise rate (10–90%) by prominence', summaries.rise, 'Slope (% peak/s)', x),
+          P('Normalized fall rate (90–10%) by prominence', summaries.fall, 'Slope (% peak/s)', x)
         ];
       }
       const kinetics = [];
