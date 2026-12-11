@@ -1131,7 +1131,9 @@
           const colors = levels.map(level => level === prominence ? color : gray);
           const series = values => ({
             ...trace(levels, values, name, color, 'markers'),
-            pointColors: colors, markerSize: 7, markerOpacity: 1
+            pointColors: many ? levels.map(() => color) : colors,
+            pointOpacity: levels.map(level => level === prominence ? 1 : .38),
+            pointSizes: levels.map(level => level === prominence ? 9 : 6)
           });
           summaries.count.push(series(counts));
           summaries.rise.push(series(rise));
@@ -1169,7 +1171,12 @@
       });
       const selectedN = list.reduce((sum, channel) => sum + session.peaks.channels[channel.id].thresholds[prominence].n, 0);
       const kineticsTitle = 'Mean peak-triggered kinetics' + (!many && selectedN ? ' (n=' + selectedN + ')' : '');
-      if (kinetics.length) charts.push(P(kineticsTitle, kinetics, 'Mean Z-score', 'Time relative to peak (s)'));
+      if (kinetics.length) {
+        const plot = P(kineticsTitle, kinetics, 'Mean Z-score', 'Time relative to peak (s)');
+        plot.multiChannel = many;
+        if (many) for (const series of plot.series) series.showlegend = series.name.includes('(selected)');
+        charts.push(plot);
+      }
       return charts;
     }
     return [];
