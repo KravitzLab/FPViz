@@ -1,5 +1,11 @@
 # FPViz changelog
 
+## 0.18.6
+
+- Restyle time-window controls as a subtle chart toolbar and shorten channel and transient plots to reduce scrolling.
+- Prevent duplicate remembered channel colors from making both traces green; duplicate colors reset to distinct channel defaults (green and purple).
+
+
 ## 0.18.5
 
 - Use distinct green and purple colors for the first two channels.
