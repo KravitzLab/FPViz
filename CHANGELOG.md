@@ -1,5 +1,11 @@
 # FPViz changelog
 
+## 0.18.0
+
+- Add scatter summaries below the peak waveform for spike count, mean rise time, and mean fall time across prominence thresholds 1–10.
+- Mark the selected prominence in the summary plots and remove the two Peak Detection explanation lines.
+
+
 ## 0.17.2
 
 - Match the height of the Peak settings and results panes and give both more vertical space.
