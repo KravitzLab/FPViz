@@ -11,7 +11,7 @@ Free, open-source, browser-based preprocessing and visualization for RWD fiber p
 - Calculate Z-scores using either the lowest percentile of a selected baseline window (25% by default) or the full corrected trace. Inspect full and zoomed traces at each step.
 - Load an RWD Events.csv and decode TTL pulses on up to four digital inputs into named event types by pulse width (for example, a 100 ms nose poke and a 300 ms pellet drop on the same input). Events appear as colored lines on the photometry traces.
 - Average the processed signal around any event type in **Perievent Analysis** and view the mean ± SEM with a per-trial heatmap. Click a heatmap row or enter a trial number to see that trial on its own, with any other events in its window marked.
-- Process optional tracking data to estimate speed. In **Peak Detection**, drag the prominence slider to compare mean traces and view how threshold relates to spike count and amplitude-normalized rise and fall rates (% peak/s).
+- Process optional tracking data to estimate speed. In **Peak Detection**, drag the prominence slider to compare mean traces and view how threshold relates to spike count and amplitude-normalized rise and fall slopes from half height to the peak (% peak/s).
 - Download processed data, peak times, decoded events, and perievent traces as CSV, and slice bounds and processing settings as an audit JSON, all from the **Export** tab. Save any plot as PNG from its toolbar.
 
 Recordings and results stay in your browser. FPViz imports and analyzes recordings in JavaScript. An internet connection is needed to load Plotly for the interactive plots. Refreshing clears the current recording and results.
