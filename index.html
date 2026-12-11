@@ -332,7 +332,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.16.0</span>
+      <span>v0.16.1</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -513,7 +513,6 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     <section class="card peak-main" aria-labelledby="peakMainHeading">
       <h2 id="peakMainHeading">Detected peaks</h2>
       <p>Gray curves show mean traces at integer prominence thresholds 1–10. The highlighted curve matches the selected threshold.</p>
-      <div id="peaksResult" class="result"></div>
       <div id="peakPlots" class="plots-grid"></div>
     </section>
   </div>
@@ -586,8 +585,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 </section>
 <div id="plotArea" class="plots-grid"></div>
 </main></div><footer>FPViz · Research preview</footer>
-<script src="numerics.js?v=0.16.0"></script>
-<script src="engine.js?v=0.16.0"></script>
+<script src="numerics.js?v=0.16.1"></script>
+<script src="engine.js?v=0.16.1"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -675,7 +674,7 @@ updateChannelSummary();
 const ready={trackingBtn:n?.tracking,peaksBtn:n?.norm,eventsApply:n?.event_file,periBtn:n?.norm&&n.event_types.length};updateExports(n);for(let [k,v] of Object.entries(ready))$(k).disabled=busy||!v;for (const bar of [tabBar,processingNav]) for (const button of bar.children) button.disabled=busy;$('theme').disabled=busy;
 if (!n?.fit) results.fit=null;
 if (!n?.norm) results.norm=null;
-for (const [key,available] of Object.entries({tracking:n?.tracked,peaks:n?.peaks,perievent:n?.perievent,events:n?.event_types.length})) {
+for (const [key,available] of Object.entries({tracking:n?.tracked,perievent:n?.perievent,events:n?.event_types.length})) {
   if (!available) $(key+'Result').replaceChildren();
 }
 }
@@ -930,11 +929,14 @@ function linkTimeAxis(chart,group) {
 function plotCard(data,subtitle='',area=$('plotArea')) {
   const chart=el('div','plot');
   const wrap=el('div','card plotwrap');
+  if (data.title.startsWith('Mean peak-triggered kinetics')) {
+    chart.style.height=Math.max(220,Math.min(360,data.series.length*14+55))+'px';
+  }
   wrap.append(el('h3','',data.title+(subtitle?' · '+subtitle:'')),chart);
   area.append(wrap);
   return [chart,data];
 }
-function draw(chart,data,current,compact=false){let css=getComputedStyle(document.documentElement),bg=css.getPropertyValue('--panel').trim(),ink=css.getPropertyValue('--text').trim(),border=css.getPropertyValue('--border').trim();let shapes=current==='slice'?sliceShapes():[];if(current==='fit'&&results.fit){let r=results.fit;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(current==='norm'&&results.norm&&data.y==='Z-score'){let r=results.norm;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(data.x.includes('relative'))shapes.push({type:'line',x0:0,x1:0,y0:0,y1:1,yref:'paper',line:{color:'#ef766f',dash:'dot'}});let layout={paper_bgcolor:bg,plot_bgcolor:bg,font:{color:ink,size:11},margin:compact?{l:52,r:12,t:16,b:42}:{l:62,r:20,t:13,b:53},xaxis:{title:data.x,gridcolor:border,zeroline:false},yaxis:{title:data.y,gridcolor:border,zerolinecolor:border},legend:{orientation:'h',y:compact?1.04:1.14,x:0,font:{size:compact?9:11}},showlegend:data.series.length>1,shapes,dragmode:current==='slice'?'select':'zoom',selectdirection:current==='slice'?'h':undefined,hovermode:'closest'};if(current==='slice')layout.xaxis.range=[info.raw_first,info.raw_last];if(data.videoCoordinates){layout.yaxis.autorange='reversed';layout.yaxis.scaleanchor='x';layout.yaxis.scaleratio=1}return Plotly.newPlot(chart,[...plotSeries(data),...eventTraces(data,layout)],layout,{responsive:true,displaylogo:false,toImageButtonOptions:{format:'png',filename:basename()+'_'+current,scale:2}}).then(()=>{if(current==='slice')chart.on('plotly_selected',selectSliceRange);if(/^Time/.test(data.x))linkTimeAxis(chart,data.x);})}
+function draw(chart,data,current,compact=false){let css=getComputedStyle(document.documentElement),bg=css.getPropertyValue('--panel').trim(),ink=css.getPropertyValue('--text').trim(),border=css.getPropertyValue('--border').trim();let shapes=current==='slice'?sliceShapes():[];if(current==='fit'&&results.fit){let r=results.fit;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(current==='norm'&&results.norm&&data.y==='Z-score'){let r=results.norm;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(data.x.includes('relative'))shapes.push({type:'line',x0:0,x1:0,y0:0,y1:1,yref:'paper',line:{color:'#ef766f',dash:'dot'}});let layout={paper_bgcolor:bg,plot_bgcolor:bg,font:{color:ink,size:11},margin:(current==='peaks'&&data.x==='Time relative to peak (s)')?{l:62,r:190,t:13,b:53}:compact?{l:52,r:12,t:16,b:42}:{l:62,r:20,t:13,b:53},xaxis:{title:data.x,gridcolor:border,zeroline:false},yaxis:{title:data.y,gridcolor:border,zerolinecolor:border},legend:(current==='peaks'&&data.x==='Time relative to peak (s)')?{orientation:'v',x:1.02,xanchor:'left',y:1,yanchor:'top',font:{size:9},traceorder:'normal'}:{orientation:'h',y:compact?1.04:1.14,x:0,font:{size:compact?9:11}},showlegend:data.series.length>1,shapes,dragmode:current==='slice'?'select':'zoom',selectdirection:current==='slice'?'h':undefined,hovermode:'closest'};if(current==='slice')layout.xaxis.range=[info.raw_first,info.raw_last];if(data.videoCoordinates){layout.yaxis.autorange='reversed';layout.yaxis.scaleanchor='x';layout.yaxis.scaleratio=1}return Plotly.newPlot(chart,[...plotSeries(data),...eventTraces(data,layout)],layout,{responsive:true,displaylogo:false,toImageButtonOptions:{format:'png',filename:basename()+'_'+current,scale:2}}).then(()=>{if(current==='slice')chart.on('plotly_selected',selectSliceRange);if(/^Time/.test(data.x))linkTimeAxis(chart,data.x);})}
 // Draw each event type as one trace of vertical lines on a hidden 0–1 axis, so the legend can toggle it.
 function eventTraces(data,layout) {
   if (!data.eventSpace || !info?.event_types.length) return [];
@@ -1500,9 +1502,8 @@ async function runPeakDetection(){
   await task(async()=>{
     const r=await call('peaks',{prominence:number('prominence')});
     await refreshInfo();
-    showResult('peaks',r);
     await render();
-    status('Detected '+r.count+' peaks; '+r.complete+' complete windows.','ok');
+    status('Peak detection complete.','ok');
   });
 }
 $('peaksBtn').onclick=runPeakDetection;

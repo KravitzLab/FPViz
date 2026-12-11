@@ -1,5 +1,11 @@
 # FPViz changelog
 
+## 0.16.1
+
+- Move the prominence-comparison legend to the right of its plot and size it to show all threshold labels.
+- Remove the peak-count and complete-window summary tiles from Peak Detection.
+
+
 ## 0.16.0
 
 - Remove the peak half-window setting and use a fixed ±3-second averaging window.
