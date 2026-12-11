@@ -1,5 +1,11 @@
 # FPViz changelog
 
+## 0.15.0
+
+- Rework Peak Detection into a settings sidebar and a main results pane.
+- Show peak detection summaries and channel plots together, including detected markers and averaged peak-triggered traces.
+
+
 ## 0.14.0
 
 - Reorder the tabs to follow the analysis: Load data, Quality Control, Preprocessing, Tracking, Peak Detection, Event Detection, Perievent Analysis, Export. Rename Processing to Preprocessing and Peaks to Peak Detection.

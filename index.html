@@ -275,6 +275,17 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media (max-width: 700px) {
   .processing-settings-grid { grid-template-columns: minmax(0, 1fr); }
 }
+.peak-analysis-layout { display: grid; grid-template-columns: minmax(220px, 270px) minmax(0, 1fr); gap: 12px; align-items: stretch; }
+.peak-settings, .peak-main { min-width: 0; }
+.peak-settings { align-self: start; }
+.peak-settings h2, .peak-main h2 { margin-bottom: 6px; }
+.peak-settings p, .peak-main > p { margin-top: 0; color: var(--muted); }
+.peak-settings .fields { grid-template-columns: minmax(0, 1fr); }
+.peak-settings .actions button { width: 100%; }
+.peak-main { min-height: 460px; }
+.peak-main #peakPlots { margin-top: 10px; }
+.peak-main #peakPlots .plot { height: clamp(280px, 40vh, 420px); }
+@media (max-width: 760px) { .peak-analysis-layout { grid-template-columns: minmax(0, 1fr); } .peak-main { min-height: 280px; } }
 .events-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px; align-items: start; }
 .events-layout h3 { font-size: 14px; margin: 0 0 6px; }
 .events-file { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
@@ -318,7 +329,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.14.0</span>
+      <span>v0.15.0</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -485,7 +496,25 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   </div>
 </section>
 <section class="section" id="tracking"><div class="card"><h2>Tracking</h2><p>Convert pixels to cm and filter speed (zero-phase Butterworth). Cuts are excluded.</p><div class="fields"><div><label for="boxHeight">Box height (cm)</label><input id="boxHeight" type="number" min="0.01" step="any" value="17.5"></div><div><label for="videoHeight">Video height (px)</label><input id="videoHeight" type="number" min="1" step="any" value="720"></div><div><label for="cutoff">Low-pass cutoff (Hz)</label><input id="cutoff" type="number" min="0.01" step="any" value="1"></div><div><label for="order">Filter order</label><input id="order" type="number" min="1" max="8" step="1" value="2"></div></div><div class="actions"><button id="trackingBtn" class="primary">Process tracking</button></div><div id="trackingResult" class="result"></div></div></section>
-<section class="section" id="peaks"><div class="card"><h2>Peak Detection</h2><p>Detect peaks by prominence in percentile Z-scores. Average complete windows within each retained period.</p><div class="fields"><div><label for="prominence">Prominence (Z-score)</label><input id="prominence" type="number" min="0" step="0.5" value="5"></div><div><label for="peakWindow">Half-window (s)</label><input id="peakWindow" type="number" min="0.01" step="any" value="3"></div></div><div class="actions"><button id="peaksBtn" class="primary">Detect peaks</button></div><div id="peaksResult" class="result"></div></div></section>
+<section class="section" id="peaks">
+  <div class="peak-analysis-layout">
+    <aside class="card peak-settings" aria-label="Peak detection settings">
+      <h2>Settings</h2>
+      <p>Find peaks in the baseline-percentile Z-score. The signal must rise by at least the prominence value, then average complete windows around each peak.</p>
+      <div class="fields">
+        <div><label for="prominence">Prominence (Z-score)</label><input id="prominence" type="number" min="0" step="0.5" value="5"></div>
+        <div><label for="peakWindow">Half-window (s)</label><input id="peakWindow" type="number" min="0.01" step="any" value="3"></div>
+      </div>
+      <div class="actions"><button id="peaksBtn" class="primary" type="button">Detect peaks</button></div>
+    </aside>
+    <section class="card peak-main" aria-labelledby="peakMainHeading">
+      <h2 id="peakMainHeading">Detected peaks</h2>
+      <p>Review peak markers on each channel and compare the average signal around detected peaks.</p>
+      <div id="peaksResult" class="result"></div>
+      <div id="peakPlots" class="plots-grid"></div>
+    </section>
+  </div>
+</section>
 <section class="section" id="perievent">
   <div class="card">
     <h2>Perievent Analysis</h2>
@@ -554,8 +583,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 </section>
 <div id="plotArea" class="plots-grid"></div>
 </main></div><footer>FPViz · Research preview</footer>
-<script src="numerics.js?v=0.14.0"></script>
-<script src="engine.js?v=0.14.0"></script>
+<script src="numerics.js?v=0.15.0"></script>
+<script src="engine.js?v=0.15.0"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -1164,9 +1193,9 @@ async function renderPreprocessing() {
 }
 
 async function render(){let token=++renderToken;
-const plotArea=$('plotArea'),slicePlot=$('slicePlot'),area=stage==='slice'?slicePlot:plotArea;
+const plotArea=$('plotArea'),slicePlot=$('slicePlot'),peakPlot=$('peakPlots'),area=stage==='slice'?slicePlot:stage==='peaks'?peakPlot:plotArea;
 const photo=$('photoPreview'),tracking=$('trackingPreview');
-for (const container of [plotArea,slicePlot,photo,tracking,$('motionFitPlots'),$('perieventPlots'),...processingPlots.map(step=>$(step+'Plots'))]) clearPlots(container);
+for (const container of [plotArea,slicePlot,peakPlot,photo,tracking,$('motionFitPlots'),$('perieventPlots'),...processingPlots.map(step=>$(step+'Plots'))]) clearPlots(container);
 if(stage==='perievent'){
   try { await renderPerievent($('perieventPlots')); }
   catch(error){ if(token===renderToken) status(String(error.message||error),'error'); }
@@ -1185,7 +1214,7 @@ if(stage==='processing'){
   catch(error){ if(token===renderToken) status(String(error.message||error),'error'); }
   return;
 }
-area.className='plots-grid';if(!info){area.append(el('div','empty','Load data first.'));return}if(stage==='export')return;if(!window.Plotly){area.append(el('div','empty','Plots unavailable. Check internet.'));return}const current=stage;try{const p=await call('plots',{stage:current});if(token!==renderToken)return;if(!p.length){area.append(el('div','empty',current==='tracking'?'Load and process tracking.':'Complete earlier steps first.'));return}const jobs=p.map(item=>plotCard(item,'',area));await Promise.all(jobs.map(([c,d])=>draw(c,d,current)));}catch(e){if(token===renderToken)status(String(e.message||e),'error')}}
+area.className='plots-grid';if(!info){area.append(el('div','empty','Load data first.'));return}if(stage==='peaks'&&!info.peaks){area.append(el('div','empty','Adjust the settings and choose Detect peaks to view results.'));return}if(stage==='export')return;if(!window.Plotly){area.append(el('div','empty','Plots unavailable. Check internet.'));return}const current=stage;try{const p=await call('plots',{stage:current});if(token!==renderToken)return;if(!p.length){area.append(el('div','empty',current==='tracking'?'Load and process tracking.':'Complete earlier steps first.'));return}const jobs=p.map(item=>plotCard(item,'',area));await Promise.all(jobs.map(([c,d])=>draw(c,d,current)));}catch(e){if(token===renderToken)status(String(e.message||e),'error')}}
 const uploadZone=$('drop');
 const csvInput=$('csvFiles');
 const pendingImports=[];
