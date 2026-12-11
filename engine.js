@@ -256,6 +256,167 @@
     return clusters.sort((a, b) => b.count - a.count);
   }
 
+  // Derived event types are built from earlier types by a rule and come out as ordinary event lists.
+  // Every event keeps an anchor time (where it is marked), a reference time (what latencies count from)
+  // and its linked events (what the rule found), so measures can be written once for every rule.
+  // `span` is the stretch of recording that was observed. An event whose rule outcome depends on time
+  // outside it is unmatched rather than guessed.
+  function contextEvents(source, other, { window: [a, b], present, anchor }, span, same) {
+    const found = [], unmatched = [], kept = [];
+    source.times.forEach((t, i) => {
+      const lo = bound(other.times, t + a), hi = bound(other.times, t + b, true), hits = [];
+      for (let j = lo; j < hi; j++) if (!(same && j === i)) hits.push(j);
+      if (!hits.length && (t + a < span[0] || t + b > span[1])) { unmatched.push(t); return; }
+      if ((hits.length > 0) !== present) return;
+      found[i] = hits;
+      kept.push(i);
+    });
+    const result = { times: [], refs: [], links: [], unmatched: unmatched.length, of: source.times.length - unmatched.length };
+    if (anchor === 'other') {
+      // Each linked event is marked once, credited to the nearest source event that found it.
+      const nearest = new Map();
+      for (const i of kept) {
+        const j = found[i][0], t = source.times[i], previous = nearest.get(j);
+        if (previous === undefined || Math.abs(other.times[j] - t) < Math.abs(other.times[j] - source.times[previous])) nearest.set(j, i);
+      }
+      for (const [j, i] of [...nearest].sort(([x], [y]) => x - y)) {
+        result.times.push(other.times[j]);
+        result.refs.push(source.times[i]);
+        result.links.push(found[i].map(k => other.times[k]));
+      }
+      result.of = null;
+    } else {
+      for (const i of kept) {
+        result.times.push(source.times[i]);
+        result.refs.push(source.times[i]);
+        result.links.push(found[i].map(k => other.times[k]));
+      }
+    }
+    return result;
+  }
+
+  function boutEvents(source, { max_gap, min_count, max_count, anchor }, span) {
+    const times = source.times, result = { times: [], refs: [], links: [], unmatched: 0, of: null };
+    let start = 0;
+    for (let end = 1; end <= times.length; end++) {
+      if (end < times.length && times[end] - times[end - 1] <= max_gap) continue;
+      const bout = times.slice(start, end);
+      start = end;
+      // A bout near either edge of the recording may continue outside it, so its size is unknown,
+      // unless it is already too large to qualify.
+      const tooMany = max_count !== null && bout.length > max_count;
+      if (tooMany) continue;
+      if (bout[0] - max_gap < span[0] || bout.at(-1) + max_gap > span[1]) { result.unmatched++; continue; }
+      if (bout.length < min_count) continue;
+      const marks = anchor === 'all' ? bout : [anchor === 'end' ? bout.at(-1) : bout[0]];
+      for (const t of marks) {
+        result.times.push(t);
+        result.refs.push(bout[0]);
+        result.links.push(bout);
+      }
+    }
+    return result;
+  }
+
+  const allKinds = ['pulse', 'context', 'absent', 'bout'];
+  const median = values => values.length ? N.median(Float64Array.from(values)) : NaN;
+  const gaps = links => links.slice(1).map((t, i) => t - links[i]);
+  // Per-event measures. `kinds` lists the event types that offer each one: pulse (decoded from TTL),
+  // context (followed or preceded by a linked event), absent (a context rule requiring no event) and bout.
+  // Comparisons take another type and a window, and work for every kind.
+  const eventMeasures = [
+    { id: 'index', label: 'Event number', column: 'EventNumber', kinds: allKinds,
+      compute: ({ times }) => times.map((_, i) => i + 1) },
+    { id: 'since_previous', label: 'Time since previous event (s)', column: 'SincePrevious_s', kinds: allKinds,
+      compute: ({ times }) => times.map((t, i) => i ? t - times[i - 1] : NaN) },
+    { id: 'until_next', label: 'Time until next event (s)', column: 'UntilNext_s', kinds: allKinds,
+      compute: ({ times }) => times.map((t, i) => i + 1 < times.length ? times[i + 1] - t : NaN) },
+    { id: 'latency', label: 'Latency to linked event (s)', column: 'Latency_s', kinds: ['context'],
+      compute: ({ refs, links }) => links.map((link, i) => link.length ? link[0] - refs[i] : NaN) },
+    { id: 'linked_count', label: 'Number of linked events', column: 'LinkedCount', kinds: ['context', 'bout'],
+      compute: ({ links }) => links.map(link => link.length) },
+    { id: 'span', label: 'First to last linked event (s)', column: 'Span_s', kinds: ['context', 'bout'],
+      compute: ({ links }) => links.map(link => link.length ? link.at(-1) - link[0] : NaN) },
+    { id: 'rate', label: 'Rate of linked events (Hz)', column: 'Rate_Hz', kinds: ['context', 'bout'],
+      compute: ({ links }) => links.map(link => link.length > 1 && link.at(-1) > link[0] ? (link.length - 1) / (link.at(-1) - link[0]) : NaN) },
+    { id: 'mean_gap', label: 'Mean gap between linked events (s)', column: 'MeanGap_s', kinds: ['context', 'bout'],
+      compute: ({ links }) => links.map(link => link.length > 1 ? (link.at(-1) - link[0]) / (link.length - 1) : NaN) },
+    { id: 'median_gap', label: 'Median gap between linked events (s)', column: 'MedianGap_s', kinds: ['context', 'bout'],
+      compute: ({ links }) => links.map(link => median(gaps(link))) },
+    { id: 'count_in', label: 'Count of', column: 'Count', kinds: allKinds, compare: true },
+    { id: 'latency_first', label: 'Latency to first', column: 'LatencyFirst', kinds: allKinds, compare: true },
+    { id: 'latency_last', label: 'Latency to last', column: 'LatencyLast', kinds: allKinds, compare: true }
+  ];
+
+  function compareValues(type, other, { id, window: [a, b] }, span) {
+    return type.times.map((t, i) => {
+      if (t + a < span[0] || t + b > span[1]) return NaN;
+      const hits = [];
+      for (let j = bound(other.times, t + a); j < bound(other.times, t + b, true); j++) {
+        if (!(other === type && j === i)) hits.push(other.times[j]);
+      }
+      if (id === 'count_in') return hits.length;
+      return hits.length ? (id === 'latency_first' ? hits[0] : hits.at(-1)) - t : NaN;
+    });
+  }
+
+  const columnName = name => name.trim().replace(/\s+/g, '_');
+  const windowLabel = ([a, b]) => `${a}_to_${b}s`;
+
+  function readMeasures(measures, typeName, kind) {
+    const seen = new Set();
+    return (measures ?? []).map(spec => {
+      const measure = eventMeasures.find(candidate => candidate.id === spec?.id);
+      if (!measure) throw Error(`Unknown measure for ${typeName}: ${spec?.id}`);
+      if (!measure.kinds.includes(kind)) throw Error(`${measure.label} is not available for ${typeName}.`);
+      let column = measure.column, label = measure.label, parsed = { id: measure.id };
+      if (measure.compare) {
+        const other = String(spec.type ?? '').trim(), window = (spec.window ?? []).map(Number);
+        if (!other) throw Error(`Choose the event type to compare with for ${typeName}.`);
+        if (window.length !== 2 || !window.every(finite) || !(window[0] < window[1])) {
+          throw Error(`Comparison windows need a start before the end for ${typeName}.`);
+        }
+        parsed = { id: measure.id, type: other, window };
+        column = `${measure.column}_${columnName(other)}_${windowLabel(window)}`;
+        label = `${measure.label} ${other} in ${window[0]} to ${window[1]} s`;
+      }
+      if (seen.has(column)) return null;
+      seen.add(column);
+      return { ...parsed, column, label, measure };
+    }).filter(Boolean);
+  }
+
+  function readRule(rule, typeName, known) {
+    const op = rule?.op;
+    const reference = key => {
+      const name = String(rule[key] ?? '').trim();
+      if (!known.has(name)) throw Error(`${typeName} must use an event type listed above it, not "${name}".`);
+      return name;
+    };
+    if (op === 'context') {
+      const window = (rule.window ?? []).map(Number), present = rule.present !== false, anchor = rule.anchor ?? 'source';
+      if (window.length !== 2 || !window.every(finite) || !(window[0] < window[1])) {
+        throw Error(`${typeName} needs a window whose start is before its end.`);
+      }
+      if (!['source', 'other'].includes(anchor)) throw Error(`Unknown marker for ${typeName}: ${anchor}`);
+      if (anchor === 'other' && !present) throw Error(`${typeName} cannot be marked at an event that must be absent.`);
+      return { op, source: reference('source'), other: reference('other'), window, present, anchor };
+    }
+    if (op === 'bout') {
+      const max_gap = Number(rule.max_gap), min_count = Number(rule.min_count ?? 1);
+      const max_count = rule.max_count == null || rule.max_count === '' ? null : Number(rule.max_count);
+      const anchor = rule.anchor ?? 'start';
+      if (!(finite(max_gap) && max_gap > 0)) throw Error(`The bout gap must be positive for ${typeName}.`);
+      if (!(Number.isInteger(min_count) && min_count >= 1)) throw Error(`The minimum bout size must be a whole number of at least 1 for ${typeName}.`);
+      if (max_count !== null && !(Number.isInteger(max_count) && max_count >= min_count)) {
+        throw Error(`The maximum bout size must be a whole number no smaller than the minimum for ${typeName}.`);
+      }
+      if (!['start', 'end', 'all'].includes(anchor)) throw Error(`Unknown marker for ${typeName}: ${anchor}`);
+      return { op, source: reference('source'), max_gap, min_count, max_count, anchor };
+    }
+    throw Error(`Choose a rule for ${typeName}.`);
+  }
+
   class Session {
     constructor() {
       this.raw = this.data = this.selection = this.trackRaw = this.track = this.trackPreview = null;
@@ -341,7 +502,7 @@
         tracking: this.track !== null, fit: this.fit !== null, motion: this.motion !== null,
         norm: this.norm !== null, tracked: this.tracking !== null, peaks: this.peaks !== null,
         event_file: this.eventSource?.name ?? null, event_rows: this.eventSource?.rows ?? 0,
-        event_types: this.eventTypes?.map(({ name, color, times }) => ({ name, color, count: times.length })) ?? [],
+        event_types: this.eventTypes?.map(({ name, color, times, show }) => ({ name, color, show, count: times.length })) ?? [],
         perievent: this.perievent !== null,
         channels: this.channels.map(({ id, label, wave, signal, reference, colors, defaults }) => ({
           id, label, wave, signal, reference, colors: { ...colors }, default_colors: { ...defaults }
@@ -756,17 +917,32 @@
     }
 
     // Types with a pulse width take the nearest matching pulses on their channel; types without one take every pulse.
-    defineEvents({ types = [], polarity = 'auto' }) {
+    // Derived types then apply their rules in order, each using pulse types or derived types listed above it.
+    // Measures are worked out last, so comparisons may name any type.
+    defineEvents({ types = [], derived = [], polarity = 'auto' }) {
       if (!this.eventSource) throw Error('Load an events CSV first.');
       const names = new Set();
-      const decoded = types.map(({ name, channel, width = null, tolerance = 0, color }) => {
-        name = String(name ?? '').trim();
+      const named = value => {
+        const name = String(value ?? '').trim();
         if (!name) throw Error('Give each event type a name.');
         if (names.has(name)) throw Error('Event type names must be unique: ' + name);
         names.add(name);
+        return name;
+      };
+      const decoded = types.map(({ name, channel, width = null, tolerance = 0, color, show = true, measures }) => {
+        name = named(name);
         if (width !== null && !(finite(width) && width > 0)) throw Error('Pulse width must be positive for ' + name + '.');
         if (width !== null && !(finite(tolerance) && tolerance >= 0)) throw Error('Tolerance must be zero or more for ' + name + '.');
-        return { name, channel, width, tolerance, color, times: [], widths: [] };
+        return {
+          name, kind: 'pulse', channel, width, tolerance, color, show: show !== false, rule: null,
+          measures: readMeasures(measures, name, 'pulse'), times: [], widths: [], refs: null, links: null, unmatched: 0, of: null
+        };
+      });
+      const rules = derived.map(({ name, color, show = true, rule, measures }) => {
+        name = named(name);
+        const parsed = readRule(rule, name, new Set([...names].slice(0, -1)));
+        const kind = parsed.op === 'bout' ? 'bout' : parsed.present ? 'context' : 'absent';
+        return { name, kind, channel: '', color, show: show !== false, rule: parsed, measures: readMeasures(measures, name, kind) };
       });
       const unmatched = [];
       for (const channel of new Set(decoded.map(type => type.channel))) {
@@ -794,16 +970,61 @@
         }
         if (byWidth.length) unmatched.push({ channel, count: missed });
       }
-      this.eventTypes = decoded;
+      for (const type of decoded) {
+        type.refs = type.times.slice();
+        type.links = type.times.map(() => []);
+      }
+      const raw = this.raw.TimeStamp_Sec, span = [raw[0], raw.at(-1)];
+      const all = [...decoded];
+      const byName = name => all.find(type => type.name === name);
+      for (const type of rules) {
+        const { rule } = type, source = byName(rule.source);
+        const result = rule.op === 'bout' ? boutEvents(source, rule, span)
+          : contextEvents(source, byName(rule.other), rule, span, rule.other === rule.source);
+        all.push({ ...type, ...result, widths: result.times.map(() => NaN) });
+      }
+      for (const type of all) {
+        type.values = type.measures.map(spec => {
+          if (!spec.measure.compare) return spec.measure.compute(type);
+          const other = byName(spec.type);
+          if (!other) throw Error(`${type.name} compares with an unknown event type: ${spec.type}`);
+          return compareValues(type, other, spec, span);
+        });
+      }
+      this.eventTypes = all;
       this.perievent = null;
       delete this.settings.perievent;
+      const measureSettings = measures => measures.map(({ id, type, window, column }) => (
+        type ? { id, type, window_s: window, column } : { id, column }
+      ));
       this.settings.events = {
         source: this.eventSource.name, polarity,
-        types: decoded.map(({ name, channel, width, tolerance, times }) => ({
-          name, channel, width_ms: width, tolerance_ms: width === null ? null : tolerance, count: times.length
-        }))
+        types: decoded.map(({ name, channel, width, tolerance, times, show, measures }) => ({
+          name, channel, width_ms: width, tolerance_ms: width === null ? null : tolerance, count: times.length,
+          show, measures: measureSettings(measures)
+        })),
+        derived: all.filter(type => type.rule).map(({ name, rule, times, unmatched, show, measures }) => {
+          const { op, source, other, window, present, anchor, max_gap, min_count, max_count } = rule;
+          return {
+            name, rule: op === 'bout'
+              ? { op, source, max_gap_s: max_gap, min_count, max_count, anchor }
+              : { op, source, other, window_s: window, present, anchor },
+            count: times.length, unmatched, show, measures: measureSettings(measures)
+          };
+        })
       };
-      return { types: decoded.map(({ name, times }) => ({ name, count: times.length })), unmatched };
+      return { types: all.map(type => this.eventTypeSummary(type)), unmatched };
+    }
+
+    // Counts and the median of each measure, for the summary beside the event types.
+    eventTypeSummary({ name, kind, times, unmatched, of, measures, values }) {
+      return {
+        name, kind, count: times.length, unmatched, of,
+        measures: measures.map(({ column, label }, i) => {
+          const known = values[i].filter(finite);
+          return { column, label, median: median(known), n: known.length };
+        })
+      };
     }
 
     // Map recording times onto the current trace. Events in removed periods are dropped.
@@ -830,7 +1051,7 @@
     eventOverlay({ space = 'data' }) {
       if (!this.eventTypes || !this.raw) return [];
       const raw = this.raw.TimeStamp_Sec;
-      return this.eventTypes.map(({ name, color, times }) => ({
+      return this.eventTypes.filter(type => type.show).map(({ name, color, times }) => ({
         name, color,
         times: space === 'raw' ? times.filter(t => t >= raw[0] && t <= raw.at(-1)) : this.mapEvents(times).map(event => event.t)
       }));
@@ -838,18 +1059,29 @@
 
     eventsCSV() {
       if (!this.eventTypes) throw Error('Define event types first.');
-      const rows = [];
-      for (const { name, channel, times, widths } of this.eventTypes) {
+      const rows = [], extra = [];
+      for (const { measures } of this.eventTypes) {
+        for (const { column } of measures) if (!extra.includes(column)) extra.push(column);
+      }
+      // Derived types list the type their rule starts from in the Channel column.
+      for (const { name, channel, rule, times, widths, measures, values } of this.eventTypes) {
         const current = new Float64Array(times.length).fill(NaN);
         for (const { t, index } of this.mapEvents(times)) current[index] = t;
-        times.forEach((t, i) => rows.push([name, channel, t, current[i], widths[i]]));
+        const columns = measures.map(({ column }) => extra.indexOf(column));
+        times.forEach((t, i) => {
+          const row = [name, rule ? rule.source : channel, t, current[i], widths[i], ...extra.map(() => NaN)];
+          columns.forEach((k, m) => { row[5 + k] = values[m][i]; });
+          rows.push(row);
+        });
       }
       rows.sort((a, b) => a[2] - b[2]);
       const column = j => rows.map(row => row[j]);
-      return writeCSV({
+      const data = {
         EventType: column(0), Channel: column(1), TimeStamp_Sec_Original: column(2),
         TimeStamp_Sec: column(3), PulseWidth_ms: column(4)
-      });
+      };
+      extra.forEach((name, k) => { data[name] = column(5 + k); });
+      return writeCSV(data);
     }
 
     perieventAnalysis({ type, pre = 5, post = 10, column = zColumns[1], baseline = 'none' }) {
@@ -1207,6 +1439,7 @@
       define_events: args => session.defineEvents(args),
       event_overlay: args => session.eventOverlay(args),
       events_csv: () => session.eventsCSV(),
+      event_measures: () => eventMeasures.map(({ id, label, kinds, compare = false }) => ({ id, label, kinds, compare })),
       perievent: args => session.perieventAnalysis(args),
       perievent_result: () => session.perieventResult(),
       perievent_csv: () => session.perieventCSV(),

@@ -1,5 +1,11 @@
 # FPViz changelog
 
+## Unreleased
+
+- Add derived events in Event Detection: context rules (followed by, not followed by, preceded by, not preceded by, within a time window) and bout rules (events grouped by a maximum gap, with a minimum and maximum size). Rules can use earlier derived types. Outcomes that depend on time outside the recording are counted as unmatched.
+- Add per-event measures for any event type, including event number, time since the previous and until the next event, latency to the linked event, linked event count, span, rate and gaps, and comparisons that count or time another event type in a window. Measures are summarized after applying and exported as extra columns in the events CSV; the rules and measures are saved in the audit JSON.
+- Add a Plot checkbox to keep an event type off the traces while still using it in rules.
+
 ## 0.18.7
 
 - Restore the distinct green and purple channel palette when remembered channel signal colors are identical or too similar in hue.

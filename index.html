@@ -322,6 +322,17 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .data-table .num { font-variant-numeric: tabular-nums; }
 .event-fields { display: flex; gap: 12px; flex-wrap: wrap; margin: 0 0 10px; }
 .event-fields > div { flex: 0 1 220px; }
+.derived-events { margin-top: 16px; }
+.derived-events h3 { font-size: 14px; margin: 0 0 6px; }
+.rule-sentence { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.rule-sentence input[type="number"] { width: 64px; }
+.data-table .rule-sentence select, .data-table .measure-compare select { min-width: 0; width: auto; max-width: 100%; }
+.measure-row > td { background: color-mix(in srgb, var(--panel2) 55%, transparent); }
+.measure-list { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 6px; }
+.measure-list label { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
+.measure-compare { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 4px 0; font-size: 12px; }
+.measure-compare input[type="number"] { width: 64px; }
+.events-summary { margin-top: 10px; }
 .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
 @media (max-width: 1000px) { .events-layout { grid-template-columns: minmax(0, 1fr); } }
 .perievent-plots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -508,14 +519,24 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
           <div><label for="eventPolarity">Pulse polarity</label><select id="eventPolarity"><option value="auto">Auto-detect per input</option><option value="0">Active low (pulse = state 0)</option><option value="1">Active high (pulse = state 1)</option></select></div>
         </div>
         <table class="data-table" id="eventTypesTable" hidden>
-          <thead><tr><th>Name</th><th>Input</th><th>Pulse width (ms)</th><th>Tolerance (± ms)</th><th>Color</th></tr></thead>
+          <thead><tr><th>Name</th><th>Input</th><th>Pulse width (ms)</th><th>Tolerance (± ms)</th><th>Color</th><th>Plot</th><th></th></tr></thead>
           <tbody id="eventTypesBody"></tbody>
         </table>
         <p class="hint">Leave the pulse width blank to label every pulse on that input. Each pulse goes to the type with the nearest width inside its tolerance.</p>
-        <div class="actions"><button id="eventsApply" class="primary" type="button">Apply event types</button></div>
-        <div id="eventsResult" class="result"></div>
       </div>
     </div>
+    <div class="derived-events">
+      <h3>Derived events</h3>
+      <p class="hint">Build new event types from the order and timing of the ones above: a tone followed by a pellet, a lever press with no earlier press, a burst of licks. A rule can use any type listed above it. Events whose outcome depends on time outside the recording are counted as unmatched instead of guessed.</p>
+      <table class="data-table" id="derivedTable" hidden>
+        <thead><tr><th>Name</th><th>Rule</th><th>Color</th><th>Plot</th><th></th><th></th></tr></thead>
+        <tbody id="derivedBody"></tbody>
+      </table>
+      <div class="actions"><button id="derivedAdd" type="button">Add derived event</button></div>
+    </div>
+    <div class="actions"><button id="eventsApply" class="primary" type="button">Apply event types</button></div>
+    <div id="eventsResult" class="result"></div>
+    <div id="eventsSummary"></div>
   </div>
 </section>
 <section class="section" id="tracking"><div class="card"><h2>Tracking</h2><p>Convert pixels to cm and filter speed (zero-phase Butterworth). Cuts are excluded.</p><div class="fields"><div><label for="boxHeight">Box height (cm)</label><input id="boxHeight" type="number" min="0.01" step="any" value="17.5"></div><div><label for="videoHeight">Video height (px)</label><input id="videoHeight" type="number" min="1" step="any" value="720"></div><div><label for="cutoff">Low-pass cutoff (Hz)</label><input id="cutoff" type="number" min="0.01" step="any" value="1"></div><div><label for="order">Filter order</label><input id="order" type="number" min="1" max="8" step="1" value="2"></div></div><div class="actions"><button id="trackingBtn" class="primary">Process tracking</button></div><div id="trackingResult" class="result"></div></div></section>
@@ -1453,7 +1474,7 @@ function loadNextImport() {
           const inputs=summary.channels.map(channel=>channel.name).join(', ');
           notes.push(`Loaded events · ${events.name} · ${inputs}`);
           info=call('info');
-          if (eventDefs.length) {
+          if (eventDefs.length||derivedDefs.length) {
             try { applyEventTypes(); }
             catch (error) { errors.push('Event types · '+error.message); }
           } else notes.push('Set up event types in Event Detection.');
@@ -1625,7 +1646,8 @@ $('peakDownload').onclick=()=>task(async()=>download(basename()+'_peaks.csv',awa
 // Event Detection: decode TTL pulses into named event types.
 const eventPalette=['#f2a541','#d65db1','#2ec4d6','#9b7be0','#ff7f3f','#a3c94a','#ff6fa1','#e9d758','#4f9dde','#8fd694','#c9a0dc','#f0e68c','#ffb3a7','#7fdbca','#b0bec5','#ffd166'];
 const digitalInputs=['Input1','Input2','Input3','Input4'];
-let eventDefs=[], eventSummary=null, pendingEvents=null, periTypesKey='', perieventTrial=1;
+const measureList=call('event_measures');
+let eventDefs=[], derivedDefs=[], eventSummary=null, pendingEvents=null, periTypesKey='', perieventTrial=1;
 
 function eventPolarity() {
   const value=$('eventPolarity').value;
@@ -1690,7 +1712,7 @@ function setEventCount(count) {
     const i=eventDefs.length, suggestion=suggestedEvent();
     eventDefs.push({
       name:`Event ${i+1}`,channel:suggestion?.channel??'Input1',width:suggestion?.width??'',
-      tolerance:defaultTolerance(suggestion?.width),color:eventPalette[i%eventPalette.length]
+      tolerance:defaultTolerance(suggestion?.width),color:eventPalette[i%eventPalette.length],show:true,measures:[],open:false
     });
   }
   eventDefs.length=count;
@@ -1741,18 +1763,266 @@ function drawEventTypes() {
     color.value=def.color;
     color.setAttribute('aria-label',`Event type ${i+1} color`);
     color.oninput=()=>{ def.color=color.value; };
-    for (const control of [name,channel,width,tolerance,color]) {
+    trackRename(name,def);
+    const label=`Event type ${i+1}`;
+    for (const control of [name,channel,width,tolerance,color,plotToggle(def,label),measuresButton(def,label,drawEventTypes)]) {
       const cell=el('td');
       cell.append(control);
       row.append(cell);
     }
     body.append(row);
+    if (def.open) body.append(measuresRow(def,'pulse',7,label,drawEventTypes,row.lastChild.firstChild));
+  });
+  drawDerived();
+}
+
+// Measures and derived events. Each type keeps its own list of measures; comparisons name another type and a window.
+const relations=[['followed','followed by'],['not_followed','not followed by'],['preceded','preceded by'],['not_preceded','not preceded by'],['bout','in bouts']];
+function derivedKind(def) {
+  return def.relation==='bout' ? 'bout' : def.relation.startsWith('not_') ? 'absent' : 'context';
+}
+
+function defaultMeasures(kind) {
+  return kind==='context' ? [{id:'latency'},{id:'linked_count'}] : kind==='bout' ? [{id:'linked_count'},{id:'span'}] : [];
+}
+
+// Names a derived row may use: every pulse type and the derived types above it.
+function eventTypeNames(limit=derivedDefs.length) {
+  return [...eventDefs,...derivedDefs.slice(0,limit)].map(def=>def.name.trim()).filter(Boolean);
+}
+
+function choice(options,value,label,onchange) {
+  const select=el('select');
+  const known=options.map(option=>Array.isArray(option) ? option : [option,option]);
+  // Keep a reference to a type that no longer exists visible, so the error on Apply makes sense.
+  if (value && !known.some(([key])=>key===value)) known.push([value,value]);
+  for (const [key,text] of known) {
+    const option=el('option','',text);
+    option.value=key;
+    select.append(option);
+  }
+  select.value=value;
+  select.setAttribute('aria-label',label);
+  select.onchange=()=>onchange(select.value);
+  return select;
+}
+
+function numberField(value,label,oninput,placeholder='') {
+  const input=el('input');
+  input.type='number';
+  input.step='any';
+  input.value=value;
+  input.placeholder=placeholder;
+  input.setAttribute('aria-label',label);
+  input.oninput=()=>oninput(input.value);
+  return input;
+}
+
+const words=text=>el('span','',text);
+
+function plotToggle(def,label) {
+  const box=el('input');
+  box.type='checkbox';
+  box.checked=def.show;
+  box.title='Show on plots';
+  box.setAttribute('aria-label',`${label}: show on plots`);
+  box.onchange=()=>{ def.show=box.checked; };
+  return box;
+}
+
+function measuresButton(def,label,redraw) {
+  const button=el('button','',`Measures (${def.measures.length})`);
+  button.type='button';
+  button.setAttribute('aria-expanded',String(!!def.open));
+  button.setAttribute('aria-label',`${label}: measures`);
+  button.onclick=()=>{ def.open=!def.open; redraw(); };
+  return button;
+}
+
+function measuresRow(def,kind,colspan,label,redraw,button) {
+  const row=el('tr','measure-row'), cell=el('td');
+  cell.colSpan=colspan;
+  const recount=()=>{ button.textContent=`Measures (${def.measures.length})`; };
+  const list=el('div','measure-list');
+  for (const measure of measureList.filter(measure=>!measure.compare && measure.kinds.includes(kind))) {
+    const box=el('input'), item=el('label');
+    box.type='checkbox';
+    box.checked=def.measures.some(spec=>spec.id===measure.id);
+    box.onchange=()=>{
+      def.measuresTouched=true;
+      def.measures=box.checked ? [...def.measures,{id:measure.id}] : def.measures.filter(spec=>spec.id!==measure.id);
+      recount();
+    };
+    item.append(box,measure.label);
+    list.append(item);
+  }
+  cell.append(list);
+  const comparisons=measureList.filter(measure=>measure.compare).map(measure=>[measure.id,measure.label]);
+  def.measures.forEach((spec,k)=>{
+    if (!spec.compare) return;
+    const line=el('div','measure-compare'), names=eventTypeNames(Infinity);
+    const remove=el('button','','Remove');
+    remove.type='button';
+    remove.setAttribute('aria-label',`${label}: remove comparison ${k+1}`);
+    remove.onclick=()=>{ def.measures=def.measures.filter(other=>other!==spec); redraw(); };
+    line.append(
+      choice(comparisons,spec.id,`${label}: comparison ${k+1} measure`,value=>{ spec.id=value; }),
+      choice(names,spec.type,`${label}: comparison ${k+1} event type`,value=>{ spec.type=value; }),
+      words('from'),numberField(spec.start,`${label}: comparison ${k+1} window start in seconds`,value=>{ spec.start=value; }),
+      words('to'),numberField(spec.end,`${label}: comparison ${k+1} window end in seconds`,value=>{ spec.end=value; }),
+      words('s around each event'),remove);
+    cell.append(line);
+  });
+  const add=el('button','','Add comparison with another type');
+  add.type='button';
+  add.onclick=()=>{
+    const names=eventTypeNames(Infinity);
+    def.measuresTouched=true;
+    def.measures.push({id:'count_in',compare:true,type:names.find(name=>name!==def.name.trim())??names[0]??'',start:'0',end:'5'});
+    redraw();
+  };
+  cell.append(add,el('p','hint','Comparisons count or time events of another type in a window around each event: negative times look before it. Values are left blank when the window runs outside the recording.'));
+  row.append(cell);
+  return row;
+}
+
+function measuresForEngine(def,kind) {
+  const value=text=>text==='' ? NaN : Number(text);
+  return def.measures
+    .filter(spec=>measureList.find(measure=>measure.id===spec.id)?.kinds.includes(kind))
+    .map(spec=>spec.compare ? {id:spec.id,type:spec.type,window:[value(spec.start),value(spec.end)]} : {id:spec.id});
+}
+
+// Renaming a type carries the new name into the rules and comparisons that use it.
+function trackRename(input,def) {
+  let before=def.name.trim();
+  input.addEventListener('focus',()=>{ before=def.name.trim(); });
+  input.addEventListener('change',()=>{
+    const after=def.name.trim();
+    let changed=false;
+    if (before && before!==after) {
+      for (const other of derivedDefs) {
+        if (other.source===before) { other.source=after; changed=true; }
+        if (other.other===before) { other.other=after; changed=true; }
+      }
+      for (const other of [...eventDefs,...derivedDefs]) {
+        for (const spec of other.measures) if (spec.type===before) { spec.type=after; changed=true; }
+      }
+    }
+    before=after;
+    if (changed) drawEventTypes();
+    else drawDerived();
+  });
+}
+
+function addDerived() {
+  const i=derivedDefs.length, names=eventTypeNames(i);
+  derivedDefs.push({
+    name:`Derived ${i+1}`,relation:'followed',source:names[0]??'',other:names[1]??names[0]??'',start:'0',end:'5',anchor:'source',
+    maxGap:'0.5',minCount:'2',maxCount:'',boutAnchor:'start',color:eventPalette[(eventDefs.length+i)%eventPalette.length],
+    show:true,measures:defaultMeasures('context'),measuresTouched:false,open:false
+  });
+  drawDerived();
+}
+
+function drawDerived() {
+  const body=$('derivedBody');
+  body.replaceChildren();
+  $('derivedTable').hidden=!derivedDefs.length;
+  derivedDefs.forEach((def,i)=>{
+    const kind=derivedKind(def), names=eventTypeNames(i), label=`Derived event ${i+1}`, row=el('tr');
+    const name=el('input');
+    name.value=def.name;
+    name.setAttribute('aria-label',`${label} name`);
+    name.oninput=()=>{ def.name=name.value; };
+    trackRename(name,def);
+    const rule=el('div','rule-sentence');
+    rule.append(
+      choice(names,def.source,`${label} starting type`,value=>{ def.source=value; drawDerived(); }),
+      choice(relations,def.relation,`${label} rule`,value=>{
+        def.relation=value;
+        if (!def.measuresTouched) def.measures=defaultMeasures(derivedKind(def));
+        drawDerived();
+      }));
+    if (def.relation==='bout') {
+      rule.append(
+        words('with gaps of at most'),numberField(def.maxGap,`${label} longest gap within a bout in seconds`,value=>{ def.maxGap=value; }),
+        words('s and'),numberField(def.minCount,`${label} fewest events in a bout`,value=>{ def.minCount=value; }),
+        words('to'),numberField(def.maxCount,`${label} most events in a bout`,value=>{ def.maxCount=value; },'any'),
+        words('events, marked at'),
+        choice([['start','bout start'],['end','bout end'],['all','every event in the bout']],def.boutAnchor,`${label} marker`,value=>{ def.boutAnchor=value; }));
+    } else {
+      rule.append(
+        choice(names,def.other,`${label} linked type`,value=>{ def.other=value; drawDerived(); }),
+        words('from'),numberField(def.start,`${label} window start in seconds`,value=>{ def.start=value; }),
+        words('to'),numberField(def.end,`${label} window end in seconds`,value=>{ def.end=value; }),
+        words((def.relation.endsWith('preceded') ? 's before' : 's after')+(kind==='context' ? ',' : '')));
+      if (kind==='context') {
+        rule.append(words('marked at'),
+          choice([['source',def.source||'starting type'],['other',`first ${def.other||'linked type'}`]],def.anchor,`${label} marker`,value=>{ def.anchor=value; }));
+      }
+    }
+    const color=el('input');
+    color.type='color';
+    color.value=def.color;
+    color.setAttribute('aria-label',`${label} color`);
+    color.oninput=()=>{ def.color=color.value; };
+    const remove=el('button','','Remove');
+    remove.type='button';
+    remove.setAttribute('aria-label',`Remove ${label.toLowerCase()}`);
+    remove.onclick=()=>{ derivedDefs.splice(i,1); drawDerived(); };
+    const measures=measuresButton(def,label,drawDerived);
+    for (const control of [name,rule,color,plotToggle(def,label),measures,remove]) {
+      const cell=el('td');
+      cell.append(control);
+      row.append(cell);
+    }
+    body.append(row);
+    if (def.open) body.append(measuresRow(def,kind,6,label,drawDerived,measures));
   });
   updateEventControls();
 }
 
+function derivedForEngine() {
+  const value=text=>text==='' ? NaN : Number(text);
+  return derivedDefs.map(def=>{
+    const kind=derivedKind(def);
+    const rule=def.relation==='bout'
+      ? {op:'bout',source:def.source,max_gap:value(def.maxGap),min_count:value(def.minCount),max_count:def.maxCount==='' ? null : Number(def.maxCount),anchor:def.boutAnchor}
+      : {op:'context',source:def.source,other:def.other,present:kind==='context',anchor:kind==='context' ? def.anchor : 'source',
+        window:def.relation.endsWith('preceded') ? [-value(def.end),-value(def.start)] : [value(def.start),value(def.end)]};
+    return {name:def.name,color:def.color,show:def.show,rule,measures:measuresForEngine(def,kind)};
+  });
+}
+
+function formatMeasure(value) {
+  return Number.isFinite(value) ? Number(value.toPrecision(3)).toLocaleString() : '—';
+}
+
+function drawEventResult(result) {
+  const tiles=[];
+  for (const type of result.types) {
+    tiles.push(metric(type.of ? `${type.count.toLocaleString()} of ${type.of.toLocaleString()} (${Math.round(100*type.count/type.of)}%)` : type.count,type.name));
+    if (type.unmatched) tiles.push(metric(type.unmatched,`Unmatched · ${type.name}`));
+  }
+  for (const {channel,count} of result.unmatched) if (count) tiles.push(metric(count,`Unmatched on ${channel}`));
+  $('eventsResult').replaceChildren(...tiles);
+  const measured=result.types.filter(type=>type.measures.length);
+  if (!measured.length) { $('eventsSummary').replaceChildren(); return; }
+  const table=el('table','data-table events-summary'), head=el('tr'), body=el('tbody');
+  for (const label of ['Event type','Measure','Median','Events with a value']) head.append(el('th','',label));
+  table.append(el('thead'),body);
+  table.tHead.append(head);
+  for (const type of measured) for (const measure of type.measures) {
+    const row=el('tr');
+    row.append(el('td','',type.name),el('td','',measure.label),el('td','num',formatMeasure(measure.median)),el('td','num',`${measure.n.toLocaleString()} of ${type.count.toLocaleString()}`));
+    body.append(row);
+  }
+  $('eventsSummary').replaceChildren(table,el('p','hint','Every value is in the events CSV, one row per event.'));
+}
+
 function updateEventControls() {
-  for (const control of [$('eventCount'),$('eventPolarity'),...$('eventTypesBody').querySelectorAll('input,select')]) {
+  for (const control of [$('eventCount'),$('eventPolarity'),$('derivedAdd'),...document.querySelectorAll('#eventTypesBody :is(input,select,button),#derivedBody :is(input,select,button)')]) {
     control.disabled=busy || (control.dataset.role==='tolerance' && control.closest('tr').querySelector('[data-role=width]').value==='');
   }
   $('eventsFile').disabled=busy||!info;
@@ -1779,17 +2049,15 @@ function eventTypesForEngine() {
     return {
       name:def.name,channel:def.channel,width,
       tolerance:width===null ? 0 : def.tolerance==='' ? defaultTolerance(width) : Number(def.tolerance),
-      color:def.color
+      color:def.color,show:def.show,measures:measuresForEngine(def,'pulse')
     };
   });
 }
 
 function applyEventTypes() {
-  const result=call('define_events',{types:eventTypesForEngine(),polarity:eventPolarity()});
+  const result=call('define_events',{types:eventTypesForEngine(),derived:derivedForEngine(),polarity:eventPolarity()});
   info=call('info');
-  const tiles=result.types.map(type=>metric(type.count,type.name));
-  for (const {channel,count} of result.unmatched) if (count) tiles.push(metric(count,`Unmatched on ${channel}`));
-  $('eventsResult').replaceChildren(...tiles);
+  drawEventResult(result);
   return result;
 }
 
@@ -1813,9 +2081,12 @@ $('eventsApply').onclick=()=>task(async()=>{
   await render();
   const total=result.types.reduce((sum,type)=>sum+type.count,0);
   const missed=result.unmatched.reduce((sum,item)=>sum+item.count,0);
+  const unknown=result.types.reduce((sum,type)=>sum+type.unmatched,0);
   status(`Labeled ${total.toLocaleString()} events in ${result.types.length} ${result.types.length===1?'type':'types'}.`
-    +(missed ? ` ${missed.toLocaleString()} pulses did not match any width. Check the widths and tolerances.` : ''),missed?'warn':'ok');
+    +(missed ? ` ${missed.toLocaleString()} pulses did not match any width. Check the widths and tolerances.` : '')
+    +(unknown ? ` ${unknown.toLocaleString()} derived ${unknown===1?'event depends':'events depend'} on time outside the recording and ${unknown===1?'is':'are'} counted as unmatched.` : ''),missed||unknown?'warn':'ok');
 });
+$('derivedAdd').onclick=addDerived;
 $('eventsDownload').onclick=()=>task(async()=>download(basename()+'_events.csv',call('events_csv'),'text/csv'));
 $('periBtn').onclick=()=>task(async()=>{
   perieventTrial=1;

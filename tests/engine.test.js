@@ -258,6 +258,112 @@ test('event detection decodes inputs by pulse width and follows slices', () => {
   assert.equal(call('events_csv').trim().split('\n').length, 6);
 });
 
+// Tones on Input1, pellets on Input2, licks on Input3. The recording runs from 0 to 279.8 s.
+function sequenceCSV() {
+  const rows = ['TimeStamp,Name,State'];
+  const pulses = [
+    ...[20, 60, 100, 270].map(t => [t, 'Input1']),
+    ...[23, 105.5].map(t => [t, 'Input2']),
+    ...[150, 150.2, 150.4, 160, 200, 200.3, 279.7].map(t => [t, 'Input3'])
+  ];
+  for (const [seconds, name] of pulses) rows.push(`${Math.round(seconds * 1000)},${name},0`, `${Math.round(seconds * 1000) + 50},${name},1`);
+  return rows.join('\n');
+}
+
+function sequenceTypes() {
+  return [
+    { name: 'Tone', channel: 'Input1', width: null, color: '#f2a541', measures: [
+      { id: 'since_previous' }, { id: 'count_in', type: 'Lick', window: [0, 150] }, { id: 'latency_first', type: 'Pellet', window: [0, 10] }
+    ] },
+    { name: 'Pellet', channel: 'Input2', width: null, color: '#d65db1' },
+    { name: 'Lick', channel: 'Input3', width: null, color: '#2ec4d6', show: false }
+  ];
+}
+
+test('derived events follow sequences and leave outcomes past the recording unmatched', () => {
+  const call = createEngine();
+  loadFixture(call);
+  call('load_events', { text: sequenceCSV(), name: 'Events.csv' });
+  const context = (source, other, window, present = true, anchor = 'source') => ({ op: 'context', source, other, window, present, anchor });
+  const result = call('define_events', { types: sequenceTypes(), derived: [
+    { name: 'Success', rule: context('Tone', 'Pellet', [0, 10]), measures: [{ id: 'latency' }, { id: 'linked_count' }] },
+    { name: 'Failure', rule: context('Tone', 'Pellet', [0, 10], false) },
+    { name: 'Rewarded pellet', rule: context('Tone', 'Pellet', [0, 10], true, 'other'), measures: [{ id: 'latency' }] },
+    { name: 'Isolated tone', rule: context('Tone', 'Tone', [-30, 0], false) },
+    { name: 'Lick bout', rule: { op: 'bout', source: 'Lick', max_gap: 0.5, min_count: 2 },
+      measures: [{ id: 'linked_count' }, { id: 'span' }, { id: 'mean_gap' }] },
+    { name: 'Single lick', rule: { op: 'bout', source: 'Lick', max_gap: 0.5, min_count: 1, max_count: 1 } },
+    { name: 'Bout end', rule: { op: 'bout', source: 'Lick', max_gap: 0.5, min_count: 2, anchor: 'end' } },
+    { name: 'Bout without recent success', rule: context('Lick bout', 'Success', [-60, 0], false) }
+  ] });
+  const byName = Object.fromEntries(result.types.map(type => [type.name, type]));
+  const counts = name => [byName[name].count, byName[name].unmatched];
+  assert.deepEqual(counts('Success'), [2, 1]);
+  assert.equal(byName.Success.of, 3);
+  assert.equal(byName.Success.kind, 'context');
+  assert.deepEqual(counts('Failure'), [1, 1]);
+  assert.equal(byName.Failure.kind, 'absent');
+  assert.deepEqual(counts('Rewarded pellet'), [2, 1]);
+  assert.equal(byName['Rewarded pellet'].of, null);
+  assert.deepEqual(counts('Isolated tone'), [3, 1]);
+  assert.deepEqual(counts('Lick bout'), [2, 1]);
+  assert.deepEqual(counts('Single lick'), [1, 1]);
+  assert.deepEqual(counts('Bout without recent success'), [1, 0]);
+  near(byName.Success.measures[0].median, 4.25, 1e-9);
+  assert.equal(byName.Success.measures[1].median, 1);
+  near(byName['Rewarded pellet'].measures[0].median, 4.25, 1e-9);
+  assert.equal(byName['Lick bout'].measures[0].median, 2.5);
+  near(byName['Lick bout'].measures[1].median, .35, 1e-9);
+  const tone = byName.Tone.measures;
+  assert.deepEqual(tone.map(measure => measure.column), ['SincePrevious_s', 'Count_Lick_0_to_150s', 'LatencyFirst_Pellet_0_to_10s']);
+  assert.deepEqual([tone[0].n, tone[1].n, tone[1].median, tone[2].n], [3, 3, 6, 2]);
+
+  const overlay = Object.fromEntries(call('event_overlay', { space: 'raw' }).map(type => [type.name, type.times]));
+  assert.ok(!('Lick' in overlay));
+  near(overlay.Failure[0], 60, 1e-9);
+  assert.deepEqual(overlay['Rewarded pellet'].map(t => Math.round(t * 10) / 10), [23, 105.5]);
+  assert.deepEqual(overlay['Bout end'].map(t => Math.round(t * 10) / 10), [150.4, 200.3]);
+  assert.deepEqual(overlay['Bout without recent success'].map(t => Math.round(t)), [200]);
+  assert.equal(call('info').event_types.find(type => type.name === 'Lick').show, false);
+
+  const csv = call('events_csv').trim().split('\n');
+  const header = csv[0].split(',');
+  assert.deepEqual(header.slice(0, 5), ['EventType', 'Channel', 'TimeStamp_Sec_Original', 'TimeStamp_Sec', 'PulseWidth_ms']);
+  for (const column of ['SincePrevious_s', 'Latency_s', 'LinkedCount', 'Span_s', 'MeanGap_s']) assert.ok(header.includes(column), column);
+  const success = csv.find(line => line.startsWith('Success,'));
+  const cells = success.split(',');
+  assert.equal(cells[1], 'Tone');
+  assert.equal(cells[4], '');
+  near(Number(cells[header.indexOf('Latency_s')]), 3, 1e-9);
+  assert.equal(cells[header.indexOf('Span_s')], '');
+  const lastTone = csv.filter(line => line.startsWith('Tone,')).at(-1).split(',');
+  assert.equal(lastTone[header.indexOf('Count_Lick_0_to_150s')], '');
+  assert.equal(call('audit').includes('"derived"'), true);
+
+  call('fit'); call('motion'); call('norm');
+  assert.equal(call('perievent', { type: 'Success', pre: 2, post: 3 }).complete, 2);
+});
+
+test('derived event rules are checked before anything changes', () => {
+  const call = createEngine();
+  loadFixture(call);
+  call('load_events', { text: sequenceCSV(), name: 'Events.csv' });
+  const define = derived => call('define_events', { types: sequenceTypes(), derived });
+  const bout = { op: 'bout', source: 'Lick', max_gap: 0.5 };
+  assert.throws(() => define([{ name: 'A', rule: { op: 'context', source: 'B', other: 'Tone', window: [0, 1] } },
+    { name: 'B', rule: bout }]), /listed above/);
+  assert.throws(() => define([{ name: 'A', rule: { op: 'context', source: 'A', other: 'Tone', window: [0, 1] } }]), /listed above/);
+  assert.throws(() => define([{ name: 'A', rule: { op: 'context', source: 'Tone', other: 'Pellet', window: [5, 1] } }]), /start is before/);
+  assert.throws(() => define([{ name: 'A', rule: { op: 'context', source: 'Tone', other: 'Pellet', window: [0, 1], present: false, anchor: 'other' } }]), /absent/);
+  assert.throws(() => define([{ name: 'A', rule: { ...bout, max_gap: 0 } }]), /gap must be positive/);
+  assert.throws(() => define([{ name: 'A', rule: { ...bout, min_count: 3, max_count: 2 } }]), /maximum bout size/);
+  assert.throws(() => define([{ name: 'Tone', rule: bout }]), /unique/);
+  assert.throws(() => define([{ name: 'A', rule: bout, measures: [{ id: 'latency' }] }]), /not available/);
+  assert.throws(() => define([{ name: 'A', rule: bout, measures: [{ id: 'count_in', type: 'Nope', window: [0, 1] }] }]), /unknown event type/);
+  assert.throws(() => define([{ name: 'A', rule: { op: 'nope' } }]), /Choose a rule/);
+  assert.equal(call('info').event_types.length, 0);
+});
+
 function twoChannelRecording() {
   const rows = ['RWD metadata', 'TimeStamp,Events,CH1-410,CH1-470,CH2-410,CH2-470,'];
   for (let i = 0; i < 1400; i++) {
