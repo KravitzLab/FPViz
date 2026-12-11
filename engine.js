@@ -346,9 +346,13 @@
         const { label = channel.label, colors = {} } = updates[channel.id] ?? {};
         return {
           label: String(label).trim(),
-          colors: { signal: colors.signal ?? channel.colors.signal, reference: colors.reference ?? channel.colors.reference }
+          colors: { signal: (colors.signal ?? channel.colors.signal).toLowerCase(), reference: (colors.reference ?? channel.colors.reference).toLowerCase() }
         };
       });
+      const signals = next.map(channel => channel.colors.signal);
+      if (new Set(signals).size !== signals.length) {
+        next.forEach((channel, index) => { channel.colors = { ...this.channels[index].defaults }; });
+      }
       if (next.some(({ label }) => !label)) throw Error('Give each channel a name.');
       if (new Set(next.map(({ label }) => label.toLowerCase())).size !== next.length) throw Error('Channel names must be unique.');
       if (!next.every(({ colors }) => hexColor.test(colors.signal) && hexColor.test(colors.reference))) {
