@@ -286,24 +286,24 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .peak-slider-ticks { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; }
 .peak-settings .hint { margin: 10px 0 0; }
 .peak-main { min-height: clamp(500px, 65vh, 700px); }
-.peak-zoombar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 8px 0 12px; padding: 7px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel2); }
-.peak-zoom-presets, .peak-zoom-nav { display: flex; align-items: center; gap: 5px; }
-.peak-zoom-presets button, .peak-zoom-nav button { min-width: 36px; padding: 6px 10px; border: 1px solid transparent; border-radius: 7px; color: var(--muted); background: transparent; font-size: 12px; font-weight: 650; }
-.peak-zoom-presets button:hover, .peak-zoom-nav button:hover:not(:disabled) { color: var(--text); background: var(--panel); }
+.peak-zoombar { display: flex; align-items: center; justify-content: flex-start; gap: 12px; flex-wrap: wrap; margin: 4px 0 8px; padding: 0; border: 0; background: transparent; }
+.peak-zoom-presets, .peak-zoom-nav { display: flex; align-items: center; gap: 1px; }
+.peak-zoom-presets button, .peak-zoom-nav button { min-width: 32px; padding: 5px 8px; border: 0; border-radius: 5px; color: var(--muted); background: transparent; font-size: 12px; font-weight: 500; }
+.peak-zoom-presets button:hover, .peak-zoom-nav button:hover:not(:disabled) { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
 .peak-zoombar button:disabled { cursor: not-allowed; opacity: .4; }
-.peak-zoom-presets button.active { color: var(--text); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--panel)); }
-.peak-zoom-nav { padding-left: 8px; border-left: 1px solid var(--border); }
-.peak-zoom-nav button { min-width: 30px; padding: 4px 8px; border-color: var(--border); color: var(--text); font-size: 19px; line-height: 1; }
+.peak-zoom-presets button.active { color: var(--text); background: transparent; box-shadow: inset 0 -2px 0 var(--accent); font-weight: 700; }
+.peak-zoom-nav { padding-left: 6px; border-left: 1px solid var(--border); }
+.peak-zoom-nav button { min-width: 28px; padding: 3px 6px; color: var(--muted); font-size: 20px; line-height: 1; }
 .peak-zoom-nav button:disabled { opacity: .4; }
 .peak-zoom-nav output { min-width: 88px; color: var(--muted); text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; }
 .peak-main #peakPlots { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; align-content: start; }
-.peak-channel-row { display: grid; grid-template-columns: minmax(0, 3fr) minmax(240px, 1fr); gap: 10px; align-items: stretch; padding: 8px; border: 1px solid var(--border); border-radius: 12px; background: color-mix(in srgb, var(--panel2) 55%, transparent); }
+.peak-channel-row { display: grid; grid-template-columns: minmax(0, 3fr) minmax(240px, 1fr); gap: 8px; align-items: stretch; padding: 6px; border: 1px solid var(--border); border-radius: 12px; background: color-mix(in srgb, var(--panel2) 55%, transparent); }
 .peak-channel-row > .plotwrap { min-width: 0; margin: 0; padding: 9px 10px 5px; border-radius: 9px; }
 .peak-channel-row > .plotwrap h3 { font-size: 13px; }
-.peak-channel-row .peak-raw-card .plot { height: clamp(300px, 40vh, 430px); }
-.peak-channel-row .peak-transient-card .plot { height: clamp(230px, 30vh, 310px); }
+.peak-channel-row .peak-raw-card .plot { height: clamp(250px, 30vh, 330px); }
+.peak-channel-row .peak-transient-card .plot { height: clamp(200px, 23vh, 250px); }
 @media (max-width: 900px) { .peak-channel-row { grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr); } }
-@media (max-width: 760px) { .peak-analysis-layout { grid-template-columns: minmax(0, 1fr); } .peak-settings, .peak-main { min-height: 0; } .peak-channel-row { grid-template-columns: minmax(0, 1fr); } .peak-channel-row .peak-raw-card .plot { height: 280px; } .peak-channel-row .peak-transient-card .plot { height: 230px; } }
+@media (max-width: 760px) { .peak-analysis-layout { grid-template-columns: minmax(0, 1fr); } .peak-settings, .peak-main { min-height: 0; } .peak-channel-row { grid-template-columns: minmax(0, 1fr); } .peak-channel-row .peak-raw-card .plot { height: 260px; } .peak-channel-row .peak-transient-card .plot { height: 210px; } }
 .peak-summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
 .peak-summary-grid > .plotwrap { min-width: 0; padding: 6px 8px 2px; }
 .peak-summary-grid > .plotwrap h3 { font-size: 13px; }
@@ -352,7 +352,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.18.5</span>
+      <span>v0.18.6</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -619,8 +619,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 </section>
 <div id="plotArea" class="plots-grid"></div>
 </main></div><footer>FPViz · Research preview</footer>
-<script src="numerics.js?v=0.18.5"></script>
-<script src="engine.js?v=0.18.5"></script>
+<script src="numerics.js?v=0.18.6"></script>
+<script src="engine.js?v=0.18.6"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -1871,6 +1871,8 @@ function openChannelDialog(fromLoad=false) {
   const list=info?.channels??[];
   if (list.length<2) return;
   const remembered=fromLoad ? rememberedChannels() : {};
+  const rememberedSignals=list.map(channel=>remembered[channel.id]?.colors?.signal?.toLowerCase()).filter(Boolean);
+  const duplicateRememberedSignals=rememberedSignals.length>1&&new Set(rememberedSignals).size!==rememberedSignals.length;
   $('channelDialogIntro').textContent=`This recording has ${list.length} channels. Name each one, for example by brain region or sensor, and pick the colors of its traces. The names label the plots and the exported columns.`;
   $('channelFields').replaceChildren(...list.map(channel=>{
     const saved=remembered[channel.id]??{};
@@ -1887,7 +1889,7 @@ function openChannelDialog(fromLoad=false) {
       const pick=el('label','color-pick'), input=el('input');
       input.type='color';
       input.name=kind;
-      input.value=saved.colors?.[kind]??channel.colors[kind];
+      input.value=duplicateRememberedSignals?channel.default_colors[kind]:(saved.colors?.[kind]??channel.colors[kind]);
       input.dataset.default=channel.default_colors[kind];
       pick.append(input,`${wave} nm`);
       colors.append(pick);
@@ -1909,7 +1911,8 @@ $('channelForm').onsubmit=event=>{
     return [row.dataset.channel,{label:value('label').trim(),colors:{signal:value('signal'),reference:value('reference')}}];
   }));
   try {
-    call('set_channels',{channels});
+    const saved=call('set_channels',{channels});
+    rememberChannels(Object.fromEntries(saved.map(channel=>[channel.id,{label:channel.label,colors:channel.colors}])));
   } catch (error) {
     $('channelError').textContent=error.message;
     $('channelError').hidden=false;
