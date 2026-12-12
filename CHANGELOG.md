@@ -1,5 +1,11 @@
 # FPViz changelog
 
+## 0.20.2
+
+- Move Spectral analysis after Preprocessing and compute its spectrum and trace preview from the processed Z-score.
+- Apply the optional bandpass to the processed Z-score, preserve the unfiltered preprocessing output, and use the filtered trace for Peak Detection and Perievent Analysis.
+- Run preprocessing automatically when opening Spectral analysis if it has not run yet.
+
 ## 0.20.1
 
 - Replace the narrow notch control with adjustable low/high bandpass cutoffs.
