@@ -1,5 +1,12 @@
 # FPViz changelog
 
+## 0.20.0
+
+- Add a Spectral analysis tab with power spectra for the original signal and 410 nm reference, sample-rate and timing-jitter diagnostics, and prominent frequency peaks.
+- Add an optional zero-phase notch filter selected from the spectrum. It is off by default, applies before bleaching and motion correction, and can be removed to restore the unfiltered data.
+- Keep the original uploaded values in the raw preview and warn that filtering both channels may remove real biological signal.
+
+
 ## 0.19.2
 
 - Shorten Processing plots to 180 px (210 px for final Z-scores) so more of the workflow fits on screen.
