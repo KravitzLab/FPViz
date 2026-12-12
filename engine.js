@@ -5,13 +5,14 @@
   const channels = ['Fluorescence', 'UV'];
   const debleached = ['Debleached Fluorescence', 'Debleached UV'];
   const zColumns = ['CorrectedFluorescence_Z', 'Corrected_Fluorescence_Z_25'];
+  const bandpassColumns = ['Bandpass_CorrectedFluorescence_Z', 'Bandpass_Corrected_Fluorescence_Z_25'];
   const trackingColumns = [
     'Tracking_X_px', 'Tracking_Y_px', 'Tracking_X_cm', 'Tracking_Y_cm', 'Tracking_Speed_cm_s_1Hz'
   ];
   // Per-channel columns, in export order. A one-channel recording uses these names as they are;
   // with several channels each is prefixed with the channel ID (CH1_Fluorescence) and exported with its label.
   const channelColumns = [
-    ...channels, ...debleached, 'Estimated Motion', 'CorrectedFluorescence', 'BandpassCorrectedFluorescence', ...zColumns
+    ...channels, ...debleached, 'Estimated Motion', 'CorrectedFluorescence', ...zColumns, ...bandpassColumns
   ];
   const leading = ['TimeStamp', 'TimeStamp_Sec', 'Events', 'DecodedEvents'];
   // Default colors for each channel's signal (470 or 560 nm) and its 410 nm reference.
@@ -420,7 +421,7 @@
   class Session {
     constructor() {
       this.raw = this.data = this.selection = this.trackRaw = this.track = this.trackPreview = null;
-      this.fit = this.motion = this.norm = this.tracking = this.peaks = null;
+      this.fit = this.motion = this.norm = this.bandpass = this.tracking = this.peaks = null;
       this.eventSource = this.eventTypes = this.perievent = null;
       this.channels = [];
       this.log = [];
@@ -501,7 +502,7 @@
         events: d.Events?.reduce((count, value) => count + +(value !== ''), 0) ?? 0,
         tracking: this.track !== null, fit: this.fit !== null, motion: this.motion !== null,
         norm: this.norm !== null, tracked: this.tracking !== null, peaks: this.peaks !== null,
-        bandpass_filter: this.settings.bandpass_filter ?? null, bandpass_applied: Boolean(this.motion && this.settings.bandpass_filter),
+        bandpass_filter: this.settings.bandpass_filter ?? null, bandpass_applied: Boolean(this.bandpass),
         event_file: this.eventSource?.name ?? null, event_rows: this.eventSource?.rows ?? 0,
         event_types: this.eventTypes?.map(({ name, color, times, show }) => ({ name, color, show, count: times.length })) ?? [],
         perievent: this.perievent !== null,
@@ -546,7 +547,8 @@
 
     clearProcessing(stage = 'fit') {
       const sections = {
-        fit: debleached, motion: ['Estimated Motion', 'CorrectedFluorescence', 'BandpassCorrectedFluorescence'], norm: zColumns, peaks: [], perievent: []
+        fit: debleached, motion: ['Estimated Motion', 'CorrectedFluorescence'], norm: zColumns,
+        bandpass: bandpassColumns, peaks: [], perievent: []
       };
       const entries = Object.entries(sections);
       for (const [key, columns] of entries.slice(entries.findIndex(([key]) => key === stage))) {
@@ -657,8 +659,26 @@
       this.clearProcessing();
     }
 
+    applyBandpassFilter() {
+      if (!this.norm) throw Error('Run Preprocessing first.');
+      const d = this.data, rate = 1 / this.interval;
+      let skipped = 0;
+      for (const channel of this.channels) {
+        for (let i = 0; i < zColumns.length; i++) {
+          const result = bandpassSeries(d[this.col(channel, zColumns[i])], d.SpliceSegment, rate,
+            this.settings.bandpass_filter.low, this.settings.bandpass_filter.high);
+          d[this.col(channel, bandpassColumns[i])] = result.values;
+          skipped = Math.max(skipped, result.skipped);
+        }
+      }
+      this.bandpass = { low: this.settings.bandpass_filter.low, high: this.settings.bandpass_filter.high, skipped_short_segments: skipped };
+      this.settings.bandpass_filter.skipped_short_segments = skipped;
+      return this.bandpass;
+    }
+
     setBandpassFilter({ enabled = true, low = 0.1, high = 5 } = {}) {
       if (!this.data || !this.channels.length) throw Error('Load photometry first.');
+      if (!this.norm) throw Error('Run Preprocessing before applying a bandpass.');
       if (enabled) {
         const rate = 1 / this.interval, nyquist = rate / 2;
         if (!(low > 0 && high > low && high < nyquist)) {
@@ -667,124 +687,43 @@
         const jitter = samplingJitter(this.data.TimeStamp_Sec, this.data.SpliceSegment, this.interval);
         if (jitter > .02) throw Error('Bandpass filtering requires evenly sampled data. Median interval jitter is ' + (100 * jitter).toFixed(2) + '%.');
         this.settings.bandpass_filter = { low, high, order: 2, phase: 'zero-phase' };
+        this.clearProcessing('bandpass');
+        this.applyBandpassFilter();
       } else {
         delete this.settings.bandpass_filter;
+        this.clearProcessing('bandpass');
       }
-      this.clearProcessing();
-      this.clearTracking();
       return { enabled: Boolean(this.settings.bandpass_filter), ...(this.settings.bandpass_filter ?? {}) };
     }
 
     spectralData({ low = 0.1, high = 5 } = {}) {
       if (!this.data || !this.channels.length) throw Error('Load photometry first.');
+      if (!this.norm) throw Error('Run Preprocessing first.');
       const d = this.data, time = d.TimeStamp_Sec, ids = d.SpliceSegment, rate = 1 / this.interval;
       const jitter = samplingJitter(time, ids, this.interval), nyquist = rate / 2;
       const previewAllowed = low > 0 && high > low && high < nyquist && jitter <= .02;
       const [first, stop] = windowBounds(time, time[0], Math.min(time.at(-1), time[0] + 60));
       return this.channels.map(channel => {
-        const signalKey = this.col(channel, channels[0]), referenceKey = this.col(channel, channels[1]);
-        const correctedKey = this.col(channel, 'CorrectedFluorescence');
-        const bandpassKey = this.col(channel, 'BandpassCorrectedFluorescence');
-        const signalSpectrum = qualityPSD(d[signalKey], ids, rate), referenceSpectrum = qualityPSD(d[referenceKey], ids, rate);
-        const correctedSpectrum = d[correctedKey] ? qualityPSD(d[correctedKey], ids, rate) : null;
-        const bandpassSpectrum = d[bandpassKey] ? qualityPSD(d[bandpassKey], ids, rate) : null;
-        const signalPreview = trace(time.subarray(first, stop), d[signalKey].subarray(first, stop), channel.wave + ' nm · raw', channel.colors.signal, 'line', 1800);
-        const previewSeries = [signalPreview];
-        if (previewAllowed) {
-          const filtered = bandpassSeries(d[signalKey], ids, rate, low, high);
-          previewSeries.push(trace(time.subarray(first, stop), filtered.values.subarray(first, stop),
-            channel.wave + ' nm · bandpass preview', channel.colors.reference, 'line', 1800));
+        const z = d[this.col(channel, zColumns[1])];
+        const spectrum = qualityPSD(z, ids, rate);
+        const filteredZ = d[this.col(channel, bandpassColumns[1])];
+        const applied = Boolean(this.bandpass && Math.abs(this.bandpass.low - low) < 1e-9 && Math.abs(this.bandpass.high - high) < 1e-9);
+        const previewFilter = previewAllowed
+          ? applied ? { values: filteredZ } : bandpassSeries(z, ids, rate, low, high)
+          : null;
+        const previewSpectrum = previewFilter ? qualityPSD(previewFilter.values, ids, rate) : null;
+        const filteredSpectrum = filteredZ ? qualityPSD(filteredZ, ids, rate) : null;
+        const preview = [trace(time.subarray(first, stop), z.subarray(first, stop), 'Preprocessed Z-score', channel.colors.signal, 'line', 1800)];
+        if (previewFilter) {
+          preview.push(trace(time.subarray(first, stop), previewFilter.values.subarray(first, stop),
+            applied ? 'Bandpass Z-score' : 'Bandpass preview', channel.colors.reference, 'line', 1800));
         }
         return {
-          id: channel.id, label: channel.label, wave: channel.wave, signal_name: channel.signal,
-          signal_color: channel.colors.signal, reference_color: channel.colors.reference,
-          rate, nyquist, jitter, signal: signalSpectrum, reference: referenceSpectrum,
-          signal_peaks: spectralPeaks(signalSpectrum), reference_peaks: spectralPeaks(referenceSpectrum),
-          corrected: correctedSpectrum, bandpassed: bandpassSpectrum, preview_series: previewSeries,
-          filter: this.settings.bandpass_filter ?? null, preview_allowed: previewAllowed
+          id: channel.id, label: channel.label, rate, nyquist, jitter, spectrum,
+          peaks: spectralPeaks(spectrum), filtered_spectrum: filteredSpectrum, preview_spectrum: previewSpectrum,
+          preview_series: preview, filter: this.settings.bandpass_filter ?? null, preview_allowed: previewAllowed
         };
       });
-    }
-
-    splice({ start, end, window = 5 }) {
-      const old = this.data, time = old.TimeStamp_Sec;
-      const first = bound(time, start), stop = bound(time, end);
-      if (![start, end, window].every(finite) || !(time[0] <= start && start < end && end <= time.at(-1))
-          || window <= 0 || first >= stop) {
-        throw Error('Select a nonempty interval inside the current trace and positive baseline window.');
-      }
-      const segment = old.SpliceSegment[first];
-      if (old.SpliceSegment[stop] !== segment) throw Error('Keep the artifact cut within one retained period.');
-      const segmentStart = bound(old.SpliceSegment, segment);
-      const segmentEnd = bound(old.SpliceSegment, segment, true);
-      const pre = Math.max(segmentStart, bound(time, start - window));
-      const post = Math.min(segmentEnd, bound(time, end + window));
-      const removed = stop - first;
-      if (Math.min(first - pre, post - stop) < 3 || time.length - removed < 6) {
-        throw Error('Need at least three clean samples on each side and six remaining samples.');
-      }
-
-      const rows = Array.from({ length: time.length - removed }, (_, i) => i < first ? i : i + removed);
-      const d = Object.create(null);
-      for (const [name, values] of Object.entries(old)) d[name] = pick(values, rows);
-      const removedTime = end - start;
-      const record = {
-        start_current_s: start, end_current_s: end, removed_s: removedTime,
-        baseline_window_s: window, removed_samples: removed
-      };
-      for (const name of this.channels.flatMap(channel => channels.map(base => this.col(channel, base)))) {
-        const offset = N.median(old[name].subarray(stop, post)) - N.median(old[name].subarray(pre, first));
-        record[name + '_offset_subtracted'] = offset;
-        for (let i = first; i < segmentEnd - removed; i++) {
-          d[name][i] -= offset;
-        }
-      }
-      for (let i = first; i < rows.length; i++) d.TimeStamp_Sec[i] -= removedTime;
-      if (!differences(d.TimeStamp_Sec).every(dt => dt > 0)) throw Error('Cut would create non-increasing timestamps.');
-      d.TimeStamp = d.TimeStamp_Sec.map(value => value * this.scale);
-      d.SpliceSegment = new Float64Array(rows.length);
-      for (let i = 1; i < rows.length; i++) {
-        d.SpliceSegment[i] = d.SpliceSegment[i - 1] + +(d.OriginalSample[i] - d.OriginalSample[i - 1] > 1);
-      }
-      this.data = d;
-      this.updateInterval();
-      this.log.push(record);
-      this.clearTracking();
-      this.clearProcessing();
-      return record;
-    }
-
-    debleach({ start = 0, end = null }) {
-      const d = this.data, time = d.TimeStamp_Sec;
-      const [lo, hi] = windowBounds(time, start, end);
-      if (hi - lo < 6) throw Error('Fit window needs at least six samples.');
-      const fit = {}, parameters = {}, quality = {};
-      for (const key of this.channels.flatMap(channel => channels.map(base => this.col(channel, base)))) {
-        const y = d[key].subarray(lo, hi);
-        const maximum = y.reduce((largest, value) => Math.max(largest, value), -Infinity);
-        if (maximum <= 0) throw Error(key + ' fit requires positive maximum signal.');
-        const p = N.fitExponential(time.subarray(lo, hi), y, maximum);
-        const fitted = time.map(t => N.doubleExponential(t, p));
-        const total = N.ss(y, N.mean(y));
-        const errors = y.reduce((sum, value, i) => sum + (value - fitted[lo + i]) ** 2, 0);
-        fit[key] = fitted;
-        parameters[key] = p;
-        quality[key] = { r2: total > 0 ? 1 - errors / total : null, rmse: Math.sqrt(errors / y.length), warnings: [] };
-      }
-      this.clearProcessing();
-      this.fit = fit;
-      for (const channel of this.channels) {
-        channels.forEach((base, j) => {
-          const name = this.col(channel, base);
-          d[this.col(channel, debleached[j])] = d[name].map((value, i) => value - fit[name][i]);
-        });
-      }
-      return this.settings.fit = { start, end, parameters, quality };
-    }
-
-    // Per-channel results are keyed by channel ID. A single channel reports its result directly, as before.
-    perChannel(results) {
-      return this.channels.length === 1 ? results[this.channels[0].id] : results;
     }
 
     correct() {
@@ -799,14 +738,6 @@
         const { intercept, slope } = motion[channel.id];
         const estimated = d[this.col(channel, 'Estimated Motion')] = uv.map(value => intercept + slope * value);
         d[this.col(channel, 'CorrectedFluorescence')] = fl.map((value, i) => value - estimated[i]);
-        if (this.settings.bandpass_filter) {
-          const filtered = bandpassSeries(
-            d[this.col(channel, 'CorrectedFluorescence')], d.SpliceSegment, 1 / this.interval,
-            this.settings.bandpass_filter.low, this.settings.bandpass_filter.high
-          );
-          d[this.col(channel, 'BandpassCorrectedFluorescence')] = filtered.values;
-          this.settings.bandpass_filter.skipped_short_segments = filtered.skipped;
-        }
       }
       this.motion = motion;
       return this.settings.motion = this.perChannel(motion);
@@ -817,7 +748,7 @@
       if (!(percentile > 0 && percentile <= 100)) throw Error('Percentile must be > 0 and <= 100.');
       const d = this.data, stats = {}, scores = {};
       for (const channel of this.channels) {
-        const y = d[this.col(channel, 'BandpassCorrectedFluorescence')] ?? d[this.col(channel, 'CorrectedFluorescence')];
+        const y = d[this.col(channel, 'CorrectedFluorescence')];
         const window = y.subarray(...windowBounds(d.TimeStamp_Sec, start, end));
         if (window.length < 2) throw Error('Z-score window needs more samples.');
         const threshold = N.quantile(window.slice().sort(), percentile / 100);
@@ -835,7 +766,9 @@
       this.norm = this.channels.length === 1
         ? { start, end, percentile, ...stats[this.channels[0].id] }
         : { start, end, percentile, channels: stats };
-      return this.settings.norm = this.norm;
+      this.settings.norm = this.norm;
+      if (this.settings.bandpass_filter) this.applyBandpassFilter();
+      return this.norm;
     }
 
     speed({ box = 17.5, height = 720, cutoff = 1, order = 2 }) {
@@ -887,7 +820,7 @@
       const levels = Array.from({ length: 10 }, (_, i) => i + 1);
       const byChannel = {};
       for (const channel of this.channels) {
-        const y = d[this.col(channel, zColumns[1])];
+        const y = d[this.col(channel, bandpassColumns[1])] ?? d[this.col(channel, zColumns[1])];
         const indices = [], prominences = [];
         const accumulators = Object.fromEntries(levels.map(level => [level, { mean: new Float64Array(relative.length), count: 0, complete: 0 }]));
         for (const [start, end] of segments(d.SpliceSegment)) {
@@ -1156,6 +1089,8 @@
       if (![...zColumns, 'CorrectedFluorescence'].includes(column) || !this.channels.every(channel => d[this.col(channel, column)])) {
         throw Error('Signal not available: ' + column);
       }
+      const sourceColumn = this.bandpass && column === zColumns[1] ? bandpassColumns[1]
+        : this.bandpass && column === zColumns[0] ? bandpassColumns[0] : column;
       const step = this.interval, before = Math.round(pre / step), after = Math.round(post / step);
       if (baseline !== 'none' && before < 2) throw Error('Baseline correction needs at least two pre-event samples.');
       if (before + after + 1 > 100000) throw Error('Perievent window incompatible with sampling rate.');
@@ -1174,7 +1109,7 @@
       }
       const n = windows.length;
       const results = this.channels.map(channel => {
-        const y = d[this.col(channel, column)];
+        const y = d[this.col(channel, sourceColumn)];
         const trials = windows.map(({ start, end, query }) => {
           const values = N.interpolate(query, time.subarray(start, end), y.subarray(start, end));
           if (baseline !== 'none') {
@@ -1257,7 +1192,7 @@
         table.TimeStamp_Sec.push(...pick(d.TimeStamp_Sec, indices));
         table.TimeStamp_Sec_Original.push(...pick(d.TimeStamp_Sec_Original, indices));
         table.OriginalSample.push(...pick(d.OriginalSample, indices));
-        table.Zscore.push(...pick(d[this.col(channel, zColumns[1])], indices));
+        table.Zscore.push(...pick(d[this.col(channel, bandpassColumns[1])] ?? d[this.col(channel, zColumns[1])], indices));
         table.Prominence.push(...prominences);
       }
       if (!multiple) delete table.Channel;
@@ -1354,7 +1289,7 @@
     }
     if (stage === 'events') {
       return perChannel(channel => session.norm
-        ? P(titled(channel, 'Decoded events on Z-scored trace'), [T(d[K(channel, zColumns[1])], 'Z-score', many ? signalColor(channel) : gray)], 'Z-score')
+        ? P(titled(channel, 'Decoded events on Z-scored trace'), [T(d[K(channel, bandpassColumns[1])] ?? d[K(channel, zColumns[1])], session.bandpass ? 'Bandpass Z-score' : 'Z-score', many ? signalColor(channel) : gray)], 'Z-score')
         : P(titled(channel, 'Decoded events on photometry trace'), rawSeries(channel)));
     }
     if (stage === 'fit' && session.fit) {
@@ -1459,7 +1394,7 @@
         ];
       }
       const charts = perChannel(channel => {
-        const y = d[K(channel, zColumns[1])], { indices, thresholds } = session.peaks.channels[channel.id];
+        const y = d[K(channel, bandpassColumns[1])] ?? d[K(channel, zColumns[1])], { indices, thresholds } = session.peaks.channels[channel.id];
         const shown = indices.filter(i => i >= first && i < stop);
         const transientSeries = [];
         for (let level = 1; level <= 10; level++) {
