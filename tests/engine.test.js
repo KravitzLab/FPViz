@@ -68,6 +68,92 @@ test('quality score flags a shared reference and distinguishes flat signals from
   assert.equal(qualityFixture({ samples: 150 })('quality_data')[0].score.value, null);
 });
 
+function qualityRecording(count, modify = () => {}) {
+  const rows = ['TimeStamp,CH1-470,CH1-410,CH2-470,CH2-410'];
+  for (let i = 0; i < count; i++) {
+    const transient = 5 * Math.exp(-(((i % 120 - 60) / 8) ** 2));
+    const x = Math.sin(i / 7) + .15 * Math.cos(i * 1.7) + transient;
+    const ref = 400 + Math.cos(i / 11);
+    const row = [100 * i, 500 + x, ref, 500 - x, ref];
+    modify(row, i);
+    rows.push(row.join(','));
+  }
+  return { text: rows.join('\n'), name: 'quality.csv', unit: 'ms' };
+}
+
+test('windowed skewness gives opposite polarities equal weight and never spans a cut', () => {
+  const call = createEngine();
+  call('load', qualityRecording(9000));
+  const [up, down] = call('quality_data');
+  assert.equal(up.window_count, 3);
+  assert.ok(up.metrics.skewness > 0 && down.metrics.skewness < 0);
+  near(up.metrics.window_skew, down.metrics.window_skew, 1e-8);
+  assert.equal(up.score.value, down.score.value);
+  assert.equal(up.score.factors.find(f => f.key === 'window_skew').weight, 40);
+  assert.equal(up.score.factors.reduce((sum, f) => sum + f.weight, 0), 100);
+  assert.deepEqual(up.suggestions, []);
+  call('set_slice', { ranges: [{mode: 'exclude', start: 400, end: 420}] });
+  const [cut] = call('quality_data');
+  assert.equal(cut.window_count, 2);
+  assert.equal(cut.metrics.continuity, 1);
+  call('set_slice', { ranges: [{mode: 'include', start: 0, end: 450}, {mode: 'exclude', start: 200, end: 205}] });
+  const [short] = call('quality_data');
+  assert.equal(short.window_count, 0);
+  assert.equal(short.metrics.window_skew, null);
+  assert.equal(short.score.factors.length, 4);
+  assert.equal(short.score.factors.reduce((sum, f) => sum + f.weight, 0), 100);
+});
+
+test('QC suggestions are opt-in, channel-specific and reversible on the original time axis', () => {
+  const call = createEngine();
+  call('load', qualityRecording(7200, (row, i) => {
+    if (i === 1300) row[1] += 800;
+    if (i === 1320) row[1] -= 600;
+    if (i === 5000) row[2] -= 180;
+  }));
+  const manual = [{ mode: 'exclude', start: 20, end: 30 }];
+  call('set_slice', { ranges: manual });
+  const before = call('info');
+  const [first, second] = call('quality_data');
+  assert.deepEqual(call('info'), before);
+  assert.equal(first.suggestions.length, 2);
+  assert.deepEqual(second.suggestions, []);
+  const [a, b] = first.suggestions;
+  assert.ok(a.fluorescence && !a.reference && a.start < 130 && a.end > 132);
+  assert.ok(!b.fluorescence && b.reference && b.start < 500 && b.end > 500);
+  assert.ok(a.strength > b.strength);
+  const accepted = first.suggestions.map(({start, end}) => ({mode:'exclude', start, end, source:'quality', channel:'CH1'}));
+  call('set_slice', { ranges: [...manual, accepted[0]] });
+  assert.deepEqual(call('quality_data')[0].suggestions, [b]);
+  call('set_slice', { ranges: [...manual, ...accepted] });
+  const [after] = call('quality_data');
+  assert.deepEqual(after.suggestions, []);
+  assert.equal(after.missing, 0);
+  assert.notEqual(after.metrics.hf_fraction, first.metrics.hf_fraction);
+  assert.deepEqual(JSON.parse(call('audit')).settings.slice.ranges, [...manual, ...accepted]);
+  call('set_slice', { ranges: manual });
+  const [restored] = call('quality_data');
+  assert.deepEqual(restored.suggestions, first.suggestions);
+  assert.equal(restored.score.value, first.score.value);
+  call('load', qualityRecording(7200));
+  assert.deepEqual(call('quality_data')[0].suggestions, []);
+});
+
+test('QC groups a sustained step but separates nearby bursts across a timestamp gap', () => {
+  const call = createEngine();
+  call('load', qualityRecording(4000, (row, i) => {
+    if (i >= 500 && i < 700) { row[1] += 200; row[2] += 200; }
+    if (i >= 2000) row[0] += 1000;
+    if (i === 1998 || i === 2002) row[1] -= 500;
+  }));
+  const [channel] = call('quality_data');
+  assert.equal(channel.suggestions.length, 3);
+  const [step, left, right] = channel.suggestions.sort((a,b) => a.start - b.start);
+  assert.ok(step.start < 50 && step.end > 70 && step.fluorescence && step.reference);
+  assert.ok(left.end < right.start && left.viewEnd < right.viewStart);
+  assert.equal(channel.missing, 10);
+});
+
 test('range and cut operations retain sample IDs and reject invalid changes', () => {
   const call = createEngine();
   loadFixture(call);

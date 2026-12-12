@@ -32,9 +32,17 @@ Recordings and results stay in your browser. FPViz imports and analyzes recordin
 
 ## Interpreting the quality score
 
-The experimental score screens each channel’s retained fluorescence before correction or filtering. It combines transient signal-to-noise ratio (35 points), power at or above 2 Hz (30), correlation with the 410 nm reference (20) and continuity (15). Open **How scoring works** to see the thresholds and limits.
+The experimental score screens each channel’s retained fluorescence before correction or filtering. It combines five-minute skewness (40 points), power at or above 2 Hz (20), transient signal-to-noise ratio (10), absolute correlation with the 410 nm reference (15) and continuity (15). Open **How scoring works** to see the thresholds and limits.
 
-**Strong** starts at 80, **Review** at 50 and **Poor** falls below 50. **Unscored** means a measurement is unreliable or data are insufficient. These thresholds have not been validated against expert ratings. Quiet recordings may score low and artifacts can resemble transients. Compare similar sensors and sampling rates, and inspect the traces before excluding data. FPViz never excludes a recording based on this score.
+FPViz subtracts a centered five-second moving average, then calculates signed skewness in each complete, non-overlapping five-minute window. It takes the absolute value of the median so consistent dips and peaks receive equal weight. Windows never cross gaps or exclusions. The other checks still use the retained recording, including partial windows. If no complete window is available, FPViz uses the original four checks with weights of 35 for SNR, 30 for fast power, 20 for reference correlation and 15 for continuity. The raw skewness below the histogram is descriptive.
+
+**Strong** starts at 80, **Review** at 50 and **Poor** falls below 50. **Unscored** means a measurement is unreliable or data are insufficient. These thresholds have not been independently validated. Quiet recordings may score low and artifacts can resemble transients. Compare similar sensors and sampling rates, and inspect the traces before excluding data. FPViz never excludes a recording based on this score.
+
+### Reviewing possible artifacts
+
+In **Quality Control**, select a suggested time to see the original fluorescence and reference together. Check the intervals you want to remove, then choose **Exclude & rescore**. This applies the same intervals to every simultaneous channel and resets downstream processing. Compare the previous and new scores, use **Undo**, or adjust the intervals in **Exclude artifacts**. The audit JSON records the selected times and the channel that prompted each cut.
+
+Suggestions use the original detrended traces. A sample is flagged when its distance from the median exceeds 24 times the scaled median absolute deviation (1.4826 × MAD) in either trace. FPViz groups excursions up to five seconds apart, joins edges of sustained shifts up to a minute apart and adds about one second of padding on either side. Suggestions stop at gaps. All intervals remain in the analysis until you approve their removal.
 
 ## Validation
 

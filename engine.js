@@ -1679,7 +1679,84 @@
     return { ids, missing, irregular: intervals ? irregular / intervals : 1 };
   }
 
-  function qualityStats(values, reference, time, timing, rate) {
+  // Keep each five-minute estimate inside one uninterrupted retained run.
+  // Take the median before folding the sign so that consistent dips count, too.
+  function windowSkewness(residual, rate, estimates) {
+    const size = Math.max(2, Math.round(300 * rate));
+    for (let i = 0; i + size <= residual.length; i += size) {
+      const block = residual.subarray(i, i + size);
+      const mean = N.mean(block);
+      let square = 0, cube = 0;
+      for (const value of block) {
+        const x = value - mean;
+        square += x * x;
+        cube += x * x * x;
+      }
+      if (square > 0) estimates.push((cube / size) / (square / size) ** 1.5);
+    }
+  }
+
+  // Detect excursions on the acquisition once. Neither a new window edge
+  // nor a different noise floor after a cut should create a new artifact.
+  function artifactHits(original, ids, rate) {
+    const radius = Math.max(1, Math.round(rate * 2.5));
+    const residuals = new Float64Array(original.length);
+    for (const [start, end] of segments(ids)) {
+      residuals.set(qualityResidual(original.subarray(start, end), radius), start);
+    }
+    const sorted = residuals.slice().sort();
+    const center = N.quantile(sorted, .5);
+    for (let i = 0; i < sorted.length; i++) sorted[i] = Math.abs(sorted[i] - center);
+    const mad = N.quantile(sorted.sort(), .5);
+    // Guard against roundoff from the moving sum on flat or quantized signals.
+    const max = original.reduce((v, x) => Math.max(v, Math.abs(x)), 0);
+    const floor = Number.EPSILON * Math.max(1, max) * original.length;
+    const threshold = Math.max(24 * 1.4826 * mad, floor);
+    const hits = new Map();
+    for (let i = 0; i < residuals.length; i++) {
+      const strength = Math.abs(residuals[i] - center) / threshold;
+      if (strength > 1) hits.set(i, strength);
+    }
+    return { threshold, hits };
+  }
+
+  function artifactSuggestions(raw, rawReference, time, rate, originalSamples, [fl, uv]) {
+    if (!fl.hits.size && !uv.hits.size) return [];
+    const ranges = [];
+    const pad = Math.max(1, Math.round(rate));
+    // Detrending can hide the middle of a sustained step. Bridge its edges
+    // only if the intervening raw trace stays far from its initial level.
+    let last = -1;
+    function onPlateau(values, threshold, next) {
+      const baseline = values[ranges.at(-1).first];
+      for (let j = last + 1; j < next; j++) {
+        if (Math.abs(values[j] - baseline) < threshold / 2) return false;
+      }
+      return true;
+    }
+    for (let i = 0; i < time.length; i++) {
+      const fluorescence = fl.hits.get(originalSamples[i]) ?? 0;
+      const control = uv.hits.get(originalSamples[i]) ?? 0;
+      if (!fluorescence && !control) continue;
+      const gap = last < 0 ? Infinity : time[i] - time[last];
+      if (gap > 5 && (gap > 60 || !(onPlateau(raw, fl.threshold, i) || onPlateau(rawReference, uv.threshold, i)))) {
+        ranges.push({ first: Math.max(0, i - pad), fluorescence: false, reference: false, strength: 0 });
+      }
+      const range = ranges.at(-1);
+      range.end = time[Math.min(time.length - 1, i + pad)];
+      range.fluorescence ||= fluorescence > 0;
+      range.reference ||= control > 0;
+      range.strength = Math.max(range.strength, fluorescence, control);
+      last = i;
+    }
+    return ranges.map(({first, ...range}) => ({
+      ...range, start: time[first],
+      viewStart: Math.max(time[0], time[first] - 10),
+      viewEnd: Math.min(time.at(-1), range.end + 10)
+    }));
+  }
+
+  function qualityStats(values, reference, time, timing, rate, samples, hits) {
     const { ids, missing } = timing;
     const n = values.length, sorted = Array.from(values).sort((a, b) => a - b);
     const mean = N.mean(values), variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / n;
@@ -1689,7 +1766,7 @@
     const p01 = N.quantile(sorted, .01), p50 = N.quantile(sorted, .5), p99 = N.quantile(sorted, .99);
     const tailRatio = p50 > p01 ? (p99 - p50) / (p50 - p01) : null;
     const radius = Math.max(1, Math.round(rate * 2.5));
-    const deltas = [], bySegment = [];
+    const deltas = [], bySegment = [], estimates = [], suggestions = [];
     const detrended = new Float64Array(n);
     const frozen = new Uint8Array(n);
     let cross = 0, signalSS = 0, referenceSS = 0, usable = 0;
@@ -1710,7 +1787,13 @@
       detrended.set(residual, start);
       if (segmentValues.length < Math.max(5, Math.ceil(rate * 6))) continue;
       usable += residual.length;
-      const control = qualityResidual(reference.subarray(start, end), radius);
+      const segmentReference = reference.subarray(start, end);
+      const control = qualityResidual(segmentReference, radius);
+      windowSkewness(residual, rate, estimates);
+      const original = samples.subarray(start, end);
+      for (const suggestion of artifactSuggestions(segmentValues, segmentReference, segmentTime, rate, original, hits)) {
+        suggestions.push(suggestion);
+      }
       const signalMean = N.mean(residual), controlMean = N.mean(control);
       for (let i = 0; i < residual.length; i++) {
         const x = residual[i] - signalMean, y = control[i] - controlMean;
@@ -1722,6 +1805,7 @@
       for (let i = 1; i < residual.length; i += stride) deltas.push(residual[i] - residual[i - 1]);
       bySegment.push({ residual, segmentTime, pos: [], neg: [] });
     }
+    suggestions.sort((a, b) => b.strength - a.strength);
     const deltaMedian = deltas.length ? N.median(deltas) : 0;
     const sigma = deltas.length ? 1.4826 * N.median(Float64Array.from(deltas, value => Math.abs(value - deltaMedian))) / Math.sqrt(2) : 0;
     if (sigma > 0) for (const segment of bySegment) {
@@ -1739,6 +1823,7 @@
     const psd = qualityPSD(detrended, ids, rate);
     const metrics = {
       skewness, excess_kurtosis: excessKurtosis, tail_ratio: tailRatio, median_snr: medianSNR,
+      window_skew: estimates.length ? Math.abs(N.median(estimates)) : null,
       hf_fraction: psd.fraction, reference_r: correlation, continuity,
       transient_asymmetry: eventProminence.length ? (positiveEvents - negativeEvents) / eventProminence.length : null
     };
@@ -1766,7 +1851,7 @@
       waveSum[1][j] = negCount ? waveSum[1][j] / negCount : NaN;
     }
     return {
-      metrics, score, missing, frozenCount, positiveEvents, negativeEvents, cutoff: psd.cutoff,
+      metrics, score, suggestions, windowCount: estimates.length, missing, frozenCount, positiveEvents, negativeEvents, cutoff: psd.cutoff,
       percentiles: { p01, p50, p99 },
       relative, positive_wave: Array.from(waveSum[0] ?? [], value => finite(value) ? value : null),
       negative_wave: Array.from(waveSum[1] ?? [], value => finite(value) ? value : null),
@@ -1774,7 +1859,7 @@
     };
   }
 
-  // FPViz screening heuristic. Shape and event polarity are descriptive only.
+  // Preserve the four-check screen when no complete five-minute estimate exists.
   const qualityFactors = [
     { key: 'median_snr', label: 'Transient SNR', weight: 35, weak: 4, strong: 8,
       concern: 'Check smaller transients against baseline noise.' },
@@ -1786,8 +1871,18 @@
       concern: 'Check for timestamp gaps or flat sections.' }
   ];
 
+  const windowFactors = [
+    { key: 'window_skew', label: '5 min skewness', weight: 40, weak: .05, strong: .50,
+      concern: 'Check for weak or mixed-direction transients.' },
+    { ...qualityFactors[1], weight: 20, weak: .45, strong: .08 },
+    { ...qualityFactors[0], weight: 10, strong: 6 },
+    { ...qualityFactors[2], weight: 15 },
+    qualityFactors[3]
+  ];
+
   function qualityScore(metrics, { rate, seconds, irregular, events, flat, flatReference }) {
-    const factors = qualityFactors.map(factor => {
+    const checks = finite(metrics.window_skew) ? windowFactors : qualityFactors;
+    const factors = checks.map(factor => {
       const { key, strong, weak, weight } = factor;
       const value = metrics[key];
       const fraction = finite(value) ? Math.max(0, Math.min(1, (value - weak) / (strong - weak))) : null;
@@ -1800,7 +1895,7 @@
     if (seconds < 30) return unscored('Need 30 s of data in continuous segments of at least 6 s.');
     if (irregular > .05) return unscored('Uneven timestamps make the noise estimate unreliable.');
     if (events < 5) return unscored('Fewer than five transients. Check the trace for low activity or noise.');
-    if (factors.some(factor => factor.points === null)) return unscored('Too little variation to estimate all four measures.');
+    if (factors.some(factor => factor.points === null)) return unscored('Too little variation to estimate all measures.');
 
     let value = factors.reduce((sum, factor) => sum + factor.points, 0);
     const weakest = factors.reduce((worst, factor) =>
@@ -1843,14 +1938,22 @@
     if (!session.data || !session.channels.length) throw Error('Load photometry first.');
     const d = session.data, time = d.TimeStamp_Sec, ids = d.SpliceSegment, rate = 1 / session.interval;
     const timing = qualityTiming(time, ids, rate);
+    let originalIds = time === session.raw.TimeStamp_Sec ? timing.ids : null;
     const output = [];
     for (const channel of session.channels) {
       const signal = d[session.col(channel, channels[0])];
       const reference = d[session.col(channel, channels[1])];
-      const summary = qualityStats(signal, reference, time, timing, rate);
+      // Channel objects are replaced on every load, including files with the same name.
+      if (!channel.artifactHits) {
+        const raw = session.raw, rawRate = 1 / session.rawInterval;
+        originalIds ??= qualityTiming(raw.TimeStamp_Sec, raw.SpliceSegment, rawRate).ids;
+        channel.artifactHits = channels.map(base => artifactHits(raw[session.col(channel, base)], originalIds, rawRate));
+      }
+      const summary = qualityStats(signal, reference, time, timing, rate, d.OriginalSample, channel.artifactHits);
       output.push({
         id: channel.id, label: channel.label, wave: channel.wave, signal_color: channel.colors.signal,
         metrics: summary.metrics, score: summary.score, cutoff: summary.cutoff,
+        suggestions: summary.suggestions, window_count: summary.windowCount,
         missing: summary.missing, frozen: summary.frozenCount,
         histogram: qualityHistogram(signal, summary.percentiles),
         transients: {

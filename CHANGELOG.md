@@ -1,5 +1,11 @@
 # FPViz changelog
 
+## 0.22.0
+
+- Give detrended skewness the largest share of the experimental quality score. Calculate it in complete five-minute windows and keep the four original checks for recordings without a full window.
+- Flag unusually large fluctuations in fluorescence and the UV reference. Inspect both traces, choose intervals to exclude and see the updated score. Undo restores the previous selection.
+- Preserve manual ranges and original timestamps. Record approved QC exclusions in the audit JSON.
+
 ## 0.21.0
 
 - Add a per-channel Quality Control badge with an experimental score out of 100. Show how transient SNR, high-frequency power, reference overlap and continuity contribute to each score.

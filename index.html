@@ -394,7 +394,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .quality-ring small,.quality-component small { color:var(--muted); font-size:11px; }
 .quality-verdict { display:inline-block; border-radius:20px; padding:2px 10px; font-size:13px; color:var(--grade); background:color-mix(in srgb,var(--grade) 12%,transparent); font-weight:700; }
 .quality-grade p { margin:6px 0 0; max-width:31ch; line-height:1.4; }
-.quality-breakdown { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:20px; border-left:1px solid var(--border); padding-left:22px; }
+.quality-breakdown { display:grid; grid-template-columns:repeat(auto-fit,minmax(115px,1fr)); gap:15px; border-left:1px solid var(--border); padding-left:22px; }
 .quality-component { min-width:0; display:grid; align-content:start; gap:3px; }
 .quality-component > span,.quality-metrics dt { font-size:12px; color:var(--muted); }
 .quality-component strong { font-size:21px; font-weight:650; }
@@ -407,6 +407,23 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .quality-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:10px 0 0; padding-top:10px; border-top:1px solid var(--border); }
 .quality-metrics dd { margin:1px 0 0; font-size:17px; font-weight:600; }
 .quality-metrics dt { overflow-wrap:anywhere; }
+.qc-change { display:flex; align-items:center; flex-wrap:wrap; gap:6px 14px; color:var(--accent2); margin:-3px 0 10px; font-size:13px; }
+.qc-change button,.qc-review button { font-size:12px; padding:5px 10px; }
+.qc-review { padding:12px 15px; }
+.qc-review summary { cursor:pointer; color:var(--warn); font-weight:650; }
+.qc-review summary span { color:var(--muted); font-size:12px; font-weight:400; margin-left:8px; }
+.qc-review-body { display:grid; grid-template-columns:minmax(270px,26%) minmax(0,1fr); gap:14px; align-items:center; margin-top:6px; }
+.qc-review-body .plot { height:173px; }
+.qc-choices { display:grid; gap:3px; max-height:116px; overflow:auto; padding:2px; }
+.qc-choice { display:flex; gap:6px; align-items:center; padding:0 5px; border:1px solid transparent; border-radius:6px; }
+.qc-choice:has([aria-pressed=true]) { background:var(--panel2); border-color:var(--border); }
+.qc-choice button { display:flex; align-items:center; flex:1; gap:4px; justify-content:space-between; background:none; border:0; padding:6px 2px; font-variant-numeric:tabular-nums; }
+.qc-choice button[aria-pressed=true] { color:var(--accent2); }
+.qc-choice small { color:var(--muted); font-weight:400; font-size:11px; }
+.qc-choices input,.qc-review label { cursor:pointer; }
+.qc-review .actions { margin:6px 0; justify-content:space-between; }
+.qc-review label { display:flex; gap:4px; align-items:center; margin:0 0 0 4px; }
+.qc-review .hint { display:block; line-height:1.4; }
 @media(max-width:1020px) {
   .quality-overview { grid-template-columns:1fr; gap:14px; padding:15px; }
   .quality-grade p { max-width:none; }
@@ -415,6 +432,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media(max-width:760px) {
   .quality-diagnostics { grid-template-columns:1fr; }
   .quality-plot-card { padding:12px; }
+  .qc-review-body { grid-template-columns:minmax(0,1fr); gap:4px; }
+  .qc-review summary span { display:block; margin-left:0; }
 }
 @media(max-width:590px) {
   .quality-breakdown { grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -433,7 +452,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.21.0</span>
+      <span>v0.22.0</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -504,6 +523,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     <div class="actions">
       <button id="applySlice" class="primary" type="button">Apply slice</button>
       <button id="resetSlice" type="button">Restore full recording</button>
+      <button id="reviewArtifacts" type="button" class="secondary">Check for large artifacts</button>
     </div>
     <details id="sliceOptions" class="slice-options">
       <summary>More slice options</summary>
@@ -750,7 +770,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <div id="plotArea" class="plots-grid"></div>
 </main></div><footer>FPViz · Research preview</footer>
 <script src="numerics.js?v=0.18.6"></script>
-<script src="engine.js?v=0.21.0"></script>
+<script src="engine.js?v=0.22.0"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -1007,14 +1027,19 @@ function sliceTime(value) {
   return String(Number(value.toFixed(4)));
 }
 
+function hasSliceDraft() {
+  return info && JSON.stringify(sliceRanges)!==JSON.stringify(info.slice?.ranges??[]);
+}
+
 function updateSliceControls() {
   const preview=info ? call('preview_slice',{ranges:sliceRanges}) : null;
-  const dirty=info && JSON.stringify(sliceRanges)!==JSON.stringify(info.slice?.ranges??[]);
+  const dirty=hasSliceDraft();
   for (const id of ['sliceStart','sliceEnd','sliceInclude','sliceExclude','addSliceRange']) {
     $(id).disabled=busy||!info;
   }
   $('applySlice').disabled=busy||!dirty||preview.samples<6;
   $('resetSlice').disabled=busy||!(info?.slice||sliceRanges.length);
+  $('reviewArtifacts').disabled=busy||!info||dirty;
   for (const button of $('sliceRanges').querySelectorAll('button')) button.disabled=busy;
   $('sliceHint').textContent=$('sliceInclude').checked
     ? 'Drag across either plot to keep a period.'
@@ -1094,16 +1119,17 @@ function selectSliceRange(event) {
   else redrawSliceSelections();
 }
 
-async function applySlice(ranges) {
+async function applySlice(ranges, qualityChange=null) {
   const preview=call('preview_slice',{ranges});
   if (preview.changed && (info.fit || info.tracked) &&
       !confirm('Changing the slice resets processing. Continue?')) return;
   const changed=call('set_slice',{ranges});
+  qualityUndo=qualityChange;
   await refreshInfo();
   resetSliceFields();
   if (changed) setInitialTimes();
   await render();
-  status(info.slice ? 'Slice applied.' : 'Full recording selected.','ok');
+  status(stage==='quality' ? '' : info.slice ? 'Slice applied.' : 'Full recording selected.','ok');
 }
 
 $('sliceInclude').onchange=$('sliceExclude').onchange=updateSliceControls;
@@ -1113,6 +1139,7 @@ $('addSliceRange').onclick=()=>{
 };
 $('applySlice').onclick=()=>task(()=>applySlice(sliceRanges));
 $('resetSlice').onclick=()=>task(()=>applySlice([]));
+$('reviewArtifacts').onclick=()=>go('quality');
 
 function plotSeries(data,renderType='scattergl'){return data.series.map(s=>({x:s.x,y:s.y,name:s.name,type:renderType,mode:s.kind==='markers'?'markers':'lines',line:{color:s.color,width:s.width??1.4,dash:s.dash},opacity:s.opacity??1,marker:{color:s.pointColors??s.color,size:s.pointSizes??s.markerSize??(s.peaks?5:3),opacity:s.pointOpacity??s.markerOpacity??(s.peaks ? .72 : .45)},showlegend:s.showlegend,connectgaps:false,hovertemplate:'%{x:.3f}, %{y:.4g}<extra>%{fullData.name}</extra>'}))}
 // Channels are recorded simultaneously, so plots that share a time axis zoom and pan together.
@@ -1564,7 +1591,7 @@ async function renderPreprocessing() {
 }
 
 
-let qualityChannelId=null;
+let qualityChannelId=null, qualityUndo=null;
 
 function qualityValue(value,key) {
   if(!Number.isFinite(value))return '—';
@@ -1575,13 +1602,13 @@ function qualityValue(value,key) {
   return Number(value.toPrecision(3)).toString();
 }
 
-function qualityGuide(factors) {
+function qualityGuide(channel) {
   const guide=el('details','quality-guide');
   guide.append(el('summary','','How scoring works'),
     el('p','','This experimental score screens retained fluorescence before correction or filtering. Compare similar sensors and sampling rates. A quiet recording can score poorly, and artifacts can resemble transients. Review the traces before excluding data.'),
     el('p','','Each measure earns points linearly between the two limits below. Values beyond either limit receive zero or full points.'));
   const list=el('ul');
-  for(const {key,label,weight,weak,strong} of factors) {
+  for(const {key,label,weight,weak,strong} of channel.score.factors) {
     list.append(el('li','',label+' · '+qualityValue(weak,key)+' earns 0 points, '+qualityValue(strong,key)+' earns '+weight+'.'));
   }
   guide.append(list,
@@ -1589,7 +1616,8 @@ function qualityGuide(factors) {
     el('p','','Scoring needs at least 30 s in continuous segments of 6 s or longer, regular sampling at 5 Hz or higher, a varying reference and at least five events. If any check is unreliable, the badge explains why the channel is unscored.'),
     el('p','','A 5 s moving average removes slow drift for SNR, fast power and reference correlation. SNR is median event prominence divided by a robust noise estimate from successive differences. Positive and negative events require 3× noise and 0.5 s spacing. Waveforms average a subset of complete ±3 s windows.'),
     el('p','','Fast power is the fraction of detrended power at or above 2 Hz. Reference overlap is the absolute correlation with the detrended 410 nm trace. Continuity accounts for estimated missing frames and flat runs of at least 1 s in either trace. Manual exclusions do not count as dropouts.'),
-    el('p','','Skewness, kurtosis, tail ratio and event polarity describe the recording without contributing points.'));
+    el('p','','The skewness check uses the absolute value of the median signed skewness across complete, non-overlapping five-minute windows of detrended fluorescence. Consistent peaks and dips count equally. Windows stop at gaps. Without a complete window the original four checks apply. Raw skewness under the histogram is descriptive.'),
+    el('p','','FPViz flags deviations above 24 × scaled MAD in either original detrended trace. It groups nearby excursions and adds 1 s on either side. The score includes flagged data until you exclude it. Review both traces because an unusual event can be genuine.'));
   return guide;
 }
 
@@ -1608,6 +1636,7 @@ function qualityOverview(channel) {
   grade.append(ring,verdict);
   const breakdown=el('div','quality-breakdown');
   const definitions={
+    window_skew:'Magnitude of median detrended skewness across '+channel.window_count+' complete five-minute windows.',
     median_snr:'Median prominence of positive and negative events relative to noise.',
     hf_fraction:'Share of detrended power at or above '+channel.cutoff.toFixed(2)+' Hz.',
     reference_r:'Absolute correlation with the detrended 410 nm reference.',
@@ -1641,6 +1670,115 @@ function qualityMetrics(items) {
   return metrics;
 }
 
+function qualityChangeNotice(channel) {
+  const notice=el('div','qc-change');
+  const previous=qualityUndo.scores[channel.id]??'Unscored';
+  const count=qualityUndo.count;
+  const message=el('strong','',count+' interval'+(count===1?'':'s')+' excluded · Score '+previous+' → '+(channel.score.value??'Unscored'));
+  message.setAttribute('role','status');
+  const undo=el('button','secondary',hasSliceDraft()?'Review pending selections':'Undo');
+  undo.onclick=()=>hasSliceDraft()?go('slice'):task(()=>applySlice(qualityUndo.ranges,qualityUndo.previous));
+  notice.append(message,undo);
+  return notice;
+}
+
+function drawArtifactPreview(chart,range,channelIndex) {
+  const {start,end,viewStart:lo,viewEnd:hi}=range;
+  const series=call('plots',{stage:'artifact',lo,hi})[0].series.slice(channelIndex*2,channelIndex*2+2);
+  const layout=qualityPlotLayout(chart,'Time (s)','',4);
+  const channel=info.channels[channelIndex];
+  layout.showlegend=false;
+  layout.margin.l=68;
+  layout.xaxis.range=[lo,hi];
+  layout.xaxis.anchor='y2';
+  layout.yaxis2={...layout.yaxis,domain:[0,.44],title:'410 nm',zeroline:false,nticks:3};
+  Object.assign(layout.yaxis,{domain:[.56,1],title:channel.wave+' nm',zeroline:false,nticks:3});
+  layout.shapes=[{type:'rect',xref:'x',yref:'paper',x0:start,x1:end,y0:0,y1:1,
+    fillcolor:'rgba(239,118,111,.2)',line:{width:0},layer:'below'}];
+  const data=plotSeries({series},'scatter');
+  data[1].yaxis='y2';
+  return Plotly.react(chart,data,layout,{displaylogo:false,displayModeBar:false});
+}
+
+function qualityArtifactReview(channel,channels,jobs) {
+  const ranges=channel.suggestions;
+  const review=el('details','card qc-review');
+  review.open=true;
+  const heading=el('summary','',ranges.length+' possible artifact'+(ranges.length===1?'':'s'));
+  heading.append(el('span','',ranges.length>1?'Largest first · Select a time to preview':'Review the shaded interval'));
+  review.append(heading);
+  const body=el('div','qc-review-body'),controls=el('div'),chart=el('div','plot');
+  const list=el('div','qc-choices'),actions=el('div','actions');
+  const all=el('input'),exclude=el('button','primary','Exclude & rescore');
+  const allLabel=el('label');
+  all.type='checkbox';
+  allLabel.append(all,'Select all');
+  const selected=new Set();
+  const channelIndex=channels.indexOf(channel);
+  const dirty=hasSliceDraft();
+  const hint=el('span','hint',channels.length>1?'Exclusions apply to all channels.':'Only checked times will be excluded.');
+  function sync() {
+    all.checked=selected.size===ranges.length;
+    all.indeterminate=selected.size>0&&!all.checked;
+    exclude.textContent='Exclude'+(selected.size?' '+selected.size:'')+' & rescore';
+    exclude.disabled=dirty||!selected.size;
+  }
+  function inspect(index) {
+    list.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
+    if(window.Plotly)return drawArtifactPreview(chart,ranges[index],channelIndex);
+    chart.replaceChildren(el('div','empty','Trace preview unavailable. Check your internet connection.'));
+  }
+  const boxes=ranges.map((range,index)=>{
+    const row=el('div','qc-choice'),box=el('input');
+    const span=formatPeakTime(range.start)+'–'+formatPeakTime(range.end);
+    const source=range.fluorescence?(range.reference?'Both':channel.wave+' nm'):'410 nm';
+    const preview=el('button','',span);
+    preview.title='Preview '+sliceTime(range.start)+'–'+sliceTime(range.end)+' s';
+    preview.append(el('small','',source));
+    preview.onclick=()=>inspect(index);
+    box.type='checkbox';
+    box.setAttribute('aria-label','Select '+span+' for exclusion');
+    box.onchange=()=>{
+      if(box.checked)selected.add(range);
+      else selected.delete(range);
+      sync();
+      inspect(index);
+    };
+    row.append(box,preview);
+    list.append(row);
+    return box;
+  });
+  all.onchange=()=>{
+    selected.clear();
+    boxes.forEach((box,i)=>{
+      box.checked=all.checked;
+      if(all.checked)selected.add(ranges[i]);
+    });
+    sync();
+  };
+  exclude.onclick=()=>task(async()=>{
+    const before=info.slice?.ranges??[];
+    const cuts=Array.from(selected,({start,end})=>({start,end,mode:'exclude',source:'quality',channel:channel.id}));
+    const scores=Object.fromEntries(channels.map(c=>[c.id,c.score.value]));
+    await applySlice([...before,...cuts],{scores,ranges:before,count:cuts.length,previous:qualityUndo});
+  });
+  if(dirty) {
+    const edit=el('button','','Review pending selections');
+    edit.onclick=()=>go('slice');
+    actions.append(edit);
+    hint.textContent='Apply or clear pending changes in Exclude artifacts first.';
+  } else {
+    if(ranges.length>1)actions.append(allLabel);
+    actions.append(exclude);
+  }
+  controls.append(list,actions,hint);
+  body.append(controls,chart);
+  review.append(body);
+  sync();
+  jobs.push(()=>inspect(0));
+  return review;
+}
+
 async function renderSignalQuality(area) {
   if(!info){area.append(el('div','empty','Load data first.'));return}
   const channels=call('quality_data');
@@ -1651,26 +1789,36 @@ async function renderSignalQuality(area) {
   for(const channel of channels) {
     const score=channel.score.value===null?'Unscored':channel.score.value+'/100';
     const label=channel.label+' · '+channel.wave+' nm';
-    const option=el('option','',channels.length>1?label+' · '+score:label);
+    const flagged=channel.suggestions.length;
+    const option=el('option','',channels.length>1?label+' · '+score+(flagged?' · '+flagged+' flagged':''):label);
     option.value=channel.id;
     option.selected=channel.id===qualityChannelId;
     channelSelect.append(option);
   }
   if(channels.length>1)header.append(channelSelect);
   else header.append(el('span','muted',channelSelect.selectedOptions[0].textContent));
-  header.append(el('span','muted','Experimental score · before correction'),qualityGuide(channels[0].score.factors));
+  const scope=el('span','muted');
+  header.append(scope);
   area.append(header,content);
 
   async function showChannel() {
     qualityChannelId=channelSelect.value;
     const channel=channels.find(item=>item.id===qualityChannelId);
+    scope.textContent='Experimental · '+(channel.window_count
+      ?channel.window_count+' × 5 min for skewness':'No full 5 min window · Four checks')
+      +(channel.suggestions.length?'':' · No large excursions flagged');
+    header.querySelector('.quality-guide')?.remove();
+    header.append(qualityGuide(channel));
     qualityResizeObserver?.disconnect();
     clearPlots(content);
     const panel=el('div');
     const metrics=channel.metrics;
     const diagnostics=el('div','quality-diagnostics');
-    panel.append(qualityOverview(channel),diagnostics);
     const jobs=[];
+    panel.append(qualityOverview(channel));
+    if(qualityUndo)panel.append(qualityChangeNotice(channel));
+    if(channel.suggestions.length)panel.append(qualityArtifactReview(channel,channels,jobs));
+    panel.append(diagnostics);
     function plot(title,items,drawChart) {
       const card=el('section','card quality-plot-card');
       const chart=el('div','plot');
@@ -1682,7 +1830,7 @@ async function renderSignalQuality(area) {
     }
     const hist=channel.histogram;
     plot('Amplitude distribution',[
-      ['Skewness',qualityValue(metrics.skewness),'Positive values indicate a longer or heavier right tail.'],
+      ['Raw skewness',qualityValue(metrics.skewness),'Positive values indicate a longer or heavier right tail.'],
       ['Tail ratio',qualityValue(metrics.tail_ratio),'Distance from the median to the 99th percentile divided by the distance to the 1st.'],
       ['Excess kurtosis',qualityValue(metrics.excess_kurtosis),'Weight of extreme values relative to a normal distribution.']
     ],chart=>drawQualityHistogram(chart,hist,channel.signal_color));
@@ -1801,6 +1949,8 @@ const folderOf=path=>path.includes('/') ? path.slice(0,path.lastIndexOf('/')) : 
 function initializeRecording() {
   results={};
   processingView='norm';
+  qualityUndo=null;
+  qualityChannelId=null;
   sliceRanges=[];
   info=call('info');
   resetSliceFields(true);
