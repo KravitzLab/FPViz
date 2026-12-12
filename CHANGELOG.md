@@ -1,5 +1,12 @@
 # FPViz changelog
 
+## 0.23.0
+
+- Move each channel’s score to a square badge on the right. Show the combined score for each complete five-minute block inside the badge, with Start and End values and details on hover, tap or keyboard focus.
+- Score upward peaks only. Keep the sign of median skewness and replace transient SNR with peak contrast against typical signal variation. Keep gaps and frozen readings as warnings and remove the continuity points and cap. Redistribute those points among skewness, fast power and peak contrast. Reference overlap retains its weight and cap.
+- Default average transients, counts and asymmetry to events at least one standard deviation from the mean. Link the event size selector across channels. The selector leaves scores and peak detection unchanged.
+- Align plot headings, simplify help and show the percentile guides only while Tail ratio help is open.
+
 ## 0.22.2
 
 - Add **?** help throughout each Quality Control report. Hover, focus or tap to see the score calculation, individual thresholds, plot definitions and artifact review instructions.

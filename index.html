@@ -404,33 +404,48 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .quality-header h2 { font-size:16px; margin:0; overflow-wrap:anywhere; }
 .quality-header h2::before { content:""; display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:8px; background:var(--signal); }
 .quality-header .muted,.quality-header a { font-size:12px; }
-.quality-header a { color:var(--warn); text-underline-offset:3px; }
+.quality-header a,.qc-continuity { color:var(--warn); font-size:12px; text-underline-offset:3px; }
 .quality-guide { color:var(--muted); font-size:12px; margin-left:auto; }
 .quality-guide summary { color:var(--accent2); cursor:pointer; width:fit-content; margin-left:auto; }
 .quality-guide[open] { flex-basis:100%; }
 .quality-guide p { margin:6px 0; }
 .quality-guide ul { margin:6px 0; padding-left:18px; }
-.quality-overview { display:grid; grid-template-columns:minmax(315px,1.5fr) 4fr; gap:20px; align-items:center; padding:20px; }
-.quality-grade { display:flex; align-items:center; gap:15px; }
-.quality-grade[data-level="Strong"] { --grade:var(--accent2); }
-.quality-grade[data-level="Review"] { --grade:var(--warn); }
-.quality-grade[data-level="Poor"] { --grade:var(--danger); }
-.quality-grade[data-level="Unscored"] { --grade:var(--muted); }
-.quality-ring { display:grid; place-items:center; flex:0 0 100px; height:100px; border-radius:50%; background:conic-gradient(var(--grade) var(--fill),var(--border) 0); }
-.quality-ring > div { display:grid; justify-items:center; align-content:center; width:86px; height:86px; border-radius:50%; background:var(--panel); }
-.quality-ring strong { font-size:32px; line-height:1.1; letter-spacing:-1px; }
-.quality-ring small,.quality-component small { color:var(--muted); font-size:11px; }
+.quality-overview { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:16px 22px; align-items:center; padding:16px 20px; }
+.quality-grade { display:flex; align-items:center; gap:15px; border-left:1px solid var(--border); padding-left:22px; }
+.quality-overview [data-level="Strong"] { --grade:var(--accent2); }
+.quality-overview [data-level="Review"] { --grade:var(--warn); }
+.quality-overview [data-level="Poor"] { --grade:var(--danger); }
+.quality-overview [data-level="Unscored"] { --grade:var(--muted); }
+.quality-score {
+  display:grid; align-content:center; gap:8px; padding:10px; width:126px; aspect-ratio:1; flex:none;
+  border-radius:10px; border:1px solid color-mix(in srgb,var(--grade) 55%,var(--panel));
+  background:color-mix(in srgb,var(--grade) 6%,var(--panel));
+}
+.quality-score > div:first-child { display:flex; align-items:baseline; justify-content:center; gap:5px; }
+.quality-score strong { font-size:32px; line-height:1.1; letter-spacing:-1px; }
+.quality-score small,.quality-component small { color:var(--muted); font-size:11px; }
+.qc-trend { cursor:crosshair; border-radius:4px; touch-action:pan-y; }
+.qc-trend:focus-visible { outline:2px solid var(--grade); outline-offset:3px; }
+.qc-trend svg { display:block; width:100%; height:40px; color:var(--grade); overflow:visible; }
+.qc-trend .marker { display:none; stroke:var(--panel); stroke-width:1.5; }
+.qc-trend.active .marker { display:block; }
+.qc-ends { display:flex; justify-content:space-between; align-items:center; color:var(--muted); font-size:10px; margin-top:4px; }
+.qc-ends b { color:var(--text); font-size:11px; }
 .quality-verdict { display:inline-block; border-radius:20px; padding:2px 10px; font-size:13px; color:var(--grade); background:color-mix(in srgb,var(--grade) 12%,transparent); font-weight:700; }
 .quality-grade p { margin:6px 0 0; max-width:31ch; line-height:1.4; }
-.quality-breakdown { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); align-items:end; gap:15px; border-left:1px solid var(--border); padding-left:22px; }
+.quality-breakdown { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); align-items:end; gap:15px; }
 .quality-component { min-width:0; display:grid; align-content:start; gap:3px; }
 .quality-component > span,.quality-metrics dt { font-size:12px; color:var(--muted); }
 .quality-component strong { font-size:21px; font-weight:650; }
 .quality-meter { border-radius:6px; background:var(--border); height:5px; margin:3px 0; overflow:hidden; }
 .quality-meter > div { height:100%; border-radius:inherit; }
 .quality-diagnostics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-.quality-plot-card { min-width:0; margin:0; padding:14px 16px; }
-.quality-plot-card h3 { margin:0 0 8px; font-size:15px; }
+.quality-plot-card { display:grid; grid-row:span 3; grid-template-columns:minmax(0,1fr); grid-template-rows:subgrid; row-gap:0; min-width:0; margin:0; padding:14px 16px; }
+.quality-plot-head { display:flex; flex-wrap:wrap; align-items:center; align-content:flex-start; gap:4px 8px; margin-bottom:6px; }
+.quality-plot-head h3 { display:flex; align-items:center; gap:5px; min-height:26px; margin:0; font-size:15px; line-height:1.25; }
+.qc-size { display:flex; align-items:center; gap:4px; margin-left:auto; }
+.qc-size select { width:auto; font-size:12px; padding:2px 4px; height:26px; cursor:pointer; }
+.quality-plot-card .empty { padding:16px; }
 .quality-plot-card .plot { width:100%; height:clamp(210px,29vh,300px); min-width:0; overflow:hidden; }
 .quality-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:end; gap:6px; margin:10px 0 0; padding-top:10px; border-top:1px solid var(--border); }
 .quality-metrics dd { margin:1px 0 0; font-size:17px; font-weight:600; }
@@ -456,12 +471,13 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .qc-review label { display:flex; gap:4px; align-items:center; margin:0 0 0 4px; }
 .qc-review .hint { display:block; line-height:1.4; }
 @container (max-width:1000px) {
-  .quality-overview { grid-template-columns:1fr; gap:14px; padding:15px; }
-  .quality-grade p { max-width:none; }
-  .quality-ring { flex-basis:80px; height:80px; }
-  .quality-ring > div { width:68px; height:68px; }
-  .quality-ring strong { font-size:26px; }
-  .quality-breakdown { border-left:0; padding-left:0; gap:10px; }
+  .quality-overview { gap:12px 16px; padding:15px; }
+  .quality-grade { display:contents; }
+  .qc-verdict { display:flex; align-items:center; gap:4px 10px; flex-wrap:wrap; }
+  .quality-grade p { margin:0; max-width:none; font-size:12px; }
+  .quality-score { grid-area:1 / 2 / 3 / 3; width:118px; padding:8px; gap:6px; }
+  .quality-score strong { font-size:28px; }
+  .quality-breakdown { gap:10px; }
   .quality-component strong { font-size:18px; }
   .quality-plot-card { padding:12px; }
   .quality-plot-card .plot { height:clamp(175px,23vh,225px); }
@@ -469,14 +485,17 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 }
 @container (max-width:680px) {
   .quality-component > span { font-size:11px; }
+  .quality-plot-head h3 { font-size:14px; }
   .qc-review-body { grid-template-columns:minmax(0,1fr); gap:4px; }
   .qc-review summary span { display:block; margin-left:0; }
 }
 @container (max-width:560px) {
   .quality-diagnostics { grid-template-columns:minmax(0,1fr); }
+  .quality-breakdown { grid-column:1/-1; }
+  .quality-grade { grid-column:1/-1; display:flex; border:0; padding:0; justify-content:space-between; }
 }
 @container (max-width:460px) {
-  .quality-breakdown { grid-auto-flow:row; grid-template-columns:repeat(auto-fit,minmax(100px,1fr)); }
+  .quality-breakdown { grid-auto-flow:row; grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 
 </style>
@@ -490,7 +509,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.22.2</span>
+      <span>v0.23.0</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -808,7 +827,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <div id="plotArea" class="plots-grid"></div>
 </main></div><footer>FPViz · Research preview</footer>
 <script src="numerics.js?v=0.18.6"></script>
-<script src="engine.js?v=0.22.2"></script>
+<script src="engine.js?v=0.23.0"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -1632,14 +1651,16 @@ async function renderPreprocessing() {
 }
 
 
-let qualityUndo=null;
+const defaultQualityMinZ=1;
+let qualityUndo=null,qualityMinZ=defaultQualityMinZ;
 let openQualityHelp=null,qualityHelpId=0,qualityHelpTimer;
 
 function hideQualityHelp() {
   clearTimeout(qualityHelpTimer);
   if(!openQualityHelp)return;
   openQualityHelp.tip.hidden=true;
-  openQualityHelp.button.setAttribute('aria-expanded','false');
+  if(openQualityHelp.button.hasAttribute('aria-expanded'))openQualityHelp.button.setAttribute('aria-expanded','false');
+  openQualityHelp.onToggle?.(false);
   openQualityHelp=null;
 }
 
@@ -1651,21 +1672,35 @@ function positionQualityHelp() {
   if(rect.bottom<=firstRow||rect.top>=innerHeight)return hideQualityHelp();
   tip.style.maxHeight=Math.max(0,innerHeight-firstRow-12)+'px';
   const {width,height}=tip.getBoundingClientRect();
-  const left=Math.min(rect.left+(rect.width-width)/2,innerWidth-width-12);
+  let left=Math.min(rect.left+(rect.width-width)/2,innerWidth-width-12);
   // Keep the workflow tabs reachable and leave the measurement visible when possible.
   const above=rect.top-gap-height;
   const measurement=button.closest('.quality-component, .quality-metrics > div');
   const bottom=measurement?.getBoundingClientRect().bottom??rect.bottom;
-  const top=above>=firstRow?above:Math.min(bottom+gap,innerHeight-height-12);
+  let top=above>=firstRow?above:Math.min(bottom+gap,innerHeight-height-12);
+  // A plot's explanation should leave its bars and guides visible.
+  const card=button.closest('.quality-plot-card')?.getBoundingClientRect();
+  if(card&&measurement) {
+    if(bottom+gap+height<=innerHeight-12)top=bottom+gap;
+    else if(card.right+width+gap<=innerWidth-12)left=card.right+gap;
+    else if(card.left-width-gap>=12)left=card.left-width-gap;
+    else if(card.top-height-gap>=firstRow)top=card.top-height-gap;
+  }
   tip.style.left=Math.max(12,left)+'px';
   tip.style.top=Math.max(firstRow,top)+'px';
 }
 
 function qualityHelp(title,...paragraphs) {
+  const onToggle=typeof paragraphs.at(-1)==='function'?paragraphs.pop():null;
   const button=el('button','qc-help','?');
   button.type='button';
   button.setAttribute('aria-label','Help for '+title);
   button.setAttribute('aria-expanded','false');
+  qualityTooltip(button,title,paragraphs,onToggle);
+  return button;
+}
+
+function qualityTooltip(button,title,paragraphs,onToggle) {
   const tip=el('div','qc-tip');
   tip.id='qc-tip-'+(++qualityHelpId);
   tip.setAttribute('role','tooltip');
@@ -1683,9 +1718,10 @@ function qualityHelp(title,...paragraphs) {
       return;
     }
     hideQualityHelp();
-    openQualityHelp={button,tip,pinned};
-    button.setAttribute('aria-expanded','true');
+    openQualityHelp={button,tip,pinned,onToggle};
+    if(button.hasAttribute('aria-expanded'))button.setAttribute('aria-expanded','true');
     tip.hidden=false;
+    onToggle?.(true);
     positionQualityHelp();
   }
   function leave() {
@@ -1701,7 +1737,7 @@ function qualityHelp(title,...paragraphs) {
     if(openQualityHelp?.button===button&&openQualityHelp.pinned)hideQualityHelp();
     else show(true);
   };
-  return button;
+  return {tip,show};
 }
 
 document.addEventListener('keydown',event=>{if(event.key==='Escape')hideQualityHelp()});
@@ -1723,23 +1759,22 @@ function qualityLabel(tag,title,...paragraphs) {
 
 function qualityValue(value,key) {
   if(!Number.isFinite(value))return '—';
-  if(key==='continuity')return value===1?'100%':value>.9999?'>99.99%':(value*100).toFixed(2)+'%';
   if(key==='hf_fraction')return (value*100).toFixed(1)+'%';
-  if(key==='median_snr')return Number(value.toFixed(2))+'×';
+  if(key==='peak_contrast')return Number(value.toFixed(2))+'×';
   if(key==='reference_r')return value.toFixed(2);
   return Number(value.toPrecision(3)).toString();
 }
 
 function qualityScoreHelp(score) {
-  const levels='Strong starts at 80, Review at 50 and Poor is below 50. This experimental score screens signal features. It cannot confirm a biological response.';
-  if(score.value===null)return qualityHelp('Quality score',score.reason,'A dash means the score is unavailable. '+levels);
+  const levels='Strong is 80–100, Review is 50–79 and Poor is below 50. A high score can’t tell you whether an event is real.';
+  if(score.value===null)return qualityHelp('Quality score',score.reason,'The dash means FPViz can’t give this recording a reliable score.');
   const parts=score.factors.map(f=>f.points);
   const total=parts.reduce((sum,n)=>sum+n,0);
   const sum=parts.join(' + ')+' = '+total;
-  if(score.value===0&&parts.includes(null))return qualityHelp('Quality score','A completely flat signal overrides the individual checks and scores zero.',levels);
-  const cap=score.capped?' FPViz limits the score to 69 when continuity is below 99% or reference overlap reaches 0.80.':'';
+  if(score.value===0&&parts.includes(null))return qualityHelp('Quality score','The signal never changed, so it scores zero. Check the original file and the connection to the sensor.');
+  const cap=score.capped?' The two signals match so closely that the score stops at 69. Check for movement.':'';
   return qualityHelp('Quality score',sum+' points.'+cap,levels,
-    'Each bar shows the share of points earned for that check. Green means at least 80%, amber means 50% to under 80%, and red means below 50%.');
+    'Longer bars mean more points. Green starts at 80% of the points for that check, amber at 50%, and red is below 50%.');
 }
 
 function qualityFactorLabel(factor,channel) {
@@ -1747,37 +1782,115 @@ function qualityFactorLabel(factor,channel) {
   const cutoff=Number(channel.cutoff.toFixed(2))+' Hz';
   const title=key==='hf_fraction'?'Power ≥ '+cutoff:label;
   const definitions={
-    window_skew:'Do peaks or dips stand out more? FPViz removes slow drift and measures this imbalance in each full 5 min window. It takes the median, then drops the sign. Consistent peaks or dips can both earn full points.',
-    hf_fraction:'The share of signal power at '+cutoff+' or faster after removing slow drift. Less fast power earns more points. Fast changes can reflect noise or real events, so check the trace.',
-    median_snr:'Signal-to-noise ratio measures how clearly peaks and dips stand out. FPViz divides their median prominence (height relative to nearby values) by noise estimated from changes between consecutive samples.',
-    reference_r:'How closely do the signal and 410 nm reference move together after removing drift? This is the strength of their correlation on a 0 to 1 scale. High overlap can suggest shared movement. The value is not a percentage.',
-    continuity:'The share of expected samples present and outside flat stretches of at least 1 s in either trace. Excluded times do not count as gaps. FPViz estimated '+channel.missing.toLocaleString()+' missing frames and found '+channel.frozen.toLocaleString()+' samples in flat stretches.'
+    window_skew:'Do upward peaks stand out? FPViz removes slow drift and takes the middle skewness value across all complete five-minute blocks. Negative values mean dips stand out more. Anything at or below 0.05 earns zero points.',
+    hf_fraction:'How much of the signal changes quickly? '+cutoff+' means '+Number(channel.cutoff.toFixed(2))+' cycles per second. A high percentage can mean noise, though some real events are fast too.',
+    peak_contrast:'How much do peaks stand out? 4× means a typical upward peak is four times as tall as the usual wiggles. FPViz removes slow drift first. Filters in FPViz have no effect here, but smoothing before import can change the result.',
+    reference_r:'Before correction, how closely do the signal and the 410 nm reference follow each other? Near 0 means little overlap. Near 1 means a strong link in either direction. Motion correction later subtracts what the reference predicts.'
   };
   const higher=strong>weak;
-  const limits='Full credit at '+qualityValue(strong,key)+(higher?' or above':' or below')+'. Zero at '+
-    qualityValue(weak,key)+(higher?' or below':' or above')+'.';
+  const limits=points===weight&&(higher?value<strong:value>strong)
+    ?'This rounds up to full points.':'Full points at '+qualityValue(strong,key)+(higher?' or higher':' or lower')+'.';
   const result=channel.score.value===null?'This channel is unscored.':
     points===null?'This measure is unavailable.':qualityValue(value,key)+' earns '+points+' of '+weight+' points.';
-  return qualityLabel('span',title,definitions[key],result+' '+limits);
+  const count=key==='peak_contrast'?channel.metrics.scored_peaks.toLocaleString()+' upward peak'+(channel.metrics.scored_peaks===1?'':'s')+' met the cutoff. ':'';
+  return qualityLabel('span',title,definitions[key],count+result+(points===null||channel.score.value===null?'':' '+limits));
 }
 
 function qualityGuide(channel) {
   const guide=el('details','quality-guide');
   guide.append(el('summary','','How scoring works'),
-    el('p','','This experimental score screens retained fluorescence before correction or filtering. Compare similar sensors and sampling rates. A quiet recording can score poorly, and artifacts can resemble transients. Review the traces before excluding data.'),
-    el('p','','FPViz adds the points from the bars above the plots. Each check earns points on a straight scale between the two limits below, rounded to the nearest point. The plots and their six summary numbers add no extra points.'));
+    el('p','','FPViz checks the parts of the original signal you kept, before motion correction or filtering. A quiet recording can score low, and movement can look like a real peak. Always look at the traces before excluding data.'),
+    el('p','','Only the bars add points. FPViz gives partial credit between the two limits below and rounds each check to the nearest point.'));
   const list=el('ul');
   for(const {key,label,weight,weak,strong} of channel.score.factors) {
     list.append(el('li','',label+' · '+qualityValue(weak,key)+' earns 0 points, '+qualityValue(strong,key)+' earns '+weight+'.'));
   }
   guide.append(list,
-    el('p','','Strong ≥80 · Review 50–79 · Poor <50. A flat signal scores zero. Continuity below 99% or reference overlap ≥0.80 caps the score at 69.'),
-    el('p','','Scoring needs at least 30 s in continuous segments of 6 s or longer, regular sampling at 5 Hz or higher, a varying reference and at least five events. If any check is unreliable, the badge explains why the channel is unscored.'),
-    el('p','','A 5 s moving average removes slow drift for SNR, fast power and reference correlation. SNR is median event prominence divided by a robust noise estimate from successive differences. Positive and negative events require 3× noise and 0.5 s spacing. Waveforms average a subset of complete ±3 s windows.'),
-    el('p','','Fast power is the fraction of detrended power at or above '+Number(channel.cutoff.toFixed(2))+' Hz. Reference overlap is the absolute correlation with the detrended 410 nm trace. Continuity accounts for estimated missing frames and flat runs of at least 1 s in either trace. Manual exclusions do not count as dropouts.'),
-    el('p','','The skewness check uses the absolute value of the median signed skewness across complete, non-overlapping five-minute windows of detrended fluorescence. Consistent peaks and dips count equally. Windows stop at gaps. Without a complete window the original four checks apply. Raw skewness under the histogram is descriptive.'),
-    el('p','','FPViz flags unusually large changes in either original trace after removing drift. The threshold is 24 times the scaled median absolute deviation, a measure of typical variation. FPViz groups nearby changes and adds about 1 s on either side. The score includes flagged data until you exclude it.'));
+    el('p','','Strong starts at 80 and Review at 50. A flat signal scores zero. Reference overlap of 0.80 or more limits the score to 69. Gaps and frozen readings get a separate warning.'),
+    el('p','','Scoring needs at least five upward peaks, a changing reference and 30 seconds of data in stretches of six seconds or more. Readings must be regular and at least 5 Hz.'),
+    el('p','','FPViz subtracts a five-second moving average to remove slow drift. For peak contrast, a peak must rise above nearby readings by at least three times the usual variation. Dips earn no points. Smoothing a file before import can still change the result.'),
+    el('p','','Skewness uses the middle result across all complete five-minute blocks. Only positive skewness above 0.05 earns points. Blocks restart after gaps and exclusions. If no block qualifies, the other three checks share all 100 points.'),
+    el('p','','When there are at least two complete blocks, hover over the line inside the badge or use the arrow keys to see how each block scored. Breaks mark gaps, exclusions or blocks that couldn’t be scored.'));
   return guide;
+}
+
+// The badge uses the retained recording. Its line shows the combined checks
+// in each complete block on a fixed 0–100 scale and the original clock.
+function qualityTrend(windows) {
+  const trend=el('div','qc-trend');
+  trend.tabIndex=0;
+  trend.setAttribute('role','slider');
+  trend.setAttribute('aria-label','Explore scores over time');
+  trend.setAttribute('aria-valuemin','1');
+  trend.setAttribute('aria-valuemax',windows.length);
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 100 40');
+  svg.setAttribute('preserveAspectRatio','none');
+  svg.setAttribute('aria-hidden','true');
+  function shape(tag,attrs) {
+    const node=document.createElementNS(svg.namespaceURI,tag);
+    for(const [key,value] of Object.entries(attrs))node.setAttribute(key,value);
+    svg.append(node);
+    return node;
+  }
+  const first=windows[0], last=windows.at(-1);
+  const x=w=>3+94*(w.start-first.start)/(last.start-first.start);
+  const y=w=>36-32*w.score.value/100;
+  const valid=w=>Number.isFinite(w?.score.value);
+  let path='';
+  for(const [i,w] of windows.entries()) {
+    if(!valid(w))continue;
+    const begin=w.newRun||!valid(windows[i-1]);
+    path+=(begin?'M':'L')+x(w)+' '+y(w);
+    if(begin||windows[i+1]?.newRun||!valid(windows[i+1])) {
+      shape('circle',{cx:x(w),cy:y(w),r:2.4,fill:'currentColor'});
+    }
+  }
+  shape('path',{d:path,fill:'none',stroke:'currentColor','stroke-width':1.8,'stroke-linejoin':'round'});
+  const marker=shape('circle',{class:'marker',r:3.6,fill:'currentColor'});
+  const ends=el('div','qc-ends');
+  for(const [name,w] of [['Start',first],['End',last]]) {
+    const label=el('span','',name+' ');
+    label.append(el('b','',w.score.value??'—'));
+    ends.append(label);
+  }
+  trend.append(svg,ends);
+  const {tip,show}=qualityTooltip(trend,'',[],visible=>trend.classList.toggle('active',visible));
+  const detail=el('p');
+  tip.append(detail,el('p','','Each point combines the checks for five minutes. Start and End are the first and last complete blocks. The big number uses the whole recording you kept.'));
+  let current=0;
+  function select(index) {
+    current=index;
+    const w=windows[index],score=w.score;
+    const title=formatPeakTime(w.start)+'–'+formatPeakTime(w.end)+' · '+(valid(w)?score.value+'/100 · '+score.label:'Unscored');
+    tip.firstChild.textContent=title;
+    detail.textContent=!valid(w)||score.factors.some(f=>f.points===null)?score.reason:
+      score.factors.map(f=>f.label+' '+f.points+'/'+f.weight).join(' · ')+(score.capped?' · Capped at 69':'');
+    trend.setAttribute('aria-valuenow',index+1);
+    trend.setAttribute('aria-valuetext',title);
+    marker.setAttribute('cx',x(w));
+    marker.setAttribute('cy',y(w));
+    marker.style.visibility=valid(w)?'visible':'hidden';
+    if(!tip.hidden)positionQualityHelp();
+  }
+  select(0);
+  trend.onclick=()=>show(true);
+  trend.onpointerdown=trend.onpointermove=event=>{
+    const rect=svg.getBoundingClientRect();
+    const at=100*(event.clientX-rect.left)/rect.width;
+    const nearest=windows.reduce((best,w,i)=>Math.abs(x(w)-at)<Math.abs(x(windows[best])-at)?i:best,0);
+    if(nearest!==current)select(nearest);
+    if(event.pointerType==='touch')show(true);
+  };
+  trend.onkeydown=event=>{
+    const next={ArrowLeft:current-1,ArrowDown:current-1,ArrowRight:current+1,ArrowUp:current+1,
+      Home:0,End:windows.length-1}[event.key];
+    if(!Number.isInteger(next))return;
+    event.preventDefault();
+    select(Math.min(windows.length-1,Math.max(0,next)));
+    show();
+  };
+  return trend;
 }
 
 function qualityOverview(channel) {
@@ -1785,31 +1898,29 @@ function qualityOverview(channel) {
   const overview=el('section','card quality-overview');
   const grade=el('div','quality-grade');
   grade.dataset.level=score.label;
-  const ring=el('div','quality-ring');
-  ring.style.setProperty('--fill',(score.value??0)+'%');
+  const total=el('div','quality-score');
   const number=el('div');
-  number.append(el('strong','',score.value??'—'),el('small','',score.value===null?'No score':'out of 100'));
-  ring.append(number);
-  const verdict=el('div');
+  number.append(el('strong','',score.value??'—'),el('small','',score.value===null?'No score':'/ 100'));
+  total.append(number);
+  if(channel.windows.length>1&&channel.windows.some(w=>w.score.value!==null))total.append(qualityTrend(channel.windows));
+  const verdict=el('div','qc-verdict');
   const badge=el('div','qc-label');
   badge.append(el('span','quality-verdict',score.label),qualityScoreHelp(score));
   const advice=el('p','',score.reason+(score.capped?' Score capped at 69.':''));
   const concern=score.factors.find(f=>f.concern===score.reason);
   if(concern) {
     const next={
-      median_snr:'Zoom in on a few small events and compare their height with the fluctuations just before and after them.',
-      hf_fraction:'In Spectral Analysis, compare rapid fluctuations with the shape of the events you care about.',
-      reference_r:'Compare the two raw traces at the same times. Similar changes in both could reflect movement.',
-      continuity:'Inspect the recording for missing time or a trace that stays exactly constant for a second or more.',
-      window_skew:'Look for peaks and dips of similar size. Both can be genuine even when they balance out.'
+      peak_contrast:'Zoom in on a small peak. Can you tell it apart from the wiggles on either side?',
+      hf_fraction:'Open Spectral Analysis and check whether fast wiggles hide the events you care about.',
+      reference_r:'Check both traces at the same time. Matching jumps can come from movement.',
+      window_skew:'Dips can be real. This check rewards recordings where upward peaks stand out more.'
     };
-    advice.append(' ',qualityHelp('What to check',concern.label+' earned '+concern.points+' of '+concern.weight+' points. '+next[concern.key],
-      'FPViz prioritizes gaps or high reference overlap. Otherwise it highlights the check with the lowest share of available points.'));
+    advice.append(' ',qualityHelp('What to check',next[concern.key],concern.label+' earned '+concern.points+' of '+concern.weight+' points.'));
   } else if(score.value!==null&&score.value>0) {
-    advice.append(' ',qualityHelp('What to check','All checks earned at least 80% of their points. Review the raw traces and compare them with recordings made under similar conditions.'));
+    advice.append(' ',qualityHelp('What to check','Every check earned at least 80% of its points. A quick look at the original signal can still catch movement or other surprises.'));
   }
   verdict.append(badge,advice);
-  grade.append(ring,verdict);
+  grade.append(verdict,total);
   const breakdown=el('div','quality-breakdown');
   for(const factor of score.factors) {
     const {key,value,weight,points}=factor;
@@ -1823,15 +1934,15 @@ function qualityOverview(channel) {
     component.append(qualityFactorLabel(factor,channel),el('strong','',qualityValue(value,key)),meter,el('small','',caption));
     breakdown.append(component);
   }
-  overview.append(grade,breakdown);
+  overview.append(breakdown,grade);
   return overview;
 }
 
 function qualityMetrics(items) {
   const metrics=el('dl','quality-metrics');
-  for(const [label,value,definition] of items) {
+  for(const [label,value,definition,onToggle] of items) {
     const item=el('div');
-    item.append(qualityLabel('dt',label,definition,'This describes the trace and adds no points to the score.'),el('dd','',value));
+    item.append(qualityLabel('dt',label,definition,'Doesn’t affect your score.',onToggle),el('dd','',value));
     metrics.append(item);
   }
   return metrics;
@@ -1850,8 +1961,7 @@ function qualityChangeNotice(channels) {
   const undo=el('button','secondary',hasSliceDraft()?'Review pending selections':'Undo');
   undo.onclick=()=>hasSliceDraft()?go('slice'):task(()=>applySlice(qualityUndo.ranges,qualityUndo.previous));
   notice.append(message,qualityHelp('Score changes',
-    'The arrow compares the previous score with the score after excluding the checked times. Removing data can change which five-minute windows qualify, so the result can rise or fall.',
-    'Undo restores the previous intervals for every channel. Inspect the original traces before deciding which times to keep.'),undo);
+    'The arrow goes from the previous score to the new score. Removing data can raise or lower it. Undo puts those times back in every channel.'),undo);
   return notice;
 }
 
@@ -1889,8 +1999,8 @@ function qualityExclusions(channels) {
     actions.append(hint,exclude);
   }
   hint.append(' ',qualityHelp('Exclude and rescore',
-    'Checking a time only selects it. Exclude & rescore leaves those times out of every simultaneous channel and recalculates each score. The original file stays intact.',
-    'Changing the slice resets downstream processing. You can undo the exclusion or edit the intervals in Exclude artifacts.'));
+    'Check the times you want to skip. Exclude & rescore skips them in every channel and updates each score. Your file stays intact.',
+    'This resets processing. You can undo it.'));
   exclude.disabled=true;
   exclude.onclick=()=>task(async()=>{
     const before=info.slice?.ranges??[];
@@ -1955,8 +2065,8 @@ function qualityArtifactReview(channel,channelIndex,jobs,exclusions) {
   if(!exclusions.dirty&&ranges.length>1)controls.append(allLabel);
   body.append(controls,chart);
   review.append(qualityHelp('Artifact preview',
-    'Choose a time to compare the original '+channel.wave+' nm signal above with the 410 nm reference below. The shaded band marks the suggested cut. The wavelength beside the time tells you which trace triggered the flag.',
-    'Check for sudden jumps or dropouts in both traces. A real transient can also trigger a flag. Select all checks only this report’s intervals.'),body);
+    'Pick a time to see the signal on top and the reference below. The shaded band shows what you would skip.',
+    'Look for jumps in both lines. A large peak in just the signal might be real.'),body);
   jobs.push(()=>inspect(0));
   return review;
 }
@@ -1967,6 +2077,11 @@ async function renderSignalQuality(area) {
   const multi=channels.length>1;
   const reports=el('div',multi?'quality-reports multi':'quality-reports');
   const jobs=[];
+  const wavePlots=[];
+  function changeSize(event) {
+    qualityMinZ=Number(event.target.value);
+    Promise.all(wavePlots.map(draw=>draw())).catch(error=>status(error.message,'error'));
+  }
   const reviewCount=channels.filter(c=>c.suggestions.length).length;
   const exclusions=reviewCount?qualityExclusions(channels):null;
   if(qualityUndo)area.append(qualityChangeNotice(channels));
@@ -1981,13 +2096,13 @@ async function renderSignalQuality(area) {
     const scope=channel.window_count?channel.window_count+' × 5 min':'No full 5 min window';
     const source=el('div','qc-label');
     source.append(heading,qualityHelp('Channel and wavelength',
-      name+' uses the '+channel.wave+' nm fluorescence signal and its own 410 nm reference. The dot matches the signal color in the plots.',
-      'QC uses the retained recording before bleaching correction, motion correction, Z-scoring or spectral filtering. Each channel gets a separate report.'));
+      'The dot shows this channel’s color. '+channel.wave+' nm is the light used to measure the signal. The 410 nm reference helps spot movement.',
+      'This report checks the original data you kept, before correction or filtering.'));
     const windows=qualityLabel('span','Experimental · '+scope,
-      'This score is a screening aid. Its thresholds have not been independently validated.',
+      'This is a first check. We’re still testing how well it works on other recordings.',
       channel.window_count
-        ?'Skewness uses '+channel.window_count+' complete, non-overlapping five-minute window'+(channel.window_count===1?'':'s')+'. Windows stop at gaps and exclusions. Other checks can also use shorter stretches.'
-        :'There are no usable five-minute windows for skewness. FPViz scores the remaining four checks with different weights that still add up to 100.');
+        ?'FPViz found '+channel.window_count+' full five-minute block'+(channel.window_count===1?'':'s')+' for the skewness check. Other checks can use shorter stretches too.'
+        :'No five-minute block was usable. The other three checks share all 100 points.');
     windows.classList.add('muted');
     header.append(source,windows);
     const flagged=channel.suggestions.length;
@@ -1995,10 +2110,17 @@ async function renderSignalQuality(area) {
     const flagText=flagged?el('a','',flagged+' flagged'):el('span','muted','No flags');
     if(flagged)flagText.href='#quality-review-'+index;
     flags.append(flagText,qualityHelp('Artifact flags',
-      flagged?'Select the flag count to review unusually large changes in the signal or reference. These intervals still count toward the score until you exclude them.'
-        :'FPViz found no unusually large changes above its artifact threshold in the stretches it checked. Smaller artifacts, drift and noise may still be present.',
-      'The detector looks for changes larger than 24 times the typical variation after removing slow drift. It checks both traces separately.'));
-    header.append(flags,qualityGuide(channel));
+      flagged?'Select the count to review unusually large jumps in either line. They still affect the score until you choose to skip them.'
+        :'FPViz didn’t find unusually large jumps in either line. Smaller movements and noise can still be present.'));
+    header.append(flags);
+    if(channel.missing||channel.frozen) {
+      const warning=qualityLabel('span','Check continuity',
+        'FPViz estimates '+channel.missing.toLocaleString()+' missing readings and found '+channel.frozen.toLocaleString()+' readings where a line stayed flat for at least one second.',
+        'Check the original traces. Gaps and frozen readings have no point penalty. Times you chose to skip don’t count as gaps.');
+      warning.classList.add('qc-continuity');
+      header.append(warning);
+    }
+    header.append(qualityGuide(channel));
     const metrics=channel.metrics;
     const diagnostics=el('div','quality-diagnostics');
     panel.append(header,qualityOverview(channel),diagnostics);
@@ -2011,43 +2133,73 @@ async function renderSignalQuality(area) {
       else diagnostics.before(review);
     }
     reports.append(panel);
-    function plot(title,explanation,items,drawChart) {
+    function plotCard(title,...notes) {
       const card=el('section','card quality-plot-card');
+      const head=el('div','quality-plot-head'),heading=el('h3','',title);
       const chart=el('div','plot');
-      card.append(qualityLabel('h3',title,...explanation),chart,qualityMetrics(items));
+      heading.append(qualityHelp(title,...notes));
+      head.append(heading);
+      card.append(head,chart);
       diagnostics.append(card);
       if(!window.Plotly)chart.append(el('div','empty','Plots unavailable. Check internet.'));
-      else if(!drawChart)chart.append(el('div','empty','No complete transient windows.'));
-      else jobs.push(()=>drawChart(chart));
+      return {card,head,chart};
     }
     const hist=channel.histogram;
-    plot('Amplitude distribution',[
-      'Each bar shows the percentage of retained samples in a range of raw fluorescence values. Zero is the median. Red bars fall below it and the channel color marks values above it. AU means arbitrary units.',
-      'The dotted lines mark the 1st and 99th percentiles. About 98% of samples lie between them. A longer right tail means the largest increases reach farther than the largest dips.'
-    ],[
-      ['Raw skewness',qualityValue(metrics.skewness),'Across the full retained signal, positive skew means a longer or heavier upper tail and negative skew means a longer or heavier lower tail. Slow drift can affect this number. The five-minute check removes drift first.'],
-      ['Tail ratio',qualityValue(metrics.tail_ratio),'Divide the distance from the median to the 99th percentile by the distance down to the 1st. A ratio of 2 means the upper tail reaches twice as far. Below 1, dips reach farther.'],
-      ['Excess kurtosis',qualityValue(metrics.excess_kurtosis),'How much do extreme samples stand out? Zero is the normal-distribution benchmark. Positive values mean more weight in the extremes and negative values mean less. A few large artifacts can raise it.']
-    ],chart=>drawQualityHistogram(chart,hist,channel.signal_color));
+    const amplitude=plotCard('Amplitude distribution',
+      'Taller bars mean the signal spent more time at that level. Zero is the middle reading. Red bars show lower readings and the channel color shows higher ones.',
+      'Open the Tail ratio ? to compare how far each side reaches.');
+    const ratio=metrics.tail_ratio;
+    const tailText=!Number.isFinite(ratio)?'The low end is too close to the middle to compare the two sides.':
+      'The lines leave about 1% of readings on each end. '+(Math.abs(ratio-1)<.01?'Both lines are about equally far from zero.':
+      ratio>1?'The right line is '+qualityValue(ratio)+' times as far from zero as the left one.':'The left line reaches farther from zero. Large dips stand out more.');
+    amplitude.card.append(qualityMetrics([
+      ['Raw skewness',qualityValue(metrics.skewness),'Which side stretches out more? Positive numbers favor high readings, negative numbers favor low ones. This uses the whole signal, including slow drift.'],
+      ['Tail ratio',qualityValue(ratio),tailText,visible=>showTailGuides(amplitude.chart,hist,channel.signal_color,visible)],
+      ['Excess kurtosis',qualityValue(metrics.excess_kurtosis),'Do a few readings stand out from the rest? Zero is typical for a bell curve. Higher numbers mean extreme readings matter more. Large jumps can raise this number.']
+    ]));
+    if(window.Plotly)jobs.push(()=>drawQualityHistogram(amplitude.chart,hist,channel.signal_color));
+
     const t=channel.transients;
-    const waves=chart=>drawQualityPlot(chart,[
-      {x:t.relative,y:t.positive,name:'Positive (n='+t.positive_n+')',color:channel.signal_color},
-      {x:t.relative,y:t.negative,name:'Negative (n='+t.negative_n+')',color:'#ef766f',dash:'dash'}
-    ],'Time from event (s)','Δ signal (AU)');
-    function eventMetric(positive) {
-      const events=positive?'peaks':'dips';
-      const count=(positive?t.positive_total:t.negative_total).toLocaleString();
-      const averaged=(positive?t.positive_n:t.negative_n).toLocaleString();
-      return [positive?'Positive events':'Negative events',count,
-        'QC counted '+count+' '+events+' and averaged '+averaged+'. It looks for '+events+' that stand out by at least 3 times the noise estimate, spaced about 0.5 s or more apart. These settings are independent of Peak Detection.'];
+    const waves=plotCard('Average transients',
+      'What does a typical event look like? The solid line averages peaks and the dashed line averages dips. Each event lines up at zero seconds.',
+      'This plot includes smaller events and dips for comparison. The count beside each line shows how many events went into that average, with three seconds on each side.');
+    const controls=el('div','qc-size'),size=el('select');
+    size.setAttribute('aria-label',name+' minimum event size for all QC plots of transients');
+    const choices=[t,...t.filtered];
+    for(const {minZ} of choices)size.add(new Option(minZ?'≥ '+minZ+' SD':'All sizes',String(minZ)));
+    size.onchange=changeSize;
+    controls.append(size,qualityHelp('Event size',
+      'At 1 SD, peaks must reach one standard deviation above average and dips one below. Each channel uses its own signal after removing slow drift. Choose All sizes to include smaller events.',
+      'This changes the averages and counts for all channels. Your score and Peak Detection stay the same.'));
+    waves.head.append(controls);
+    const counts=qualityMetrics([
+      ['Positive events','', 'How many peaks meet the selected size? QC starts with peaks that stand out by at least three times the estimated noise. The graph averages a sample of them.'],
+      ['Negative events','', 'How many dips meet the selected size? QC starts with dips that stand out by at least three times the estimated noise. The graph averages a sample of them.'],
+      ['Asymmetry','', 'Near zero means similar numbers of peaks and dips. Positive values mean more peaks and negative values mean more dips. Their heights don’t matter here.']
+    ]);
+    waves.card.append(counts);
+    const [peaks,dips,balance]=counts.querySelectorAll('dd');
+    function drawWaves() {
+      size.value=String(qualityMinZ);
+      const selected=choices[size.selectedIndex];
+      peaks.textContent=selected.positive_total.toLocaleString();
+      dips.textContent=selected.negative_total.toLocaleString();
+      balance.textContent=qualityValue(selected.asymmetry);
+      if(!window.Plotly)return;
+      const chart=waves.chart;
+      const series=[];
+      if(selected.positive_n)series.push({x:t.relative,y:selected.positive,name:'Peaks (n='+selected.positive_n+')',color:channel.signal_color});
+      if(selected.negative_n)series.push({x:t.relative,y:selected.negative,name:'Dips (n='+selected.negative_n+')',color:'#ef766f',dash:'dash'});
+      if(!series.length) {
+        if(chart.layout)Plotly.purge(chart);
+        chart.replaceChildren(el('div','empty','No matching events with 3 seconds on both sides.'));
+        return;
+      }
+      chart.querySelector('.empty')?.remove();
+      return drawQualityPlot(chart,series,'Time from event (s)','Δ signal (AU)');
     }
-    plot('Average transients',[
-      'FPViz lines up peaks (solid) and dips (dashed) at 0 seconds and averages each group separately. The vertical axis shows fluorescence relative to a 5 s moving average, in arbitrary units.',
-      'Legend n counts the events averaged. For speed, FPViz samples up to 250 events of each kind per continuous stretch and requires 3 s of data on each side. The totals below count all detections.'
-    ],[
-      eventMetric(true),eventMetric(false),
-      ['Asymmetry',qualityValue(metrics.transient_asymmetry),'Subtract dips from peaks and divide by their combined count. Values near 0 mean similar counts, even when peaks are much taller. +1 means only peaks and −1 means only dips.']
-    ],t.positive_n||t.negative_n ? waves : null);
+    wavePlots.push(drawWaves);
+    jobs.push(drawWaves);
   }
   area.append(reports);
   if(reviewCount>1)area.append(exclusions.actions);
@@ -2059,13 +2211,13 @@ async function renderSignalQuality(area) {
   if(!reports.isConnected)return;
   qualityResizeObserver=new ResizeObserver(entries=>{
     for(const {target,contentRect:{width,height}} of entries) {
-      if(width>0&&height>0&&target.isConnected&&
+      if(width>0&&height>0&&target.isConnected&&target.layout&&
           (Math.abs(target.layout.width-width)>1||Math.abs(target.layout.height-height)>1)) {
         Plotly.relayout(target,{width,height}).catch(()=>{});
       }
     }
   });
-  for(const chart of reports.querySelectorAll('.js-plotly-plot'))qualityResizeObserver.observe(chart);
+  for(const chart of reports.querySelectorAll('.plot'))qualityResizeObserver.observe(chart);
 }
 
 function qualityPlotLayout(chart,x,y,top) {
@@ -2076,20 +2228,26 @@ function qualityPlotLayout(chart,x,y,top) {
   return layout;
 }
 
+function showTailGuides(chart,hist,color,visible) {
+  if(!window.Plotly||!chart.layout||!chart.isConnected)return;
+  const guides=visible?[[hist.lower,'1st','#ef766f'],[hist.upper,'99th',color]]:[];
+  const shapes=guides.map(([position,,guideColor])=>({
+    type:'line',x0:position,x1:position,y0:0,y1:1,yref:'paper',line:{color:guideColor,dash:'dot',width:1.4}
+  }));
+  const annotations=guides.map(([position,label,guideColor],index)=>({
+    x:position,y:1,yref:'paper',text:label,xanchor:index?'left':'right',yanchor:'bottom',
+    showarrow:false,font:{color:guideColor,size:10}
+  }));
+  Plotly.relayout(chart,{shapes,annotations}).catch(error=>{if(chart.isConnected)status(error.message,'error')});
+}
+
 function drawQualityHistogram(chart,hist,color) {
   const layout=qualityPlotLayout(chart,'Amplitude relative to median (AU)','Samples (%)',24);
   layout.xaxis.range=[-hist.extent,hist.extent];
   layout.xaxis.zeroline=true;
   layout.xaxis.zerolinecolor=layout.xaxis.gridcolor;
   layout.yaxis.rangemode='tozero';
-  const guides=[[hist.lower,'1st','#ef766f'],[hist.upper,'99th',color]];
-  layout.shapes=guides.map(([position,,guideColor])=>({
-    type:'line',x0:position,x1:position,y0:0,y1:1,yref:'paper',line:{color:guideColor,dash:'dot',width:1.4}
-  }));
-  layout.annotations=guides.map(([position,label,guideColor],index)=>({
-    x:position,y:1,yref:'paper',text:label,xanchor:index?'left':'right',yanchor:'bottom',
-    showarrow:false,font:{color:guideColor,size:10}
-  }));
+  layout.shapes=[];
   return Plotly.react(chart,[{
     type:'bar',x:hist.x,y:hist.percent,
     marker:{color:hist.x.map(value=>value<0?'#ef766f':color),opacity:.78},
@@ -2099,6 +2257,7 @@ function drawQualityHistogram(chart,hist,color) {
 
 function drawQualityPlot(chart,series,x,y) {
   const layout=qualityPlotLayout(chart,x,y,35);
+  layout.showlegend=true;
   layout.legend={orientation:'h',x:.5,y:1.02,xanchor:'center',yanchor:'bottom'};
   return Plotly.react(chart,plotSeries({series},'scatter'),layout,{displaylogo:false,displayModeBar:false});
 }
@@ -2153,6 +2312,7 @@ function initializeRecording() {
   results={};
   processingView='norm';
   qualityUndo=null;
+  qualityMinZ=defaultQualityMinZ;
   sliceRanges=[];
   info=call('info');
   resetSliceFields(true);

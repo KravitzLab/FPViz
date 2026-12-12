@@ -30,11 +30,12 @@ function loadFixture(call) {
   call('load_tracking', { text: tracking, unit: 'same' });
 }
 
-function qualityFixture({ gap = 0, frozen = 0, shared = false, flatReference = false, samples = 1200 } = {}) {
+function qualityFixture({ gap = 0, frozen = 0, shared = false, flatReference = false, samples = 1200, peaks = true } = {}) {
   const call = createEngine();
   const rows = ['TimeStamp,CH1-470,CH1-410'];
   for (let i = 0; i < samples; i++) {
-    const signal = i < frozen ? 500 : 500 + Math.sin(i / 7) + .005 * Math.cos(i * 2);
+    const pulse = peaks ? 10 * Math.exp(-(((i % 100 - 50) / 4) ** 2)) : 0;
+    const signal = i < frozen ? 500 : 500 + Math.sin(i / 7) + .005 * Math.cos(i * 2) + pulse;
     const reference = flatReference ? 1500 : shared ? signal : 1500 + Math.cos(i / 11);
     rows.push([(i + (i >= 600 ? gap : 0)) * 100, signal, reference].join(','));
   }
@@ -42,20 +43,23 @@ function qualityFixture({ gap = 0, frozen = 0, shared = false, flatReference = f
   return call;
 }
 
-test('quality score distinguishes manual exclusions from dropped frames and frozen samples', () => {
+test('QC reports dropped or frozen samples separately from points and manual exclusions', () => {
   const call = qualityFixture();
   call('set_slice', { ranges: [{ mode: 'exclude', start: 40, end: 60 }] });
   const [retained] = call('quality_data');
   assert.equal(retained.missing, 0);
   assert.equal(retained.metrics.continuity, 1);
-  assert.equal(retained.score.value, retained.score.factors.reduce((sum, f) => sum + f.points, 0));
   const [gap] = qualityFixture({ gap: 100 })('quality_data');
   assert.equal(gap.missing, 100);
   near(gap.metrics.continuity, 1200 / 1300, 1e-10);
-  assert.equal(gap.score.capped, true);
   const [frozen] = qualityFixture({ frozen: 100 })('quality_data');
   assert.equal(frozen.frozen, 100);
-  assert.equal(frozen.score.label, 'Review');
+  for (const { score } of [retained, gap, frozen]) {
+    assert.equal(score.capped, false);
+    assert.ok(score.value > 69);
+    assert.ok(!score.factors.some(f => f.key === 'continuity'));
+    assert.equal(score.value, score.factors.reduce((sum, f) => sum + f.points, 0));
+  }
 });
 
 test('quality score flags a shared reference and distinguishes flat signals from insufficient data', () => {
@@ -81,27 +85,126 @@ function qualityRecording(count, modify = () => {}) {
   return { text: rows.join('\n'), name: 'quality.csv', unit: 'ms' };
 }
 
-test('windowed skewness gives opposite polarities equal weight and never spans a cut', () => {
+test('windowed skewness rewards only positive skewness and never spans a cut', () => {
   const call = createEngine();
   call('load', qualityRecording(9000));
   const [up, down] = call('quality_data');
   assert.equal(up.window_count, 3);
   assert.ok(up.metrics.skewness > 0 && down.metrics.skewness < 0);
-  near(up.metrics.window_skew, down.metrics.window_skew, 1e-8);
-  assert.equal(up.score.value, down.score.value);
-  assert.equal(up.score.factors.find(f => f.key === 'window_skew').weight, 40);
+  near(up.metrics.window_skew, -down.metrics.window_skew, 1e-8);
+  assert.equal(up.score.factors[0].points, 45);
+  assert.equal(down.score.factors[0].points, 0);
+  assert.ok(down.windows.every(w => w.score.factors[0].points === 0));
+  assert.deepEqual(up.score.factors.map(f => [f.label,f.weight]),
+    [['Skewness',45],['Fast power',25],['Peak contrast',15],['Reference overlap',15]]);
   assert.equal(up.score.factors.reduce((sum, f) => sum + f.weight, 0), 100);
   assert.deepEqual(up.suggestions, []);
   call('set_slice', { ranges: [{mode: 'exclude', start: 400, end: 420}] });
   const [cut] = call('quality_data');
   assert.equal(cut.window_count, 2);
+  assert.deepEqual(cut.windows.map(w => w.start), [0, 420.1]);
+  assert.ok(cut.windows.every(w => w.newRun));
   assert.equal(cut.metrics.continuity, 1);
   call('set_slice', { ranges: [{mode: 'include', start: 0, end: 450}, {mode: 'exclude', start: 200, end: 205}] });
   const [short] = call('quality_data');
   assert.equal(short.window_count, 0);
   assert.equal(short.metrics.window_skew, null);
-  assert.equal(short.score.factors.length, 4);
+  assert.deepEqual(short.windows, []);
+  assert.deepEqual(short.score.factors.map(f => f.weight), [45,35,20]);
   assert.equal(short.score.factors.reduce((sum, f) => sum + f.weight, 0), 100);
+});
+
+test('QC combines signed skewness from all full windows and scores changes locally for each channel', () => {
+  const call = createEngine();
+  call('load', qualityRecording(9300, (row, i) => {
+    if (i < 3000) row[1] = 500 + Math.sin(i / 7) + (i % 240 < 120 ? 9 : -9) * Math.exp(-(((i % 120 - 60) / 5) ** 2));
+    if (i >= 6000) row[2] = row[1] - 100; // Match the signal without adding a baseline jump.
+  }));
+  const [first, second] = call('quality_data');
+  const blocks = first.windows;
+  assert.deepEqual(blocks.map(w => [w.start, w.end, w.newRun]), [[0,300,true],[300,600,false],[600,900,false]]);
+  const skew = blocks.map(w => w.skewness).sort((a,b) => a-b);
+  near(first.metrics.window_skew, skew[1], 1e-10);
+  assert.ok(first.metrics.window_skew > Math.abs(blocks[0].skewness) + .5);
+  assert.ok(Number.isFinite(blocks[0].score.value));
+  assert.ok(blocks[0].score.value < blocks[1].score.value);
+  assert.equal(blocks[2].score.capped, true);
+  assert.equal(blocks[2].score.value, 69);
+  assert.equal(second.windows[2].score.factors[0].points, 0);
+  assert.equal(second.windows[2].score.value, null);
+  assert.equal(first.score.capped, false);
+  assert.notEqual(first.score.value, Math.round(blocks.reduce((sum,w) => sum+w.score.value,0)/blocks.length));
+  call('load', qualityRecording(9000, (row, i) => {
+    if (i >= 3000) row[0] += 10000;
+    if (i >= 3000 && i < 6000) row[2] = 400;
+  }));
+  const [gap] = call('quality_data');
+  assert.deepEqual(gap.windows.map(w => [w.start, w.newRun, w.score.label]),
+    [[0,true,'Strong'],[310,true,'Unscored'],[610,false,'Strong']]);
+  assert.match(gap.windows[1].score.reason, /reference is flat/);
+});
+
+test('a return from a dip does not count as an upward peak for the badge or timeline', () => {
+  const call = createEngine();
+  call('load', qualityRecording(9000, (row, i) => {
+    const pulse = 5 * Math.exp(-(((i % 120 - 60) / 8) ** 2));
+    row[1] = 500 + pulse;
+    row[3] = 500 - pulse;
+  }));
+  const [up,down] = call('quality_data');
+  assert.equal(up.metrics.scored_peaks, 75);
+  assert.ok(up.metrics.peak_contrast > 5);
+  assert.equal(up.score.value, 100);
+  assert.ok(down.transients.negative_total >= 75);
+  assert.equal(down.metrics.scored_peaks, 0);
+  assert.equal(down.metrics.peak_contrast, null);
+  for (const score of [down.score, ...down.windows.map(w => w.score)]) {
+    assert.equal(score.factors[0].points, 0);
+    assert.equal(score.value, null);
+    assert.match(score.reason, /five upward peaks/);
+  }
+});
+
+test('QC scores and trends stay identical after fitting, motion correction, normalization and filtering', () => {
+  const call = createEngine();
+  call('load', qualityRecording(6600));
+  const before = call('quality_data');
+  call('fit');
+  call('motion');
+  call('norm');
+  call('set_bandpass_filter', { low: .1, high: 3 });
+  assert.equal(call('info').bandpass_applied, true);
+  assert.deepEqual(call('quality_data'), before);
+});
+
+test('QC size cutoffs select signed peaks and dips independently of scoring and handle empty averages', () => {
+  const call = createEngine();
+  call('load', qualityRecording(9000));
+  const [up, down] = call('quality_data');
+  const { filtered, relative, positive_total } = up.transients;
+  assert.deepEqual(filtered.map(t => t.minZ), [1,1.5,2,3]);
+  assert.ok(filtered[0].positive_total < positive_total);
+  for (const [i,t] of filtered.entries()) {
+    const mirrored = down.transients.filtered[i];
+    assert.equal(t.positive_total, mirrored.negative_total);
+    assert.equal(t.negative_total, mirrored.positive_total);
+    near(t.positive[relative.indexOf(0)], -mirrored.negative[relative.indexOf(0)], 1e-8);
+    if (i) {
+      assert.ok(t.positive_total <= filtered[i-1].positive_total);
+      assert.ok(t.negative_total <= filtered[i-1].negative_total);
+    }
+  }
+  assert.equal(filtered[2].negative_n, 0);
+  assert.equal(filtered[2].asymmetry, 1);
+  assert.equal(down.transients.filtered[2].asymmetry, -1);
+  const [smooth] = qualityFixture({ peaks: false })('quality_data');
+  const empty = smooth.transients.filtered.at(-1);
+  assert.equal(empty.positive_n + empty.negative_n, 0);
+  assert.equal(empty.asymmetry, null);
+  assert.ok([...empty.positive,...empty.negative].every(v => v === null));
+  assert.ok(smooth.transients.positive_n > 0);
+  assert.equal(smooth.metrics.scored_peaks, 0);
+  assert.equal(smooth.score.value, null);
 });
 
 test('QC suggestions are opt-in, channel-specific and reversible on the original time axis', () => {
