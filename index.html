@@ -266,15 +266,20 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   .processing-controls { flex: 1 0 100%; }
   #normPlots .plot { height: 210px; }
 }
-.spectral-intro > p { margin: 5px 0 9px; }
-.spectral-controls { display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap; margin-top:12px; }
-.spectral-controls > div { flex:0 1 150px; min-width:120px; }
+.spectral-intro > p { margin: 5px 0 8px; }
+.spectral-controls { display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap; margin-top:10px; }
+.spectral-controls > div { flex:0 1 145px; min-width:115px; }
 .spectral-controls button { padding:7px 10px; }
-.spectral-caution { padding:8px 10px; border-left:3px solid var(--warn); background:color-mix(in srgb,var(--warn) 8%,transparent); }
-.spectral-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.spectral-caution { margin:8px 0 0!important; padding-left:8px; border-left:2px solid var(--warn); font-size:11px!important; }
+.spectral-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
+.spectral-channel { min-width:0; }
+.spectral-channel h3 { margin:0 0 4px; }
+.spectral-channel > p { margin:0 0 8px; }
+.spectral-channel-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; }
 .spectral-chart { min-width:0; }
-.spectral-chart .plot { height:300px; }
-@media(max-width:850px) { .spectral-grid { grid-template-columns:minmax(0,1fr); } }
+.spectral-chart h4 { margin:0 0 4px; font-size:12px; }
+.spectral-chart .plot { height:260px; }
+@media(max-width:760px) { .spectral-channel-layout { grid-template-columns:minmax(0,1fr); } }
 .processing-settings { margin: 0; }
 .processing-settings summary { width: fit-content; cursor: pointer; color: var(--muted); font-size: 13px; }
 .processing-settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
@@ -400,7 +405,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.20.0</span>
+      <span>v0.20.1</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -491,17 +496,16 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <section class="section" id="spectral">
   <div class="card spectral-intro">
     <h2>Spectral analysis</h2>
-    <p>Inspect frequency power in the uncorrected fluorescence and 410 nm reference. A narrow shared peak can indicate periodic noise. Filtering is optional and off until you apply it.</p>
-    <p class="hint">Click a frequency in a spectrum to set the notch frequency. A notch affects both the signal and reference before bleaching and motion correction.</p>
+    <p>Compare raw spectra and preview a bandpass on the trace.</p>
     <div class="spectral-controls">
-      <div><label for="spectralFrequency">Notch frequency (Hz)</label><input id="spectralFrequency" type="number" min="0.01" step="0.01" value="1"></div>
-      <div><label for="spectralQ">Notch width (Q)</label><input id="spectralQ" type="number" min="2" max="50" step="1" value="10" title="Higher Q removes a narrower band"></div>
-      <button id="applySpectralFilter" class="primary" type="button">Apply notch before preprocessing</button>
-      <button id="removeSpectralFilter" class="secondary" type="button">Restore unfiltered data</button>
+      <div><label for="spectralLow">Low cutoff (Hz)</label><input id="spectralLow" type="number" min="0.01" step="0.01" value="0.10"></div>
+      <div><label for="spectralHigh">High cutoff (Hz)</label><input id="spectralHigh" type="number" min="0.02" step="0.01" value="5.00"></div>
+      <button id="applySpectralFilter" class="primary" type="button">Use bandpass</button>
+      <button id="removeSpectralFilter" class="secondary" type="button">Remove bandpass</button>
       <span id="spectralFilterState" class="badge">Filter off</span>
     </div>
     <p id="spectralSampling" class="hint"></p>
-    <p class="spectral-caution"><strong>Use a notch only when the spectrum supports it.</strong> It removes signal energy around the selected frequency from both channels and may remove real biological activity there. Original uploaded values remain available in the raw preview.</p>
+    <p class="spectral-caution">Bandpass is applied after motion correction, before Z-scoring. Raw data and fit inputs stay unchanged; filtering can remove real activity.</p>
   </div>
   <div id="spectralPlots" class="spectral-grid"></div>
 </section>
@@ -793,9 +797,9 @@ updateSliceControls();
 updateEventControls();
 updateChannelSummary();
 const ready={eventsApply:n?.event_file,periBtn:n?.norm&&n.event_types.length};updateExports(n);for(let [k,v] of Object.entries(ready))$(k).disabled=busy||!v;for (const bar of [tabBar,processingNav]) for (const button of bar.children) button.disabled=busy;$('theme').disabled=busy;$('prominence').disabled=!n?.norm;
-$('spectralFrequency').disabled=busy||!n;$('spectralQ').disabled=busy||!n;
-$('applySpectralFilter').disabled=busy||!n;$('removeSpectralFilter').disabled=busy||!n?.spectral_filter;
-$('spectralFilterState').textContent=n?.spectral_filter?'Notch '+Number(n.spectral_filter.frequency).toFixed(2)+' Hz · Q '+n.spectral_filter.q:'Filter off';
+$('spectralLow').disabled=busy||!n;$('spectralHigh').disabled=busy||!n;
+$('applySpectralFilter').disabled=busy||!n;$('removeSpectralFilter').disabled=busy||!n?.bandpass_filter;
+$('spectralFilterState').textContent=n?.bandpass_filter?'Bandpass '+Number(n.bandpass_filter.low).toFixed(2)+'–'+Number(n.bandpass_filter.high).toFixed(2)+' Hz':'Filter off';
 if (!n?.fit) results.fit=null;
 if (!n?.norm) results.norm=null;
 for (const [key,available] of Object.entries({perievent:n?.perievent,events:n?.event_types.length})) {
@@ -1124,7 +1128,7 @@ function plotCard(data,subtitle='',area=$('plotArea')) {
   area.append(wrap);
   return [chart,data];
 }
-function draw(chart,data,current,compact=false){let css=getComputedStyle(document.documentElement),bg=css.getPropertyValue('--panel').trim(),ink=css.getPropertyValue('--text').trim(),border=css.getPropertyValue('--border').trim();let shapes=current==='slice'?sliceShapes():[];if(current==='fit'&&results.fit){let r=results.fit;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(current==='norm'&&results.norm&&data.y==='Z-score'){let r=results.norm;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(data.transient||data.x.includes('relative'))shapes.push({type:'line',x0:0,x1:0,y0:0,y1:1,yref:'paper',line:{color:'#ef766f',dash:'dot'}});if(current==='spectral'&&Number($('spectralFrequency')?.value)>0)shapes.push({type:'line',x0:Number($('spectralFrequency').value),x1:Number($('spectralFrequency').value),y0:0,y1:1,yref:'paper',line:{color:'#e8b45e',dash:'dot',width:1}});let layout={paper_bgcolor:bg,plot_bgcolor:bg,font:{color:ink,size:11},margin:data.transient?{l:48,r:10,t:12,b:42}:['fit','debleach','motion','norm'].includes(current)?{l:46,r:8,t:8,b:34}:(current==='peaks'&&data.x==='Time relative to peak (s)')?(data.multiChannel?{l:58,r:14,t:32,b:48}:{l:62,r:190,t:13,b:53}):compact?{l:52,r:12,t:16,b:42}:{l:62,r:20,t:13,b:53},xaxis:{title:data.x,gridcolor:['fit','debleach','motion','norm'].includes(current)?'rgba(169,184,202,.10)':border,zeroline:false,tickfont:{size:['fit','debleach','motion','norm'].includes(current)?9:11},titlefont:{size:['fit','debleach','motion','norm'].includes(current)?10:12}},yaxis:{title:data.y,gridcolor:['fit','debleach','motion','norm'].includes(current)?'rgba(169,184,202,.10)':border,zerolinecolor:border,tickfont:{size:['fit','debleach','motion','norm'].includes(current)?9:11},titlefont:{size:['fit','debleach','motion','norm'].includes(current)?10:12}},legend:(current==='peaks'&&data.x==='Time relative to peak (s)')?(data.multiChannel?{orientation:'h',x:0,xanchor:'left',y:1.12,yanchor:'bottom',font:{size:10},traceorder:'normal'}:{orientation:'v',x:1.02,xanchor:'left',y:1,yanchor:'top',font:{size:9},traceorder:'normal'}):{orientation:'h',y:compact?1.04:1.14,x:0,font:{size:compact?9:11}},showlegend:data.transient?false:data.series.length>1,shapes,dragmode:current==='slice'?'select':'zoom',selectdirection:current==='slice'?'h':undefined,hovermode:'closest'};if(data.peakRaw){if(peakZoomSpan===null)layout.xaxis.autorange=true;else layout.xaxis.range=[peakZoomStart??info.first,peakZoomEnd??Math.min(info.last,info.first+300)]}if(current==='slice')layout.xaxis.range=[info.raw_first,info.raw_last];if(data.videoCoordinates){layout.yaxis.autorange='reversed';layout.yaxis.scaleanchor='x';layout.yaxis.scaleratio=1}return Plotly.newPlot(chart,[...plotSeries(data,current==='quality'?'scatter':'scattergl'),...eventTraces(data,layout)],layout,{responsive:true,displaylogo:false,toImageButtonOptions:{format:'png',filename:basename()+'_'+current,scale:2}}).then(()=>{if(current==='slice')chart.on('plotly_selected',selectSliceRange);if(/^Time/.test(data.x))linkTimeAxis(chart,data.x);})}
+function draw(chart,data,current,compact=false){let css=getComputedStyle(document.documentElement),bg=css.getPropertyValue('--panel').trim(),ink=css.getPropertyValue('--text').trim(),border=css.getPropertyValue('--border').trim();let shapes=current==='slice'?sliceShapes():[];if(current==='fit'&&results.fit){let r=results.fit;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(current==='norm'&&results.norm&&data.y==='Z-score'){let r=results.norm;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(data.transient||data.x.includes('relative'))shapes.push({type:'line',x0:0,x1:0,y0:0,y1:1,yref:'paper',line:{color:'#ef766f',dash:'dot'}});if(current==='spectral'&&data.x==='Frequency (Hz)'){for(const [id,color] of [['spectralLow','#e8b45e'],['spectralHigh','#ef766f']]){const value=Number($(id)?.value);if(value>0)shapes.push({type:'line',x0:value,x1:value,y0:0,y1:1,yref:'paper',line:{color,dash:'dot',width:1}})}}let layout={paper_bgcolor:bg,plot_bgcolor:bg,font:{color:ink,size:11},margin:data.transient?{l:48,r:10,t:12,b:42}:['fit','debleach','motion','norm'].includes(current)?{l:46,r:8,t:8,b:34}:(current==='peaks'&&data.x==='Time relative to peak (s)')?(data.multiChannel?{l:58,r:14,t:32,b:48}:{l:62,r:190,t:13,b:53}):compact?{l:52,r:12,t:16,b:42}:{l:62,r:20,t:13,b:53},xaxis:{title:data.x,gridcolor:['fit','debleach','motion','norm'].includes(current)?'rgba(169,184,202,.10)':border,zeroline:false,tickfont:{size:['fit','debleach','motion','norm'].includes(current)?9:11},titlefont:{size:['fit','debleach','motion','norm'].includes(current)?10:12}},yaxis:{title:data.y,gridcolor:['fit','debleach','motion','norm'].includes(current)?'rgba(169,184,202,.10)':border,zerolinecolor:border,tickfont:{size:['fit','debleach','motion','norm'].includes(current)?9:11},titlefont:{size:['fit','debleach','motion','norm'].includes(current)?10:12}},legend:(current==='peaks'&&data.x==='Time relative to peak (s)')?(data.multiChannel?{orientation:'h',x:0,xanchor:'left',y:1.12,yanchor:'bottom',font:{size:10},traceorder:'normal'}:{orientation:'v',x:1.02,xanchor:'left',y:1,yanchor:'top',font:{size:9},traceorder:'normal'}):{orientation:'h',y:compact?1.04:1.14,x:0,font:{size:compact?9:11}},showlegend:data.transient?false:data.series.length>1,shapes,dragmode:current==='slice'?'select':'zoom',selectdirection:current==='slice'?'h':undefined,hovermode:'closest'};if(data.peakRaw){if(peakZoomSpan===null)layout.xaxis.autorange=true;else layout.xaxis.range=[peakZoomStart??info.first,peakZoomEnd??Math.min(info.last,info.first+300)]}if(current==='slice')layout.xaxis.range=[info.raw_first,info.raw_last];if(data.videoCoordinates){layout.yaxis.autorange='reversed';layout.yaxis.scaleanchor='x';layout.yaxis.scaleratio=1}return Plotly.newPlot(chart,[...plotSeries(data,current==='quality'?'scatter':'scattergl'),...eventTraces(data,layout)],layout,{responsive:true,displaylogo:false,toImageButtonOptions:{format:'png',filename:basename()+'_'+current,scale:2}}).then(()=>{if(current==='slice')chart.on('plotly_selected',selectSliceRange);if(/^Time/.test(data.x))linkTimeAxis(chart,data.x);})}
 // Draw each event type as one trace of vertical lines on a hidden 0–1 axis, so the legend can toggle it.
 function eventTraces(data,layout) {
   if (!data.eventSpace || !info?.event_types.length) return [];
@@ -1368,57 +1372,62 @@ async function renderQualityControl(area) {
 async function renderSpectral(area) {
   if(!info){area.append(el('div','empty','Load photometry first.'));$('spectralSampling').textContent='';return}
   if(!window.Plotly){area.append(el('div','empty','Plots unavailable. Check internet.'));return}
-  const spectra=call('spectral_data'),jobs=[];
-  const filtered=Boolean(info.spectral_filter);
-  $('spectralFilterState').textContent=filtered
-    ? 'Notch '+Number(info.spectral_filter.frequency).toFixed(2)+' Hz · Q '+info.spectral_filter.q
+  const nyquist=info.rate/2, highInput=$('spectralHigh');
+  highInput.max=(nyquist-.001).toFixed(3);
+  if(Number(highInput.value)>=nyquist)highInput.value=Math.max(.02,Math.min(5,nyquist*.8)).toFixed(2);
+  $('spectralLow').max=Math.max(.01,nyquist*.8).toFixed(3);
+  if(info.bandpass_filter){$('spectralLow').value=Number(info.bandpass_filter.low).toFixed(2);highInput.value=Number(info.bandpass_filter.high).toFixed(2)}
+  const low=number('spectralLow'),high=number('spectralHigh');
+  const spectra=call('spectral_data',{low,high}),jobs=[];
+  const filter=info.bandpass_filter;
+  $('spectralFilterState').textContent=filter
+    ? 'Bandpass '+Number(filter.low).toFixed(2)+'–'+Number(filter.high).toFixed(2)+' Hz'
     : 'Filter off';
-  $('removeSpectralFilter').disabled=busy||!filtered;
+  $('removeSpectralFilter').disabled=busy||!filter;
   $('spectralSampling').textContent=spectra.length
-    ? 'Sample rate '+spectra[0].rate.toFixed(3)+' Hz · Nyquist '+spectra[0].nyquist.toFixed(3)+' Hz · median interval jitter '+(100*spectra[0].jitter).toFixed(2)+'%.'
+    ? 'Rate '+spectra[0].rate.toFixed(3)+' Hz · Nyquist '+spectra[0].nyquist.toFixed(3)+' Hz · interval jitter '+(100*spectra[0].jitter).toFixed(2)+'%.'
+      +(spectra[0].jitter>.02?' Preview/filter disabled: uneven sampling.':' Trace preview shows the first 60 s.')
     : '';
   for(const channel of spectra){
-    const wrap=el('section','card spectral-chart');
+    const panel=el('section','card spectral-channel');
     const title=channel.label===channel.id?channel.id:channel.label+' ('+channel.id+')';
-    wrap.append(el('h3','',title+' · Power spectrum'));
+    panel.append(el('h3','',title));
     const peaks=[...channel.signal_peaks.slice(0,2).map(item=>channel.wave+' nm '+item.frequency.toFixed(3)+' Hz'),...channel.reference_peaks.slice(0,2).map(item=>'410 nm '+item.frequency.toFixed(3)+' Hz')];
-    const summary=el('p','hint',peaks.length?'Strongest peaks: '+peaks.join(' · '):'No clear spectral peaks detected.');
-    wrap.append(summary);
-    const chart=el('div','plot');
-    wrap.append(chart);area.append(wrap);
-    const series=[
-      {x:channel.signal.frequency,y:channel.signal.power,name:channel.wave+' nm · original',color:channel.signal_color},
-      {x:channel.reference.frequency,y:channel.reference.power,name:'410 nm · original',color:channel.reference_color}
+    panel.append(el('p','hint',peaks.length?'Strongest frequencies: '+peaks.join(' · '):'No clear spectral peaks.'));
+    const layout=el('div','spectral-channel-layout');
+    const spectrumCard=el('div','spectral-chart'),traceCard=el('div','spectral-chart');
+    spectrumCard.append(el('h4','','Power spectrum'));
+    traceCard.append(el('h4','','Trace preview · 470 nm, mean-centered'));
+    const spectrumPlot=el('div','plot'),tracePlot=el('div','plot');
+    spectrumCard.append(spectrumPlot);traceCard.append(tracePlot);layout.append(spectrumCard,traceCard);panel.append(layout);area.append(panel);
+    const spectralSeries=[
+      {x:channel.signal.frequency,y:channel.signal.power,name:channel.wave+' nm · raw',color:channel.signal_color},
+      {x:channel.reference.frequency,y:channel.reference.power,name:'410 nm · raw',color:channel.reference_color}
     ];
-    if(filtered){
-      series.push({x:channel.filtered_signal.frequency,y:channel.filtered_signal.power,name:channel.wave+' nm · filtered',color:channel.signal_color,dash:'dash',opacity:.8});
-      series.push({x:channel.filtered_reference.frequency,y:channel.filtered_reference.power,name:'410 nm · filtered',color:channel.reference_color,dash:'dash',opacity:.8});
+    if(channel.corrected){
+      spectralSeries.push({x:channel.corrected.frequency,y:channel.corrected.power,name:'Motion-corrected',color:'#a0acba',opacity:.75});
     }
-    const plotData={x:'Frequency (Hz)',y:'Power (dB/Hz)',series};
-    jobs.push(draw(chart,plotData,'spectral',true).then(()=>{
-      chart.on('plotly_click',event=>{
-        const point=event.points?.[0];
-        if(!point||!Number.isFinite(point.x)||point.x<=0||point.x>=channel.nyquist)return;
-        $('spectralFrequency').value=point.x.toFixed(3);
-        if(stage==='spectral')render();
-      });
-    }));
+    if(channel.bandpassed){
+      spectralSeries.push({x:channel.bandpassed.frequency,y:channel.bandpassed.power,name:'Corrected + bandpass',color:channel.signal_color,dash:'dash',width:2});
+    }
+    jobs.push(draw(spectrumPlot,{x:'Frequency (Hz)',y:'Power (dB/Hz)',series:spectralSeries},'spectral',true));
+    jobs.push(draw(tracePlot,{x:'Time (s)',y:'Signal (AU)',series:channel.preview_series},'spectral',true));
   }
   await Promise.all(jobs);
 }
 
 $('applySpectralFilter').onclick=()=>task(async()=>{
-  const frequency=number('spectralFrequency'),q=number('spectralQ');
-  const result=call('set_spectral_filter',{enabled:true,frequency,q});
+  const low=number('spectralLow'),high=number('spectralHigh');
+  const result=call('set_bandpass_filter',{enabled:true,low,high});
   await refreshInfo();
   await render();
-  status('Applied a zero-phase notch at '+result.frequency+' Hz (Q '+result.q+'). Open Preprocessing to rerun the fit and correction.');
+  status('Bandpass set to '+result.low+'–'+result.high+' Hz. Open Preprocessing to apply it after motion correction.');
 });
 $('removeSpectralFilter').onclick=()=>task(async()=>{
-  call('set_spectral_filter',{enabled:false});
+  call('set_bandpass_filter',{enabled:false});
   await refreshInfo();
   await render();
-  status('Restored unfiltered data. Open Preprocessing to rerun the fit and correction.');
+  status('Bandpass removed. Open Preprocessing to rerun the unfiltered analysis.');
 });
 
 async function renderPreprocessing() {
