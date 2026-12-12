@@ -550,6 +550,7 @@
         fit: debleached, motion: ['Estimated Motion', 'CorrectedFluorescence'], norm: zColumns,
         bandpass: bandpassColumns, peaks: [], perievent: []
       };
+      if (stage !== 'peaks' && stage !== 'perievent') this.spectralCache = null;
       const entries = Object.entries(sections);
       for (const [key, columns] of entries.slice(entries.findIndex(([key]) => key === stage))) {
         this[key] = null;
@@ -696,32 +697,45 @@
       return { enabled: Boolean(this.settings.bandpass_filter), ...(this.settings.bandpass_filter ?? {}) };
     }
 
-    spectralData({ low = 0.1, high = 5 } = {}) {
+    spectralData({ low = 0.1, high = 5, start = null, end = null } = {}) {
       if (!this.data || !this.channels.length) throw Error('Load photometry first.');
       if (!this.norm) throw Error('Run Preprocessing first.');
       const d = this.data, time = d.TimeStamp_Sec, ids = d.SpliceSegment, rate = 1 / this.interval;
-      const jitter = samplingJitter(time, ids, this.interval), nyquist = rate / 2;
-      const previewAllowed = low > 0 && high > low && high < nyquist && jitter <= .02;
-      const [first, stop] = windowBounds(time, time[0], Math.min(time.at(-1), time[0] + 60));
-      return this.channels.map(channel => {
-        const z = d[this.col(channel, zColumns[1])];
-        const spectrum = qualityPSD(z, ids, rate);
-        const filteredZ = d[this.col(channel, bandpassColumns[1])];
-        const applied = Boolean(this.bandpass && Math.abs(this.bandpass.low - low) < 1e-9 && Math.abs(this.bandpass.high - high) < 1e-9);
-        const previewFilter = previewAllowed
-          ? applied ? { values: filteredZ } : bandpassSeries(z, ids, rate, low, high)
-          : null;
-        const previewSpectrum = previewFilter ? qualityPSD(previewFilter.values, ids, rate) : null;
-        const filteredSpectrum = filteredZ ? qualityPSD(filteredZ, ids, rate) : null;
-        const preview = [trace(time.subarray(first, stop), z.subarray(first, stop), 'Preprocessed Z-score', channel.colors.signal, 'line', 1800)];
-        if (previewFilter) {
-          preview.push(trace(time.subarray(first, stop), previewFilter.values.subarray(first, stop),
-            applied ? 'Bandpass Z-score' : 'Bandpass preview', channel.colors.reference, 'line', 1800));
+      const cache = this.spectralCache;
+      if (cache?.norm !== this.norm || cache.bandpass !== this.bandpass || cache.low !== low || cache.high !== high) {
+        const jitter = samplingJitter(time, ids, this.interval), nyquist = rate / 2;
+        const previewAllowed = low > 0 && high > low && high < nyquist && jitter <= .02;
+        const applied = this.bandpass?.low === low && this.bandpass?.high === high;
+        const channels = this.channels.map(channel => {
+          const z = d[this.col(channel, zColumns[1])];
+          const spectrum = qualityPSD(z, ids, rate);
+          const filteredZ = d[this.col(channel, bandpassColumns[1])];
+          const preview = previewAllowed ? applied ? filteredZ : bandpassSeries(z, ids, rate, low, high).values : null;
+          const previewSpectrum = preview ? qualityPSD(preview, ids, rate) : null;
+          return {
+            z, preview, applied, rate, nyquist, jitter, spectrum, previewAllowed,
+            peaks: spectralPeaks(spectrum), preview_spectrum: previewSpectrum,
+            filtered_spectrum: applied ? previewSpectrum : filteredZ ? qualityPSD(filteredZ, ids, rate) : null
+          };
+        });
+        this.spectralCache = { norm: this.norm, bandpass: this.bandpass, low, high, channels };
+      }
+
+      const [first, stop] = windowBounds(time, start, end);
+      const windowTime = time.subarray(first, stop), segments = ids.subarray(first, stop);
+      return this.channels.map((channel, index) => {
+        const { z, preview, applied, previewAllowed, ...spectra } = this.spectralCache.channels[index];
+        const series = [
+          segmentedTrace(windowTime, z.subarray(first, stop), segments, 'Preprocessed Z-score', channel.colors.signal, 6000)
+        ];
+        if (preview) {
+          series.push(segmentedTrace(windowTime, preview.subarray(first, stop), segments,
+            applied ? 'Bandpass Z-score' : 'Bandpass preview', channel.colors.reference, 6000));
         }
         return {
-          id: channel.id, label: channel.label, rate, nyquist, jitter, spectrum,
-          peaks: spectralPeaks(spectrum), filtered_spectrum: filteredSpectrum, preview_spectrum: previewSpectrum,
-          preview_series: preview, filter: this.settings.bandpass_filter ?? null, preview_allowed: previewAllowed
+          ...spectra, id: channel.id, label: channel.label,
+          signal_color: channel.colors.signal, reference_color: channel.colors.reference,
+          preview_series: series, filter: this.settings.bandpass_filter ?? null, preview_allowed: previewAllowed
         };
       });
     }
@@ -1313,27 +1327,28 @@
     return { x: clean(x), y: clean(y), name, color, kind };
   }
 
+  function segmentedTrace(time, y, segments, name, color, limit) {
+    const gaps = segments.length ? segments.at(-1) - segments[0] : 0;
+    if (!gaps) return trace(time, y, name, color, 'line', limit);
+    const xs = new Float64Array(time.length + gaps), ys = new Float64Array(xs.length);
+    let out = 0;
+    for (let i = 0; i < time.length; i++) {
+      if (i && segments[i] !== segments[i - 1]) {
+        xs[out] = NaN;
+        ys[out++] = NaN;
+      }
+      xs[out] = time[i];
+      ys[out++] = y[i];
+    }
+    return trace(xs, ys, name, color, 'line', limit);
+  }
+
   function plots(session, { stage, lo = null, hi = null, limit = 6000, summaryOnly = false }) {
     const d = stage === 'slice' || stage === 'load' ? session.raw : session.data;
     const [first, stop] = windowBounds(d.TimeStamp_Sec, lo, hi);
     const time = d.TimeStamp_Sec.subarray(first, stop);
     const segments = d.SpliceSegment.subarray(first, stop);
-    const gaps = segments.length ? segments.at(-1) - segments[0] : 0;
-    const T = (values, name, color) => {
-      const y = values.subarray(first, stop);
-      if (!gaps) return trace(time, y, name, color, 'line', limit);
-      const xs = new Float64Array(time.length + gaps), ys = new Float64Array(xs.length);
-      let out = 0;
-      for (let i = 0; i < time.length; i++) {
-        if (i && segments[i] !== segments[i - 1]) {
-          xs[out] = NaN;
-          ys[out++] = NaN;
-        }
-        xs[out] = time[i];
-        ys[out++] = y[i];
-      }
-      return trace(xs, ys, name, color, 'line', limit);
-    };
+    const T = (values, name, color) => segmentedTrace(time, values.subarray(first, stop), segments, name, color, limit);
     // Time-axis plots carry eventSpace so the page can overlay decoded events.
     const space = stage === 'slice' || stage === 'load' ? 'raw' : 'data';
     const P = (title, series, y = 'Signal (AU)', x = 'Time (s)') => ({

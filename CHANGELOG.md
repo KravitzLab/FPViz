@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.20.5
+
+- Simplify the spectral controls and add time presets and navigation for the trace preview.
+
 ## 0.20.4
 
 - Use the included RWD photometry recording for Load sample data.
