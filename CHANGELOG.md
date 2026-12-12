@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.22.2
+
+- Add **?** help throughout each Quality Control report. Hover, focus or tap to see the score calculation, individual thresholds, plot definitions and artifact review instructions.
+- Explain why the two skewness values differ and why the average transient plot uses fewer events than the totals below it. Scoring and detection are unchanged.
+
 ## 0.22.1
 
 - Show one Quality Control report per channel. Compare scores, diagnostic plots and artifact suggestions side by side on desktop or stacked on narrow screens.

@@ -32,11 +32,15 @@ Recordings and results stay in your browser. FPViz imports and analyzes recordin
 
 ## Interpreting the quality score
 
+Hover over a **?**, move to it with Tab, or tap it to read an explanation. The **?** beside the badge shows how the points add up. Each scoring bar explains its measurement, how many points it earned and the cutoffs for zero and full credit. Press Escape or tap outside to close the explanation.
+
 The experimental score screens each channel’s retained fluorescence before correction or filtering. It combines five-minute skewness (40 points), power at or above 2 Hz (20), transient signal-to-noise ratio (10), absolute correlation with the 410 nm reference (15) and continuity (15). Open **How scoring works** to see the thresholds and limits.
 
 FPViz subtracts a centered five-second moving average, then calculates signed skewness in each complete, non-overlapping five-minute window. It takes the absolute value of the median so consistent dips and peaks receive equal weight. Windows never cross gaps or exclusions. The other checks still use the retained recording, including partial windows. If no complete window is available, FPViz uses the original four checks with weights of 35 for SNR, 30 for fast power, 20 for reference correlation and 15 for continuity. The raw skewness below the histogram is descriptive.
 
 **Strong** starts at 80, **Review** at 50 and **Poor** falls below 50. **Unscored** means a measurement is unreliable or data are insufficient. These thresholds have not been independently validated. Quiet recordings may score low and artifacts can resemble transients. Compare similar sensors and sampling rates, and inspect the traces before excluding data. FPViz never excludes a recording based on this score.
+
+The plots and six numbers below them describe the recording without adding points. **Amplitude distribution** shows the raw samples relative to their median. **Average transients** aligns peaks and dips at time zero. The counts below the graph include all events detected by QC. The legend counts only the events averaged, drawn from up to 250 candidates of each kind per continuous stretch with a full three seconds on each side.
 
 ### Reviewing possible artifacts
 
