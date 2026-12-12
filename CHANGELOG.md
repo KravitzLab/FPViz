@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.20.9
+
+- Show a median-centered amplitude histogram with percentile guides and signed average transients in Quality Control. Remove the power spectrum and time trend from this tab.
+
 ## 0.20.8
 
 - Fix first-render chart sizing in Quality Control and condense the page to a channel view, three diagnostics, and one selectable trend.

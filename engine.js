@@ -1656,7 +1656,7 @@
     return peaks;
   }
 
-  function qualityStats(values, time, ids, rate, includeWaveforms = false) {
+  function qualityStats(values, time, ids, rate) {
     const n = values.length, sorted = Array.from(values).sort((a, b) => a - b);
     const mean = N.mean(values), variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / n;
     const sd = Math.sqrt(variance);
@@ -1667,9 +1667,9 @@
     const psd = qualityPSD(values, ids, rate);
     const radius = Math.max(1, Math.round(rate * 2.5));
     const deltas = [], bySegment = [];
-    const half = includeWaveforms ? Math.max(1, Math.round(rate * 3)) : 0;
-    const relative = includeWaveforms ? Array.from({ length: 2 * half + 1 }, (_, i) => (i - half) / rate) : [];
-    const waveSum = includeWaveforms ? [new Float64Array(relative.length), new Float64Array(relative.length)] : [];
+    const half = Math.max(1, Math.round(rate * 3));
+    const relative = Array.from({ length: 2 * half + 1 }, (_, i) => (i - half) / rate);
+    const waveSum = [new Float64Array(relative.length), new Float64Array(relative.length)];
     for (const [start, end] of segments(ids)) {
       const segmentValues = values.subarray(start, end), segmentTime = time.subarray(start, end);
       if (segmentValues.length < 5) continue;
@@ -1689,25 +1689,23 @@
     const eventProminence = bySegment.flatMap(segment => [...segment.pos, ...segment.neg].map(peak => peak[1] / sigma));
     const medianSNR = eventProminence.length ? N.median(eventProminence) : null;
     let posCount = 0, negCount = 0;
-    if (includeWaveforms) {
-      for (const segment of bySegment) {
-        const add = (kind, peaks, residual, segmentTime) => {
-          const target = waveSum[kind], stride = Math.max(1, Math.ceil(peaks.length / 250));
-          for (let p = 0; p < peaks.length; p += stride) {
-            const onset = segmentTime[peaks[p][0]];
-            if (onset - 3 < segmentTime[0] || onset + 3 > segmentTime.at(-1)) continue;
-            const wave = N.interpolate(relative.map(offset => onset + offset), segmentTime, residual);
-            for (let j = 0; j < wave.length; j++) target[j] += wave[j];
-            if (kind === 0) posCount++; else negCount++;
-          }
-        };
-        add(0, segment.pos, segment.residual, segment.segmentTime);
-        add(1, segment.neg, segment.residual.map(value => -value), segment.segmentTime);
-      }
-      for (let j = 0; j < relative.length; j++) {
-        waveSum[0][j] = posCount ? waveSum[0][j] / posCount : NaN;
-        waveSum[1][j] = negCount ? waveSum[1][j] / negCount : NaN;
-      }
+    for (const segment of bySegment) {
+      const add = (kind, peaks, residual, segmentTime) => {
+        const target = waveSum[kind], stride = Math.max(1, Math.ceil(peaks.length / 250));
+        for (let p = 0; p < peaks.length; p += stride) {
+          const onset = segmentTime[peaks[p][0]];
+          if (onset - 3 < segmentTime[0] || onset + 3 > segmentTime.at(-1)) continue;
+          const wave = N.interpolate(relative.map(offset => onset + offset), segmentTime, residual);
+          for (let j = 0; j < wave.length; j++) target[j] += wave[j];
+          if (kind === 0) posCount++; else negCount++;
+        }
+      };
+      add(0, segment.pos, segment.residual, segment.segmentTime);
+      add(1, segment.neg, segment.residual.map(value => -value), segment.segmentTime);
+    }
+    for (let j = 0; j < relative.length; j++) {
+      waveSum[0][j] = posCount ? waveSum[0][j] / posCount : NaN;
+      waveSum[1][j] = negCount ? waveSum[1][j] / negCount : NaN;
     }
     return {
       metrics: {
@@ -1715,32 +1713,28 @@
         hf_fraction: psd.fraction, transient_asymmetry: positiveEvents + negativeEvents
           ? (positiveEvents - negativeEvents) / (positiveEvents + negativeEvents) : null
       },
-      positive_events: positiveEvents, negative_events: negativeEvents, sigma, psd,
+      percentiles: { p01, p50, p99 },
       relative, positive_wave: Array.from(waveSum[0] ?? [], value => finite(value) ? value : null),
       negative_wave: Array.from(waveSum[1] ?? [], value => finite(value) ? value : null),
       wave_counts: [posCount, negCount]
     };
   }
 
-  function qualityHistogram(signal, reference, bins = 60) {
-    let min = Infinity, max = -Infinity;
-    for (const values of [signal, reference]) for (const value of values) {
-      if (value < min) min = value;
-      if (value > max) max = value;
+  function qualityHistogram(signal, { p01, p50, p99 }, bins = 60) {
+    let extent = 0;
+    for (const value of signal) extent = Math.max(extent, Math.abs(value - p50));
+    extent ||= 0.5;
+    const width = 2 * extent / bins;
+    const counts = new Array(bins).fill(0);
+    for (const value of signal) {
+      const bin = Math.floor((value - p50 + extent) / width);
+      counts[Math.min(bins - 1, Math.max(0, bin))]++;
     }
-    if (!finite(min) || !finite(max)) return { x: [], signal: [], reference: [] };
-    if (max === min) { min -= .5; max += .5; }
-    const width = (max - min) / bins, signalCounts = new Array(bins).fill(0), referenceCounts = new Array(bins).fill(0);
-    for (const [values, counts] of [[signal, signalCounts], [reference, referenceCounts]]) {
-      for (const value of values) counts[Math.min(bins - 1, Math.max(0, Math.floor((value - min) / width)))]++;
-    }
-    return { x: Array.from({ length: bins }, (_, i) => min + (i + .5) * width), signal: signalCounts, reference: referenceCounts };
-  }
-
-  function lowerBound(values, target) {
-    let low = 0, high = values.length;
-    while (low < high) { const mid = low + high >> 1; if (values[mid] < target) low = mid + 1; else high = mid; }
-    return low;
+    return {
+      x: counts.map((_, i) => (i + .5) * width - extent),
+      percent: counts.map(count => count / signal.length * 100),
+      lower: p01 - p50, upper: p99 - p50, extent
+    };
   }
 
   function spectralData(session, args) {
@@ -1752,27 +1746,15 @@
     const d = session.data, time = d.TimeStamp_Sec, ids = d.SpliceSegment, rate = 1 / session.interval;
     const output = [];
     for (const channel of session.channels) {
-      const signal = d[session.col(channel, channels[0])], reference = d[session.col(channel, channels[1])];
-      const summary = qualityStats(signal, time, ids, rate, true);
-      const referenceSpectrum = qualityPSD(reference, ids, rate);
-      const windows = [];
-      for (let start = time[0]; start < time.at(-1); start += 300) {
-        const a = lowerBound(time, start), b = lowerBound(time, start + 300);
-        if (b <= a || time[b - 1] - time[a] < 60) continue;
-        const stats = qualityStats(signal.subarray(a, b), time.subarray(a, b), ids.subarray(a, b), rate);
-        windows.push({ minute: (time[a] - time[0]) / 60, metrics: stats.metrics });
-      }
+      const signal = d[session.col(channel, channels[0])];
+      const summary = qualityStats(signal, time, ids, rate);
       output.push({
-        id: channel.id, label: channel.label, wave: channel.wave,
-        signal_color: channel.colors.signal, reference_color: channel.colors.reference,
-        metrics: summary.metrics, positive_events: summary.positive_events, negative_events: summary.negative_events,
-        histogram: qualityHistogram(signal, reference),
-        spectrum: { frequency: summary.psd.frequency, signal: summary.psd.power, reference: referenceSpectrum.power, cutoff: summary.psd.cutoff },
+        id: channel.id, label: channel.label, wave: channel.wave, signal_color: channel.colors.signal,
+        metrics: summary.metrics, histogram: qualityHistogram(signal, summary.percentiles),
         transients: {
           relative: summary.relative, positive: summary.positive_wave, negative: summary.negative_wave,
           positive_n: summary.wave_counts[0], negative_n: summary.wave_counts[1]
-        },
-        windows
+        }
       });
     }
     return output;

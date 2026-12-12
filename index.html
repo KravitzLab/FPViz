@@ -374,7 +374,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 
 .quality-header { display:flex; align-items:center; gap:10px 16px; flex-wrap:wrap; margin-bottom:10px; }
 .quality-header h2 { font-size:17px; margin:0; }
-.quality-header select,.quality-trend select { width:auto; max-width:100%; padding:4px 7px; }
+.quality-header select { width:auto; max-width:100%; padding:4px 7px; }
 .quality-header details { color:var(--muted); font-size:12px; }
 .quality-header summary { cursor:pointer; }
 .quality-header details p { max-width:760px; margin:5px 0 0; }
@@ -383,12 +383,10 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .quality-metric { padding:8px 10px; border:1px solid var(--border); border-radius:7px; background:var(--panel2); }
 .quality-metric dt { color:var(--muted); font-size:11px; }
 .quality-metric dd { margin:0; font-size:18px; font-weight:650; font-variant-numeric:tabular-nums; }
-.quality-diagnostics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr)); gap:10px; }
+.quality-diagnostics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr)); gap:10px; }
 .quality-plot-card { min-width:0; margin:0; padding:9px 10px 4px; }
 .quality-plot-card h3 { margin:0; font-size:13px; }
-.quality-plot-card .plot { width:100%; height:205px; min-width:0; overflow:hidden; }
-.quality-trend { margin-top:10px; }
-.quality-trend .plot { height:175px; }
+.quality-plot-card .plot { width:100%; height:225px; min-width:0; overflow:hidden; }
 .quality-plot-card header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; }
 
 </style>
@@ -402,7 +400,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.20.8</span>
+      <span>v0.20.9</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -719,7 +717,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <div id="plotArea" class="plots-grid"></div>
 </main></div><footer>FPViz · Research preview</footer>
 <script src="numerics.js?v=0.18.6"></script>
-<script src="engine.js?v=0.20.7"></script>
+<script src="engine.js?v=0.20.9"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -1541,7 +1539,7 @@ const qualityMetrics=[
   ['hf_fraction','High-frequency power','Share of signal power above 2 Hz (or 80% of Nyquist at low sample rates).'],
   ['transient_asymmetry','Transient asymmetry','(Positive events − negative events) ÷ total events.']
 ];
-let qualityChannelId=null, qualityTrendKey='median_snr';
+let qualityChannelId=null;
 
 function qualitySelect(label,options,value) {
   const select=el('select');
@@ -1589,43 +1587,20 @@ async function renderSignalQuality(area) {
     const diagnostics=el('div','quality-diagnostics');
     panel.append(metrics,diagnostics);
     const jobs=[];
-    function plot(parent,title,series,x,y,options={}) {
+    function plot(title,drawChart) {
       const card=el('section','card quality-plot-card');
-      const heading=el('header');
       const chart=el('div','plot');
-      heading.append(el('h3','',title));
-      card.append(heading,chart);
-      parent.append(card);
-      if(series)jobs.push(()=>drawQualityPlot(chart,series,x,y,options));
-      return {card,chart,heading};
+      card.append(el('h3','',title),chart);
+      diagnostics.append(card);
+      jobs.push(()=>drawChart(chart));
     }
-    const comparison=(x,signal,reference)=>[
-      {x,y:signal,name:channel.wave+' nm',color:channel.signal_color},
-      {x,y:reference,name:'410 nm reference',color:channel.reference_color}
-    ];
     const hist=channel.histogram;
-    plot(diagnostics,'Amplitude distribution',comparison(hist.x,hist.signal,hist.reference),'Signal (AU)','Samples');
-    const psd=channel.spectrum;
-    plot(diagnostics,'Power spectrum',comparison(psd.frequency,psd.signal,psd.reference),'Frequency (Hz)','Power (dB/Hz)');
+    plot('Amplitude distribution',chart=>drawQualityHistogram(chart,hist,channel.signal_color));
     const t=channel.transients;
-    plot(diagnostics,'Average transients',[
+    plot('Average transients',chart=>drawQualityPlot(chart,[
       {x:t.relative,y:t.positive,name:'Positive ('+t.positive_n+')',color:channel.signal_color},
-      {x:t.relative,y:t.negative,name:'Negative ('+t.negative_n+')',color:'#ef766f',dash:'dash'}
-    ],'Time from event (s)','Δ signal (AU)',{eventZero:true});
-    const trend=plot(panel,'Across 5-minute windows');
-    trend.card.classList.add('quality-trend');
-    const trendSelect=qualitySelect('Quality metric over time',qualityMetrics.map(([key,label])=>[key,label]),qualityTrendKey);
-    trend.heading.append(trendSelect);
-    function showTrend() {
-      qualityTrendKey=trendSelect.value;
-      const values=channel.windows.map(window=>window.metrics[qualityTrendKey]);
-      const series=[{x:channel.windows.map(window=>window.minute),
-        y:values.map(value=>qualityTrendKey==='hf_fraction'&&Number.isFinite(value)?100*value:value),
-        color:channel.signal_color}];
-      return drawQualityPlot(trend.chart,series,'Time (min)',qualityTrendKey==='hf_fraction'?'Power (%)':'',{markers:true});
-    }
-    trendSelect.onchange=()=>showTrend().catch(error=>status(error.message,'error'));
-    jobs.push(showTrend);
+      {x:t.relative,y:t.negative.map(value=>value===null?null:-value),name:'Negative ('+t.negative_n+')',color:'#ef766f',dash:'dash'}
+    ],'Time from event (s)','Δ signal (AU)'));
 
     // Plotly must measure the charts after the grid is in the document.
     content.append(panel);
@@ -1647,17 +1622,39 @@ async function renderSignalQuality(area) {
   await showChannel();
 }
 
-function drawQualityPlot(chart,series,x,y,{markers=false,eventZero=false}={}) {
+function qualityPlotLayout(chart,x,y,top) {
   const layout=themeLayout(x,y);
   const {width,height}=chart.getBoundingClientRect();
-  Object.assign(layout,{width,height,margin:{l:y?54:42,r:12,t:series.length>1?29:10,b:39},
-    font:{color:layout.font.color,size:10},showlegend:series.length>1,legend:{orientation:'h',x:0,y:1.06,xanchor:'left',yanchor:'bottom'}});
-  layout.xaxis.zeroline=false;
-  layout.yaxis.zeroline=false;
-  if(!eventZero)layout.shapes=[];
-  const traces=plotSeries({series},'scatter');
-  if(markers)traces[0].mode='lines+markers';
-  return Plotly.react(chart,traces,layout,{displaylogo:false,displayModeBar:false});
+  Object.assign(layout,{width,height,margin:{l:54,r:12,t:top,b:39},font:{color:layout.font.color,size:10}});
+  layout.yaxis.zerolinecolor=layout.yaxis.gridcolor;
+  return layout;
+}
+
+function drawQualityHistogram(chart,hist,color) {
+  const layout=qualityPlotLayout(chart,'Amplitude relative to median (AU)','Samples (%)',24);
+  layout.xaxis.range=[-hist.extent,hist.extent];
+  layout.xaxis.zeroline=true;
+  layout.xaxis.zerolinecolor=layout.xaxis.gridcolor;
+  layout.yaxis.rangemode='tozero';
+  const guides=[[hist.lower,'1st','#ef766f'],[hist.upper,'99th',color]];
+  layout.shapes=guides.map(([position,,guideColor])=>({
+    type:'line',x0:position,x1:position,y0:0,y1:1,yref:'paper',line:{color:guideColor,dash:'dot',width:1.4}
+  }));
+  layout.annotations=guides.map(([position,label,guideColor],index)=>({
+    x:position,y:1,yref:'paper',text:label,xanchor:index?'left':'right',yanchor:'bottom',
+    showarrow:false,font:{color:guideColor,size:10}
+  }));
+  return Plotly.react(chart,[{
+    type:'bar',x:hist.x,y:hist.percent,
+    marker:{color:hist.x.map(value=>value<0?'#ef766f':color),opacity:.78},
+    hovertemplate:'%{x:.3g} AU from median<br>%{y:.2f}% of samples<extra></extra>'
+  }],layout,{displaylogo:false,displayModeBar:false});
+}
+
+function drawQualityPlot(chart,series,x,y) {
+  const layout=qualityPlotLayout(chart,x,y,29);
+  layout.legend={orientation:'h',x:0,y:1.06,xanchor:'left',yanchor:'bottom'};
+  return Plotly.react(chart,plotSeries({series},'scatter'),layout,{displaylogo:false,displayModeBar:false});
 }
 
 function qualityValue(value,key) {
