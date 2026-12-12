@@ -32,25 +32,36 @@ Recordings and results stay in your browser. FPViz imports and analyzes recordin
 
 ## Interpreting the quality score
 
-Hover over a **?**, move to it with Tab, or tap it to read an explanation. The **?** beside the grade shows how the points add up. Press Escape or tap outside to close the explanation.
+The score favors recordings with large upward peaks that rise quickly and fade slowly. This is an experimental assumption for signals such as GCaMP and GRABDA. Genuine dips, sustained activity or a quiet session can score low. Movement can score high. Inspect the traces before excluding data.
 
-The square badge on the right shows the experimental score for each channel’s retained fluorescence before motion correction or filtering. Skewness contributes up to 45 points, power at or above 2 Hz up to 25, peak contrast up to 15 and reference overlap up to 15. Open **How scoring works** to see the thresholds.
+Each channel has its own score. FPViz uses the original samples you kept, before bleaching correction, motion correction, Z-scoring or optional filtering. It subtracts a centered five-second moving average from each trace to reduce slow drift. Smoothing before import can change the result.
 
-**Skewness** covers all complete five-minute blocks. FPViz subtracts a centered five-second moving average, calculates signed skewness in each non-overlapping block with variation, then takes the median with its sign. Skewness at or below 0.05 earns zero points. A value of 0.50 or above earns all 45 points. Dips can be real, but this score favors upward peaks. Blocks restart after gaps or exclusions. The other checks use the retained recording, including shorter stretches. If no block qualifies, peak contrast contributes up to 45 points, fast power up to 35 and reference overlap up to 20.
+| Check | Points | Zero points | Full credit |
+| --- | ---: | ---: | ---: |
+| Peak dominance | 35 | ≤ 0 | ≥ 0.15 |
+| Power below 2 Hz | 25 | ≤ 50% | ≥ 90% |
+| Decay / rise | 25 | ≤ 1.00× | ≥ 1.20× |
+| Reference overlap | 15 | ≥ 0.85 | < 0.05 |
 
-**Peak contrast** compares upward peaks to the usual variation in the retained signal after drift removal. FPViz estimates that variation as 1.4826 times the median absolute deviation. Peak height is the smaller of prominence and the rise above the local five-second median, so returning from a deep dip does not by itself count as a peak. FPViz keeps positive peaks that reach at least 3× the typical variation, spaced about half a second apart. Scoring needs at least five such peaks. Median contrast earns zero points at 3× and full points at 5×. The cutoffs are experimental. FPViz filter settings have no effect on QC. Smoothing before import can change the measurements.
+FPViz interpolates between the limits and rounds each check to the nearest point. Reference overlap at or above 0.05 can earn at most 14 points. At 0.80 or above it also caps the total at 69. The badge is green at 80 or above, amber at 50–79 and red below 50. Hover over a **?**, focus it with Tab or tap it to see how the values were calculated.
 
-**Start** and **End** show the combined scores for the first and last complete blocks. Hover over the line, tap it or use the arrow keys to see each block’s time range and points. The line uses a fixed 0–100 scale and breaks at gaps, exclusions and unscored blocks. It takes at least two complete blocks to show a trend. FPViz computes the large number separately across the retained recording, so it can differ from the average of the block scores.
+**Peak dominance** compares typical large peak heights and dip depths. FPViz ranks events at least one standard deviation (SD) in size separately in each direction. It uses up to five per minute of retained data, rounded to the nearest event with a minimum allowance of five, selected across the full interval. It takes the median of each set, P for peaks and D for dips, and calculates (P − D) / (P + D). A missing direction has size zero. A score of 0.15 means large peaks are about 35% taller than large dips are deep. A negative result earns no points.
 
-**Reference overlap** measures the absolute correlation between the signal and the 410 nm reference after removing slow drift. Motion correction subtracts what the fitted reference predicts. High overlap before fitting can indicate shared movement. Overlap of 0.80 or more caps the score at 69. Missing or frozen readings trigger a separate **Check continuity** warning without a point penalty or cap. A completely flat signal scores zero.
+**Power below 2 Hz** is the fraction of nonzero-frequency power below two cycles per second. FPViz averages spectra from overlapping Hann windows on the drift-reduced signal. Faster fluctuations can include real activity. Compare recordings with similar sampling rates and acquisition settings.
 
-**Strong** starts at 80, **Review** at 50 and **Poor** falls below 50. **Unscored** means a measurement is unreliable or data are insufficient. These thresholds have not been independently validated. Quiet recordings may score low and artifacts can resemble transients. Compare similar sensors and sampling rates, and inspect the traces before excluding data. FPViz never excludes a recording based on this score.
+**Decay / rise** uses upward peaks of at least 1.5 SD. The baseline is the mean of the two flanking medians. FPViz interpolates the nearest half-height crossing on each side within three seconds, divides the time from the peak down to half height by the time from half height up to the peak, and takes the median ratio. A value of 1.20× means the fall took 20% longer.
 
-The plots describe the recording without adding points. **Amplitude distribution** shows raw samples relative to the median. Open the **Tail ratio** help to see the 1st and 99th percentiles. Their distances from zero give the ratio of the upper to the lower tail. **Raw skewness** includes slow drift.
+**Reference overlap** is the absolute Pearson correlation of the quick changes left after subtracting the five-second moving averages from fluorescence and the 410 nm reference. FPViz centers each continuous stretch separately. The **UV–fluorescence fit** shows the signed correlation of the two bleaching-corrected signals, including slower changes. The fit and its correlation use all retained pairs even when the plot displays a subset of dots.
 
-**Average transients** starts with peaks and dips that stand out by at least three times the estimated noise. The plot defaults to **≥ 1 SD**. **All sizes** includes smaller detections. Choose 1, 1.5, 2 or 3 to require peaks above the mean and dips below it by at least that many standard deviations. Each channel uses its own mean and sample standard deviation after drift removal. This updates the averages, counts and asymmetry across channels. It leaves the score, processing and Peak Detection unchanged. Selecting larger events will naturally make the averages look larger.
+**The badge** scores the entire retained recording. Its line shows the same checks independently in each complete five-minute block. Start and End refer to the first and last blocks. Hover, tap or use the arrow keys to see the time range and points. Gaps, exclusions and unscored blocks break the line. A score needs five measurable upward peaks at least 1.5 SD high, a changing reference and 30 seconds of regular data in stretches of at least six seconds at 5 Hz or faster. A flat signal scores zero. Missing and frozen readings have separate warnings.
 
-The plot estimates noise from changes between samples so both small peaks and dips remain available for comparison. The counts below it include all events meeting the selected size. The legend counts only events used in the averages. FPViz samples up to 250 candidates of each kind per continuous stretch, keeping only those with a full three seconds on each side.
+### Reading the plots
+
+**Amplitude distribution** shows the original samples relative to their median. Raw skewness includes slow drift. Open the Tail ratio help to see the 1st and 99th percentiles. The distances from the median to these percentiles give the upper-to-lower tail ratio.
+
+**Average transients** includes every qualifying event with three continuous seconds on each side. QC looks for peaks and dips about half a second apart within each direction. It requires prominence of at least three times the noise estimated from successive differences. An event must also stand out from the drift-reduced mean and the median of the original signal on each side. The smallest of these three distances and the prominence determines the event size. This keeps a simple return to baseline from looking like an opposite event.
+
+The selector defaults to **≥ 1 SD** using each channel’s drift-reduced sample SD. **All sizes** keeps smaller events above the noise cutoff. The counts and averages update together across channels. Count balance is the difference in peak and dip counts divided by the total count. Changing the selector leaves scoring, preprocessing and Peak Detection unchanged.
 
 ### Reviewing possible artifacts
 

@@ -65,8 +65,8 @@ test('QC reports dropped or frozen samples separately from points and manual exc
 test('quality score flags a shared reference and distinguishes flat signals from insufficient data', () => {
   const [shared] = qualityFixture({ shared: true })('quality_data');
   near(shared.metrics.reference_r, 1, 1e-10);
-  assert.equal(shared.score.value, 69);
-  assert.equal(shared.score.capped, true);
+  assert.equal(shared.score.factors.find(f => f.key === 'reference_r').points, 0);
+  assert.ok(shared.score.value <= 69);
   assert.equal(qualityFixture({ frozen: 1200 })('quality_data')[0].score.value, 0);
   assert.equal(qualityFixture({ flatReference: true })('quality_data')[0].score.value, null);
   assert.equal(qualityFixture({ samples: 150 })('quality_data')[0].score.value, null);
@@ -85,18 +85,19 @@ function qualityRecording(count, modify = () => {}) {
   return { text: rows.join('\n'), name: 'quality.csv', unit: 'ms' };
 }
 
-test('windowed skewness rewards only positive skewness and never spans a cut', () => {
+test('peak dominance rewards only larger upward events and never spans a cut', () => {
   const call = createEngine();
   call('load', qualityRecording(9000));
   const [up, down] = call('quality_data');
   assert.equal(up.window_count, 3);
   assert.ok(up.metrics.skewness > 0 && down.metrics.skewness < 0);
   near(up.metrics.window_skew, -down.metrics.window_skew, 1e-8);
-  assert.equal(up.score.factors[0].points, 45);
+  near(up.metrics.peak_dominance, -down.metrics.peak_dominance, 1e-8);
+  assert.equal(up.score.factors[0].points, 35);
   assert.equal(down.score.factors[0].points, 0);
   assert.ok(down.windows.every(w => w.score.factors[0].points === 0));
   assert.deepEqual(up.score.factors.map(f => [f.label,f.weight]),
-    [['Skewness',45],['Fast power',25],['Peak contrast',15],['Reference overlap',15]]);
+    [['Peak dominance',35],['Power < 2 Hz',25],['Decay / rise',25],['Reference overlap',15]]);
   assert.equal(up.score.factors.reduce((sum, f) => sum + f.weight, 0), 100);
   assert.deepEqual(up.suggestions, []);
   call('set_slice', { ranges: [{mode: 'exclude', start: 400, end: 420}] });
@@ -110,11 +111,11 @@ test('windowed skewness rewards only positive skewness and never spans a cut', (
   assert.equal(short.window_count, 0);
   assert.equal(short.metrics.window_skew, null);
   assert.deepEqual(short.windows, []);
-  assert.deepEqual(short.score.factors.map(f => f.weight), [45,35,20]);
+  assert.deepEqual(short.score.factors.map(f => f.weight), [35,25,25,15]);
   assert.equal(short.score.factors.reduce((sum, f) => sum + f.weight, 0), 100);
 });
 
-test('QC combines signed skewness from all full windows and scores changes locally for each channel', () => {
+test('QC retains descriptive skewness and scores changes locally for each channel', () => {
   const call = createEngine();
   call('load', qualityRecording(9300, (row, i) => {
     if (i < 3000) row[1] = 500 + Math.sin(i / 7) + (i % 240 < 120 ? 9 : -9) * Math.exp(-(((i % 120 - 60) / 5) ** 2));
@@ -128,8 +129,8 @@ test('QC combines signed skewness from all full windows and scores changes local
   assert.ok(first.metrics.window_skew > Math.abs(blocks[0].skewness) + .5);
   assert.ok(Number.isFinite(blocks[0].score.value));
   assert.ok(blocks[0].score.value < blocks[1].score.value);
-  assert.equal(blocks[2].score.capped, true);
-  assert.equal(blocks[2].score.value, 69);
+  assert.ok(blocks[2].score.value <= 69);
+  assert.equal(blocks[2].score.factors.at(-1).points, 0);
   assert.equal(second.windows[2].score.factors[0].points, 0);
   assert.equal(second.windows[2].score.value, null);
   assert.equal(first.score.capped, false);
@@ -140,7 +141,7 @@ test('QC combines signed skewness from all full windows and scores changes local
   }));
   const [gap] = call('quality_data');
   assert.deepEqual(gap.windows.map(w => [w.start, w.newRun, w.score.label]),
-    [[0,true,'Strong'],[310,true,'Unscored'],[610,false,'Strong']]);
+    [[0,true,'Strong'],[310,true,'Unscored'],[610,false,'Review']]);
   assert.match(gap.windows[1].score.reason, /reference is flat/);
 });
 
@@ -153,11 +154,16 @@ test('a return from a dip does not count as an upward peak for the badge or time
   }));
   const [up,down] = call('quality_data');
   assert.equal(up.metrics.scored_peaks, 75);
-  assert.ok(up.metrics.peak_contrast > 5);
-  assert.equal(up.score.value, 100);
-  assert.ok(down.transients.negative_total >= 75);
+  assert.equal(up.metrics.peak_dominance, 1);
+  assert.equal(up.metrics.scored_dips, 0);
+  assert.equal(up.transients.filtered[0].negative_total, 0);
+  assert.equal(up.transients.filtered[0].positive_total, 75);
+  // A symmetric peak can earn height points but no decay advantage.
+  near(up.metrics.decay_rise, 1, 1e-8);
+  assert.equal(up.score.value, 75);
+  assert.equal(down.transients.filtered[0].negative_total, 75);
   assert.equal(down.metrics.scored_peaks, 0);
-  assert.equal(down.metrics.peak_contrast, null);
+  assert.equal(down.metrics.peak_dominance, -1);
   for (const score of [down.score, ...down.windows.map(w => w.score)]) {
     assert.equal(score.factors[0].points, 0);
     assert.equal(score.value, null);
@@ -188,6 +194,8 @@ test('QC size cutoffs select signed peaks and dips independently of scoring and 
     const mirrored = down.transients.filtered[i];
     assert.equal(t.positive_total, mirrored.negative_total);
     assert.equal(t.negative_total, mirrored.positive_total);
+    assert.equal(t.positive_n, t.positive_total);
+    assert.equal(t.negative_n, t.negative_total);
     near(t.positive[relative.indexOf(0)], -mirrored.negative[relative.indexOf(0)], 1e-8);
     if (i) {
       assert.ok(t.positive_total <= filtered[i-1].positive_total);
@@ -203,8 +211,123 @@ test('QC size cutoffs select signed peaks and dips independently of scoring and 
   assert.equal(empty.asymmetry, null);
   assert.ok([...empty.positive,...empty.negative].every(v => v === null));
   assert.ok(smooth.transients.positive_n > 0);
-  assert.equal(smooth.metrics.scored_peaks, 0);
+  assert.ok(smooth.metrics.peak_dominance < .01);
+  assert.equal(smooth.metrics.shape_peaks, 0);
   assert.equal(smooth.score.value, null);
+});
+
+// Seeded, paired signals. Change one feature at a time and pass the generated
+// samples through the same CSV import and QC path as a recorded channel.
+function simulatedRecording({
+  rate = 15, seed = 1, rise = .15, decay = .65, amplitude = 8,
+  noise = .15, share = 0, scale = 1, dips = 0, spike = false
+} = {}) {
+  let state = seed;
+  function random() {
+    state = (Math.imul(1664525, state) + 1013904223) >>> 0;
+    return (state + .5) / 4294967296;
+  }
+  const gaussian = () => Math.sqrt(-2 * Math.log(random())) * Math.cos(2 * Math.PI * random());
+  const pulse = t => Math.exp(-Math.abs(t) / (t < 0 ? rise : decay));
+  const rows = ['TimeStamp,CH1-470,CH1-410'];
+  for (let i = 0; i < 300 * rate; i++) {
+    const t = i / rate;
+    const event = amplitude * pulse(t % 10 - 5) - dips * pulse(t % 10 - 1.5);
+    const signal = event + noise * gaussian() + (spike && i === 107 * rate ? 500 : 0);
+    const reference = share * signal + (1 - share) * gaussian();
+    rows.push([t * 1000, 500 + scale * signal, 1400 + reference].join(','));
+  }
+  const call = createEngine();
+  call('load', { text: rows.join('\n'), name: 'simulation.csv', unit: 'ms' });
+  return call;
+}
+
+const simulatedQC = options => simulatedRecording(options)('quality_data')[0];
+
+test('QC distinguishes slower decay from equal or reversed kinetics at different sample rates', () => {
+  for (const rate of [10, 15, 30]) {
+    const clean = simulatedQC({ rate });
+    const symmetric = simulatedQC({ rate, rise: .4, decay: .4 });
+    const reverse = simulatedQC({ rate, rise: .65, decay: .15 });
+    assert.equal(clean.metrics.shape_peaks, 30);
+    assert.equal(clean.metrics.scored_dips, 0);
+    assert.equal(clean.score.value, 100);
+    near(symmetric.metrics.decay_rise, 1, .05);
+    assert.ok(symmetric.score.value < 80);
+    assert.ok(clean.metrics.decay_rise > 3 && reverse.metrics.decay_rise < .4);
+    assert.equal(reverse.score.factors[2].points, 0);
+    near(clean.metrics.low_fraction, reverse.metrics.low_fraction, .005);
+    const scaled = simulatedQC({ rate, scale: 5 });
+    for (const f of clean.score.factors) near(scaled.metrics[f.key], f.value, 1e-8);
+  }
+});
+
+test('QC compares peak and dip sizes even when their counts match', () => {
+  const similar = simulatedQC({ dips: 8 }), smaller = simulatedQC({ dips: 4 });
+  assert.equal(smaller.metrics.scored_dips, similar.metrics.scored_dips);
+  assert.equal(smaller.metrics.scored_peaks, similar.metrics.scored_peaks);
+  assert.ok(smaller.metrics.peak_dominance > .25 && Math.abs(similar.metrics.peak_dominance) < .06);
+  assert.ok(smaller.score.factors[0].points > similar.score.factors[0].points);
+  const inverted = simulatedQC({ amplitude: -8 });
+  assert.equal(inverted.metrics.peak_dominance, -1);
+  assert.equal(inverted.score.factors[0].points, 0);
+  assert.equal(inverted.score.value, null);
+});
+
+test('adding fast noise reduces low-frequency power and an isolated artifact cannot earn a high score', () => {
+  for (const seed of [1, 2, 3]) {
+    const noisy = simulatedQC({ seed, noise: 2.2 }), white = simulatedQC({ seed, amplitude: 0, noise: 1 });
+    assert.ok(noisy.metrics.low_fraction < .55 && noisy.score.value < 80);
+    assert.ok(white.metrics.low_fraction < .35 && white.score.value < 50);
+    near(white.metrics.low_fraction + white.metrics.hf_fraction, 1, 1e-12);
+  }
+  const call = simulatedRecording({ spike: true });
+  const [before] = call('quality_data');
+  assert.equal(before.suggestions.length, 1);
+  assert.equal(before.score.value, null);
+  const { start, end } = before.suggestions[0];
+  call('set_slice', { ranges: [{ mode: 'exclude', start, end }] });
+  const [after] = call('quality_data');
+  assert.equal(after.suggestions.length, 0);
+  assert.ok(after.score.value >= 80);
+});
+
+test('reference overlap needs less than 0.05 for full points in the badge and the trend', () => {
+  for (const [share, expected, points] of [[.030, .049, 15], [.031, .0503, 14], [.136, .21, 12], [1, 1, 0]]) {
+    const channel = simulatedQC({ share });
+    near(channel.metrics.reference_r, expected, .001);
+    for (const score of [channel.score, channel.windows[0].score]) {
+      const part = score.factors.find(f => f.key === 'reference_r');
+      assert.equal(part.points, points);
+      assert.equal(part.points === part.weight, part.value < .05);
+      if (share === 1) {
+        assert.equal(score.capped, true);
+        assert.equal(score.value, 69);
+      }
+    }
+  }
+});
+
+test('the motion scatter reports signed r from all fit samples regardless of the dot limit', () => {
+  const call = createEngine();
+  // Both channels share a slow wave. Their faster fluctuations are independent.
+  const rows = ['TimeStamp,CH1-470,CH1-410'];
+  for (let i = 0; i < 6000; i++) {
+    const t = i / 10;
+    const drift = 2 * Math.sin(2 * Math.PI * t / 80) + 20 * Math.exp(-t / 130) + 10 * Math.exp(-t / 20);
+    rows.push([100 * i, 500 + drift + Math.sin(2 * t), 1200 + drift + Math.cos(3 * t)].join(','));
+  }
+  call('load', { text: rows.join('\n'), name: 'drift.csv', unit: 'ms' });
+  assert.ok(call('quality_data')[0].metrics.reference_r < .01);
+  call('fit');
+  const fit = call('motion');
+  assert.ok(fit.r > .75);
+  const plot = limit => call('plots', { stage: 'motion', limit }).find(p => p.panel === 'regression').series;
+  const [samples, line] = plot(6000);
+  assert.equal(samples.x.length, call('info').n);
+  assert.equal(line.name, 'OLS fit · r = ' + fit.r.toFixed(3));
+  assert.deepEqual(plot(60)[1], line);
+  for (const [i, x] of line.x.entries()) near(line.y[i], fit.intercept + x * fit.slope, 1e-12);
 });
 
 test('QC suggestions are opt-in, channel-specific and reversible on the original time axis', () => {

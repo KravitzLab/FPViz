@@ -1,5 +1,13 @@
 # FPViz changelog
 
+## 0.24.0
+
+- Score the relative size of upward peaks and dips, power below 2 Hz, and the time peaks take to fall compared with their rise. Keep reference overlap as a separate check with full credit only below 0.05. Use the same weights for the whole recording and each five-minute block.
+- Require events to stand out from the signal on both sides. Average every qualifying event with a complete window. The legend and counts now agree. Count balance is separate from peak dominance.
+- Simplify channel headings and score cards, align labels with their help buttons and move the scoring guide below the plots.
+- Show the signed correlation for the UV–fluorescence fit. Explain why the quick changes measured by QC can have a different correlation. Remove a redundant sampling step for scatter dots.
+- Test simulated changes in pulse direction, shape, amplitude, noise, sample rate, shared motion and isolated artifacts.
+
 ## 0.23.0
 
 - Move each channel’s score to a square badge on the right. Show the combined score for each complete five-minute block inside the badge, with Start and End values and details on hover, tap or keyboard focus.
