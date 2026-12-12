@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.19.2
+
+- Shorten Processing plots to 180 px (210 px for final Z-scores) so more of the workflow fits on screen.
+- Reduce axis label size, plot margins, and grid contrast for cleaner traces.
+
 ## 0.19.1
 
 - Render the signal-quality charts with SVG so a large set of plots cannot exhaust the browser's WebGL context limit.
