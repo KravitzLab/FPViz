@@ -1,5 +1,12 @@
 # FPViz changelog
 
+## 0.20.1
+
+- Replace the narrow notch control with adjustable low/high bandpass cutoffs.
+- Apply the optional zero-phase Butterworth bandpass to the motion-corrected trace before Z-scoring, leaving raw channels and fit inputs unchanged.
+- Show a first-60-second, mean-centered raw-trace preview alongside the power spectrum, overlaid with the selected bandpass preview; show the processed corrected/bandpassed spectra after processing.
+- Shorten the spectral instructions, fill the channel panel width, and include the signal wavelength in the legend.
+
 ## 0.20.0
 
 - Add a Spectral analysis tab with power spectra for the original signal and 410 nm reference, sample-rate and timing-jitter diagnostics, and prominent frequency peaks.
