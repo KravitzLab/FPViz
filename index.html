@@ -434,6 +434,24 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .quality-component { min-width:0; display:grid; align-content:start; gap:3px; }
 .quality-component > span,.quality-metrics dt { font-size:12px; color:var(--muted); }
 .quality-component strong { font-size:21px; font-weight:650; }
+.qc-mini {
+  margin:4px 0 3px; height:77px; min-width:0; display:grid; grid-template-rows:1fr 17px;
+  gap:3px; color:var(--muted); font-size:11px; container-type:inline-size;
+}
+.qc-mini svg { width:100%; height:100%; min-height:0; display:block; overflow:hidden; }
+.qc-mini svg * { vector-effect:non-scaling-stroke; }
+.qc-mini figcaption { display:flex; align-items:center; justify-content:center; white-space:nowrap; position:relative; }
+.qc-mini figcaption span { flex:1; text-align:center; }
+.qc-mini .qc-ticks span { position:absolute; transform:translateX(-50%); }
+.qc-mini .qc-ticks span:first-child { left:0; transform:none; }
+.qc-mini .qc-ticks span:last-child { right:0; transform:none; }
+.qc-mini .qc-no-data { align-self:center; grid-row:1 / -1; text-align:center; }
+.qc-mini .qc-short { display:none; }
+@container (max-width:155px) {
+  .qc-mini figcaption { font-size:10px; }
+  .qc-mini .qc-long { display:none; }
+  .qc-mini .qc-short { display:inline; }
+}
 .quality-meter { border-radius:6px; background:var(--border); height:5px; margin:3px 0; overflow:hidden; }
 .quality-meter > div { height:100%; border-radius:inherit; }
 .quality-diagnostics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
@@ -504,7 +522,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.24.0</span>
+      <span>v0.25.0</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -822,7 +840,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <div id="plotArea" class="plots-grid"></div>
 </main></div><footer>FPViz · Research preview</footer>
 <script src="numerics.js?v=0.18.6"></script>
-<script src="engine.js?v=0.24.0"></script>
+<script src="engine.js?v=0.25.0"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -879,7 +897,6 @@ updateChannelSummary();
 const ready={eventsApply:n?.event_file,periBtn:n?.norm&&n.event_types.length};updateExports(n);for(let [k,v] of Object.entries(ready))$(k).disabled=busy||!v;for (const bar of [tabBar,processingNav]) for (const button of bar.children) button.disabled=busy;$('theme').disabled=busy;$('prominence').disabled=!n?.norm;
 updateSpectralFilterControls();
 if (!n?.fit) results.fit=null;
-if (!n?.motion) results.motion=null;
 if (!n?.norm) results.norm=null;
 for (const [key,available] of Object.entries({perievent:n?.perievent,events:n?.event_types.length})) {
   if (!available) $(key+'Result').replaceChildren();
@@ -894,6 +911,9 @@ async function refreshInfo(){info=await call('info');update()}
 function sliderSeconds(id){
   if (!info) return 0;
   return Math.min(info.last,info.first+Number($(id).value)*300);
+}
+function fitWindow() {
+  return {start:sliderSeconds('fitStart'),end:Number($('fitEnd').value)===Number($('fitEnd').max)?null:sliderSeconds('fitEnd')};
 }
 function formatPeakTime(seconds) {
   const value=Math.max(0,Math.round(seconds));
@@ -1758,14 +1778,8 @@ function qualityValue(value,key) {
   if(key==='low_fraction')return (value*100).toFixed(1)+'%';
   if(key==='peak_dominance')return Number(value.toFixed(3)).toString();
   if(key==='decay_rise')return value.toFixed(2)+'×';
-  if(key==='reference_r')return value.toFixed(2);
+  if(key==='reference_r')return value.toFixed(3);
   return Number(value.toPrecision(3)).toString();
-}
-
-function qualityFactorValue({value,key,strictBelow,strong}) {
-  const text=qualityValue(value,key);
-  // Preserve the distinction between 0.049 (full credit) and 0.050 at display precision.
-  return strictBelow&&value<strong&&Number(text)>=strong?'<'+qualityValue(strong,key):text;
 }
 
 function qualityScoreHelp(score) {
@@ -1783,19 +1797,17 @@ function qualityScoreHelp(score) {
 function qualityFactorLabel(factor,channel) {
   const {key,label,value,weight,points,weak,strong}=factor;
   const {metrics}=channel;
-  const motion=results.motion?.[channel.id]??results.motion;
-  const fit=Number.isFinite(motion?.r)?' The bleaching-corrected fit here has r = '+motion.r.toFixed(3)+'.':'';
   const definitions={
     peak_dominance:'Are the bigger peaks taller than the bigger dips are deep? Zero means they match. A positive value favors peaks. Equal heights or deeper dips earn no points.',
-    low_fraction:'How much of the signal’s power is below two cycles per second? A higher percentage means more slow changes and less fast noise. Some real events are fast, too.',
-    decay_rise:'Do peaks shoot up and fade more slowly? FPViz times each side between half height and the top. At 1.20×, the fall takes 20% longer than the rise. Equal or faster falls earn no points.',
-    reference_r:'How closely do quick changes in the original signal and 410 nm reference match? QC subtracts a five-second moving average from each and ignores the sign. Near 1 means strong overlap in either direction. The motion fit keeps slower changes and shows the sign.'+fit
+    low_fraction:'The colored area shows power below two cycles per second. Gray shows faster changes, which can include noise. The dashed line marks 2 Hz.',
+    decay_rise:'Do peaks rise quickly and fade slowly? The graph shows a peak close to the middle ratio. The bars time each side between half height and the top. At 1.20×, the fall takes 20% longer.',
+    reference_r:'This is the same r as the UV–fluorescence fit. Each dot pairs a reference reading with a signal reading after bleaching correction. Positive means they move together. Negative means they move in opposite directions. Either can indicate shared movement.'
   };
   const higher=strong>weak;
-  const limits=factor.strictBelow?'Full points only below '+qualityValue(strong,key)+'.':points===weight&&(higher?value<strong:value>strong)
+  const limits=factor.magnitude?'Full points only when the unrounded r is less than 0.05 away from zero.':points===weight&&(higher?value<strong:value>strong)
     ?'This rounds up to full points.':'Full points at '+qualityValue(strong,key)+(higher?' or higher':' or lower')+'.';
   const result=channel.score.value===null?'This channel is unscored.':
-    points===null?'This measure is unavailable.':qualityFactorValue(factor)+' earns '+points+' of '+weight+' points.';
+    points===null?'This measure is unavailable.':qualityValue(value,key)+' earns '+points+' of '+weight+' points.';
   const detail=key==='peak_dominance'?'Typical large peak and dip sizes are '+qualityValue(metrics.peak_height)+' and '+qualityValue(metrics.dip_depth)+' AU.':
     key==='decay_rise'?'Median of '+metrics.shape_peaks.toLocaleString()+' measurable peaks at least 1.5 SD high.':'';
   return qualityLabel('span',label,definitions[key],detail,result+(points===null||channel.score.value===null?'':' '+limits));
@@ -1804,16 +1816,17 @@ function qualityFactorLabel(factor,channel) {
 function qualityGuide(channel) {
   const guide=el('details','quality-guide');
   guide.append(el('summary','','How scoring works'),
-    el('p','','This experimental score favors GCaMP- or GRABDA-like upward peaks. It uses all the original data you kept, before fitting or filtering. Quiet recordings and real dips can score low. Movement can score high. Inspect the traces before excluding data.'),
+    el('p','','This experimental score favors GCaMP- or GRABDA-like upward peaks. Quiet recordings and real dips can score low. Movement can score high. Inspect the traces before excluding data.'),
     el('p','','The four bars add up to 100 points. Each check earns partial credit between the limits below, rounded to the nearest point.'));
   const list=el('ul');
-  for(const {key,label,weight,weak,strong,strictBelow} of channel.score.factors) {
-    const full=(strictBelow?'below ':'')+qualityValue(strong,key);
-    list.append(el('li','',label+' · '+qualityValue(weak,key)+' earns 0 points, '+full+' earns '+weight+'.'));
+  for(const {key,label,weight,weak,strong,magnitude} of channel.score.factors) {
+    const full=(magnitude?'below ':'')+qualityValue(strong,key);
+    list.append(el('li','',label+(magnitude?' |r|':'')+' · '+qualityValue(weak,key)+' earns 0 points, '+full+' earns '+weight+'.'));
   }
   guide.append(list,
-    el('p','','FPViz removes slow drift with a five-second moving average. Peak dominance compares events at least one standard deviation (SD) high or deep. It takes the median of the largest events on each side, allowing about five per minute across the recording. It divides the difference in their sizes by their sum.'),
-    el('p','','Decay / rise uses peaks of at least 1.5 SD. A score needs five measurable peaks, a changing reference and at least 30 seconds of regular data sampled at 5 Hz or faster. A flat signal scores zero. Reference overlap of 0.80 or more caps the score at 69.'),
+    el('p','','The first three checks use the original signal with slow drift removed. Peak dominance compares events at least one standard deviation (SD) high or deep. It takes the median of the largest events on each side, allowing about five per minute across the recording. It divides the difference in their sizes by their sum.'),
+    el('p','','Decay / rise uses peaks of at least 1.5 SD. A score needs five measurable peaks, a changing reference and at least 30 seconds of regular data sampled at 5 Hz or faster. A flat signal scores zero.'),
+    el('p','','Reference overlap uses the same bleaching correction and samples as the motion fit. Changing the bleaching fit can change this check. If r is 0.80 or farther from zero in either direction, the score stops at 69.'),
     el('p','','The badge shows the whole recording. The line scores each complete five-minute block separately. Hover or use the arrow keys to explore it. Gaps, exclusions and unscored blocks break the line.'));
   return guide;
 }
@@ -1897,6 +1910,104 @@ function qualityTrend(windows) {
   return trend;
 }
 
+// Lightweight, static miniatures of the measurements already used by the
+// score. No additional fits, event detection, Plotly panels or WebGL contexts.
+function qualityMini(factor, channel) {
+  const {metrics, plots, signal_color:color}=channel;
+  const figure=el('figure','qc-mini');
+  figure.setAttribute('role','img');
+  figure.dataset.metric=factor.key;
+  const ns='http://www.w3.org/2000/svg';
+  const svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('viewBox','0 0 200 56');
+  svg.setAttribute('preserveAspectRatio','none');
+  const caption=el('figcaption');
+  function draw(tag,attrs) {
+    const mark=document.createElementNS(ns,tag);
+    for(const [name,value] of Object.entries(attrs))mark.setAttribute(name,value);
+    svg.append(mark);
+  }
+  const line=(x1,y1,x2,y2,stroke='var(--border)',width=1,dash='none')=>
+    draw('line',{x1,y1,x2,y2,stroke,'stroke-width':width,'stroke-dasharray':dash});
+  const path=(d,stroke,width,fill='none',opacity=1)=>
+    draw('path',{d,stroke,'stroke-width':width,fill,opacity,'stroke-linecap':'round','stroke-linejoin':'round'});
+  function label(long,short) {
+    const span=el('span');
+    if(short)span.append(el('bdi','qc-long',long),el('bdi','qc-short',short));
+    else span.textContent=long;
+    caption.append(span);
+    return span;
+  }
+  if(!Number.isFinite(factor.value)) {
+    const reason={peak_dominance:'No events',low_fraction:'No spectrum',decay_rise:'No timed peaks',reference_r:'No fit'}[factor.key];
+    figure.append(el('span','qc-no-data',reason));
+    figure.setAttribute('aria-label',reason);
+    return figure;
+  }
+  let description;
+  if(factor.key==='peak_dominance') {
+    const p=metrics.peak_height,d=metrics.dip_depth,max=Math.max(p,d);
+    for(const [x,size,paint] of [[50,p,color],[150,d,'var(--danger)']]) {
+      const h=49*size/max;
+      draw('rect',{x:x-22,y:53-h,width:44,height:h,rx:2,fill:paint,opacity:.92});
+    }
+    line(0,53,200,53);
+    label('Peak '+qualityValue(p),'↑ '+qualityValue(p));
+    label('Dip '+qualityValue(d),'↓ '+qualityValue(d));
+    description='Typical large peak '+qualityValue(p)+' AU and dip '+qualityValue(d)+' AU, on the same scale.';
+  } else if(factor.key==='low_fraction') {
+    // Restore linear power and omit DC, as in the fraction calculation.
+    const {frequency,power,cutoff}=plots.spectrum;
+    const end=frequency.at(-1),split=200*cutoff/end,max=Math.max(...power.slice(1));
+    const points=power.slice(1).map((db,i)=>[200*frequency[i+1]/end,53-49*10**((db-max)/10)]);
+    const divide=points.findIndex(([x])=>x>=split);
+    const edge=[split,points[divide][1]];
+    for(const [segment,paint] of [[points.slice(0,divide).concat([edge]),color],[[edge,...points.slice(divide)],'var(--muted)']]) {
+      const curve='M'+segment.map(([x,y])=>x.toFixed(2)+','+y.toFixed(2)).join('L');
+      path(curve+'V53H'+segment[0][0]+'Z','none',0,paint,.25);
+      path(curve,paint,1.25);
+    }
+    line(split,1,split,54,'var(--text)',1,'3 3');
+    caption.className='qc-ticks';
+    label(split>30?'0':'');
+    label('2 Hz').style.left=Math.max(10,Math.min(90,split/2))+'%';
+    label(split<155?Number(end.toFixed(1))+' Hz':'');
+    description=qualityValue(factor.value,factor.key)+' of power is below the dashed line at 2 Hz.';
+  } else if(factor.key==='decay_rise') {
+    const {x,y,rise,decay}=plots.example;
+    const at=t=>200*(t-x[0])/(x.at(-1)-x[0]);
+    const lo=Math.min(0,...y),hi=Math.max(1,...y),height=v=>53-49*(v-lo)/(hi-lo);
+    const half=height(.5),top=at(0),left=at(-rise),right=at(decay);
+    const curve='M'+x.map((t,i)=>at(t).toFixed(2)+','+height(y[i]).toFixed(2)).join('L');
+    path(curve+'V56H0Z','none',0,color,.12);
+    path(curve,'var(--text)',1.3);
+    line(0,half,200,half,'var(--muted)',1,'3 3');
+    line(top,height(1),top,half,'var(--muted)',1,'2 2');
+    line(left,half,top,half,'#659df0',3);
+    line(top,half,right,half,color,3);
+    const ms=t=>Math.round(t*1000)+' ms';
+    label('Rise '+ms(rise),'↑ '+ms(rise));
+    label('Fall '+ms(decay),'↓ '+ms(decay));
+    description='Peak nearest the median ratio. Rise from half height took '+ms(rise)+', fall back to half height took '+ms(decay)+'.';
+  } else {
+    const {x,y,intercept,slope}=plots.reference;
+    const left=Math.min(...x),right=Math.max(...x),fit=u=>intercept+slope*u;
+    const low=Math.min(...y,fit(left),fit(right)),high=Math.max(...y,fit(left),fit(right));
+    const X=u=>3+194*(u-left)/(right-left||1),Y=v=>53-50*(v-low)/(high-low||1);
+    if(left<0&&right>0)line(X(0),0,X(0),56);
+    if(low<0&&high>0)line(0,Y(0),200,Y(0));
+    const dots=x.map((u,i)=>'M'+X(u).toFixed(2)+','+Y(y[i]).toFixed(2)+'h.01').join('');
+    path(dots,'var(--muted)',2,'none',.58);
+    line(X(left),Y(fit(left)),X(right),Y(fit(right)),'var(--danger)',1.8);
+    label('410 vs '+channel.wave+' nm');
+    description='Bleaching-corrected reference on x and signal on y. Fit uses every retained pair. r = '+qualityValue(factor.value,factor.key)+'.';
+  }
+  figure.setAttribute('aria-label',description);
+  figure.title=description;
+  figure.append(svg,caption);
+  return figure;
+}
+
 function qualityOverview(channel) {
   const {score}=channel;
   const overview=el('section','card quality-overview');
@@ -1916,7 +2027,7 @@ function qualityOverview(channel) {
     fill.style.background=fraction>=.8?'var(--accent2)':fraction>=.5?'var(--warn)':'var(--danger)';
     meter.append(fill);
     const caption=score.value===null||points===null?'—':points+' / '+weight+' pts';
-    component.append(qualityFactorLabel(factor,channel),el('strong','',qualityFactorValue(factor)),meter,el('small','',caption));
+    component.append(qualityFactorLabel(factor,channel),el('strong','',qualityValue(factor.value,factor.key)),qualityMini(factor,channel),meter,el('small','',caption));
     breakdown.append(component);
   }
   overview.append(breakdown,total);
@@ -2058,7 +2169,12 @@ function qualityArtifactReview(channel,channelIndex,jobs,exclusions) {
 
 async function renderSignalQuality(area) {
   if(!info){area.append(el('div','empty','Load data first.'));return}
-  const channels=call('quality_data');
+  const progress=el('div','hint','Calculating signal quality…');
+  area.append(progress);
+  await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+  if(!progress.isConnected)return;
+  progress.remove();
+  const channels=call('quality_data',fitWindow());
   const multi=channels.length>1;
   const reports=el('div',multi?'quality-reports multi':'quality-reports');
   const jobs=[];
@@ -2498,11 +2614,11 @@ function processRecording(changedStage) {
       }
       if (!info.fit) {
         await showProcessingStep('Fitting bleaching curves…',0);
-        results.fit=call('fit',{start:sliderSeconds('fitStart'),end:Number($('fitEnd').value)==Number($('fitEnd').max)?null:sliderSeconds('fitEnd')});
+        results.fit=call('fit',fitWindow());
       }
       if (!info.motion) {
         await showProcessingStep('Correcting motion…',1);
-        results.motion=call('motion');
+        call('motion');
       }
       if (!info.norm) {
         await showProcessingStep('Calculating Z-scores…',2);

@@ -1,5 +1,11 @@
 # FPViz changelog
 
+## 0.25.0
+
+- Show the same signed correlation to three decimal places in Reference overlap and the UV–fluorescence fit. Use the strength of that correlation for points, including negative correlations. Calculate each five-minute result from its portion of the same bleaching-corrected traces.
+- Preview the bleaching fit when Quality Control opens first. Reuse that calculation in Preprocessing without changing the recording or marking it processed. If a fit fails, keep other channels and diagnostics visible.
+- Add four compact graphs under the measurements. They show typical peak and dip sizes, spectral power split at 2 Hz, an example peak with both half-height times, and the reference scatter with the fitted line.
+
 ## 0.24.0
 
 - Score the relative size of upward peaks and dips, power below 2 Hz, and the time peaks take to fall compared with their rise. Keep reference overlap as a separate check with full credit only below 0.05. Use the same weights for the whole recording and each five-minute block.

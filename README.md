@@ -34,16 +34,16 @@ Recordings and results stay in your browser. FPViz imports and analyzes recordin
 
 The score favors recordings with large upward peaks that rise quickly and fade slowly. This is an experimental assumption for signals such as GCaMP and GRABDA. Genuine dips, sustained activity or a quiet session can score low. Movement can score high. Inspect the traces before excluding data.
 
-Each channel has its own score. FPViz uses the original samples you kept, before bleaching correction, motion correction, Z-scoring or optional filtering. It subtracts a centered five-second moving average from each trace to reduce slow drift. Smoothing before import can change the result.
+Each channel has its own score. The first three checks use the original retained signal with a five-second moving average subtracted to reduce slow drift. Reference overlap uses the bleaching-corrected signal and reference. Motion subtraction, Z-scoring and optional filtering in FPViz leave the score unchanged. Smoothing before import can change the result.
 
 | Check | Points | Zero points | Full credit |
 | --- | ---: | ---: | ---: |
 | Peak dominance | 35 | ≤ 0 | ≥ 0.15 |
 | Power below 2 Hz | 25 | ≤ 50% | ≥ 90% |
 | Decay / rise | 25 | ≤ 1.00× | ≥ 1.20× |
-| Reference overlap | 15 | ≥ 0.85 | < 0.05 |
+| Reference overlap (absolute r) | 15 | ≥ 0.85 | < 0.05 |
 
-FPViz interpolates between the limits and rounds each check to the nearest point. Reference overlap at or above 0.05 can earn at most 14 points. At 0.80 or above it also caps the total at 69. The badge is green at 80 or above, amber at 50–79 and red below 50. Hover over a **?**, focus it with Tab or tap it to see how the values were calculated.
+FPViz interpolates between the limits and rounds each check to the nearest point. An absolute correlation of 0.05 or more can earn at most 14 points. At 0.80 or above it also caps the total at 69. The badge is green at 80 or above, amber at 50–79 and red below 50. Hover over a **?**, focus it with Tab or tap it to see how the values were calculated.
 
 **Peak dominance** compares typical large peak heights and dip depths. FPViz ranks events at least one standard deviation (SD) in size separately in each direction. It uses up to five per minute of retained data, rounded to the nearest event with a minimum allowance of five, selected across the full interval. It takes the median of each set, P for peaks and D for dips, and calculates (P − D) / (P + D). A missing direction has size zero. A score of 0.15 means large peaks are about 35% taller than large dips are deep. A negative result earns no points.
 
@@ -51,11 +51,15 @@ FPViz interpolates between the limits and rounds each check to the nearest point
 
 **Decay / rise** uses upward peaks of at least 1.5 SD. The baseline is the mean of the two flanking medians. FPViz interpolates the nearest half-height crossing on each side within three seconds, divides the time from the peak down to half height by the time from half height up to the peak, and takes the median ratio. A value of 1.20× means the fall took 20% longer.
 
-**Reference overlap** is the absolute Pearson correlation of the quick changes left after subtracting the five-second moving averages from fluorescence and the 410 nm reference. FPViz centers each continuous stretch separately. The **UV–fluorescence fit** shows the signed correlation of the two bleaching-corrected signals, including slower changes. The fit and its correlation use all retained pairs even when the plot displays a subset of dots.
+**Reference overlap** shows the same signed Pearson correlation as the **UV–fluorescence fit**, to three decimal places. Positive values mean the signals move together and negative values mean they move in opposite directions. Both can reflect shared movement, so points use the unrounded distance from zero. The regression and correlation use every retained pair. Each five-minute point uses only the pairs within its block, from the same bleaching-corrected traces.
+
+Opening Quality Control first previews the same bleaching fit. Changing the bleaching fit window in Preprocessing can change the correlation. If the fit is unavailable the channel stays unscored and the other diagnostics remain available.
 
 **The badge** scores the entire retained recording. Its line shows the same checks independently in each complete five-minute block. Start and End refer to the first and last blocks. Hover, tap or use the arrow keys to see the time range and points. Gaps, exclusions and unscored blocks break the line. A score needs five measurable upward peaks at least 1.5 SD high, a changing reference and 30 seconds of regular data in stretches of at least six seconds at 5 Hz or faster. A flat signal scores zero. Missing and frozen readings have separate warnings.
 
 ### Reading the plots
+
+The four small graphs show the typical large peak and dip sizes in signal units, the linear power spectrum split at 2 Hz, a real peak with a decay-to-rise ratio closest to the median, and a sample of the UV–fluorescence pairs with the full fitted line. The two colored segments on the example peak mark rise and decay times at half height. A single example can differ slightly from the median.
 
 **Amplitude distribution** shows the original samples relative to their median. Raw skewness includes slow drift. Open the Tail ratio help to see the 1st and 99th percentiles. The distances from the median to these percentiles give the upper-to-lower tail ratio.
 

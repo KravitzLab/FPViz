@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createEngine } = require('../engine.js');
-const { findPeaks, butterworth, zeroPhase } = require('../numerics.js');
+const { findPeaks, butterworth, zeroPhase, regression } = require('../numerics.js');
 
 function near(actual, expected, tolerance) {
   assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} differs from ${expected} by more than ${tolerance}`);
@@ -234,7 +234,7 @@ function simulatedRecording({
     const t = i / rate;
     const event = amplitude * pulse(t % 10 - 5) - dips * pulse(t % 10 - 1.5);
     const signal = event + noise * gaussian() + (spike && i === 107 * rate ? 500 : 0);
-    const reference = share * signal + (1 - share) * gaussian();
+    const reference = share * signal + (1 - Math.abs(share)) * gaussian();
     rows.push([t * 1000, 500 + scale * signal, 1400 + reference].join(','));
   }
   const call = createEngine();
@@ -258,7 +258,8 @@ test('QC distinguishes slower decay from equal or reversed kinetics at different
     assert.equal(reverse.score.factors[2].points, 0);
     near(clean.metrics.low_fraction, reverse.metrics.low_fraction, .005);
     const scaled = simulatedQC({ rate, scale: 5 });
-    for (const f of clean.score.factors) near(scaled.metrics[f.key], f.value, 1e-8);
+    // Nonlinear bleaching fits can converge at slightly different tolerances.
+    for (const f of clean.score.factors) near(scaled.metrics[f.key], f.value, f.key === 'reference_r' ? 2e-6 : 1e-8);
   }
 });
 
@@ -293,14 +294,14 @@ test('adding fast noise reduces low-frequency power and an isolated artifact can
 });
 
 test('reference overlap needs less than 0.05 for full points in the badge and the trend', () => {
-  for (const [share, expected, points] of [[.030, .049, 15], [.031, .0503, 14], [.136, .21, 12], [1, 1, 0]]) {
+  for (const [share, expected, points] of [[.030, .0484, 15], [.0313, .0504, 14], [.1262, .21, 12], [1, 1, 0], [-1, -1, 0]]) {
     const channel = simulatedQC({ share });
     near(channel.metrics.reference_r, expected, .001);
     for (const score of [channel.score, channel.windows[0].score]) {
       const part = score.factors.find(f => f.key === 'reference_r');
       assert.equal(part.points, points);
-      assert.equal(part.points === part.weight, part.value < .05);
-      if (share === 1) {
+      assert.equal(part.points === part.weight, Math.abs(part.value) < .05);
+      if (Math.abs(share) === 1) {
         assert.equal(score.capped, true);
         assert.equal(score.value, 69);
       }
@@ -308,7 +309,7 @@ test('reference overlap needs less than 0.05 for full points in the badge and th
   }
 });
 
-test('the motion scatter reports signed r from all fit samples regardless of the dot limit', () => {
+test('QC and the motion scatter use the same signed r, including shared slow changes', () => {
   const call = createEngine();
   // Both channels share a slow wave. Their faster fluctuations are independent.
   const rows = ['TimeStamp,CH1-470,CH1-410'];
@@ -318,16 +319,80 @@ test('the motion scatter reports signed r from all fit samples regardless of the
     rows.push([100 * i, 500 + drift + Math.sin(2 * t), 1200 + drift + Math.cos(3 * t)].join(','));
   }
   call('load', { text: rows.join('\n'), name: 'drift.csv', unit: 'ms' });
-  assert.ok(call('quality_data')[0].metrics.reference_r < .01);
+  const before = call('info'), audit = call('audit');
+  const [preview] = call('quality_data');
+  assert.deepEqual(call('info'), before);
+  assert.equal(call('audit'), audit);
+  assert.throws(() => call('export'), /Finish normalization/);
   call('fit');
   const fit = call('motion');
   assert.ok(fit.r > .75);
+  assert.equal(preview.metrics.reference_r, fit.r);
+  assert.deepEqual(call('quality_data')[0], preview);
   const plot = limit => call('plots', { stage: 'motion', limit }).find(p => p.panel === 'regression').series;
   const [samples, line] = plot(6000);
+  const dots = plot(1500)[0];
+  assert.deepEqual(preview.plots.reference, { x: dots.x, y: dots.y, slope: fit.slope, intercept: fit.intercept });
   assert.equal(samples.x.length, call('info').n);
   assert.equal(line.name, 'OLS fit · r = ' + fit.r.toFixed(3));
   assert.deepEqual(plot(60)[1], line);
   for (const [i, x] of line.x.entries()) near(line.y[i], fit.intercept + x * fit.slope, 1e-12);
+});
+
+test('reference preview follows each channel, custom fit bounds and new exclusions', () => {
+  const call = createEngine();
+  call('load', qualityRecording(6400, (row, i) => {
+    row[1] += 30 * Math.exp(-i / 900);
+    row[2] += 10 * Math.exp(-i / 500) + .6 * Math.sin(i / 7);
+    row[4] = row[2];
+  }));
+  const original = call('quality_data');
+  const bounds = { start: 60, end: 450 };
+  const preview = call('quality_data', bounds);
+  call('fit', bounds);
+  const result = call('motion');
+  const actual = call('quality_data');
+  assert.deepEqual(actual, preview);
+  for (const [i, channel] of actual.entries()) {
+    assert.equal(channel.metrics.reference_r, result[channel.id].r);
+    assert.notEqual(channel.metrics.reference_r, original[i].metrics.reference_r);
+    const { series } = call('plots', { stage: 'debleach', limit: 6400 })[i];
+    for (const [j, window] of channel.windows.entries()) {
+      const [fl, uv] = series.map(s => s.y.slice(j * 3000, (j + 1) * 3000));
+      near(window.score.factors.at(-1).value, regression(uv, fl).r, 1e-12);
+    }
+  }
+  assert.ok(result.CH1.r > 0 && result.CH2.r < 0);
+  call('set_slice', { ranges: [{ mode: 'exclude', start: 90, end: 155 }] });
+  const cut = call('quality_data');
+  call('fit');
+  const refit = call('motion');
+  for (const channel of cut) assert.equal(channel.metrics.reference_r, refit[channel.id].r);
+});
+
+test('a failed bleaching fit affects only that channel and never substitutes a different correlation', () => {
+  const call = createEngine();
+  call('load', qualityRecording(3000, row => { row[4] -= 1000; }));
+  const [ok, failed] = call('quality_data');
+  assert.ok(Number.isFinite(ok.metrics.reference_r));
+  assert.equal(failed.score.value, null);
+  assert.match(failed.score.reason, /fit unavailable/);
+  assert.equal(failed.plots.reference, null);
+  assert.ok(failed.histogram.x.length);
+});
+
+test('the miniatures show the same input data as the three signal checks', () => {
+  const { metrics, plots } = simulatedQC({ dips: 4 });
+  const p = metrics.peak_height, d = metrics.dip_depth;
+  near(metrics.peak_dominance, (p - d) / (p + d), 1e-12);
+  const { frequency, power } = plots.spectrum;
+  const linear = power.map(db => 10 ** (db / 10));
+  const low = linear.reduce((sum, v, i) => sum + (i && frequency[i] < 2 ? v : 0), 0);
+  near(metrics.low_fraction, low / linear.slice(1).reduce((a,b) => a+b), 1e-10);
+  const { x, y, rise, decay } = plots.example;
+  assert.ok(x[0] <= -rise && x.at(-1) >= decay);
+  near(y[x.indexOf(0)], 1, 1e-8);
+  near(decay / rise, metrics.decay_rise, .1);
 });
 
 test('QC suggestions are opt-in, channel-specific and reversible on the original time axis', () => {

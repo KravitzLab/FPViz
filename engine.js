@@ -546,6 +546,7 @@
     }
 
     clearProcessing(stage = 'fit') {
+      if (stage === 'fit') this.bleachCache = new Map();
       const sections = {
         fit: debleached, motion: ['Estimated Motion', 'CorrectedFluorescence'], norm: zColumns,
         bandpass: bandpassColumns, peaks: [], perievent: []
@@ -785,32 +786,52 @@
       return record;
     }
 
+    // QC can run before preprocessing. Share the exact fit without publishing
+    // processed columns, changing the audit log or fitting the same data twice.
+    bleachingTrace(key, lo, hi) {
+      const cached = this.bleachCache.get(key);
+      if (cached && cached.lo === lo && cached.hi === hi) return cached;
+      if (hi - lo < 6) throw Error('Fit window needs at least six samples.');
+      const time = this.data.TimeStamp_Sec, values = this.data[key], y = values.subarray(lo, hi);
+      const maximum = y.reduce((largest, value) => Math.max(largest, value), -Infinity);
+      if (maximum <= 0) throw Error(key + ' fit requires positive maximum signal.');
+      const parameters = N.fitExponential(time.subarray(lo, hi), y, maximum);
+      const fitted = time.map(t => N.doubleExponential(t, parameters));
+      const residual = values.map((value, i) => value - fitted[i]);
+      const total = N.ss(y, N.mean(y));
+      const errors = N.ss(residual.subarray(lo, hi), 0);
+      const quality = { r2: total > 0 ? 1 - errors / total : null, rmse: Math.sqrt(errors / y.length), warnings: [] };
+      const result = { lo, hi, fitted, residual, parameters, quality };
+      this.bleachCache.set(key, result);
+      return result;
+    }
+
     debleach({ start = 0, end = null }) {
       const d = this.data, time = d.TimeStamp_Sec;
       const [lo, hi] = windowBounds(time, start, end);
-      if (hi - lo < 6) throw Error('Fit window needs at least six samples.');
-      const fit = {}, parameters = {}, quality = {};
-      for (const key of this.channels.flatMap(channel => channels.map(base => this.col(channel, base)))) {
-        const y = d[key].subarray(lo, hi);
-        const maximum = y.reduce((largest, value) => Math.max(largest, value), -Infinity);
-        if (maximum <= 0) throw Error(key + ' fit requires positive maximum signal.');
-        const p = N.fitExponential(time.subarray(lo, hi), y, maximum);
-        const fitted = time.map(t => N.doubleExponential(t, p));
-        const total = N.ss(y, N.mean(y));
-        const errors = y.reduce((sum, value, i) => sum + (value - fitted[lo + i]) ** 2, 0);
-        fit[key] = fitted;
-        parameters[key] = p;
-        quality[key] = { r2: total > 0 ? 1 - errors / total : null, rmse: Math.sqrt(errors / y.length), warnings: [] };
+      const fit = {}, parameters = {}, quality = {}, residuals = {};
+      for (const channel of this.channels) {
+        channels.forEach((base, j) => {
+          const key = this.col(channel, base);
+          const result = this.bleachingTrace(key, lo, hi);
+          fit[key] = result.fitted;
+          parameters[key] = result.parameters;
+          quality[key] = result.quality;
+          residuals[this.col(channel, debleached[j])] = result.residual;
+        });
       }
       this.clearProcessing();
       this.fit = fit;
-      for (const channel of this.channels) {
-        channels.forEach((base, j) => {
-          const name = this.col(channel, base);
-          d[this.col(channel, debleached[j])] = d[name].map((value, i) => value - fit[name][i]);
-        });
-      }
+      Object.assign(d, residuals);
       return this.settings.fit = { start, end, parameters, quality };
+    }
+
+    referenceFit(channel, { start = 0, end = null } = {}) {
+      const [lo, hi] = windowBounds(this.data.TimeStamp_Sec, start, end);
+      const [fl, uv] = channels.map((base, j) => this.fit
+        ? this.data[this.col(channel, debleached[j])]
+        : this.bleachingTrace(this.col(channel, base), lo, hi).residual);
+      return { fl, uv, fit: this.motion?.[channel.id] ?? N.regression(uv, fl) };
     }
 
     // Per-channel results are keyed by channel ID. A single channel reports its result directly, as before.
@@ -822,7 +843,7 @@
       if (!this.fit) throw Error('Run double-exponential fit first.');
       const d = this.data, motion = {};
       for (const channel of this.channels) {
-        motion[channel.id] = N.regression(d[this.col(channel, debleached[1])], d[this.col(channel, debleached[0])]);
+        motion[channel.id] = this.referenceFit(channel).fit;
       }
       this.clearProcessing('motion');
       for (const channel of this.channels) {
@@ -1762,7 +1783,7 @@
 
   // Cross half height on the nearest flank of the peak. Use the recorded time
   // axis and interpolate between samples, even for very fast rises.
-  function halfHeightRatio(signal, time, i, baseline) {
+  function halfHeightTimes(signal, time, i, baseline) {
     const half = (signal[i] + baseline) / 2;
     function duration(step) {
       for (let j = i + step; j >= 0 && j < time.length; j += step) {
@@ -1778,7 +1799,22 @@
       return null;
     }
     const rise = duration(-1), decay = duration(1);
-    return rise > 0 && decay > 0 ? decay / rise : null;
+    return rise > 0 && decay > 0 ? { rise, decay, ratio: decay / rise } : null;
+  }
+
+  // Show a measured event nearest the median, with the actual half-height
+  // crossings. The ratio of an average waveform can be very different.
+  function examplePeak(events, median) {
+    if (!events.length) return null;
+    const event = events.reduce((a, b) => Math.abs(a.ratio - median) <= Math.abs(b.ratio - median) ? a : b);
+    const { rise, decay, signal, time, i, baseline } = event;
+    const padding = .4 * (rise + decay);
+    const start = Math.max(-3, -rise - padding), end = Math.min(3, decay + padding);
+    const left = bound(time, time[i] + start, true), right = bound(time, time[i] + end);
+    const x = [start, ...time.subarray(left, right).map(t => t - time[i]), end];
+    const wave = N.interpolate(x.map(t => time[i] + t), time, signal);
+    const y = Array.from(wave, value => (value - baseline) / (signal[i] - baseline));
+    return { x, y, rise, decay };
   }
 
   // Add every complete event to each eligible preview once. Its displayed
@@ -1811,14 +1847,15 @@
 
   // Use one detector for the preview, the badge and each timeline block.
   // The preview selector affects neither the 1 SD comparison nor the 1.5 SD shape check.
-  function qualityEvents(bySegment, detrended, rate, seconds, waves) {
+  function qualityEvents(bySegment, detrended, rate, seconds, preview) {
     const deltas = [];
     for (const { residual } of bySegment) {
       for (let i = 1; i < residual.length; i++) deltas.push(residual[i] - residual[i - 1]);
     }
     const noise = robustSpread(deltas) / Math.sqrt(2);
     const center = N.mean(detrended), sd = N.sampleSD(detrended, center);
-    const peaks = [], dips = [], ratios = [];
+    const waves = preview && waveformAccumulator(rate);
+    const peaks = [], dips = [], ratios = [], events = [];
     for (const { signal, residual, segmentTime: time } of bySegment) {
       if (!(sd > 0 && noise > 0)) continue;
       for (const direction of [1, -1]) {
@@ -1841,8 +1878,11 @@
           } else {
             peaks.push(height);
             if (height >= 1.5 * sd) {
-              const ratio = halfHeightRatio(signal, time, i, baseline);
-              if (finite(ratio)) ratios.push(ratio);
+              const times = halfHeightTimes(signal, time, i, baseline);
+              if (times) {
+                ratios.push(times.ratio);
+                if (preview) events.push({ ...times, signal, time, i, baseline });
+              }
             }
           }
         }
@@ -1853,32 +1893,27 @@
     const limit = Math.max(5, Math.round(5 * seconds / 60));
     const typical = list => list.length ? N.median(list.sort((a, b) => b - a).slice(0, limit)) : 0;
     const p = typical(peaks), d = typical(dips);
+    const ratio = ratios.length ? N.median(ratios) : null;
+    if (preview) {
+      preview.example = examplePeak(events, ratio);
+      preview.transients = waves.finish();
+    }
     return {
       scored_peaks: peaks.length, scored_dips: dips.length, shape_peaks: ratios.length,
       peak_height: p, dip_depth: d, peak_dominance: p + d > 0 ? (p - d) / (p + d) : null,
-      decay_rise: ratios.length ? N.median(ratios) : null
+      decay_rise: ratio
     };
   }
 
-  function qualityChecks(bySegment, detrended, timing, rate, values, reference, waves) {
-    let cross = 0, signalSS = 0, referenceSS = 0, usable = 0;
-    for (const { residual, control } of bySegment) {
-      usable += residual.length;
-      const signalMean = N.mean(residual), controlMean = N.mean(control);
-      for (let i = 0; i < residual.length; i++) {
-        const x = residual[i] - signalMean, y = control[i] - controlMean;
-        signalSS += x * x;
-        referenceSS += y * y;
-        cross += x * y;
-      }
-    }
+  function qualityChecks(bySegment, detrended, timing, rate, values, reference, r, preview) {
+    const usable = bySegment.reduce((n, part) => n + part.residual.length, 0);
     const psd = qualityPSD(detrended, timing.ids, rate);
+    if (preview) preview.spectrum = psd;
     const metrics = {
-      ...qualityEvents(bySegment, detrended, rate, usable / rate, waves),
+      ...qualityEvents(bySegment, detrended, rate, usable / rate, preview),
       hf_fraction: psd.fraction,
       low_fraction: rate >= 5 && finite(psd.fraction) ? 1 - psd.fraction : null,
-      reference_r: signalSS > 0 && referenceSS > 0
-        ? Math.min(1, Math.abs(cross / Math.sqrt(signalSS * referenceSS))) : null
+      reference_r: finite(r) ? r : null
     };
     const score = qualityScore(metrics, {
       rate, seconds: usable / rate, irregular: timing.irregular,
@@ -1887,7 +1922,7 @@
     return { metrics, score, cutoff: psd.cutoff };
   }
 
-  function qualityStats(values, reference, time, timing, rate, samples, hits) {
+  function qualityStats(values, reference, time, timing, rate, samples, hits, motion) {
     const { ids, missing } = timing;
     const n = values.length, sorted = Array.from(values).sort((a, b) => a - b);
     const mean = N.mean(values), variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / n;
@@ -1914,20 +1949,22 @@
       const residual = qualityResidual(segmentValues, radius);
       detrended.set(residual, start);
       if (segmentValues.length < Math.max(5, Math.ceil(rate * 6))) continue;
-      const segmentReference = reference.subarray(start, end);
-      const control = qualityResidual(segmentReference, radius);
-      bySegment.push({ signal: segmentValues, residual, control, segmentTime });
+      bySegment.push({ signal: segmentValues, residual, segmentTime });
       // Detrend once per retained run. Never join a partial bin across a cut or gap.
       for (let i = start; i + size <= end; i += size) {
         const stop = i + size;
         const block = detrended.subarray(i, stop);
         const skew = windowSkewness(block);
-        const local = { signal: values.subarray(i, stop), segmentTime: time.subarray(i, stop), residual: block, control: control.subarray(i - start, stop - start) };
+        const local = { signal: values.subarray(i, stop), segmentTime: time.subarray(i, stop), residual: block };
         const clock = qualityTiming(time.subarray(i, stop), ids.subarray(i, stop), rate);
-        const { score } = qualityChecks([local], block, clock, rate, local.signal, reference.subarray(i, stop));
+        // Each block uses its own pairs from the same bleaching-corrected traces.
+        const uv = motion?.uv.subarray(i, stop), fl = motion?.fl.subarray(i, stop);
+        const r = uv && uv.some(value => value !== uv[0]) ? N.regression(uv, fl).r : null;
+        const { score } = qualityChecks([local], block, clock, rate, local.signal, reference.subarray(i, stop), r);
         windows.push({ start: time[i], end: time[stop - 1] + 1 / rate, newRun: i === start, skewness: skew, score });
       }
       const original = samples.subarray(start, end);
+      const segmentReference = reference.subarray(start, end);
       for (const suggestion of artifactSuggestions(segmentValues, segmentReference, segmentTime, rate, original, hits)) {
         suggestions.push(suggestion);
       }
@@ -1936,9 +1973,13 @@
     // Retain signed skewness for descriptive comparisons with earlier reports.
     const estimates = windows.map(w => w.skewness).filter(finite);
     const windowSkew = estimates.length ? N.median(estimates) : null;
-    const waves = waveformAccumulator(rate);
-    const checks = qualityChecks(bySegment, detrended, timing, rate, values, reference, waves);
-    const transients = waves.finish();
+    const preview = {};
+    const checks = qualityChecks(bySegment, detrended, timing, rate, values, reference, motion?.fit.r, preview);
+    const { transients, example, spectrum } = preview;
+    const scatter = motion ? trace(motion.uv, motion.fl, 'Samples', '', 'markers', 1500) : null;
+    const plots = { example, spectrum, reference: scatter && {
+      x: scatter.x, y: scatter.y, slope: motion.fit.slope, intercept: motion.fit.intercept
+    }};
     const frozenCount = frozen.reduce((total, value) => total + value, 0);
     const continuity = (n - frozenCount) / (n + missing);
     const metrics = {
@@ -1946,7 +1987,7 @@
       transient_asymmetry: transients.filtered[0].asymmetry
     };
     return {
-      metrics, score: checks.score, suggestions, windows, windowCount: estimates.length, missing, frozenCount, transients,
+      metrics, score: checks.score, suggestions, windows, windowCount: estimates.length, missing, frozenCount, transients, plots,
       cutoff: checks.cutoff, percentiles: { p01, p50, p99 }
     };
   }
@@ -1956,22 +1997,24 @@
     { key: 'peak_dominance', label: 'Peak dominance', weight: 35, weak: 0, strong: .15 },
     { key: 'low_fraction', label: 'Power < 2 Hz', weight: 25, weak: .50, strong: .90 },
     { key: 'decay_rise', label: 'Decay / rise', weight: 25, weak: 1, strong: 1.20 },
-    { key: 'reference_r', label: 'Reference overlap', weight: 15, weak: .85, strong: .05, strictBelow: true }
+    { key: 'reference_r', label: 'Reference overlap', weight: 15, weak: .85, strong: .05, magnitude: true }
   ];
 
   function qualityScore(metrics, { rate, seconds, irregular, flat, flatReference }) {
     const factors = qualityFactors.map(factor => {
       const { key, strong, weak, weight } = factor;
       const value = metrics[key];
-      const fraction = finite(value) ? Math.max(0, Math.min(1, (value - weak) / (strong - weak))) : null;
+      const measure = factor.magnitude ? Math.abs(value) : value;
+      const fraction = finite(value) ? Math.max(0, Math.min(1, (measure - weak) / (strong - weak))) : null;
       // Compare the measured overlap before rounding so 0.05 cannot earn full credit.
-      const maximum = factor.strictBelow && value >= strong ? weight - 1 : weight;
+      const maximum = factor.magnitude && measure >= strong ? weight - 1 : weight;
       const points = fraction === null ? null : Math.min(maximum, Math.round(fraction * weight));
       return { ...factor, value, points };
     });
     const unscored = reason => ({ value: null, label: 'Unscored', reason, factors });
     if (flat) return { value: 0, label: 'Poor', reason: 'Fluorescence is flat throughout the recording.', factors };
     if (flatReference) return unscored('The reference is flat. Check the 410 nm channel.');
+    if (!finite(metrics.reference_r)) return unscored('Reference fit unavailable. Check the bleaching fit and the 410 nm channel.');
     if (rate < 5) return unscored('The fast-noise check needs at least 5 Hz sampling.');
     if (seconds < 30) return unscored('Need 30 s of data in continuous segments of at least 6 s.');
     if (irregular > .05) return unscored('Uneven timestamps make the noise estimate unreliable.');
@@ -1981,7 +2024,7 @@
 
     let value = factors.reduce((sum, factor) => sum + factor.points, 0);
     // Large shared changes can resemble strong transients before motion correction.
-    const capped = metrics.reference_r >= .8 && value > 69;
+    const capped = Math.abs(metrics.reference_r) >= .8 && value > 69;
     if (capped) value = 69;
     const label = value >= 80 ? 'Strong' : value >= 50 ? 'Review' : 'Poor';
     return { value, label, factors, capped };
@@ -2008,7 +2051,7 @@
     return session.spectralData(args);
   }
 
-  function qualityData(session) {
+  function qualityData(session, fitWindow) {
     if (!session.data || !session.channels.length) throw Error('Load photometry first.');
     const d = session.data, time = d.TimeStamp_Sec, ids = d.SpliceSegment, rate = 1 / session.interval;
     const timing = qualityTiming(time, ids, rate);
@@ -2023,14 +2066,24 @@
         originalIds ??= qualityTiming(raw.TimeStamp_Sec, raw.SpliceSegment, rawRate).ids;
         channel.artifactHits = channels.map(base => artifactHits(raw[session.col(channel, base)], originalIds, rawRate));
       }
-      const summary = qualityStats(signal, reference, d.TimeStamp_Sec_Original, timing, rate, d.OriginalSample, channel.artifactHits);
+      let motion = null;
+      if (signal.some(x => x !== signal[0]) && reference.some(x => x !== reference[0])) {
+        try {
+          motion = session.referenceFit(channel, fitWindow);
+        } catch (error) {
+          // A failed fit leaves this channel unscored. Its other diagnostic
+          // plots and other channels must still be available for review.
+          if (!/fit requires|Fit window|Optimal parameters|linear regression/.test(error.message)) throw error;
+        }
+      }
+      const summary = qualityStats(signal, reference, d.TimeStamp_Sec_Original, timing, rate, d.OriginalSample, channel.artifactHits, motion);
       output.push({
         id: channel.id, label: channel.label, wave: channel.wave, signal_color: channel.colors.signal,
         metrics: summary.metrics, score: summary.score, cutoff: summary.cutoff,
         suggestions: summary.suggestions, window_count: summary.windowCount, windows: summary.windows,
         missing: summary.missing, frozen: summary.frozenCount,
         histogram: qualityHistogram(signal, summary.percentiles),
-        transients: summary.transients
+        transients: summary.transients, plots: summary.plots
       });
     }
     return output;
@@ -2061,7 +2114,7 @@
       motion: () => session.correct(),
       norm: args => session.normalize(args),
       tracking: args => session.speed(args),
-      quality_data: () => qualityData(session),
+      quality_data: args => qualityData(session, args),
       spectral_data: args => spectralData(session,args),
       set_bandpass_filter: args => session.setBandpassFilter(args),
       peaks: args => session.detect(args),
