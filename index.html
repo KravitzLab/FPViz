@@ -373,10 +373,16 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media (max-width: 1000px) { .perievent-plots { grid-template-columns: minmax(0, 1fr); } }
 
 #qualityPanels { font-variant-numeric:tabular-nums; }
-.quality-header { display:flex; align-items:center; gap:8px 16px; flex-wrap:wrap; margin-bottom:12px; }
-.quality-header h2 { font-size:18px; margin:0; }
-.quality-header select { width:auto; max-width:100%; padding:5px 9px; }
-.quality-header .muted { font-size:13px; }
+.quality-reports { display:grid; grid-template-columns:minmax(0,1fr); gap:20px; }
+@media(min-width:1024px) {
+  .quality-reports.multi { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+.quality-channel { min-width:0; container-type:inline-size; }
+.quality-header { display:flex; align-items:center; gap:6px 12px; flex-wrap:wrap; margin-bottom:10px; }
+.quality-header h2 { font-size:16px; margin:0; overflow-wrap:anywhere; }
+.quality-header h2::before { content:""; display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:8px; background:var(--signal); }
+.quality-header .muted,.quality-header a { font-size:12px; }
+.quality-header a { color:var(--warn); text-underline-offset:3px; }
 .quality-guide { color:var(--muted); font-size:12px; margin-left:auto; }
 .quality-guide summary { color:var(--accent2); cursor:pointer; width:fit-content; margin-left:auto; }
 .quality-guide[open] { flex-basis:100%; }
@@ -394,7 +400,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .quality-ring small,.quality-component small { color:var(--muted); font-size:11px; }
 .quality-verdict { display:inline-block; border-radius:20px; padding:2px 10px; font-size:13px; color:var(--grade); background:color-mix(in srgb,var(--grade) 12%,transparent); font-weight:700; }
 .quality-grade p { margin:6px 0 0; max-width:31ch; line-height:1.4; }
-.quality-breakdown { display:grid; grid-template-columns:repeat(auto-fit,minmax(115px,1fr)); gap:15px; border-left:1px solid var(--border); padding-left:22px; }
+.quality-breakdown { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); align-items:end; gap:15px; border-left:1px solid var(--border); padding-left:22px; }
 .quality-component { min-width:0; display:grid; align-content:start; gap:3px; }
 .quality-component > span,.quality-metrics dt { font-size:12px; color:var(--muted); }
 .quality-component strong { font-size:21px; font-weight:650; }
@@ -404,12 +410,14 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .quality-plot-card { min-width:0; margin:0; padding:14px 16px; }
 .quality-plot-card h3 { margin:0 0 8px; font-size:15px; }
 .quality-plot-card .plot { width:100%; height:clamp(210px,29vh,300px); min-width:0; overflow:hidden; }
-.quality-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:10px 0 0; padding-top:10px; border-top:1px solid var(--border); }
+.quality-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:end; gap:6px; margin:10px 0 0; padding-top:10px; border-top:1px solid var(--border); }
 .quality-metrics dd { margin:1px 0 0; font-size:17px; font-weight:600; }
 .quality-metrics dt { overflow-wrap:anywhere; }
 .qc-change { display:flex; align-items:center; flex-wrap:wrap; gap:6px 14px; color:var(--accent2); margin:-3px 0 10px; font-size:13px; }
-.qc-change button,.qc-review button { font-size:12px; padding:5px 10px; }
+.qc-change button,.qc-review button,.qc-apply button { font-size:12px; padding:5px 10px; }
+.qc-apply { justify-content:flex-end; margin:0 0 12px; }
 .qc-review { padding:12px 15px; }
+.quality-diagnostics + .qc-review { margin-top:12px; }
 .qc-review summary { cursor:pointer; color:var(--warn); font-weight:650; }
 .qc-review summary span { color:var(--muted); font-size:12px; font-weight:400; margin-left:8px; }
 .qc-review-body { display:grid; grid-template-columns:minmax(270px,26%) minmax(0,1fr); gap:14px; align-items:center; margin-top:6px; }
@@ -424,21 +432,28 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .qc-review .actions { margin:6px 0; justify-content:space-between; }
 .qc-review label { display:flex; gap:4px; align-items:center; margin:0 0 0 4px; }
 .qc-review .hint { display:block; line-height:1.4; }
-@media(max-width:1020px) {
+@container (max-width:1000px) {
   .quality-overview { grid-template-columns:1fr; gap:14px; padding:15px; }
   .quality-grade p { max-width:none; }
-  .quality-breakdown { border-left:0; padding-left:0; gap:12px; }
-}
-@media(max-width:760px) {
-  .quality-diagnostics { grid-template-columns:1fr; }
+  .quality-ring { flex-basis:80px; height:80px; }
+  .quality-ring > div { width:68px; height:68px; }
+  .quality-ring strong { font-size:26px; }
+  .quality-breakdown { border-left:0; padding-left:0; gap:10px; }
+  .quality-component strong { font-size:18px; }
   .quality-plot-card { padding:12px; }
+  .quality-plot-card .plot { height:clamp(175px,23vh,225px); }
+  .quality-metrics dt { font-size:11px; }
+}
+@container (max-width:680px) {
+  .quality-component > span { font-size:11px; }
   .qc-review-body { grid-template-columns:minmax(0,1fr); gap:4px; }
   .qc-review summary span { display:block; margin-left:0; }
 }
-@media(max-width:590px) {
-  .quality-breakdown { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .quality-component strong { font-size:18px; }
-  .quality-metrics dt { font-size:11px; }
+@container (max-width:560px) {
+  .quality-diagnostics { grid-template-columns:minmax(0,1fr); }
+}
+@container (max-width:460px) {
+  .quality-breakdown { grid-auto-flow:row; grid-template-columns:repeat(auto-fit,minmax(100px,1fr)); }
 }
 
 </style>
@@ -452,7 +467,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.22.0</span>
+      <span>v0.22.1</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -770,7 +785,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <div id="plotArea" class="plots-grid"></div>
 </main></div><footer>FPViz · Research preview</footer>
 <script src="numerics.js?v=0.18.6"></script>
-<script src="engine.js?v=0.22.0"></script>
+<script src="engine.js?v=0.22.1"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -1591,7 +1606,7 @@ async function renderPreprocessing() {
 }
 
 
-let qualityChannelId=null, qualityUndo=null;
+let qualityUndo=null;
 
 function qualityValue(value,key) {
   if(!Number.isFinite(value))return '—';
@@ -1670,11 +1685,15 @@ function qualityMetrics(items) {
   return metrics;
 }
 
-function qualityChangeNotice(channel) {
+function qualityChangeNotice(channels) {
   const notice=el('div','qc-change');
-  const previous=qualityUndo.scores[channel.id]??'Unscored';
   const count=qualityUndo.count;
-  const message=el('strong','',count+' interval'+(count===1?'':'s')+' excluded · Score '+previous+' → '+(channel.score.value??'Unscored'));
+  const scores=channels.map(channel=>{
+    const previous=qualityUndo.scores[channel.id]??'Unscored';
+    const label=channels.length>1?channel.label:'Score';
+    return label+' '+previous+' → '+(channel.score.value??'Unscored');
+  });
+  const message=el('strong','',count+' interval'+(count===1?'':'s')+' excluded · '+scores.join(' · '));
   message.setAttribute('role','status');
   const undo=el('button','secondary',hasSliceDraft()?'Review pending selections':'Undo');
   undo.onclick=()=>hasSliceDraft()?go('slice'):task(()=>applySlice(qualityUndo.ranges,qualityUndo.previous));
@@ -1700,7 +1719,38 @@ function drawArtifactPreview(chart,range,channelIndex) {
   return Plotly.react(chart,data,layout,{displaylogo:false,displayModeBar:false});
 }
 
-function qualityArtifactReview(channel,channels,jobs) {
+// The channels share one timeline. Collect checked ranges from every report
+// before applying a slice so a rescore can't discard another report's choices.
+function qualityExclusions(channels) {
+  const selected=new Map(),dirty=hasSliceDraft();
+  const actions=el('div','actions qc-apply');
+  const exclude=el('button','primary','Exclude & rescore');
+  const hint=el('span','hint',channels.length>1?'Checked times apply to all channels.':'Only checked times will be excluded.');
+  if(dirty) {
+    const edit=el('button','','Review pending selections');
+    edit.onclick=()=>go('slice');
+    hint.textContent='Apply or clear pending changes in Exclude artifacts first.';
+    actions.append(hint,edit);
+  } else {
+    actions.append(hint,exclude);
+  }
+  exclude.disabled=true;
+  exclude.onclick=()=>task(async()=>{
+    const before=info.slice?.ranges??[];
+    const cuts=Array.from(selected,([{start,end},channel])=>({start,end,mode:'exclude',source:'quality',channel}));
+    const scores=Object.fromEntries(channels.map(c=>[c.id,c.score.value]));
+    await applySlice([...before,...cuts],{scores,ranges:before,count:cuts.length,previous:qualityUndo});
+  });
+  function check(range,channel,checked) {
+    if(checked)selected.set(range,channel.id);
+    else selected.delete(range);
+    exclude.textContent='Exclude'+(selected.size?' '+selected.size:'')+' & rescore';
+    exclude.disabled=!selected.size;
+  }
+  return {actions,check,dirty};
+}
+
+function qualityArtifactReview(channel,channelIndex,jobs,exclusions) {
   const ranges=channel.suggestions;
   const review=el('details','card qc-review');
   review.open=true;
@@ -1708,21 +1758,10 @@ function qualityArtifactReview(channel,channels,jobs) {
   heading.append(el('span','',ranges.length>1?'Largest first · Select a time to preview':'Review the shaded interval'));
   review.append(heading);
   const body=el('div','qc-review-body'),controls=el('div'),chart=el('div','plot');
-  const list=el('div','qc-choices'),actions=el('div','actions');
-  const all=el('input'),exclude=el('button','primary','Exclude & rescore');
+  const list=el('div','qc-choices'),all=el('input');
   const allLabel=el('label');
   all.type='checkbox';
   allLabel.append(all,'Select all');
-  const selected=new Set();
-  const channelIndex=channels.indexOf(channel);
-  const dirty=hasSliceDraft();
-  const hint=el('span','hint',channels.length>1?'Exclusions apply to all channels.':'Only checked times will be excluded.');
-  function sync() {
-    all.checked=selected.size===ranges.length;
-    all.indeterminate=selected.size>0&&!all.checked;
-    exclude.textContent='Exclude'+(selected.size?' '+selected.size:'')+' & rescore';
-    exclude.disabled=dirty||!selected.size;
-  }
   function inspect(index) {
     list.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
     if(window.Plotly)return drawArtifactPreview(chart,ranges[index],channelIndex);
@@ -1737,11 +1776,12 @@ function qualityArtifactReview(channel,channels,jobs) {
     preview.append(el('small','',source));
     preview.onclick=()=>inspect(index);
     box.type='checkbox';
+    box.disabled=exclusions.dirty;
     box.setAttribute('aria-label','Select '+span+' for exclusion');
     box.onchange=()=>{
-      if(box.checked)selected.add(range);
-      else selected.delete(range);
-      sync();
+      exclusions.check(range,channel,box.checked);
+      all.checked=boxes.every(b=>b.checked);
+      all.indeterminate=!all.checked&&boxes.some(b=>b.checked);
       inspect(index);
     };
     row.append(box,preview);
@@ -1749,32 +1789,15 @@ function qualityArtifactReview(channel,channels,jobs) {
     return box;
   });
   all.onchange=()=>{
-    selected.clear();
     boxes.forEach((box,i)=>{
       box.checked=all.checked;
-      if(all.checked)selected.add(ranges[i]);
+      exclusions.check(ranges[i],channel,all.checked);
     });
-    sync();
   };
-  exclude.onclick=()=>task(async()=>{
-    const before=info.slice?.ranges??[];
-    const cuts=Array.from(selected,({start,end})=>({start,end,mode:'exclude',source:'quality',channel:channel.id}));
-    const scores=Object.fromEntries(channels.map(c=>[c.id,c.score.value]));
-    await applySlice([...before,...cuts],{scores,ranges:before,count:cuts.length,previous:qualityUndo});
-  });
-  if(dirty) {
-    const edit=el('button','','Review pending selections');
-    edit.onclick=()=>go('slice');
-    actions.append(edit);
-    hint.textContent='Apply or clear pending changes in Exclude artifacts first.';
-  } else {
-    if(ranges.length>1)actions.append(allLabel);
-    actions.append(exclude);
-  }
-  controls.append(list,actions,hint);
+  controls.append(list);
+  if(!exclusions.dirty&&ranges.length>1)controls.append(allLabel);
   body.append(controls,chart);
   review.append(body);
-  sync();
   jobs.push(()=>inspect(0));
   return review;
 }
@@ -1782,43 +1805,41 @@ function qualityArtifactReview(channel,channels,jobs) {
 async function renderSignalQuality(area) {
   if(!info){area.append(el('div','empty','Load data first.'));return}
   const channels=call('quality_data');
-  const header=el('header','quality-header'), content=el('div','quality-channel');
-  header.append(el('h2','','Signal quality'));
-  const channelSelect=el('select');
-  channelSelect.setAttribute('aria-label','Quality Control channel');
-  for(const channel of channels) {
-    const score=channel.score.value===null?'Unscored':channel.score.value+'/100';
-    const label=channel.label+' · '+channel.wave+' nm';
+  const multi=channels.length>1;
+  const reports=el('div',multi?'quality-reports multi':'quality-reports');
+  const jobs=[];
+  const reviewCount=channels.filter(c=>c.suggestions.length).length;
+  const exclusions=reviewCount?qualityExclusions(channels):null;
+  if(qualityUndo)area.append(qualityChangeNotice(channels));
+  for(const [index,channel] of channels.entries()) {
+    const panel=el('section','quality-channel');
+    const header=el('header','quality-header');
+    const name=channel.label===channel.id?channel.id:channel.id+' · '+channel.label;
+    const heading=el('h2','',name+' · '+channel.wave+' nm');
+    heading.id='quality-heading-'+index;
+    panel.setAttribute('aria-labelledby',heading.id);
+    panel.style.setProperty('--signal',channel.signal_color);
+    const scope=channel.window_count?channel.window_count+' × 5 min':'No full 5 min window';
+    header.append(heading,el('span','muted','Experimental · '+scope));
     const flagged=channel.suggestions.length;
-    const option=el('option','',channels.length>1?label+' · '+score+(flagged?' · '+flagged+' flagged':''):label);
-    option.value=channel.id;
-    option.selected=channel.id===qualityChannelId;
-    channelSelect.append(option);
-  }
-  if(channels.length>1)header.append(channelSelect);
-  else header.append(el('span','muted',channelSelect.selectedOptions[0].textContent));
-  const scope=el('span','muted');
-  header.append(scope);
-  area.append(header,content);
-
-  async function showChannel() {
-    qualityChannelId=channelSelect.value;
-    const channel=channels.find(item=>item.id===qualityChannelId);
-    scope.textContent='Experimental · '+(channel.window_count
-      ?channel.window_count+' × 5 min for skewness':'No full 5 min window · Four checks')
-      +(channel.suggestions.length?'':' · No large excursions flagged');
-    header.querySelector('.quality-guide')?.remove();
+    if(flagged) {
+      const link=el('a','',flagged+' flagged');
+      link.href='#quality-review-'+index;
+      header.append(link);
+    } else header.append(el('span','muted','No flags'));
     header.append(qualityGuide(channel));
-    qualityResizeObserver?.disconnect();
-    clearPlots(content);
-    const panel=el('div');
     const metrics=channel.metrics;
     const diagnostics=el('div','quality-diagnostics');
-    const jobs=[];
-    panel.append(qualityOverview(channel));
-    if(qualityUndo)panel.append(qualityChangeNotice(channel));
-    if(channel.suggestions.length)panel.append(qualityArtifactReview(channel,channels,jobs));
-    panel.append(diagnostics);
+    panel.append(header,qualityOverview(channel),diagnostics);
+    if(flagged) {
+      const review=qualityArtifactReview(channel,index,jobs,exclusions);
+      review.id='quality-review-'+index;
+      if(reviewCount===1)review.append(exclusions.actions);
+      // Keep both channels' diagnostic plots aligned even if only one has flags.
+      if(multi)panel.append(review);
+      else diagnostics.before(review);
+    }
+    reports.append(panel);
     function plot(title,items,drawChart) {
       const card=el('section','card quality-plot-card');
       const chart=el('div','plot');
@@ -1844,25 +1865,24 @@ async function renderSignalQuality(area) {
       ['Negative events',t.negative_total.toLocaleString(),'All detected negative events, including incomplete windows.'],
       ['Asymmetry',qualityValue(metrics.transient_asymmetry),'Positive minus negative events divided by total events.']
     ],t.positive_n||t.negative_n ? waves : null);
-
-    // Plotly must measure the charts after the grid is in the document.
-    content.append(panel);
-    await new Promise(resolve=>requestAnimationFrame(resolve));
-    if(!panel.isConnected)return;
-    await Promise.all(jobs.map(drawChart=>drawChart()));
-    if(!panel.isConnected)return;
-    qualityResizeObserver=new ResizeObserver(entries=>{
-      for(const {target,contentRect:{width,height}} of entries) {
-        if(width>0&&height>0&&target.isConnected&&
-            (Math.abs(target.layout.width-width)>1||Math.abs(target.layout.height-height)>1)) {
-          Plotly.relayout(target,{width,height}).catch(()=>{});
-        }
-      }
-    });
-    for(const chart of panel.querySelectorAll('.js-plotly-plot'))qualityResizeObserver.observe(chart);
   }
-  channelSelect.onchange=()=>showChannel().catch(error=>status(error.message,'error'));
-  await showChannel();
+  area.append(reports);
+  if(reviewCount>1)area.append(exclusions.actions);
+
+  // Plotly must measure all charts after the grid is in the document.
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  if(!reports.isConnected)return;
+  await Promise.all(jobs.map(drawChart=>drawChart()));
+  if(!reports.isConnected)return;
+  qualityResizeObserver=new ResizeObserver(entries=>{
+    for(const {target,contentRect:{width,height}} of entries) {
+      if(width>0&&height>0&&target.isConnected&&
+          (Math.abs(target.layout.width-width)>1||Math.abs(target.layout.height-height)>1)) {
+        Plotly.relayout(target,{width,height}).catch(()=>{});
+      }
+    }
+  });
+  for(const chart of reports.querySelectorAll('.js-plotly-plot'))qualityResizeObserver.observe(chart);
 }
 
 function qualityPlotLayout(chart,x,y,top) {
@@ -1895,8 +1915,8 @@ function drawQualityHistogram(chart,hist,color) {
 }
 
 function drawQualityPlot(chart,series,x,y) {
-  const layout=qualityPlotLayout(chart,x,y,29);
-  layout.legend={orientation:'h',x:0,y:1.06,xanchor:'left',yanchor:'bottom'};
+  const layout=qualityPlotLayout(chart,x,y,35);
+  layout.legend={orientation:'h',x:.5,y:1.02,xanchor:'center',yanchor:'bottom'};
   return Plotly.react(chart,plotSeries({series},'scatter'),layout,{displaylogo:false,displayModeBar:false});
 }
 
@@ -1950,7 +1970,6 @@ function initializeRecording() {
   results={};
   processingView='norm';
   qualityUndo=null;
-  qualityChannelId=null;
   sliceRanges=[];
   info=call('info');
   resetSliceFields(true);

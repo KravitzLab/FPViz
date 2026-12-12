@@ -6,7 +6,7 @@ Free, open-source, browser-based preprocessing and visualization for RWD fiber p
 
 - Load a whole RWD recording folder at once, or a photometry CSV with optional tracking and events data. You can also explore the workflow with the included RWD sample recording.
 - Preview the original photometry traces in **Exclude artifacts**. Drag to keep or remove time ranges, or enter their bounds manually.
-- Check each channel in **Quality Control**. The score badge shows which measurements warrant a closer look.
+- Compare **Quality Control** reports side by side. Each channel has its own score, measurements, amplitude distribution, average transients and artifact suggestions.
 - Fit double-exponential bleaching curves to the 470 nm and 410 nm channels, then use the debleached 410 nm reference to estimate and subtract motion artifacts.
 - Process recordings with several fibers or sensors. FPViz detects each channel, asks you to name it (for example by brain region) and choose its colors, and processes and plots each channel separately. Plots of simultaneous channels zoom and pan together.
 - Calculate Z-scores using either the lowest percentile of a selected baseline window (25% by default) or the full corrected trace. Inspect full and zoomed traces at each step.
@@ -40,7 +40,7 @@ FPViz subtracts a centered five-second moving average, then calculates signed sk
 
 ### Reviewing possible artifacts
 
-In **Quality Control**, select a suggested time to see the original fluorescence and reference together. Check the intervals you want to remove, then choose **Exclude & rescore**. This applies the same intervals to every simultaneous channel and resets downstream processing. Compare the previous and new scores, use **Undo**, or adjust the intervals in **Exclude artifacts**. The audit JSON records the selected times and the channel that prompted each cut.
+In **Quality Control**, select a suggested time to see that channel’s original fluorescence and reference together. Check intervals in one or more reports, then choose **Exclude & rescore**. All channels share a timeline, so this removes the checked intervals from every channel and resets downstream processing. Compare each channel’s previous and new scores, use **Undo**, or adjust the intervals in **Exclude artifacts**. The audit JSON records the selected times and the channel that prompted each cut.
 
 Suggestions use the original detrended traces. A sample is flagged when its distance from the median exceeds 24 times the scaled median absolute deviation (1.4826 × MAD) in either trace. FPViz groups excursions up to five seconds apart, joins edges of sustained shifts up to a minute apart and adds about one second of padding on either side. Suggestions stop at gaps. All intervals remain in the analysis until you approve their removal.
 

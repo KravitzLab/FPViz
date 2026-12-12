@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.22.1
+
+- Show one Quality Control report per channel. Compare scores, diagnostic plots and artifact suggestions side by side on desktop or stacked on narrow screens.
+- Review flagged intervals across reports in one pass. Excluding checked times updates every channel’s score together. Undo restores the previous selection.
+
 ## 0.22.0
 
 - Give detrended skewness the largest share of the experimental quality score. Calculate it in complete five-minute windows and keep the four original checks for recordings without a full window.
