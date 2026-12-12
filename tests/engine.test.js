@@ -384,18 +384,18 @@ test('multi-channel recordings run every step per channel and export with channe
   const info = call('load', { text, name: 'two.csv', unit: 'ms' });
   assert.deepEqual(info.channels.map(channel => [channel.id, channel.signal, channel.reference]),
     [['CH1', 'CH1-470', 'CH1-410'], ['CH2', 'CH2-470', 'CH2-410']]);
-  // Channel 1 keeps the single-channel green and blue; channel 2 uses light green and light blue.
+  // Channel 1 keeps the single-channel green and blue; channel 2 uses purple and light purple.
   assert.deepEqual(call('plots', { stage: 'load' })[0].series.map(series => [series.name, series.color]), [
-    ['CH1 470 nm', '#38ad86'], ['CH1 410 nm', '#659df0'], ['CH2 470 nm', '#88ceb6'], ['CH2 410 nm', '#a3c4f6']
+    ['CH1 470 nm', '#38ad86'], ['CH1 410 nm', '#659df0'], ['CH2 470 nm', '#a77be0'], ['CH2 410 nm', '#c5a8ef']
   ]);
   assert.throws(() => call('set_channels', { channels: { CH1: { label: 'NAc' }, CH2: { label: 'nac' } } }), /unique/);
   assert.throws(() => call('set_channels', { channels: { CH1: { label: ' ' } } }), /name/);
   assert.throws(() => call('set_channels', { channels: { CH2: { colors: { signal: 'green' } } } }), /hex/);
   call('set_channels', { channels: { CH1: { label: 'NAc' }, CH2: { label: 'VP', colors: { signal: '#E0A030' } } } });
   assert.deepEqual(call('info').channels.map(channel => [channel.label, channel.colors.signal, channel.colors.reference]),
-    [['NAc', '#38ad86', '#659df0'], ['VP', '#e0a030', '#a3c4f6']]);
+    [['NAc', '#38ad86', '#659df0'], ['VP', '#e0a030', '#c5a8ef']]);
   assert.deepEqual(call('plots', { stage: 'load' })[0].series.map(series => series.color),
-    ['#38ad86', '#659df0', '#e0a030', '#a3c4f6']);
+    ['#38ad86', '#659df0', '#e0a030', '#c5a8ef']);
   const fit = call('fit', {});
   assert.deepEqual(Object.keys(fit.quality), ['CH1_Fluorescence', 'CH1_UV', 'CH2_Fluorescence', 'CH2_UV']);
   assert.deepEqual(Object.keys(call('motion')), ['CH1', 'CH2']);
@@ -408,7 +408,7 @@ test('multi-channel recordings run every step per channel and export with channe
   assert.deepEqual(peaks.channels.map(channel => channel.label), ['NAc', 'VP']);
   assert.ok(call('peak_csv').startsWith('Channel,'));
   assert.deepEqual(call('plots', { stage: 'peaks' }).map(plot => plot.title),
-    ['NAc · Detected peaks', 'VP · Detected peaks', 'Mean peak-triggered kinetics']);
+    ['NAc · Detected peaks', 'NAc · Mean transient', 'VP · Detected peaks', 'VP · Mean transient']);
   const header = call('export').split('\n')[0].split(',');
   assert.deepEqual(header.slice(0, 4), ['TimeStamp', 'TimeStamp_Sec', 'Events', 'NAc_Fluorescence']);
   assert.ok(header.includes('VP_Corrected_Fluorescence_Z_25'));

@@ -726,6 +726,87 @@
       });
     }
 
+    splice({ start, end, window = 5 }) {
+      const old = this.data, time = old.TimeStamp_Sec;
+      const first = bound(time, start), stop = bound(time, end);
+      if (![start, end, window].every(finite) || !(time[0] <= start && start < end && end <= time.at(-1))
+          || window <= 0 || first >= stop) {
+        throw Error('Select a nonempty interval inside the current trace and positive baseline window.');
+      }
+      const segment = old.SpliceSegment[first];
+      if (old.SpliceSegment[stop] !== segment) throw Error('Keep the artifact cut within one retained period.');
+      const segmentStart = bound(old.SpliceSegment, segment);
+      const segmentEnd = bound(old.SpliceSegment, segment, true);
+      const pre = Math.max(segmentStart, bound(time, start - window));
+      const post = Math.min(segmentEnd, bound(time, end + window));
+      const removed = stop - first;
+      if (Math.min(first - pre, post - stop) < 3 || time.length - removed < 6) {
+        throw Error('Need at least three clean samples on each side and six remaining samples.');
+      }
+
+      const rows = Array.from({ length: time.length - removed }, (_, i) => i < first ? i : i + removed);
+      const d = Object.create(null);
+      for (const [name, values] of Object.entries(old)) d[name] = pick(values, rows);
+      const removedTime = end - start;
+      const record = {
+        start_current_s: start, end_current_s: end, removed_s: removedTime,
+        baseline_window_s: window, removed_samples: removed
+      };
+      for (const name of this.channels.flatMap(channel => channels.map(base => this.col(channel, base)))) {
+        const offset = N.median(old[name].subarray(stop, post)) - N.median(old[name].subarray(pre, first));
+        record[name + '_offset_subtracted'] = offset;
+        for (let i = first; i < segmentEnd - removed; i++) {
+          d[name][i] -= offset;
+        }
+      }
+      for (let i = first; i < rows.length; i++) d.TimeStamp_Sec[i] -= removedTime;
+      if (!differences(d.TimeStamp_Sec).every(dt => dt > 0)) throw Error('Cut would create non-increasing timestamps.');
+      d.TimeStamp = d.TimeStamp_Sec.map(value => value * this.scale);
+      d.SpliceSegment = new Float64Array(rows.length);
+      for (let i = 1; i < rows.length; i++) {
+        d.SpliceSegment[i] = d.SpliceSegment[i - 1] + +(d.OriginalSample[i] - d.OriginalSample[i - 1] > 1);
+      }
+      this.data = d;
+      this.updateInterval();
+      this.log.push(record);
+      this.clearTracking();
+      this.clearProcessing();
+      return record;
+    }
+
+    debleach({ start = 0, end = null }) {
+      const d = this.data, time = d.TimeStamp_Sec;
+      const [lo, hi] = windowBounds(time, start, end);
+      if (hi - lo < 6) throw Error('Fit window needs at least six samples.');
+      const fit = {}, parameters = {}, quality = {};
+      for (const key of this.channels.flatMap(channel => channels.map(base => this.col(channel, base)))) {
+        const y = d[key].subarray(lo, hi);
+        const maximum = y.reduce((largest, value) => Math.max(largest, value), -Infinity);
+        if (maximum <= 0) throw Error(key + ' fit requires positive maximum signal.');
+        const p = N.fitExponential(time.subarray(lo, hi), y, maximum);
+        const fitted = time.map(t => N.doubleExponential(t, p));
+        const total = N.ss(y, N.mean(y));
+        const errors = y.reduce((sum, value, i) => sum + (value - fitted[lo + i]) ** 2, 0);
+        fit[key] = fitted;
+        parameters[key] = p;
+        quality[key] = { r2: total > 0 ? 1 - errors / total : null, rmse: Math.sqrt(errors / y.length), warnings: [] };
+      }
+      this.clearProcessing();
+      this.fit = fit;
+      for (const channel of this.channels) {
+        channels.forEach((base, j) => {
+          const name = this.col(channel, base);
+          d[this.col(channel, debleached[j])] = d[name].map((value, i) => value - fit[name][i]);
+        });
+      }
+      return this.settings.fit = { start, end, parameters, quality };
+    }
+
+    // Per-channel results are keyed by channel ID. A single channel reports its result directly, as before.
+    perChannel(results) {
+      return this.channels.length === 1 ? results[this.channels[0].id] : results;
+    }
+
     correct() {
       if (!this.fit) throw Error('Run double-exponential fit first.');
       const d = this.data, motion = {};

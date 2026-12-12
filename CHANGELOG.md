@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.20.3
+
+- Restore the bleaching fit and related processing methods.
+
 ## 0.20.2
 
 - Move Spectral analysis after Preprocessing and compute its spectrum and trace preview from the processed Z-score.
