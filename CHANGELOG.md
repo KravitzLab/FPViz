@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.20.4
+
+- Use the included RWD photometry recording for Load sample data.
+
 ## 0.20.3
 
 - Restore the bleaching fit and related processing methods.

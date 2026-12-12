@@ -405,7 +405,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.20.3</span>
+      <span>v0.20.4</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -453,7 +453,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
       </div>
       <div class="sample-data">
         <p>Don't have data yet?</p>
-        <button id="demoBtn" type="button">Load synthetic sample data</button>
+        <button id="demoBtn" type="button">Load sample data</button>
       </div>
     </div>
     <section class="card load-preview" aria-labelledby="photoPreviewTitle">
@@ -744,43 +744,6 @@ function status(msg,kind=''){
   output.textContent=msg;
 }
 const call=FPVizEngine.createEngine();
-
-function makeDemo() {
-  const time=[], fluorescence=[], uv=[], events=[], position=[];
-  const peakTimes=new Set([480,1080,1660,2540,3100]);
-  let seed=23;
-  function normalNoise() {
-    seed=(seed*16807)%2147483647;
-    const radius=Math.sqrt(-2*Math.log(seed/2147483647));
-    seed=(seed*16807)%2147483647;
-    return radius*Math.cos(2*Math.PI*seed/2147483647);
-  }
-  for (let i=0;i<3600;i++) {
-    const t=i/20;
-    const burst=i>=2160 && i<2200;
-    const step=i>=2200;
-    let signal=100+35*Math.exp(-t/80)+12*Math.exp(-t/9)+.8*Math.sin(t*1.7)+.19*normalNoise();
-    for (const peak of peakTimes) signal+=3.5*Math.exp(-(((i-peak)/9)**2));
-    time.push(t);
-    fluorescence.push(signal+20*burst+8*step);
-    uv.push(70+20*Math.exp(-t/75)+8*Math.exp(-t/6)+.45*Math.sin(t*1.7)+.12*normalNoise()+12*burst+5*step);
-    events.push(peakTimes.has(i)?'DemoEvent':'');
-    if (i%2===0) {
-      const x=(350+120*Math.sin(t/8)).toFixed(3);
-      const y=(350+100*Math.cos(t/11)).toFixed(3);
-      position.push(`${i*50},${x};${y}`);
-    }
-  }
-  return {time,fluorescence,uv,events,position};
-}
-
-function demoCSVs(demo) {
-  const rows=demo.time.map((_,i)=>[i*50,demo.fluorescence[i],demo.uv[i],demo.events[i]].join(','));
-  return {
-    photometry:['TimeStamp,CH1-470,CH1-410,Events',...rows].join('\n'),
-    tracking:['TimeStamp,Position',...demo.position].join('\n')
-  };
-}
 
 function number(id){let v=$(id).value;if(v.trim()===''||!Number.isFinite(Number(v)))throw Error('Enter a valid number for '+id);return +v}
 function basename(){return (info?.name||'photometry').replace(/\.csv$/i,'')}
@@ -1743,14 +1706,11 @@ uploadZone.ondrop=event=>{
     .catch(error=>status('Could not read the folder · '+(error.message||error),'error'));
 };
 $('demoBtn').onclick=()=>task(async()=>{
-  const demo=demoCSVs(makeDemo());
-  call('load',{text:demo.photometry,name:'synthetic_demo.csv',unit:'ms'});
-  call('load_tracking',{text:demo.tracking,unit:'ms'});
-  pendingTracking=pendingEvents=null;
-  initializeRecording();
-  refreshEventSummary();
-  await render();
-  status('Demo loaded. Try excluding 108–110 s in Exclude artifacts.','ok');
+  status('Fetching sample recording…');
+  const response=await fetch('Sampledata/example/Fluorescence.csv');
+  if (!response.ok) throw Error('Could not fetch the sample recording (HTTP '+response.status+').');
+  const blob=await response.blob();
+  importCSVs([new File([blob],'Fluorescence.csv',{type:'text/csv'})]);
 });
 const fitInputs=['fitStart','fitEnd'], normInputs=['percentile'];
 
