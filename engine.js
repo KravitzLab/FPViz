@@ -678,6 +678,9 @@
     setSpectralFilter({ enabled = true, frequency = 1, q = 10 } = {}) {
       if (!this.data || !this.channels.length) throw Error('Load photometry first.');
       if (enabled) {
+        const rate = 1 / this.interval, nyquist = rate / 2;
+        if (!(frequency > 0 && frequency < nyquist)) throw Error('Notch frequency must be between 0 and the Nyquist frequency (' + nyquist.toFixed(3) + ' Hz).');
+        if (!(q >= 2 && q <= 50)) throw Error('Q factor must be from 2 to 50.');
         const jitter = samplingJitter(this.data.TimeStamp_Sec, this.data.SpliceSegment, this.interval);
         if (jitter > .02) throw Error('Notch filtering requires evenly sampled data. Median interval jitter is ' + (100 * jitter).toFixed(2) + '%.');
         this.settings.spectral_filter = { frequency, q };
