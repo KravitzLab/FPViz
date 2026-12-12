@@ -405,7 +405,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.20.1</span>
+      <span>v0.20.2</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -496,7 +496,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <section class="section" id="spectral">
   <div class="card spectral-intro">
     <h2>Spectral analysis</h2>
-    <p>Compare raw spectra and preview a bandpass on the trace.</p>
+    <p>Inspect the processed Z-score and preview an optional bandpass for downstream analysis.</p>
     <div class="spectral-controls">
       <div><label for="spectralLow">Low cutoff (Hz)</label><input id="spectralLow" type="number" min="0.01" step="0.01" value="0.10"></div>
       <div><label for="spectralHigh">High cutoff (Hz)</label><input id="spectralHigh" type="number" min="0.02" step="0.01" value="5.00"></div>
@@ -505,7 +505,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
       <span id="spectralFilterState" class="badge">Filter off</span>
     </div>
     <p id="spectralSampling" class="hint"></p>
-    <p class="spectral-caution">Bandpass is applied after motion correction, before Z-scoring. Raw data and fit inputs stay unchanged; filtering can remove real activity.</p>
+    <p class="spectral-caution">The filter uses the preprocessed Z-score. Raw data, bleaching fits, and motion correction stay unchanged; Peak Detection uses the filtered trace when enabled.</p>
   </div>
   <div id="spectralPlots" class="spectral-grid"></div>
 </section>
@@ -727,7 +727,7 @@ function updateExports(n) {
     $(id+'Status').classList.toggle('ready',!reason);
   }
 }
-const tabs=[['load','Load data'],['slice','Exclude artifacts'],['spectral','Spectral analysis'],['processing','Preprocessing'],['quality','Quality Control'],['peaks','Peak Detection'],['events','Event Detection'],['perievent','Perievent Analysis'],['export','Export']];
+const tabs=[['load','Load data'],['slice','Exclude artifacts'],['processing','Preprocessing'],['spectral','Spectral analysis'],['quality','Quality Control'],['peaks','Peak Detection'],['events','Event Detection'],['perievent','Perievent Analysis'],['export','Export']];
 const processingViews=[['fit','Bleaching correction'],['motion','Motion correction'],['norm','Final Z-scored trace']];
 const processingPlots=['fit','debleach','motion','norm'];
 let processingView='norm';
@@ -797,8 +797,8 @@ updateSliceControls();
 updateEventControls();
 updateChannelSummary();
 const ready={eventsApply:n?.event_file,periBtn:n?.norm&&n.event_types.length};updateExports(n);for(let [k,v] of Object.entries(ready))$(k).disabled=busy||!v;for (const bar of [tabBar,processingNav]) for (const button of bar.children) button.disabled=busy;$('theme').disabled=busy;$('prominence').disabled=!n?.norm;
-$('spectralLow').disabled=busy||!n;$('spectralHigh').disabled=busy||!n;
-$('applySpectralFilter').disabled=busy||!n;$('removeSpectralFilter').disabled=busy||!n?.bandpass_filter;
+$('spectralLow').disabled=busy||!n?.norm;$('spectralHigh').disabled=busy||!n?.norm;
+$('applySpectralFilter').disabled=busy||!n?.norm;$('removeSpectralFilter').disabled=busy||!n?.bandpass_filter;
 $('spectralFilterState').textContent=n?.bandpass_filter?'Bandpass '+Number(n.bandpass_filter.low).toFixed(2)+'–'+Number(n.bandpass_filter.high).toFixed(2)+' Hz':'Filter off';
 if (!n?.fit) results.fit=null;
 if (!n?.norm) results.norm=null;
@@ -902,7 +902,7 @@ async function task(fn,msg){if(busy)return;busy=true;update();try{await fn();if(
 async function go(k){
   if(busy)return;
   showStage(k);
-  if (info && !info.norm && ['processing','peaks','events','perievent','export'].includes(k)) {
+  if (info && !info.norm && ['processing','spectral','peaks','events','perievent','export'].includes(k)) {
     await processRecording();
   } else if (k!=='peaks') await render();
   if (k==='peaks' && info?.norm) await runPeakDetection();
@@ -1371,12 +1371,12 @@ async function renderQualityControl(area) {
 }
 async function renderSpectral(area) {
   if(!info){area.append(el('div','empty','Load photometry first.'));$('spectralSampling').textContent='';return}
+  if(!info.norm){area.append(el('div','empty','Preprocessing is needed before spectral analysis.'));return}
   if(!window.Plotly){area.append(el('div','empty','Plots unavailable. Check internet.'));return}
   const nyquist=info.rate/2, highInput=$('spectralHigh');
   highInput.max=(nyquist-.001).toFixed(3);
   if(Number(highInput.value)>=nyquist)highInput.value=Math.max(.02,Math.min(5,nyquist*.8)).toFixed(2);
   $('spectralLow').max=Math.max(.01,nyquist*.8).toFixed(3);
-  if(info.bandpass_filter){$('spectralLow').value=Number(info.bandpass_filter.low).toFixed(2);highInput.value=Number(info.bandpass_filter.high).toFixed(2)}
   const low=number('spectralLow'),high=number('spectralHigh');
   const spectra=call('spectral_data',{low,high}),jobs=[];
   const filter=info.bandpass_filter;
@@ -1392,43 +1392,43 @@ async function renderSpectral(area) {
     const panel=el('section','card spectral-channel');
     const title=channel.label===channel.id?channel.id:channel.label+' ('+channel.id+')';
     panel.append(el('h3','',title));
-    const peaks=[...channel.signal_peaks.slice(0,2).map(item=>channel.wave+' nm '+item.frequency.toFixed(3)+' Hz'),...channel.reference_peaks.slice(0,2).map(item=>'410 nm '+item.frequency.toFixed(3)+' Hz')];
-    panel.append(el('p','hint',peaks.length?'Strongest frequencies: '+peaks.join(' · '):'No clear spectral peaks.'));
+    panel.append(el('p','hint',channel.peaks.length
+      ? 'Strongest frequencies: '+channel.peaks.slice(0,3).map(item=>item.frequency.toFixed(3)+' Hz').join(' · ')
+      : 'No clear spectral peaks.'));
     const layout=el('div','spectral-channel-layout');
     const spectrumCard=el('div','spectral-chart'),traceCard=el('div','spectral-chart');
-    spectrumCard.append(el('h4','','Power spectrum'));
-    traceCard.append(el('h4','','Trace preview · 470 nm, mean-centered'));
+    spectrumCard.append(el('h4','','Processed Z-score spectrum'));
+    traceCard.append(el('h4','','Trace preview · first 60 s'));
     const spectrumPlot=el('div','plot'),tracePlot=el('div','plot');
     spectrumCard.append(spectrumPlot);traceCard.append(tracePlot);layout.append(spectrumCard,traceCard);panel.append(layout);area.append(panel);
     const spectralSeries=[
-      {x:channel.signal.frequency,y:channel.signal.power,name:channel.wave+' nm · raw',color:channel.signal_color},
-      {x:channel.reference.frequency,y:channel.reference.power,name:'410 nm · raw',color:channel.reference_color}
+      {x:channel.spectrum.frequency,y:channel.spectrum.power,name:'Preprocessed Z-score',color:channel.signal_color}
     ];
-    if(channel.corrected){
-      spectralSeries.push({x:channel.corrected.frequency,y:channel.corrected.power,name:'Motion-corrected',color:'#a0acba',opacity:.75});
-    }
-    if(channel.bandpassed){
-      spectralSeries.push({x:channel.bandpassed.frequency,y:channel.bandpassed.power,name:'Corrected + bandpass',color:channel.signal_color,dash:'dash',width:2});
+    if(channel.preview_spectrum){
+      spectralSeries.push({x:channel.preview_spectrum.frequency,y:channel.preview_spectrum.power,
+        name:filter&&Math.abs(filter.low-low)<1e-9&&Math.abs(filter.high-high)<1e-9?'Bandpass Z-score':'Bandpass preview',
+        color:channel.reference_color,dash:'dash',width:2});
     }
     jobs.push(draw(spectrumPlot,{x:'Frequency (Hz)',y:'Power (dB/Hz)',series:spectralSeries},'spectral',true));
-    jobs.push(draw(tracePlot,{x:'Time (s)',y:'Signal (AU)',series:channel.preview_series},'spectral',true));
+    jobs.push(draw(tracePlot,{x:'Time (s)',y:'Z-score',series:channel.preview_series},'spectral',true));
   }
   await Promise.all(jobs);
 }
 
 $('applySpectralFilter').onclick=()=>task(async()=>{
   const low=number('spectralLow'),high=number('spectralHigh');
-  const result=call('set_bandpass_filter',{enabled:true,low,high});
+  call('set_bandpass_filter',{enabled:true,low,high});
   await refreshInfo();
   await render();
-  status('Bandpass set to '+result.low+'–'+result.high+' Hz. Open Preprocessing to apply it after motion correction.');
+  status('Bandpass applied to the preprocessed Z-score. Peak Detection will use the filtered trace.');
 });
 $('removeSpectralFilter').onclick=()=>task(async()=>{
   call('set_bandpass_filter',{enabled:false});
   await refreshInfo();
   await render();
-  status('Bandpass removed. Open Preprocessing to rerun the unfiltered analysis.');
+  status('Bandpass removed. Peak Detection will use the unfiltered Z-score.');
 });
+for(const id of ['spectralLow','spectralHigh']) $(id).onchange=()=>{if(stage==='spectral')render()};
 
 async function renderPreprocessing() {
   const jobs=[];
