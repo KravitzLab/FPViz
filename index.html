@@ -270,8 +270,9 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .card.spectral-intro h2 { margin:0; }
 .spectral-controls { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .spectral-controls label { display:flex; align-items:center; gap:5px; margin:0; }
-.spectral-controls input { width:76px; padding:5px 7px; }
-.spectral-controls button { padding:5px 9px; }
+.spectral-cutoff { display:flex; align-items:center; gap:6px; }
+.spectral-cutoff input[type="range"] { width:clamp(78px,10vw,140px); padding:0; margin:0; accent-color:var(--accent); }
+.spectral-cutoff output { min-width:6ch; color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
 .card .spectral-warning { flex-basis:100%; margin:0; }
 .spectral-toolbar { display:flex; justify-content:flex-end; padding:0 4px; }
 .spectral-toolbar .peak-zoombar { margin:0; }
@@ -409,7 +410,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.20.6</span>
+      <span>v0.20.7</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -501,10 +502,16 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="card spectral-intro">
     <h2>Spectral analysis</h2>
     <div class="spectral-controls">
-      <label for="spectralLow">Low (Hz) <input id="spectralLow" type="number" min="0.01" step="0.01" value="0.10"></label>
-      <label for="spectralHigh">High (Hz) <input id="spectralHigh" type="number" min="0.02" step="0.01" value="5.00"></label>
-      <button id="applySpectralFilter" class="primary" type="button" title="Apply to the processed Z-score used by Peak Detection and Perievent Analysis">Apply bandpass</button>
-      <button id="removeSpectralFilter" class="secondary" type="button">Remove bandpass</button>
+      <div class="spectral-cutoff">
+        <label><input id="spectralLowOn" type="checkbox"> Low cutoff</label>
+        <input id="spectralLow" type="range" min="0" max="13" step="1" value="7" aria-label="Low cutoff in Hz">
+        <output id="spectralLowValue" for="spectralLow">0.1 Hz</output>
+      </div>
+      <div class="spectral-cutoff">
+        <label><input id="spectralHighOn" type="checkbox"> High cutoff</label>
+        <input id="spectralHigh" type="range" min="1" max="10" step="0.5" value="5" aria-label="High cutoff in Hz">
+        <output id="spectralHighValue" for="spectralHigh">5 Hz</output>
+      </div>
       <span id="spectralFilterState" class="badge">Filter off</span>
     </div>
     <p id="spectralWarning" class="hint spectral-warning" hidden></p>
@@ -726,7 +733,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <div id="plotArea" class="plots-grid"></div>
 </main></div><footer>FPViz · Research preview</footer>
 <script src="numerics.js?v=0.18.6"></script>
-<script src="engine.js?v=0.20.6"></script>
+<script src="engine.js?v=0.20.7"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -755,6 +762,7 @@ let stage='load',info=null,busy=false,results={},renderToken=0,pendingTracking=n
 let peakRunTimer=null,peakRunPending=false;
 let peakZoomSpan=300,peakZoomStart=null,peakZoomEnd=null,peakZoomUpdating=false;
 let spectralSpan=60,spectralStart=null;
+const spectralLowStops=[0,.005,.01,.015,.02,.03,.05,.1,.15,.2,.3,.5,.75,1];
 const el=(tag,cls,text)=>{let x=document.createElement(tag);if(cls)x.className=cls;if(text!==undefined)x.textContent=text;return x};
 function status(msg,kind=''){
   const output=$(stage==='load'?'loadStatus':'status');
@@ -780,9 +788,7 @@ updateSliceControls();
 updateEventControls();
 updateChannelSummary();
 const ready={eventsApply:n?.event_file,periBtn:n?.norm&&n.event_types.length};updateExports(n);for(let [k,v] of Object.entries(ready))$(k).disabled=busy||!v;for (const bar of [tabBar,processingNav]) for (const button of bar.children) button.disabled=busy;$('theme').disabled=busy;$('prominence').disabled=!n?.norm;
-$('spectralLow').disabled=busy||!n?.norm;$('spectralHigh').disabled=busy||!n?.norm;
-$('applySpectralFilter').disabled=busy||!n?.norm;$('removeSpectralFilter').disabled=busy||!n?.bandpass_filter;
-$('spectralFilterState').textContent=n?.bandpass_filter?'Bandpass '+Number(n.bandpass_filter.low).toFixed(2)+'–'+Number(n.bandpass_filter.high).toFixed(2)+' Hz':'Filter off';
+updateSpectralFilterControls();
 if (!n?.fit) results.fit=null;
 if (!n?.norm) results.norm=null;
 for (const [key,available] of Object.entries({perievent:n?.perievent,events:n?.event_types.length})) {
@@ -1131,7 +1137,7 @@ function plotCard(data,subtitle='',area=$('plotArea')) {
   area.append(wrap);
   return [chart,data];
 }
-function draw(chart,data,current,compact=false){let css=getComputedStyle(document.documentElement),bg=css.getPropertyValue('--panel').trim(),ink=css.getPropertyValue('--text').trim(),border=css.getPropertyValue('--border').trim();let shapes=current==='slice'?sliceShapes():[];if(current==='fit'&&results.fit){let r=results.fit;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(current==='norm'&&results.norm&&data.y==='Z-score'){let r=results.norm;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(data.transient||data.x.includes('relative'))shapes.push({type:'line',x0:0,x1:0,y0:0,y1:1,yref:'paper',line:{color:'#ef766f',dash:'dot'}});if(current==='spectral'&&data.x==='Frequency (Hz)'){for(const [id,color] of [['spectralLow','#e8b45e'],['spectralHigh','#ef766f']]){const value=Number($(id)?.value);if(value>0)shapes.push({type:'line',x0:value,x1:value,y0:0,y1:1,yref:'paper',line:{color,dash:'dot',width:1}})}}let layout={paper_bgcolor:bg,plot_bgcolor:bg,font:{color:ink,size:11},margin:data.transient?{l:48,r:10,t:12,b:42}:['fit','debleach','motion','norm'].includes(current)?{l:46,r:8,t:8,b:34}:(current==='peaks'&&data.x==='Time relative to peak (s)')?(data.multiChannel?{l:58,r:14,t:32,b:48}:{l:62,r:190,t:13,b:53}):compact?{l:52,r:12,t:16,b:42}:{l:62,r:20,t:13,b:53},xaxis:{title:data.x,gridcolor:['fit','debleach','motion','norm'].includes(current)?'rgba(169,184,202,.10)':border,zeroline:false,tickfont:{size:['fit','debleach','motion','norm'].includes(current)?9:11},titlefont:{size:['fit','debleach','motion','norm'].includes(current)?10:12}},yaxis:{title:data.y,gridcolor:['fit','debleach','motion','norm'].includes(current)?'rgba(169,184,202,.10)':border,zerolinecolor:border,tickfont:{size:['fit','debleach','motion','norm'].includes(current)?9:11},titlefont:{size:['fit','debleach','motion','norm'].includes(current)?10:12}},legend:(current==='peaks'&&data.x==='Time relative to peak (s)')?(data.multiChannel?{orientation:'h',x:0,xanchor:'left',y:1.12,yanchor:'bottom',font:{size:10},traceorder:'normal'}:{orientation:'v',x:1.02,xanchor:'left',y:1,yanchor:'top',font:{size:9},traceorder:'normal'}):{orientation:'h',y:compact?1.04:1.14,x:0,font:{size:compact?9:11}},showlegend:data.transient?false:data.series.length>1,shapes,dragmode:current==='slice'?'select':'zoom',selectdirection:current==='slice'?'h':undefined,hovermode:'closest'};if(data.peakRaw)layout.xaxis.range=[peakZoomStart,peakZoomEnd];if(data.xRange)layout.xaxis.range=data.xRange;if(current==='slice')layout.xaxis.range=[info.raw_first,info.raw_last];if(data.videoCoordinates){layout.yaxis.autorange='reversed';layout.yaxis.scaleanchor='x';layout.yaxis.scaleratio=1}return Plotly.newPlot(chart,[...plotSeries(data,current==='quality'?'scatter':'scattergl'),...eventTraces(data,layout)],layout,{responsive:true,displaylogo:false,...(data.peakRaw?{doubleClick:'autosize'}:{}),toImageButtonOptions:{format:'png',filename:basename()+'_'+current,scale:2}}).then(()=>{if(current==='slice')chart.on('plotly_selected',selectSliceRange);if(data.peakRaw){chart.dataset.peakTrace='';chart.on('plotly_relayout',event=>{const update=xRangeUpdate(event);if(update)syncPeakZoomFromChart(update);});}else if(current!=='spectral'&&/^Time/.test(data.x))linkTimeAxis(chart,data.x);})}
+function draw(chart,data,current,compact=false){let css=getComputedStyle(document.documentElement),bg=css.getPropertyValue('--panel').trim(),ink=css.getPropertyValue('--text').trim(),border=css.getPropertyValue('--border').trim();let shapes=current==='slice'?sliceShapes():[];if(current==='fit'&&results.fit){let r=results.fit;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(current==='norm'&&results.norm&&data.y==='Z-score'){let r=results.norm;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(data.transient||data.x.includes('relative'))shapes.push({type:'line',x0:0,x1:0,y0:0,y1:1,yref:'paper',line:{color:'#ef766f',dash:'dot'}});if(current==='spectral'&&data.x==='Frequency (Hz)'){for(const [key,color] of [['low','#e8b45e'],['high','#ef766f']]){const value=info?.bandpass_filter?.[key];if(value>0)shapes.push({type:'line',x0:value,x1:value,y0:0,y1:1,yref:'paper',line:{color,dash:'dot',width:1}})}}let layout={paper_bgcolor:bg,plot_bgcolor:bg,font:{color:ink,size:11},margin:data.transient?{l:48,r:10,t:12,b:42}:['fit','debleach','motion','norm'].includes(current)?{l:46,r:8,t:8,b:34}:(current==='peaks'&&data.x==='Time relative to peak (s)')?(data.multiChannel?{l:58,r:14,t:32,b:48}:{l:62,r:190,t:13,b:53}):compact?{l:52,r:12,t:16,b:42}:{l:62,r:20,t:13,b:53},xaxis:{title:data.x,gridcolor:['fit','debleach','motion','norm'].includes(current)?'rgba(169,184,202,.10)':border,zeroline:false,tickfont:{size:['fit','debleach','motion','norm'].includes(current)?9:11},titlefont:{size:['fit','debleach','motion','norm'].includes(current)?10:12}},yaxis:{title:data.y,gridcolor:['fit','debleach','motion','norm'].includes(current)?'rgba(169,184,202,.10)':border,zerolinecolor:border,tickfont:{size:['fit','debleach','motion','norm'].includes(current)?9:11},titlefont:{size:['fit','debleach','motion','norm'].includes(current)?10:12}},legend:(current==='peaks'&&data.x==='Time relative to peak (s)')?(data.multiChannel?{orientation:'h',x:0,xanchor:'left',y:1.12,yanchor:'bottom',font:{size:10},traceorder:'normal'}:{orientation:'v',x:1.02,xanchor:'left',y:1,yanchor:'top',font:{size:9},traceorder:'normal'}):{orientation:'h',y:compact?1.04:1.14,x:0,font:{size:compact?9:11}},showlegend:data.transient?false:data.series.length>1,shapes,dragmode:current==='slice'?'select':'zoom',selectdirection:current==='slice'?'h':undefined,hovermode:'closest'};if(data.peakRaw)layout.xaxis.range=[peakZoomStart,peakZoomEnd];if(data.xRange)layout.xaxis.range=data.xRange;if(current==='slice')layout.xaxis.range=[info.raw_first,info.raw_last];if(data.videoCoordinates){layout.yaxis.autorange='reversed';layout.yaxis.scaleanchor='x';layout.yaxis.scaleratio=1}return Plotly.newPlot(chart,[...plotSeries(data,current==='quality'?'scatter':'scattergl'),...eventTraces(data,layout)],layout,{responsive:true,displaylogo:false,...(data.peakRaw?{doubleClick:'autosize'}:{}),toImageButtonOptions:{format:'png',filename:basename()+'_'+current,scale:2}}).then(()=>{if(current==='slice')chart.on('plotly_selected',selectSliceRange);if(data.peakRaw){chart.dataset.peakTrace='';chart.on('plotly_relayout',event=>{const update=xRangeUpdate(event);if(update)syncPeakZoomFromChart(update);});}else if(current!=='spectral'&&/^Time/.test(data.x))linkTimeAxis(chart,data.x);})}
 // Draw each event type as one trace of vertical lines on a hidden 0–1 axis, so the legend can toggle it.
 function eventTraces(data,layout) {
   if (!data.eventSpace || !info?.event_types.length) return [];
@@ -1401,7 +1407,7 @@ function chooseSpectralWindow(span,direction=0) {
     spectralStart=start+direction*(end-start);
     const range=spectralWindow();
     const channels=call('spectral_data',{
-      low:number('spectralLow'),high:number('spectralHigh'),start:range[0],end:range[1]
+      start:range[0],end:range[1]
     });
     const plots=$('spectralPlots').querySelectorAll('[data-spectral-trace]');
     await Promise.all([...plots].map((plot,index)=>{
@@ -1424,23 +1430,12 @@ async function renderSpectral(area) {
   if(!info){area.append(el('div','empty','Load photometry first.'));return}
   if(!info.norm){area.append(el('div','empty','Preprocessing is needed before spectral analysis.'));return}
   if(!window.Plotly){area.append(el('div','empty','Plots unavailable. Check internet.'));return}
-  const nyquist=info.rate/2, highInput=$('spectralHigh');
-  highInput.max=(nyquist-.001).toFixed(3);
-  if(Number(highInput.value)>=nyquist)highInput.value=Math.max(.02,Math.min(5,nyquist*.8)).toFixed(2);
-  $('spectralLow').max=Math.max(.01,nyquist*.8).toFixed(3);
-  const low=number('spectralLow'),high=number('spectralHigh');
   const range=spectralWindow();
-  const spectra=call('spectral_data',{low,high,start:range[0],end:range[1]}),jobs=[];
-  const filter=info.bandpass_filter;
-  $('spectralFilterState').textContent=filter
-    ? 'Bandpass '+Number(filter.low).toFixed(2)+'–'+Number(filter.high).toFixed(2)+' Hz'
-    : 'Filter off';
-  $('removeSpectralFilter').disabled=busy||!filter;
+  const spectra=call('spectral_data',{start:range[0],end:range[1]}),jobs=[];
   const sampling=spectra[0];
   if(sampling){
     $('spectralFilterState').title='Sample rate '+sampling.rate.toFixed(3)+' Hz · Nyquist '+sampling.nyquist.toFixed(3)+' Hz';
-    warning.textContent=sampling.jitter>.02?'Bandpass unavailable: uneven sampling.'
-      : !sampling.preview_allowed?'Use cutoffs between 0 and '+sampling.nyquist.toFixed(3)+' Hz, with Low below High.' : '';
+    warning.textContent=sampling.jitter>.02?'Filtering unavailable: uneven sampling.':'';
     warning.hidden=!warning.textContent;
   }
   for(const channel of spectra){
@@ -1460,9 +1455,9 @@ async function renderSpectral(area) {
     const spectralSeries=[
       {x:channel.spectrum.frequency,y:channel.spectrum.power,name:'Preprocessed Z-score',color:channel.signal_color}
     ];
-    if(channel.preview_spectrum){
-      spectralSeries.push({x:channel.preview_spectrum.frequency,y:channel.preview_spectrum.power,
-        name:filter&&Math.abs(filter.low-low)<1e-9&&Math.abs(filter.high-high)<1e-9?'Bandpass Z-score':'Bandpass preview',
+    if(channel.filtered_spectrum){
+      spectralSeries.push({x:channel.filtered_spectrum.frequency,y:channel.filtered_spectrum.power,
+        name:channel.preview_series[1].name,
         color:channel.reference_color,dash:'dash',width:2});
     }
     jobs.push(draw(spectrumPlot,{x:'Frequency (Hz)',y:'Power (dB/Hz)',series:spectralSeries},'spectral',true));
@@ -1471,20 +1466,61 @@ async function renderSpectral(area) {
   await Promise.all(jobs);
 }
 
-$('applySpectralFilter').onclick=()=>task(async()=>{
-  const low=number('spectralLow'),high=number('spectralHigh');
-  call('set_bandpass_filter',{enabled:true,low,high});
-  await refreshInfo();
-  await render();
-  status('');
-});
-$('removeSpectralFilter').onclick=()=>task(async()=>{
-  call('set_bandpass_filter',{enabled:false});
-  await refreshInfo();
-  await render();
-  status('');
-});
-for(const id of ['spectralLow','spectralHigh']) $(id).onchange=()=>{if(stage==='spectral')render()};
+function spectralSliderValue(side) {
+  const value=Number($('spectral'+side).value);
+  return side==='Low'?spectralLowStops[value]:value;
+}
+
+function updateSpectralSliderLabel(side) {
+  const value=spectralSliderValue(side)+' Hz';
+  $('spectral'+side+'Value').textContent=value;
+  $('spectral'+side).setAttribute('aria-valuetext',value);
+}
+
+function updateSpectralFilterControls() {
+  const filter=info?.bandpass_applied?info.bandpass_filter:null;
+  const nyquist=info?info.rate/2:Infinity;
+  const lowMax=spectralLowStops.findLastIndex(value=>value<nyquist);
+  const highMax=Math.min(10,Math.max(1,(Math.ceil(nyquist*2)-1)/2));
+  $('spectralLow').max=Math.max(0,lowMax);
+  $('spectralHigh').max=highMax;
+  for(const [side,available] of [['Low',lowMax>0],['High',nyquist>1]]) {
+    const slider=$('spectral'+side), toggle=$('spectral'+side+'On');
+    const cutoff=filter?.[side.toLowerCase()]??null;
+    toggle.checked=cutoff!==null;
+    if(cutoff!==null)slider.value=side==='Low'?spectralLowStops.indexOf(cutoff):cutoff;
+    slider.disabled=toggle.disabled=busy||!info?.norm||!available;
+    updateSpectralSliderLabel(side);
+  }
+  $('spectralFilterState').textContent=filter
+    ? filter.low===null?'Low-pass':filter.high===null?'High-pass':'Bandpass'
+    : 'Filter off';
+}
+
+function updateSpectralFilter() {
+  const low=$('spectralLowOn').checked?spectralSliderValue('Low')||null:null;
+  const high=$('spectralHighOn').checked?spectralSliderValue('High'):null;
+  if(low===null)$('spectralLowOn').checked=false;
+  const current=info?.bandpass_filter;
+  if(low===(current?.low??null)&&high===(current?.high??null))return;
+  return task(async()=>{
+    status('');
+    call('set_bandpass_filter',{low,high});
+    await refreshInfo();
+    await render();
+  });
+}
+for(const side of ['Low','High']) {
+  $('spectral'+side).oninput=()=>updateSpectralSliderLabel(side);
+  $('spectral'+side).onchange=updateSpectralFilter;
+  $('spectral'+side+'On').onchange=()=>{
+    if(side==='Low'&&$('spectralLowOn').checked&&!spectralSliderValue('Low')){
+      $('spectralLow').value=1;
+      updateSpectralSliderLabel('Low');
+    }
+    updateSpectralFilter();
+  };
+}
 
 async function renderPreprocessing() {
   const jobs=[];

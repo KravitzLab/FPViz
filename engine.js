@@ -678,64 +678,61 @@
     }
 
     setBandpassFilter({ enabled = true, low = 0.1, high = 5 } = {}) {
-      if (!this.data || !this.channels.length) throw Error('Load photometry first.');
-      if (!this.norm) throw Error('Run Preprocessing before applying a bandpass.');
-      if (enabled) {
-        const rate = 1 / this.interval, nyquist = rate / 2;
-        if (!(low > 0 && high > low && high < nyquist)) {
-          throw Error('Choose cutoffs where 0 < low < high < the Nyquist frequency (' + nyquist.toFixed(3) + ' Hz).');
+      if (!this.norm) throw Error('Run Preprocessing before filtering.');
+      const lower = enabled && low !== 0 ? low : null;
+      const upper = enabled ? high : null;
+      const active = lower !== null || upper !== null;
+      if (active) {
+        const nyquist = 0.5 / this.interval;
+        if ([lower, upper].some(cutoff => cutoff !== null && !(cutoff > 0 && cutoff < nyquist))) {
+          throw Error('Cutoffs must be below the Nyquist frequency (' + nyquist.toFixed(3) + ' Hz).');
+        }
+        if (lower !== null && upper !== null && lower >= upper) {
+          throw Error('The low cutoff must be below the high cutoff.');
         }
         const jitter = samplingJitter(this.data.TimeStamp_Sec, this.data.SpliceSegment, this.interval);
-        if (jitter > .02) throw Error('Bandpass filtering requires evenly sampled data. Median interval jitter is ' + (100 * jitter).toFixed(2) + '%.');
-        this.settings.bandpass_filter = { low, high, order: 2, phase: 'zero-phase' };
-        this.clearProcessing('bandpass');
-        this.applyBandpassFilter();
+        if (jitter > .02) throw Error('Filtering requires evenly sampled data. Median interval jitter is ' + (100 * jitter).toFixed(2) + '%.');
+        this.settings.bandpass_filter = { low: lower, high: upper, order: 2, phase: 'zero-phase' };
       } else {
         delete this.settings.bandpass_filter;
-        this.clearProcessing('bandpass');
       }
-      return { enabled: Boolean(this.settings.bandpass_filter), ...(this.settings.bandpass_filter ?? {}) };
+      this.clearProcessing('bandpass');
+      if (active) this.applyBandpassFilter();
+      return { enabled: active, ...(this.settings.bandpass_filter ?? {}) };
     }
 
-    spectralData({ low = 0.1, high = 5, start = null, end = null } = {}) {
-      if (!this.data || !this.channels.length) throw Error('Load photometry first.');
+    spectralData({ start = null, end = null } = {}) {
       if (!this.norm) throw Error('Run Preprocessing first.');
       const d = this.data, time = d.TimeStamp_Sec, ids = d.SpliceSegment, rate = 1 / this.interval;
       const cache = this.spectralCache;
-      if (cache?.norm !== this.norm || cache.bandpass !== this.bandpass || cache.low !== low || cache.high !== high) {
+      if (cache?.norm !== this.norm || cache.bandpass !== this.bandpass) {
         const jitter = samplingJitter(time, ids, this.interval), nyquist = rate / 2;
-        const previewAllowed = low > 0 && high > low && high < nyquist && jitter <= .02;
-        const applied = this.bandpass?.low === low && this.bandpass?.high === high;
         const channels = this.channels.map(channel => {
           const z = d[this.col(channel, zColumns[1])];
+          const filtered = d[this.col(channel, bandpassColumns[1])];
           const spectrum = qualityPSD(z, ids, rate);
-          const filteredZ = d[this.col(channel, bandpassColumns[1])];
-          const preview = previewAllowed ? applied ? filteredZ : bandpassSeries(z, ids, rate, low, high).values : null;
-          const previewSpectrum = preview ? qualityPSD(preview, ids, rate) : null;
           return {
-            z, preview, applied, rate, nyquist, jitter, spectrum, previewAllowed,
-            peaks: spectralPeaks(spectrum), preview_spectrum: previewSpectrum,
-            filtered_spectrum: applied ? previewSpectrum : filteredZ ? qualityPSD(filteredZ, ids, rate) : null
+            z, filtered, rate, nyquist, jitter, spectrum, peaks: spectralPeaks(spectrum),
+            filtered_spectrum: filtered ? qualityPSD(filtered, ids, rate) : null
           };
         });
-        this.spectralCache = { norm: this.norm, bandpass: this.bandpass, low, high, channels };
+        this.spectralCache = { norm: this.norm, bandpass: this.bandpass, channels };
       }
 
       const [first, stop] = windowBounds(time, start, end);
       const windowTime = time.subarray(first, stop), segments = ids.subarray(first, stop);
       return this.channels.map((channel, index) => {
-        const { z, preview, applied, previewAllowed, ...spectra } = this.spectralCache.channels[index];
+        const { z, filtered, ...spectra } = this.spectralCache.channels[index];
         const series = [
           segmentedTrace(windowTime, z.subarray(first, stop), segments, 'Preprocessed Z-score', channel.colors.signal, 6000)
         ];
-        if (preview) {
-          series.push(segmentedTrace(windowTime, preview.subarray(first, stop), segments,
-            applied ? 'Bandpass Z-score' : 'Bandpass preview', channel.colors.reference, 6000));
+        if (filtered) {
+          series.push(segmentedTrace(windowTime, filtered.subarray(first, stop), segments,
+            filteredTraceName(this.bandpass), channel.colors.reference, 6000));
         }
         return {
           ...spectra, id: channel.id, label: channel.label,
-          signal_color: channel.colors.signal, reference_color: channel.colors.reference,
-          preview_series: series, filter: this.settings.bandpass_filter ?? null, preview_allowed: previewAllowed
+          signal_color: channel.colors.signal, reference_color: channel.colors.reference, preview_series: series
         };
       });
     }
@@ -1385,7 +1382,7 @@
     }
     if (stage === 'events') {
       return perChannel(channel => session.norm
-        ? P(titled(channel, 'Decoded events on Z-scored trace'), [T(d[K(channel, bandpassColumns[1])] ?? d[K(channel, zColumns[1])], session.bandpass ? 'Bandpass Z-score' : 'Z-score', many ? signalColor(channel) : gray)], 'Z-score')
+        ? P(titled(channel, 'Decoded events on Z-scored trace'), [T(d[K(channel, bandpassColumns[1])] ?? d[K(channel, zColumns[1])], filteredTraceName(session.bandpass), many ? signalColor(channel) : gray)], 'Z-score')
         : P(titled(channel, 'Decoded events on photometry trace'), rawSeries(channel)));
     }
     if (stage === 'fit' && session.fit) {
@@ -1493,7 +1490,7 @@
         const y = d[K(channel, bandpassColumns[1])] ?? d[K(channel, zColumns[1])], { indices, thresholds } = session.peaks.channels[channel.id];
         const shown = indices.slice(bound(indices, first), bound(indices, stop));
         const raw = P(titled(channel, 'Detected peaks'), [
-          T(y, session.bandpass ? 'Bandpass Z-score' : 'Z-score', many ? signalColor(channel) : gray),
+          T(y, filteredTraceName(session.bandpass), many ? signalColor(channel) : gray),
           { ...trace(pick(d.TimeStamp_Sec, shown), pick(y, shown), 'Peaks', red, 'markers'), peaks: true }
         ], 'Z-score');
         raw.peakRaw = true;
@@ -1596,14 +1593,23 @@
     return { sections: [{ a: [1, a1, a2], b: [b0, b1, b2] }], order: 2 };
   }
 
+  function filteredTraceName(filter) {
+    if (!filter) return 'Z-score';
+    if (filter.low === null) return 'Low-pass Z-score';
+    if (filter.high === null) return 'High-pass Z-score';
+    return 'Bandpass Z-score';
+  }
+
   function bandpassSeries(values, ids, rate, low, high) {
     const output = new Float64Array(values.length);
     let skipped = 0;
-    const highpass = butterworthSection(low, rate, true), lowpass = butterworthSection(high, rate, false);
+    const highpass = low === null ? null : butterworthSection(low, rate, true);
+    const lowpass = high === null ? null : butterworthSection(high, rate, false);
     for (const [start, end] of segments(ids)) {
       const part = values.subarray(start, end);
       if (part.length < 12) { output.set(part, start); skipped++; continue; }
-      const filtered = N.zeroPhase(N.zeroPhase(part, highpass), lowpass);
+      const raised = highpass ? N.zeroPhase(part, highpass) : part;
+      const filtered = lowpass ? N.zeroPhase(raised, lowpass) : raised;
       output.set(filtered, start);
     }
     return { values: output, skipped };

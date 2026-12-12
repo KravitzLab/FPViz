@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.20.7
+
+- Add independent low and high cutoff sliders that apply automatically. The spectral plots show only the filter currently in use.
+
 ## 0.20.6
 
 - Draw peak traces from the visible time window so zooming restores sample detail. Peak detection and summaries still use the full retained recording.
