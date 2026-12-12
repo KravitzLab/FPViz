@@ -372,33 +372,25 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .trial-controls .hint { flex: 1 1 240px; min-width: 0; margin: 0; }
 @media (max-width: 1000px) { .perievent-plots { grid-template-columns: minmax(0, 1fr); } }
 
-.quality-intro { margin-bottom:12px; }
-.quality-caveat { padding:10px 12px; border-left:3px solid var(--warn); border-radius:4px; background:var(--panel2); }
-.quality-channel-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,560px),1fr)); gap:12px; align-items:start; }
+.quality-header { display:flex; align-items:center; gap:10px 16px; flex-wrap:wrap; margin-bottom:10px; }
+.quality-header h2 { font-size:17px; margin:0; }
+.quality-header select,.quality-trend select { width:auto; max-width:100%; padding:4px 7px; }
+.quality-header details { color:var(--muted); font-size:12px; }
+.quality-header summary { cursor:pointer; }
+.quality-header details p { max-width:760px; margin:5px 0 0; }
 .quality-channel { min-width:0; }
-.quality-channel h2 { display:flex; align-items:center; gap:8px; }
-.quality-swatch { width:10px; height:10px; display:inline-block; border-radius:50%; }
-.quality-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:10px 0 12px; }
-.quality-metric { min-width:0; padding:9px 10px; border:1px solid var(--border); border-radius:7px; background:var(--panel2); }
-.quality-metric strong { display:block; font-size:17px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
-.quality-metric span { display:block; color:var(--text); font-size:12px; font-weight:650; }
-.quality-metric small { display:block; margin-top:2px; color:var(--muted); font-size:10px; line-height:1.35; }
-.quality-diagnostics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
-.quality-plot-card { min-width:0; padding:9px; border:1px solid var(--border); border-radius:8px; background:var(--panel2); }
-.quality-plot-card h3 { margin:0 0 4px; font-size:13px; }
-.quality-plot { height:205px; min-width:0; }
-.quality-timeseries { grid-column:1/-1; }
-.quality-window-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
-.quality-window-tile { min-width:0; padding:6px; border:1px solid var(--border); border-radius:6px; background:var(--panel); }
-.quality-window-tile h4 { margin:0; font-size:11px; color:var(--muted); }
-.quality-window-plot { height:145px; min-width:0; }
-@media(max-width:650px) {
- .quality-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
- .quality-diagnostics { grid-template-columns:minmax(0,1fr); }
- .quality-timeseries { grid-column:auto; }
- .quality-window-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
- .quality-plot { height:190px; }
-}
+.quality-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr)); gap:8px; margin:0 0 12px; }
+.quality-metric { padding:8px 10px; border:1px solid var(--border); border-radius:7px; background:var(--panel2); }
+.quality-metric dt { color:var(--muted); font-size:11px; }
+.quality-metric dd { margin:0; font-size:18px; font-weight:650; font-variant-numeric:tabular-nums; }
+.quality-diagnostics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr)); gap:10px; }
+.quality-plot-card { min-width:0; margin:0; padding:9px 10px 4px; }
+.quality-plot-card h3 { margin:0; font-size:13px; }
+.quality-plot-card .plot { width:100%; height:205px; min-width:0; overflow:hidden; }
+.quality-trend { margin-top:10px; }
+.quality-trend .plot { height:175px; }
+.quality-plot-card header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; }
+
 </style>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
@@ -410,7 +402,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.20.7</span>
+      <span>v0.20.8</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -583,13 +575,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   </div>
 </section>
 <section class="section" id="quality">
-  <div class="card quality-intro">
-    <h2>Signal quality</h2>
-    <p>Metrics use the retained, uncorrected fluorescence channel. The 410 nm reference is shown alongside it in the amplitude and spectrum plots.</p>
-    <p class="quality-caveat"><strong>Interpret with care.</strong> These describe signal shape, not whether a recording is biologically good. Neural transients, dips, sustained activity, bleaching, and movement can all affect them. Compare matched time windows and inspect both the uncorrected signal and reference; do not exclude recordings from a single metric.</p>
-    <p class="hint">Transient plots use a 5 s moving-average detrend, a 3× robust-noise prominence threshold, 0.5 s event spacing, and ±3 s waveform windows.</p>
-  </div>
-  <div id="qualityPanels" class="quality-channel-grid"></div>
+  <div id="qualityPanels"></div>
 </section>
 <section class="section" id="events">
   <div class="card">
@@ -919,11 +905,12 @@ async function go(k){
 }
 function showStage(k) {
   const enteringSlice=k==='slice'&&stage!==k;
-  if (enteringSlice || k==='load') $('status').hidden=true;
+  const enteringQuality=k==='quality'&&stage!==k;
+  if (enteringSlice || enteringQuality || k==='load') $('status').hidden=true;
   stage=k;
   document.querySelectorAll('.section').forEach(section=>section.classList.toggle('active',section.id===k));
   update();
-  if (enteringSlice) window.scrollTo(0,0);
+  if (enteringSlice || enteringQuality) window.scrollTo(0,0);
 }
 const tabBar = $('tabs');
 const processingNav = $('processingViews');
@@ -1335,7 +1322,9 @@ function renderTrialViewer(area,result,heatChart,heatShapes,yTitle,options) {
   return show(perieventTrial).then(()=>linkTimeAxis(chart,perieventAxis));
 }
 
+let qualityResizeObserver;
 function clearPlots(area) {
+  if (area.id==='qualityPanels') qualityResizeObserver?.disconnect();
   if (window.Plotly) for (const plot of area.querySelectorAll('.plot')) Plotly.purge(plot);
   area.replaceChildren();
 }
@@ -1544,72 +1533,136 @@ async function renderPreprocessing() {
 }
 
 
+const qualityMetrics=[
+  ['skewness','Skewness','Asymmetry of the amplitude distribution.'],
+  ['excess_kurtosis','Excess kurtosis','Weight of extreme values relative to a normal distribution.'],
+  ['tail_ratio','Percentile tail ratio','(99th percentile − median) ÷ (median − 1st percentile).'],
+  ['median_snr','Median transient SNR','Median event prominence divided by robust high-frequency noise.'],
+  ['hf_fraction','High-frequency power','Share of signal power above 2 Hz (or 80% of Nyquist at low sample rates).'],
+  ['transient_asymmetry','Transient asymmetry','(Positive events − negative events) ÷ total events.']
+];
+let qualityChannelId=null, qualityTrendKey='median_snr';
+
+function qualitySelect(label,options,value) {
+  const select=el('select');
+  select.setAttribute('aria-label',label);
+  for(const [id,name] of options) {
+    const option=el('option','',name);
+    option.value=id;
+    select.append(option);
+  }
+  select.value=value;
+  return select;
+}
+
 async function renderSignalQuality(area) {
   if(!info){area.append(el('div','empty','Load data first.'));return}
   if(!window.Plotly){area.append(el('div','empty','Plots unavailable. Check internet.'));return}
   const channels=call('quality_data');
-  const definitions=[
-    ['Skewness','Asymmetry of the signal amplitude distribution.'],
-    ['Excess kurtosis','Weight of extreme values relative to a normal distribution.'],
-    ['Percentile tail ratio','(99th percentile − median) ÷ (median − 1st percentile). Values above 1 indicate a longer positive tail.'],
-    ['Median transient SNR','Median event prominence divided by robust high-frequency noise.'],
-    ['High-frequency power fraction','Fraction of signal power above 2 Hz (or 80% of Nyquist at low sampling rates).'],
-    ['Transient asymmetry','(Positive events − negative events) ÷ total events; ranges from −1 to +1.']
-  ];
-  const metricKeys=['skewness','excess_kurtosis','tail_ratio','median_snr','hf_fraction','transient_asymmetry'];
-  const metricFormats=[v=>qualityFormat(v),v=>qualityFormat(v),v=>qualityFormat(v),v=>qualityFormat(v),v=>Number.isFinite(v)?(100*v).toFixed(1)+'%':'—',v=>qualityFormat(v)];
-  const jobs=[];
-  function addPlot(parent,title,series,x,y,{mini=false,transient=false}={}) {
-    const card=el('section',mini?'quality-window-tile':'quality-plot-card');
-    card.append(el(mini?'h4':'h3','',title));
-    const chart=el('div',mini?'quality-window-plot':'quality-plot');
-    card.append(chart); parent.append(card);
-    jobs.push(draw(chart,{series,x,y,qualityMini:mini,transient},'quality',true));
-  }
-  for(const channel of channels){
-    const card=el('section','card quality-channel');
-    const title=el('h2');
-    const swatch=el('span','quality-swatch');swatch.style.background=channel.signal_color;
-    title.append(swatch,document.createTextNode(channel.label+' · '+channel.wave+' nm'));
-    card.append(title);
-    const metrics=el('div','quality-metrics');
-    for(let i=0;i<definitions.length;i++){
+  const header=el('header','quality-header'), content=el('div','quality-channel');
+  header.append(el('h2','','Signal quality'));
+  const channelSelect=qualitySelect('Quality Control channel',
+    channels.map(channel=>[channel.id,channel.label+' · '+channel.wave+' nm']),
+    channels.some(channel=>channel.id===qualityChannelId)?qualityChannelId:channels[0].id);
+  if(channels.length>1)header.append(channelSelect);
+  else header.append(el('span','muted',channelSelect.selectedOptions[0].textContent));
+  const notes=el('details');
+  notes.append(el('summary','','About these metrics'),
+    el('p','','Metrics describe the retained fluorescence before correction. Motion, bleaching, and biology can all affect them. Compare matched time windows and review the reference before making exclusions.'),
+    el('p','','Transient averages use 5 s detrending, 3× robust-noise prominence, 0.5 s spacing, and ±3 s windows.'));
+  header.append(notes);
+  area.append(header,content);
+
+  async function showChannel() {
+    qualityChannelId=channelSelect.value;
+    const channel=channels.find(item=>item.id===qualityChannelId);
+    qualityResizeObserver?.disconnect();
+    clearPlots(content);
+    const panel=el('div');
+    const metrics=el('dl','quality-metrics');
+    for(const [key,label,definition] of qualityMetrics) {
       const tile=el('div','quality-metric');
-      tile.append(el('span','',definitions[i][0]),el('strong','',metricFormats[i](channel.metrics[metricKeys[i]])),el('small','',definitions[i][1]));
+      tile.title=definition;
       metrics.append(tile);
+      tile.append(el('dt','',label),el('dd','',qualityValue(channel.metrics[key],key)));
     }
-    card.append(metrics);
     const diagnostics=el('div','quality-diagnostics');
-    const hist=channel.histogram;
-    addPlot(diagnostics,'Signal amplitude distribution',[
-      {x:hist.x,y:hist.signal,name:channel.wave+' nm',color:channel.signal_color,kind:'line'},
-      {x:hist.x,y:hist.reference,name:'410 nm reference',color:channel.reference_color,kind:'line'}
-    ],'Signal (AU)','Samples');
-    const psd=channel.spectrum;
-    addPlot(diagnostics,'Power spectral density · high-frequency cutoff '+psd.cutoff.toFixed(2)+' Hz',[
-      {x:psd.frequency,y:psd.signal,name:channel.wave+' nm',color:channel.signal_color,kind:'line'},
-      {x:psd.frequency,y:psd.reference,name:'410 nm reference',color:channel.reference_color,kind:'line'}
-    ],'Frequency (Hz)','Power (dB/Hz)');
-    const transient=channel.transients;
-    addPlot(diagnostics,'Positive and negative average transients · +'+transient.positive_n+', −'+transient.negative_n,[
-      {x:transient.relative,y:transient.positive,name:'Positive events',color:channel.signal_color,kind:'line',width:2},
-      {x:transient.relative,y:transient.negative,name:'Negative events',color:'#ef766f',kind:'line',width:2,dash:'dash'}
-    ],'Time from event (s)','Δ signal (AU)',{transient:true});
-    const windowCard=el('section','quality-plot-card quality-timeseries');
-    windowCard.append(el('h3','','Signal quality across 5-minute windows'));
-    const windowGrid=el('div','quality-window-grid');
-    const windows=channel.windows;
-    for(let i=0;i<definitions.length;i++){
-      const series=[{x:windows.map(w=>w.minute),y:windows.map(w=>w.metrics[metricKeys[i]]),name:definitions[i][0],color:channel.signal_color,kind:'line',width:1.7}];
-      addPlot(windowGrid,definitions[i][0],series,'Time (min)',metricKeys[i]==='hf_fraction'?'Fraction':metricKeys[i]==='median_snr'?'SNR':metricKeys[i]==='transient_asymmetry'?'Index':'Value',{mini:true});
+    panel.append(metrics,diagnostics);
+    const jobs=[];
+    function plot(parent,title,series,x,y,options={}) {
+      const card=el('section','card quality-plot-card');
+      const heading=el('header');
+      const chart=el('div','plot');
+      heading.append(el('h3','',title));
+      card.append(heading,chart);
+      parent.append(card);
+      if(series)jobs.push(()=>drawQualityPlot(chart,series,x,y,options));
+      return {card,chart,heading};
     }
-    windowCard.append(windowGrid);diagnostics.append(windowCard);
-    card.append(diagnostics);area.append(card);
+    const comparison=(x,signal,reference)=>[
+      {x,y:signal,name:channel.wave+' nm',color:channel.signal_color},
+      {x,y:reference,name:'410 nm reference',color:channel.reference_color}
+    ];
+    const hist=channel.histogram;
+    plot(diagnostics,'Amplitude distribution',comparison(hist.x,hist.signal,hist.reference),'Signal (AU)','Samples');
+    const psd=channel.spectrum;
+    plot(diagnostics,'Power spectrum',comparison(psd.frequency,psd.signal,psd.reference),'Frequency (Hz)','Power (dB/Hz)');
+    const t=channel.transients;
+    plot(diagnostics,'Average transients',[
+      {x:t.relative,y:t.positive,name:'Positive ('+t.positive_n+')',color:channel.signal_color},
+      {x:t.relative,y:t.negative,name:'Negative ('+t.negative_n+')',color:'#ef766f',dash:'dash'}
+    ],'Time from event (s)','Δ signal (AU)',{eventZero:true});
+    const trend=plot(panel,'Across 5-minute windows');
+    trend.card.classList.add('quality-trend');
+    const trendSelect=qualitySelect('Quality metric over time',qualityMetrics.map(([key,label])=>[key,label]),qualityTrendKey);
+    trend.heading.append(trendSelect);
+    function showTrend() {
+      qualityTrendKey=trendSelect.value;
+      const values=channel.windows.map(window=>window.metrics[qualityTrendKey]);
+      const series=[{x:channel.windows.map(window=>window.minute),
+        y:values.map(value=>qualityTrendKey==='hf_fraction'&&Number.isFinite(value)?100*value:value),
+        color:channel.signal_color}];
+      return drawQualityPlot(trend.chart,series,'Time (min)',qualityTrendKey==='hf_fraction'?'Power (%)':'',{markers:true});
+    }
+    trendSelect.onchange=()=>showTrend().catch(error=>status(error.message,'error'));
+    jobs.push(showTrend);
+
+    // Plotly must measure the charts after the grid is in the document.
+    content.append(panel);
+    await new Promise(resolve=>requestAnimationFrame(resolve));
+    if(!panel.isConnected)return;
+    await Promise.all(jobs.map(drawChart=>drawChart()));
+    if(!panel.isConnected)return;
+    qualityResizeObserver=new ResizeObserver(entries=>{
+      for(const {target,contentRect:{width,height}} of entries) {
+        if(width>0&&height>0&&target.isConnected&&
+            (Math.abs(target.layout.width-width)>1||Math.abs(target.layout.height-height)>1)) {
+          Plotly.relayout(target,{width,height}).catch(()=>{});
+        }
+      }
+    });
+    for(const chart of panel.querySelectorAll('.plot'))qualityResizeObserver.observe(chart);
   }
-  await Promise.all(jobs);
+  channelSelect.onchange=()=>showChannel().catch(error=>status(error.message,'error'));
+  await showChannel();
 }
-function qualityFormat(value) {
-  return Number.isFinite(value)?Number(value.toPrecision(4)).toString():'—';
+
+function drawQualityPlot(chart,series,x,y,{markers=false,eventZero=false}={}) {
+  const layout=themeLayout(x,y);
+  const {width,height}=chart.getBoundingClientRect();
+  Object.assign(layout,{width,height,margin:{l:y?54:42,r:12,t:series.length>1?29:10,b:39},
+    font:{color:layout.font.color,size:10},showlegend:series.length>1,legend:{orientation:'h',x:0,y:1.06,xanchor:'left',yanchor:'bottom'}});
+  layout.xaxis.zeroline=false;
+  layout.yaxis.zeroline=false;
+  if(!eventZero)layout.shapes=[];
+  const traces=plotSeries({series},'scatter');
+  if(markers)traces[0].mode='lines+markers';
+  return Plotly.react(chart,traces,layout,{displaylogo:false,displayModeBar:false});
+}
+
+function qualityValue(value,key) {
+  if(!Number.isFinite(value))return '—';
+  return key==='hf_fraction'?(100*value).toFixed(1)+'%':Number(value.toPrecision(4)).toString();
 }
 
 async function render(){let token=++renderToken;

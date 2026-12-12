@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.20.8
+
+- Fix first-render chart sizing in Quality Control and condense the page to a channel view, three diagnostics, and one selectable trend.
+
 ## 0.20.7
 
 - Add independent low and high cutoff sliders that apply automatically. The spectral plots show only the filter currently in use.
