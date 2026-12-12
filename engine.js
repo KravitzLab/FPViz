@@ -1545,7 +1545,7 @@
 
   function qualityPSD(values, ids, rate) {
     const runs = [...segments(ids)].map(([start, end]) => values.subarray(start, end));
-    const longest = Math.max(0, ...runs.map(run => run.length));
+    const longest = runs.reduce((max, run) => Math.max(max, run.length), 0);
     const size = 2 ** Math.floor(Math.log2(Math.min(1024, longest)));
     const cutoff = Math.min(rate * .4, 2);
     if (size < 16 || !(rate > 0)) return { frequency: [], power: [], fraction: null, cutoff };
@@ -1656,7 +1656,31 @@
     return peaks;
   }
 
-  function qualityStats(values, time, ids, rate) {
+  // Count missing frames only inside retained segments. A gap also starts a new
+  // run so detrending, spectral estimates and event windows never bridge it.
+  function qualityTiming(time, retained, rate) {
+    const ids = new Uint32Array(time.length);
+    let missing = 0, irregular = 0, intervals = 0;
+    for (let i = 1; i < time.length; i++) {
+      ids[i] = ids[i - 1];
+      if (retained[i] !== retained[i - 1]) {
+        ids[i]++;
+        continue;
+      }
+      const frames = (time[i] - time[i - 1]) * rate;
+      if (frames >= 1.5) {
+        missing += Math.round(frames) - 1;
+        ids[i]++;
+      } else {
+        intervals++;
+        if (Math.abs(frames - 1) > .1) irregular++;
+      }
+    }
+    return { ids, missing, irregular: intervals ? irregular / intervals : 1 };
+  }
+
+  function qualityStats(values, reference, time, timing, rate) {
+    const { ids, missing } = timing;
     const n = values.length, sorted = Array.from(values).sort((a, b) => a - b);
     const mean = N.mean(values), variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / n;
     const sd = Math.sqrt(variance);
@@ -1664,16 +1688,36 @@
     const excessKurtosis = sd ? values.reduce((sum, value) => sum + ((value - mean) / sd) ** 4, 0) / n - 3 : null;
     const p01 = N.quantile(sorted, .01), p50 = N.quantile(sorted, .5), p99 = N.quantile(sorted, .99);
     const tailRatio = p50 > p01 ? (p99 - p50) / (p50 - p01) : null;
-    const psd = qualityPSD(values, ids, rate);
     const radius = Math.max(1, Math.round(rate * 2.5));
     const deltas = [], bySegment = [];
+    const detrended = new Float64Array(n);
+    const frozen = new Uint8Array(n);
+    let cross = 0, signalSS = 0, referenceSS = 0, usable = 0;
     const half = Math.max(1, Math.round(rate * 3));
     const relative = Array.from({ length: 2 * half + 1 }, (_, i) => (i - half) / rate);
     const waveSum = [new Float64Array(relative.length), new Float64Array(relative.length)];
     for (const [start, end] of segments(ids)) {
       const segmentValues = values.subarray(start, end), segmentTime = time.subarray(start, end);
-      if (segmentValues.length < 5) continue;
+      for (const samples of [values, reference]) {
+        let first = start;
+        for (let i = start + 1; i <= end; i++) {
+          if (i < end && samples[i] === samples[first]) continue;
+          if (time[i - 1] - time[first] >= 1) frozen.fill(1, first, i);
+          first = i;
+        }
+      }
       const residual = qualityResidual(segmentValues, radius);
+      detrended.set(residual, start);
+      if (segmentValues.length < Math.max(5, Math.ceil(rate * 6))) continue;
+      usable += residual.length;
+      const control = qualityResidual(reference.subarray(start, end), radius);
+      const signalMean = N.mean(residual), controlMean = N.mean(control);
+      for (let i = 0; i < residual.length; i++) {
+        const x = residual[i] - signalMean, y = control[i] - controlMean;
+        signalSS += x * x;
+        referenceSS += y * y;
+        cross += x * y;
+      }
       const stride = Math.max(1, Math.ceil((residual.length - 1) / 50000));
       for (let i = 1; i < residual.length; i += stride) deltas.push(residual[i] - residual[i - 1]);
       bySegment.push({ residual, segmentTime, pos: [], neg: [] });
@@ -1688,6 +1732,20 @@
     const negativeEvents = bySegment.reduce((sum, segment) => sum + segment.neg.length, 0);
     const eventProminence = bySegment.flatMap(segment => [...segment.pos, ...segment.neg].map(peak => peak[1] / sigma));
     const medianSNR = eventProminence.length ? N.median(eventProminence) : null;
+    const frozenCount = frozen.reduce((total, value) => total + value, 0);
+    const continuity = (n - frozenCount) / (n + missing);
+    const correlation = signalSS > 0 && referenceSS > 0
+      ? Math.min(1, Math.abs(cross / Math.sqrt(signalSS * referenceSS))) : null;
+    const psd = qualityPSD(detrended, ids, rate);
+    const metrics = {
+      skewness, excess_kurtosis: excessKurtosis, tail_ratio: tailRatio, median_snr: medianSNR,
+      hf_fraction: psd.fraction, reference_r: correlation, continuity,
+      transient_asymmetry: eventProminence.length ? (positiveEvents - negativeEvents) / eventProminence.length : null
+    };
+    const score = qualityScore(metrics, {
+      rate, seconds: usable / rate, irregular: timing.irregular, events: eventProminence.length,
+      flat: sorted[0] === sorted[n - 1], flatReference: reference.every(value => value === reference[0])
+    });
     let posCount = 0, negCount = 0;
     for (const segment of bySegment) {
       const add = (kind, peaks, residual, segmentTime) => {
@@ -1701,23 +1759,63 @@
         }
       };
       add(0, segment.pos, segment.residual, segment.segmentTime);
-      add(1, segment.neg, segment.residual.map(value => -value), segment.segmentTime);
+      add(1, segment.neg, segment.residual, segment.segmentTime);
     }
     for (let j = 0; j < relative.length; j++) {
       waveSum[0][j] = posCount ? waveSum[0][j] / posCount : NaN;
       waveSum[1][j] = negCount ? waveSum[1][j] / negCount : NaN;
     }
     return {
-      metrics: {
-        skewness, excess_kurtosis: excessKurtosis, tail_ratio: tailRatio, median_snr: medianSNR,
-        hf_fraction: psd.fraction, transient_asymmetry: positiveEvents + negativeEvents
-          ? (positiveEvents - negativeEvents) / (positiveEvents + negativeEvents) : null
-      },
+      metrics, score, missing, frozenCount, positiveEvents, negativeEvents, cutoff: psd.cutoff,
       percentiles: { p01, p50, p99 },
       relative, positive_wave: Array.from(waveSum[0] ?? [], value => finite(value) ? value : null),
       negative_wave: Array.from(waveSum[1] ?? [], value => finite(value) ? value : null),
       wave_counts: [posCount, negCount]
     };
+  }
+
+  // FPViz screening heuristic. Shape and event polarity are descriptive only.
+  const qualityFactors = [
+    { key: 'median_snr', label: 'Transient SNR', weight: 35, weak: 4, strong: 8,
+      concern: 'Check smaller transients against baseline noise.' },
+    { key: 'hf_fraction', label: 'Fast power', weight: 30, weak: .40, strong: .05,
+      concern: 'Inspect fast fluctuations in Spectral Analysis.' },
+    { key: 'reference_r', label: 'Reference overlap', weight: 20, weak: .85, strong: .20,
+      concern: 'Check for movement shared with the reference.' },
+    { key: 'continuity', label: 'Continuity', weight: 15, weak: .95, strong: 1,
+      concern: 'Check for timestamp gaps or flat sections.' }
+  ];
+
+  function qualityScore(metrics, { rate, seconds, irregular, events, flat, flatReference }) {
+    const factors = qualityFactors.map(factor => {
+      const { key, strong, weak, weight } = factor;
+      const value = metrics[key];
+      const fraction = finite(value) ? Math.max(0, Math.min(1, (value - weak) / (strong - weak))) : null;
+      return { ...factor, value, points: fraction === null ? null : Math.round(fraction * weight) };
+    });
+    const unscored = reason => ({ value: null, label: 'Unscored', reason, factors });
+    if (flat) return { value: 0, label: 'Poor', reason: 'Fluorescence is flat throughout the recording.', factors };
+    if (flatReference) return unscored('The reference is flat. Check the 410 nm channel.');
+    if (rate < 5) return unscored('The fast-noise check needs at least 5 Hz sampling.');
+    if (seconds < 30) return unscored('Need 30 s of data in continuous segments of at least 6 s.');
+    if (irregular > .05) return unscored('Uneven timestamps make the noise estimate unreliable.');
+    if (events < 5) return unscored('Fewer than five transients. Check the trace for low activity or noise.');
+    if (factors.some(factor => factor.points === null)) return unscored('Too little variation to estimate all four measures.');
+
+    let value = factors.reduce((sum, factor) => sum + factor.points, 0);
+    const weakest = factors.reduce((worst, factor) =>
+      factor.points / factor.weight < worst.points / worst.weight ? factor : worst);
+    // A large dropout or strong shared artifact should force review even if
+    // smooth, high-amplitude fluctuations earn full points elsewhere.
+    const flag = factors.find(factor => factor.key === 'continuity' && factor.value < .99)
+      ?? factors.find(factor => factor.key === 'reference_r' && factor.value >= .8);
+    const capped = Boolean(flag && value > 69);
+    if (capped) value = 69;
+    const label = value >= 80 ? 'Strong' : value >= 50 ? 'Review' : 'Poor';
+    const reason = flag?.concern ?? (weakest.points >= .8 * weakest.weight
+      ? 'Clear transients with limited fast noise.'
+      : weakest.concern);
+    return { value, label, reason, factors, capped };
   }
 
   function qualityHistogram(signal, { p01, p50, p99 }, bins = 60) {
@@ -1744,16 +1842,21 @@
   function qualityData(session) {
     if (!session.data || !session.channels.length) throw Error('Load photometry first.');
     const d = session.data, time = d.TimeStamp_Sec, ids = d.SpliceSegment, rate = 1 / session.interval;
+    const timing = qualityTiming(time, ids, rate);
     const output = [];
     for (const channel of session.channels) {
       const signal = d[session.col(channel, channels[0])];
-      const summary = qualityStats(signal, time, ids, rate);
+      const reference = d[session.col(channel, channels[1])];
+      const summary = qualityStats(signal, reference, time, timing, rate);
       output.push({
         id: channel.id, label: channel.label, wave: channel.wave, signal_color: channel.colors.signal,
-        metrics: summary.metrics, histogram: qualityHistogram(signal, summary.percentiles),
+        metrics: summary.metrics, score: summary.score, cutoff: summary.cutoff,
+        missing: summary.missing, frozen: summary.frozenCount,
+        histogram: qualityHistogram(signal, summary.percentiles),
         transients: {
           relative: summary.relative, positive: summary.positive_wave, negative: summary.negative_wave,
-          positive_n: summary.wave_counts[0], negative_n: summary.wave_counts[1]
+          positive_n: summary.wave_counts[0], negative_n: summary.wave_counts[1],
+          positive_total: summary.positiveEvents, negative_total: summary.negativeEvents
         }
       });
     }

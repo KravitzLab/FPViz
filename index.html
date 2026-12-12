@@ -372,22 +372,55 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .trial-controls .hint { flex: 1 1 240px; min-width: 0; margin: 0; }
 @media (max-width: 1000px) { .perievent-plots { grid-template-columns: minmax(0, 1fr); } }
 
-.quality-header { display:flex; align-items:center; gap:10px 16px; flex-wrap:wrap; margin-bottom:10px; }
-.quality-header h2 { font-size:17px; margin:0; }
-.quality-header select { width:auto; max-width:100%; padding:4px 7px; }
-.quality-header details { color:var(--muted); font-size:12px; }
-.quality-header summary { cursor:pointer; }
-.quality-header details p { max-width:760px; margin:5px 0 0; }
-.quality-channel { min-width:0; }
-.quality-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr)); gap:8px; margin:0 0 12px; }
-.quality-metric { padding:8px 10px; border:1px solid var(--border); border-radius:7px; background:var(--panel2); }
-.quality-metric dt { color:var(--muted); font-size:11px; }
-.quality-metric dd { margin:0; font-size:18px; font-weight:650; font-variant-numeric:tabular-nums; }
-.quality-diagnostics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr)); gap:10px; }
-.quality-plot-card { min-width:0; margin:0; padding:9px 10px 4px; }
-.quality-plot-card h3 { margin:0; font-size:13px; }
-.quality-plot-card .plot { width:100%; height:225px; min-width:0; overflow:hidden; }
-.quality-plot-card header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; }
+#qualityPanels { font-variant-numeric:tabular-nums; }
+.quality-header { display:flex; align-items:center; gap:8px 16px; flex-wrap:wrap; margin-bottom:12px; }
+.quality-header h2 { font-size:18px; margin:0; }
+.quality-header select { width:auto; max-width:100%; padding:5px 9px; }
+.quality-header .muted { font-size:13px; }
+.quality-guide { color:var(--muted); font-size:12px; margin-left:auto; }
+.quality-guide summary { color:var(--accent2); cursor:pointer; width:fit-content; margin-left:auto; }
+.quality-guide[open] { flex-basis:100%; }
+.quality-guide p { margin:6px 0; }
+.quality-guide ul { margin:6px 0; padding-left:18px; }
+.quality-overview { display:grid; grid-template-columns:minmax(315px,1.5fr) 4fr; gap:20px; align-items:center; padding:20px; }
+.quality-grade { display:flex; align-items:center; gap:15px; }
+.quality-grade[data-level="Strong"] { --grade:var(--accent2); }
+.quality-grade[data-level="Review"] { --grade:var(--warn); }
+.quality-grade[data-level="Poor"] { --grade:var(--danger); }
+.quality-grade[data-level="Unscored"] { --grade:var(--muted); }
+.quality-ring { display:grid; place-items:center; flex:0 0 100px; height:100px; border-radius:50%; background:conic-gradient(var(--grade) var(--fill),var(--border) 0); }
+.quality-ring > div { display:grid; justify-items:center; align-content:center; width:86px; height:86px; border-radius:50%; background:var(--panel); }
+.quality-ring strong { font-size:32px; line-height:1.1; letter-spacing:-1px; }
+.quality-ring small,.quality-component small { color:var(--muted); font-size:11px; }
+.quality-verdict { display:inline-block; border-radius:20px; padding:2px 10px; font-size:13px; color:var(--grade); background:color-mix(in srgb,var(--grade) 12%,transparent); font-weight:700; }
+.quality-grade p { margin:6px 0 0; max-width:31ch; line-height:1.4; }
+.quality-breakdown { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:20px; border-left:1px solid var(--border); padding-left:22px; }
+.quality-component { min-width:0; display:grid; align-content:start; gap:3px; }
+.quality-component > span,.quality-metrics dt { font-size:12px; color:var(--muted); }
+.quality-component strong { font-size:21px; font-weight:650; }
+.quality-meter { border-radius:6px; background:var(--border); height:5px; margin:3px 0; overflow:hidden; }
+.quality-meter > div { height:100%; border-radius:inherit; }
+.quality-diagnostics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.quality-plot-card { min-width:0; margin:0; padding:14px 16px; }
+.quality-plot-card h3 { margin:0 0 8px; font-size:15px; }
+.quality-plot-card .plot { width:100%; height:clamp(210px,29vh,300px); min-width:0; overflow:hidden; }
+.quality-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:10px 0 0; padding-top:10px; border-top:1px solid var(--border); }
+.quality-metrics dd { margin:1px 0 0; font-size:17px; font-weight:600; }
+.quality-metrics dt { overflow-wrap:anywhere; }
+@media(max-width:1020px) {
+  .quality-overview { grid-template-columns:1fr; gap:14px; padding:15px; }
+  .quality-grade p { max-width:none; }
+  .quality-breakdown { border-left:0; padding-left:0; gap:12px; }
+}
+@media(max-width:760px) {
+  .quality-diagnostics { grid-template-columns:1fr; }
+  .quality-plot-card { padding:12px; }
+}
+@media(max-width:590px) {
+  .quality-breakdown { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .quality-component strong { font-size:18px; }
+  .quality-metrics dt { font-size:11px; }
+}
 
 </style>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
@@ -400,7 +433,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.20.9</span>
+      <span>v0.21.0</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -717,7 +750,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <div id="plotArea" class="plots-grid"></div>
 </main></div><footer>FPViz · Research preview</footer>
 <script src="numerics.js?v=0.18.6"></script>
-<script src="engine.js?v=0.20.9"></script>
+<script src="engine.js?v=0.21.0"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -1531,44 +1564,101 @@ async function renderPreprocessing() {
 }
 
 
-const qualityMetrics=[
-  ['skewness','Skewness','Asymmetry of the amplitude distribution.'],
-  ['excess_kurtosis','Excess kurtosis','Weight of extreme values relative to a normal distribution.'],
-  ['tail_ratio','Percentile tail ratio','(99th percentile − median) ÷ (median − 1st percentile).'],
-  ['median_snr','Median transient SNR','Median event prominence divided by robust high-frequency noise.'],
-  ['hf_fraction','High-frequency power','Share of signal power above 2 Hz (or 80% of Nyquist at low sample rates).'],
-  ['transient_asymmetry','Transient asymmetry','(Positive events − negative events) ÷ total events.']
-];
 let qualityChannelId=null;
 
-function qualitySelect(label,options,value) {
-  const select=el('select');
-  select.setAttribute('aria-label',label);
-  for(const [id,name] of options) {
-    const option=el('option','',name);
-    option.value=id;
-    select.append(option);
+function qualityValue(value,key) {
+  if(!Number.isFinite(value))return '—';
+  if(key==='continuity')return value===1?'100%':value>.9999?'>99.99%':(value*100).toFixed(2)+'%';
+  if(key==='hf_fraction')return (value*100).toFixed(1)+'%';
+  if(key==='median_snr')return Number(value.toFixed(2))+'×';
+  if(key==='reference_r')return value.toFixed(2);
+  return Number(value.toPrecision(3)).toString();
+}
+
+function qualityGuide(factors) {
+  const guide=el('details','quality-guide');
+  guide.append(el('summary','','How scoring works'),
+    el('p','','This experimental score screens retained fluorescence before correction or filtering. Compare similar sensors and sampling rates. A quiet recording can score poorly, and artifacts can resemble transients. Review the traces before excluding data.'),
+    el('p','','Each measure earns points linearly between the two limits below. Values beyond either limit receive zero or full points.'));
+  const list=el('ul');
+  for(const {key,label,weight,weak,strong} of factors) {
+    list.append(el('li','',label+' · '+qualityValue(weak,key)+' earns 0 points, '+qualityValue(strong,key)+' earns '+weight+'.'));
   }
-  select.value=value;
-  return select;
+  guide.append(list,
+    el('p','','Strong ≥80 · Review 50–79 · Poor <50. A flat signal scores zero. Continuity below 99% or reference overlap ≥0.80 caps the score at 69.'),
+    el('p','','Scoring needs at least 30 s in continuous segments of 6 s or longer, regular sampling at 5 Hz or higher, a varying reference and at least five events. If any check is unreliable, the badge explains why the channel is unscored.'),
+    el('p','','A 5 s moving average removes slow drift for SNR, fast power and reference correlation. SNR is median event prominence divided by a robust noise estimate from successive differences. Positive and negative events require 3× noise and 0.5 s spacing. Waveforms average a subset of complete ±3 s windows.'),
+    el('p','','Fast power is the fraction of detrended power at or above 2 Hz. Reference overlap is the absolute correlation with the detrended 410 nm trace. Continuity accounts for estimated missing frames and flat runs of at least 1 s in either trace. Manual exclusions do not count as dropouts.'),
+    el('p','','Skewness, kurtosis, tail ratio and event polarity describe the recording without contributing points.'));
+  return guide;
+}
+
+function qualityOverview(channel) {
+  const {score}=channel;
+  const overview=el('section','card quality-overview');
+  const grade=el('div','quality-grade');
+  grade.dataset.level=score.label;
+  const ring=el('div','quality-ring');
+  ring.style.setProperty('--fill',(score.value??0)+'%');
+  const number=el('div');
+  number.append(el('strong','',score.value??'—'),el('small','',score.value===null?'No score':'out of 100'));
+  ring.append(number);
+  const verdict=el('div');
+  verdict.append(el('span','quality-verdict',score.label),el('p','',score.reason+(score.capped?' Score capped at 69.':'')));
+  grade.append(ring,verdict);
+  const breakdown=el('div','quality-breakdown');
+  const definitions={
+    median_snr:'Median prominence of positive and negative events relative to noise.',
+    hf_fraction:'Share of detrended power at or above '+channel.cutoff.toFixed(2)+' Hz.',
+    reference_r:'Absolute correlation with the detrended 410 nm reference.',
+    continuity:channel.missing.toLocaleString()+' estimated missing frames, '+channel.frozen.toLocaleString()+' samples in flat runs.'
+  };
+  for(const {key,label,value,weight,points} of score.factors) {
+    const component=el('div','quality-component');
+    component.title=definitions[key];
+    const meter=el('div','quality-meter'), fill=el('div');
+    const fraction=points/weight;
+    fill.style.width=score.value===null||score.value===0?'0%':fraction*100+'%';
+    fill.style.background=fraction>=.8?'var(--accent2)':fraction>=.5?'var(--warn)':'var(--danger)';
+    meter.append(fill);
+    const title=key==='hf_fraction'?'Power ≥ '+Number(channel.cutoff.toFixed(2))+' Hz':label;
+    const caption=score.value===null||points===null?'—':points+' / '+weight+' pts';
+    component.append(el('span','',title),el('strong','',qualityValue(value,key)),meter,el('small','',caption));
+    breakdown.append(component);
+  }
+  overview.append(grade,breakdown);
+  return overview;
+}
+
+function qualityMetrics(items) {
+  const metrics=el('dl','quality-metrics');
+  for(const [label,value,definition] of items) {
+    const item=el('div');
+    item.title=definition;
+    item.append(el('dt','',label),el('dd','',value));
+    metrics.append(item);
+  }
+  return metrics;
 }
 
 async function renderSignalQuality(area) {
   if(!info){area.append(el('div','empty','Load data first.'));return}
-  if(!window.Plotly){area.append(el('div','empty','Plots unavailable. Check internet.'));return}
   const channels=call('quality_data');
   const header=el('header','quality-header'), content=el('div','quality-channel');
   header.append(el('h2','','Signal quality'));
-  const channelSelect=qualitySelect('Quality Control channel',
-    channels.map(channel=>[channel.id,channel.label+' · '+channel.wave+' nm']),
-    channels.some(channel=>channel.id===qualityChannelId)?qualityChannelId:channels[0].id);
+  const channelSelect=el('select');
+  channelSelect.setAttribute('aria-label','Quality Control channel');
+  for(const channel of channels) {
+    const score=channel.score.value===null?'Unscored':channel.score.value+'/100';
+    const label=channel.label+' · '+channel.wave+' nm';
+    const option=el('option','',channels.length>1?label+' · '+score:label);
+    option.value=channel.id;
+    option.selected=channel.id===qualityChannelId;
+    channelSelect.append(option);
+  }
   if(channels.length>1)header.append(channelSelect);
   else header.append(el('span','muted',channelSelect.selectedOptions[0].textContent));
-  const notes=el('details');
-  notes.append(el('summary','','About these metrics'),
-    el('p','','Metrics describe the retained fluorescence before correction. Motion, bleaching, and biology can all affect them. Compare matched time windows and review the reference before making exclusions.'),
-    el('p','','Transient averages use 5 s detrending, 3× robust-noise prominence, 0.5 s spacing, and ±3 s windows.'));
-  header.append(notes);
+  header.append(el('span','muted','Experimental score · before correction'),qualityGuide(channels[0].score.factors));
   area.append(header,content);
 
   async function showChannel() {
@@ -1577,30 +1667,35 @@ async function renderSignalQuality(area) {
     qualityResizeObserver?.disconnect();
     clearPlots(content);
     const panel=el('div');
-    const metrics=el('dl','quality-metrics');
-    for(const [key,label,definition] of qualityMetrics) {
-      const tile=el('div','quality-metric');
-      tile.title=definition;
-      metrics.append(tile);
-      tile.append(el('dt','',label),el('dd','',qualityValue(channel.metrics[key],key)));
-    }
+    const metrics=channel.metrics;
     const diagnostics=el('div','quality-diagnostics');
-    panel.append(metrics,diagnostics);
+    panel.append(qualityOverview(channel),diagnostics);
     const jobs=[];
-    function plot(title,drawChart) {
+    function plot(title,items,drawChart) {
       const card=el('section','card quality-plot-card');
       const chart=el('div','plot');
-      card.append(el('h3','',title),chart);
+      card.append(el('h3','',title),chart,qualityMetrics(items));
       diagnostics.append(card);
-      jobs.push(()=>drawChart(chart));
+      if(!window.Plotly)chart.append(el('div','empty','Plots unavailable. Check internet.'));
+      else if(!drawChart)chart.append(el('div','empty','No complete transient windows.'));
+      else jobs.push(()=>drawChart(chart));
     }
     const hist=channel.histogram;
-    plot('Amplitude distribution',chart=>drawQualityHistogram(chart,hist,channel.signal_color));
+    plot('Amplitude distribution',[
+      ['Skewness',qualityValue(metrics.skewness),'Positive values indicate a longer or heavier right tail.'],
+      ['Tail ratio',qualityValue(metrics.tail_ratio),'Distance from the median to the 99th percentile divided by the distance to the 1st.'],
+      ['Excess kurtosis',qualityValue(metrics.excess_kurtosis),'Weight of extreme values relative to a normal distribution.']
+    ],chart=>drawQualityHistogram(chart,hist,channel.signal_color));
     const t=channel.transients;
-    plot('Average transients',chart=>drawQualityPlot(chart,[
-      {x:t.relative,y:t.positive,name:'Positive ('+t.positive_n+')',color:channel.signal_color},
-      {x:t.relative,y:t.negative.map(value=>value===null?null:-value),name:'Negative ('+t.negative_n+')',color:'#ef766f',dash:'dash'}
-    ],'Time from event (s)','Δ signal (AU)'));
+    const waves=chart=>drawQualityPlot(chart,[
+      {x:t.relative,y:t.positive,name:'Positive (n='+t.positive_n+')',color:channel.signal_color},
+      {x:t.relative,y:t.negative,name:'Negative (n='+t.negative_n+')',color:'#ef766f',dash:'dash'}
+    ],'Time from event (s)','Δ signal (AU)');
+    plot('Average transients',[
+      ['Positive events',t.positive_total.toLocaleString(),'All detected positive events, including incomplete windows.'],
+      ['Negative events',t.negative_total.toLocaleString(),'All detected negative events, including incomplete windows.'],
+      ['Asymmetry',qualityValue(metrics.transient_asymmetry),'Positive minus negative events divided by total events.']
+    ],t.positive_n||t.negative_n ? waves : null);
 
     // Plotly must measure the charts after the grid is in the document.
     content.append(panel);
@@ -1616,7 +1711,7 @@ async function renderSignalQuality(area) {
         }
       }
     });
-    for(const chart of panel.querySelectorAll('.plot'))qualityResizeObserver.observe(chart);
+    for(const chart of panel.querySelectorAll('.js-plotly-plot'))qualityResizeObserver.observe(chart);
   }
   channelSelect.onchange=()=>showChannel().catch(error=>status(error.message,'error'));
   await showChannel();
@@ -1655,11 +1750,6 @@ function drawQualityPlot(chart,series,x,y) {
   const layout=qualityPlotLayout(chart,x,y,29);
   layout.legend={orientation:'h',x:0,y:1.06,xanchor:'left',yanchor:'bottom'};
   return Plotly.react(chart,plotSeries({series},'scatter'),layout,{displaylogo:false,displayModeBar:false});
-}
-
-function qualityValue(value,key) {
-  if(!Number.isFinite(value))return '—';
-  return key==='hf_fraction'?(100*value).toFixed(1)+'%':Number(value.toPrecision(4)).toString();
 }
 
 async function render(){let token=++renderToken;

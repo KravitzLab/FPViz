@@ -30,6 +30,44 @@ function loadFixture(call) {
   call('load_tracking', { text: tracking, unit: 'same' });
 }
 
+function qualityFixture({ gap = 0, frozen = 0, shared = false, flatReference = false, samples = 1200 } = {}) {
+  const call = createEngine();
+  const rows = ['TimeStamp,CH1-470,CH1-410'];
+  for (let i = 0; i < samples; i++) {
+    const signal = i < frozen ? 500 : 500 + Math.sin(i / 7) + .005 * Math.cos(i * 2);
+    const reference = flatReference ? 1500 : shared ? signal : 1500 + Math.cos(i / 11);
+    rows.push([(i + (i >= 600 ? gap : 0)) * 100, signal, reference].join(','));
+  }
+  call('load', { text: rows.join('\n'), name: 'quality.csv', unit: 'ms' });
+  return call;
+}
+
+test('quality score distinguishes manual exclusions from dropped frames and frozen samples', () => {
+  const call = qualityFixture();
+  call('set_slice', { ranges: [{ mode: 'exclude', start: 40, end: 60 }] });
+  const [retained] = call('quality_data');
+  assert.equal(retained.missing, 0);
+  assert.equal(retained.metrics.continuity, 1);
+  assert.equal(retained.score.value, retained.score.factors.reduce((sum, f) => sum + f.points, 0));
+  const [gap] = qualityFixture({ gap: 100 })('quality_data');
+  assert.equal(gap.missing, 100);
+  near(gap.metrics.continuity, 1200 / 1300, 1e-10);
+  assert.equal(gap.score.capped, true);
+  const [frozen] = qualityFixture({ frozen: 100 })('quality_data');
+  assert.equal(frozen.frozen, 100);
+  assert.equal(frozen.score.label, 'Review');
+});
+
+test('quality score flags a shared reference and distinguishes flat signals from insufficient data', () => {
+  const [shared] = qualityFixture({ shared: true })('quality_data');
+  near(shared.metrics.reference_r, 1, 1e-10);
+  assert.equal(shared.score.value, 69);
+  assert.equal(shared.score.capped, true);
+  assert.equal(qualityFixture({ frozen: 1200 })('quality_data')[0].score.value, 0);
+  assert.equal(qualityFixture({ flatReference: true })('quality_data')[0].score.value, null);
+  assert.equal(qualityFixture({ samples: 150 })('quality_data')[0].score.value, null);
+});
+
 test('range and cut operations retain sample IDs and reject invalid changes', () => {
   const call = createEngine();
   loadFixture(call);

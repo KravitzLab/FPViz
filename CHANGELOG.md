@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.21.0
+
+- Add a per-channel Quality Control badge with an experimental score out of 100. Show how transient SNR, high-frequency power, reference overlap and continuity contribute to each score.
+- Flag gaps and flat stretches in retained data. Explain low scores and show when there is too little information to score a channel. Manual exclusions do not count as gaps.
+
 ## 0.20.9
 
 - Show a median-centered amplitude histogram with percentile guides and signed average transients in Quality Control. Remove the power spectrum and time trend from this tab.
