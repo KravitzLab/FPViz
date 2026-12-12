@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.20.6
+
+- Draw peak traces from the visible time window so zooming restores sample detail. Peak detection and summaries still use the full retained recording.
+
 ## 0.20.5
 
 - Simplify the spectral controls and add time presets and navigation for the trace preview.

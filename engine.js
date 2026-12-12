@@ -1343,7 +1343,7 @@
     return trace(xs, ys, name, color, 'line', limit);
   }
 
-  function plots(session, { stage, lo = null, hi = null, limit = 6000, summaryOnly = false }) {
+  function plots(session, { stage, lo = null, hi = null, limit = 6000, summaryOnly = false, tracesOnly = false }) {
     const d = stage === 'slice' || stage === 'load' ? session.raw : session.data;
     const [first, stop] = windowBounds(d.TimeStamp_Sec, lo, hi);
     const time = d.TimeStamp_Sec.subarray(first, stop);
@@ -1491,7 +1491,13 @@
       }
       const charts = perChannel(channel => {
         const y = d[K(channel, bandpassColumns[1])] ?? d[K(channel, zColumns[1])], { indices, thresholds } = session.peaks.channels[channel.id];
-        const shown = indices.filter(i => i >= first && i < stop);
+        const shown = indices.slice(bound(indices, first), bound(indices, stop));
+        const raw = P(titled(channel, 'Detected peaks'), [
+          T(y, session.bandpass ? 'Bandpass Z-score' : 'Z-score', many ? signalColor(channel) : gray),
+          { ...trace(pick(d.TimeStamp_Sec, shown), pick(y, shown), 'Peaks', red, 'markers'), peaks: true }
+        ], 'Z-score');
+        raw.peakRaw = true;
+        if (tracesOnly) return [raw];
         const transientSeries = [];
         for (let level = 1; level <= 10; level++) {
           const { mean, n } = thresholds[level];
@@ -1504,11 +1510,6 @@
             showlegend: false
           });
         }
-        const raw = P(titled(channel, 'Detected peaks'), [
-          T(y, 'Z-score', many ? signalColor(channel) : gray),
-          { ...trace(pick(d.TimeStamp_Sec, shown), pick(y, shown), 'Peaks', red, 'markers'), peaks: true }
-        ], 'Z-score');
-        raw.peakRaw = true;
         const transient = P(titled(channel, 'Mean transient'), transientSeries, 'Mean Z-score', 'Time from peak (s)');
         transient.transient = true;
         return [raw, transient];

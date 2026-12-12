@@ -409,7 +409,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.20.5</span>
+      <span>v0.20.6</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -726,7 +726,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <div id="plotArea" class="plots-grid"></div>
 </main></div><footer>FPViz · Research preview</footer>
 <script src="numerics.js?v=0.18.6"></script>
-<script src="engine.js?v=0.20.5"></script>
+<script src="engine.js?v=0.20.6"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -755,7 +755,6 @@ let stage='load',info=null,busy=false,results={},renderToken=0,pendingTracking=n
 let peakRunTimer=null,peakRunPending=false;
 let peakZoomSpan=300,peakZoomStart=null,peakZoomEnd=null,peakZoomUpdating=false;
 let spectralSpan=60,spectralStart=null;
-const peakZoomPresets=[60,300,900,1800,3600];
 const el=(tag,cls,text)=>{let x=document.createElement(tag);if(cls)x.className=cls;if(text!==undefined)x.textContent=text;return x};
 function status(msg,kind=''){
   const output=$(stage==='load'?'loadStatus':'status');
@@ -807,7 +806,7 @@ function formatPeakTime(seconds) {
     : minutes+':'+String(secs).padStart(2,'0');
 }
 function peakRawCharts() {
-  return [...document.querySelectorAll('.js-plotly-plot')].filter(chart=>chart.dataset.zoomGroup==='Time (s)');
+  return [...$('peakPlots').querySelectorAll('[data-peak-trace]')];
 }
 function updatePeakZoomControls() {
   const bar=$('peakZoomBar');
@@ -817,28 +816,43 @@ function updatePeakZoomControls() {
   const start=peakZoomStart??info?.first??0, end=peakZoomEnd??Math.min(info?.last??300,start+300);
   for(const button of bar.querySelectorAll('[data-peak-span]')) {
     const raw=button.dataset.peakSpan, target=raw==='all'?null:Number(raw);
-    const visible=target===null?total:Math.min(target,total);
     const active=target===null?peakZoomSpan===null:peakZoomSpan===target;
     button.classList.toggle('active',active);
     button.setAttribute('aria-pressed',String(active));
-    button.disabled=busy||!info?.norm;
+    button.disabled=busy||peakZoomUpdating||!info?.norm;
     button.title=raw==='all'?'Show the full recording':'Show '+button.textContent+' of data';
   }
   $('peakZoomRange').textContent=formatPeakTime(start)+'–'+formatPeakTime(end);
   const span=peakZoomSpan===null?total:Math.min(peakZoomSpan,total);
-  $('peakZoomBack').disabled=busy||!info?.norm||peakZoomSpan===null||start<=info.first+.01;
-  $('peakZoomForward').disabled=busy||!info?.norm||peakZoomSpan===null||end>=info.last-.01||span<=0;
+  $('peakZoomBack').disabled=busy||peakZoomUpdating||!info?.norm||peakZoomSpan===null||start<=info.first+.01;
+  $('peakZoomForward').disabled=busy||peakZoomUpdating||!info?.norm||peakZoomSpan===null||end>=info.last-.01||span<=0;
 }
-async function applyPeakZoom() {
-  const chart=peakRawCharts()[0];
-  if(!chart||!window.Plotly||!info)return;
-  const update=peakZoomSpan===null?{'xaxis.autorange':true}:{'xaxis.autorange':false,'xaxis.range':[peakZoomStart,peakZoomEnd]};
+function peakWindowArgs() {
+  return {lo:peakZoomStart,hi:peakZoomEnd};
+}
+
+async function applyPeakZoom(resetY=false) {
+  const charts=peakRawCharts();
+  if(!charts.length||!info?.peaks||peakZoomUpdating)return;
   peakZoomUpdating=true;
-  try { await Plotly.relayout(chart,update); }
-  finally { peakZoomUpdating=false; }
+  updatePeakZoomControls();
+  try {
+    const traces=call('plots',{stage:'peaks',...peakWindowArgs(),tracesOnly:true});
+    const layout={'xaxis.autorange':false,'xaxis.range':[peakZoomStart,peakZoomEnd]};
+    if(resetY)layout['yaxis.autorange']=true;
+    await Promise.all(charts.map((chart,index)=>{
+      const series=traces[index].series;
+      return Plotly.update(chart,{x:series.map(trace=>trace.x),y:series.map(trace=>trace.y)},layout,[0,1]);
+    }));
+  } catch(error) {
+    if(stage==='peaks')status(String(error.message||error),'error');
+  } finally {
+    peakZoomUpdating=false;
+    updatePeakZoomControls();
+  }
 }
 function choosePeakZoom(span,direction=0) {
-  if(!info)return;
+  if(!info||peakZoomUpdating)return;
   const first=info.first,last=info.last,total=Math.max(0,last-first);
   peakZoomSpan=span;
   const visible=span===null?total:Math.min(span,total);
@@ -850,18 +864,22 @@ function choosePeakZoom(span,direction=0) {
     peakZoomEnd=Math.min(last,peakZoomStart+visible);
   }
   updatePeakZoomControls();
-  applyPeakZoom();
+  applyPeakZoom(true);
 }
 function syncPeakZoomFromChart(update) {
   if(peakZoomUpdating||!info)return;
   if(update['xaxis.autorange']) {
     peakZoomSpan=null; peakZoomStart=info.first; peakZoomEnd=info.last;
   } else if(update['xaxis.range']) {
-    [peakZoomStart,peakZoomEnd]=update['xaxis.range'];
-    const total=info.last-info.first, visible=peakZoomEnd-peakZoomStart;
+    const [start,end]=update['xaxis.range'];
+    const total=info.last-info.first, visible=Math.min(total,end-start);
+    if(visible<=0)return;
+    peakZoomStart=Math.max(info.first,Math.min(info.last-visible,start));
+    peakZoomEnd=Math.min(info.last,peakZoomStart+visible);
     peakZoomSpan=visible>=total-.01?null:visible;
   }
   updatePeakZoomControls();
+  applyPeakZoom(Boolean(update['xaxis.autorange']));
 }
 function setInitialTimes(){
   spectralSpan=60;
@@ -1091,7 +1109,6 @@ function linkTimeAxis(chart,group) {
   chart.on('plotly_relayout',event=>{
     const update=xRangeUpdate(event);
     if (!update) return;
-    if (group==='Time (s)'&&!syncingZoom) syncPeakZoomFromChart(update);
     if (syncingZoom) return;
     const same=other=>{
       const axis=other.layout.xaxis??{};
@@ -1114,7 +1131,7 @@ function plotCard(data,subtitle='',area=$('plotArea')) {
   area.append(wrap);
   return [chart,data];
 }
-function draw(chart,data,current,compact=false){let css=getComputedStyle(document.documentElement),bg=css.getPropertyValue('--panel').trim(),ink=css.getPropertyValue('--text').trim(),border=css.getPropertyValue('--border').trim();let shapes=current==='slice'?sliceShapes():[];if(current==='fit'&&results.fit){let r=results.fit;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(current==='norm'&&results.norm&&data.y==='Z-score'){let r=results.norm;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(data.transient||data.x.includes('relative'))shapes.push({type:'line',x0:0,x1:0,y0:0,y1:1,yref:'paper',line:{color:'#ef766f',dash:'dot'}});if(current==='spectral'&&data.x==='Frequency (Hz)'){for(const [id,color] of [['spectralLow','#e8b45e'],['spectralHigh','#ef766f']]){const value=Number($(id)?.value);if(value>0)shapes.push({type:'line',x0:value,x1:value,y0:0,y1:1,yref:'paper',line:{color,dash:'dot',width:1}})}}let layout={paper_bgcolor:bg,plot_bgcolor:bg,font:{color:ink,size:11},margin:data.transient?{l:48,r:10,t:12,b:42}:['fit','debleach','motion','norm'].includes(current)?{l:46,r:8,t:8,b:34}:(current==='peaks'&&data.x==='Time relative to peak (s)')?(data.multiChannel?{l:58,r:14,t:32,b:48}:{l:62,r:190,t:13,b:53}):compact?{l:52,r:12,t:16,b:42}:{l:62,r:20,t:13,b:53},xaxis:{title:data.x,gridcolor:['fit','debleach','motion','norm'].includes(current)?'rgba(169,184,202,.10)':border,zeroline:false,tickfont:{size:['fit','debleach','motion','norm'].includes(current)?9:11},titlefont:{size:['fit','debleach','motion','norm'].includes(current)?10:12}},yaxis:{title:data.y,gridcolor:['fit','debleach','motion','norm'].includes(current)?'rgba(169,184,202,.10)':border,zerolinecolor:border,tickfont:{size:['fit','debleach','motion','norm'].includes(current)?9:11},titlefont:{size:['fit','debleach','motion','norm'].includes(current)?10:12}},legend:(current==='peaks'&&data.x==='Time relative to peak (s)')?(data.multiChannel?{orientation:'h',x:0,xanchor:'left',y:1.12,yanchor:'bottom',font:{size:10},traceorder:'normal'}:{orientation:'v',x:1.02,xanchor:'left',y:1,yanchor:'top',font:{size:9},traceorder:'normal'}):{orientation:'h',y:compact?1.04:1.14,x:0,font:{size:compact?9:11}},showlegend:data.transient?false:data.series.length>1,shapes,dragmode:current==='slice'?'select':'zoom',selectdirection:current==='slice'?'h':undefined,hovermode:'closest'};if(data.peakRaw){if(peakZoomSpan===null)layout.xaxis.autorange=true;else layout.xaxis.range=[peakZoomStart??info.first,peakZoomEnd??Math.min(info.last,info.first+300)]}if(data.xRange)layout.xaxis.range=data.xRange;if(current==='slice')layout.xaxis.range=[info.raw_first,info.raw_last];if(data.videoCoordinates){layout.yaxis.autorange='reversed';layout.yaxis.scaleanchor='x';layout.yaxis.scaleratio=1}return Plotly.newPlot(chart,[...plotSeries(data,current==='quality'?'scatter':'scattergl'),...eventTraces(data,layout)],layout,{responsive:true,displaylogo:false,toImageButtonOptions:{format:'png',filename:basename()+'_'+current,scale:2}}).then(()=>{if(current==='slice')chart.on('plotly_selected',selectSliceRange);if(current!=='spectral'&&/^Time/.test(data.x))linkTimeAxis(chart,data.x);})}
+function draw(chart,data,current,compact=false){let css=getComputedStyle(document.documentElement),bg=css.getPropertyValue('--panel').trim(),ink=css.getPropertyValue('--text').trim(),border=css.getPropertyValue('--border').trim();let shapes=current==='slice'?sliceShapes():[];if(current==='fit'&&results.fit){let r=results.fit;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(current==='norm'&&results.norm&&data.y==='Z-score'){let r=results.norm;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(data.transient||data.x.includes('relative'))shapes.push({type:'line',x0:0,x1:0,y0:0,y1:1,yref:'paper',line:{color:'#ef766f',dash:'dot'}});if(current==='spectral'&&data.x==='Frequency (Hz)'){for(const [id,color] of [['spectralLow','#e8b45e'],['spectralHigh','#ef766f']]){const value=Number($(id)?.value);if(value>0)shapes.push({type:'line',x0:value,x1:value,y0:0,y1:1,yref:'paper',line:{color,dash:'dot',width:1}})}}let layout={paper_bgcolor:bg,plot_bgcolor:bg,font:{color:ink,size:11},margin:data.transient?{l:48,r:10,t:12,b:42}:['fit','debleach','motion','norm'].includes(current)?{l:46,r:8,t:8,b:34}:(current==='peaks'&&data.x==='Time relative to peak (s)')?(data.multiChannel?{l:58,r:14,t:32,b:48}:{l:62,r:190,t:13,b:53}):compact?{l:52,r:12,t:16,b:42}:{l:62,r:20,t:13,b:53},xaxis:{title:data.x,gridcolor:['fit','debleach','motion','norm'].includes(current)?'rgba(169,184,202,.10)':border,zeroline:false,tickfont:{size:['fit','debleach','motion','norm'].includes(current)?9:11},titlefont:{size:['fit','debleach','motion','norm'].includes(current)?10:12}},yaxis:{title:data.y,gridcolor:['fit','debleach','motion','norm'].includes(current)?'rgba(169,184,202,.10)':border,zerolinecolor:border,tickfont:{size:['fit','debleach','motion','norm'].includes(current)?9:11},titlefont:{size:['fit','debleach','motion','norm'].includes(current)?10:12}},legend:(current==='peaks'&&data.x==='Time relative to peak (s)')?(data.multiChannel?{orientation:'h',x:0,xanchor:'left',y:1.12,yanchor:'bottom',font:{size:10},traceorder:'normal'}:{orientation:'v',x:1.02,xanchor:'left',y:1,yanchor:'top',font:{size:9},traceorder:'normal'}):{orientation:'h',y:compact?1.04:1.14,x:0,font:{size:compact?9:11}},showlegend:data.transient?false:data.series.length>1,shapes,dragmode:current==='slice'?'select':'zoom',selectdirection:current==='slice'?'h':undefined,hovermode:'closest'};if(data.peakRaw)layout.xaxis.range=[peakZoomStart,peakZoomEnd];if(data.xRange)layout.xaxis.range=data.xRange;if(current==='slice')layout.xaxis.range=[info.raw_first,info.raw_last];if(data.videoCoordinates){layout.yaxis.autorange='reversed';layout.yaxis.scaleanchor='x';layout.yaxis.scaleratio=1}return Plotly.newPlot(chart,[...plotSeries(data,current==='quality'?'scatter':'scattergl'),...eventTraces(data,layout)],layout,{responsive:true,displaylogo:false,...(data.peakRaw?{doubleClick:'autosize'}:{}),toImageButtonOptions:{format:'png',filename:basename()+'_'+current,scale:2}}).then(()=>{if(current==='slice')chart.on('plotly_selected',selectSliceRange);if(data.peakRaw){chart.dataset.peakTrace='';chart.on('plotly_relayout',event=>{const update=xRangeUpdate(event);if(update)syncPeakZoomFromChart(update);});}else if(current!=='spectral'&&/^Time/.test(data.x))linkTimeAxis(chart,data.x);})}
 // Draw each event type as one trace of vertical lines on a hidden 0–1 axis, so the legend can toggle it.
 function eventTraces(data,layout) {
   if (!data.eventSpace || !info?.event_types.length) return [];
@@ -1591,7 +1608,7 @@ if(stage==='quality'){
   catch(error){ if(token===renderToken) status(String(error.message||error),'error'); }
   return;
 }
-area.className='plots-grid';if(!info){area.append(el('div','empty','Load data first.'));return}if(stage==='peaks'&&!info.peaks){area.append(el('div','empty','Move the prominence slider to view results.'));return}if(stage==='export')return;if(!window.Plotly){area.append(el('div','empty','Plots unavailable. Check internet.'));return}const current=stage;try{const p=await call('plots',{stage:current});if(token!==renderToken)return;if(!p.length){area.append(el('div','empty',current==='tracking'?'Load and process tracking.':'Complete earlier steps first.'));return}const jobs=[];if(current==='peaks'){for(let i=0;i<p.length;i+=2){const row=el('div','peak-channel-row');area.append(row);jobs.push(...p.slice(i,i+2).map(item=>plotCard(item,'',row)));}const summaries=await call('peak_summary_plots');if(token!==renderToken)return;jobs.push(...summaries.map(item=>plotCard(item,'',peakSummaryPlot)));}else{jobs.push(...p.map(item=>plotCard(item,'',area)));}await Promise.all(jobs.map(([c,d])=>draw(c,d,current)));}catch(e){if(token===renderToken)status(String(e.message||e),'error')}}
+area.className='plots-grid';if(!info){area.append(el('div','empty','Load data first.'));return}if(stage==='peaks'&&!info.peaks){area.append(el('div','empty','Move the prominence slider to view results.'));return}if(stage==='export')return;if(!window.Plotly){area.append(el('div','empty','Plots unavailable. Check internet.'));return}const current=stage;try{const p=await call('plots',{stage:current,...(current==='peaks'?peakWindowArgs():{})});if(token!==renderToken)return;if(!p.length){area.append(el('div','empty',current==='tracking'?'Load and process tracking.':'Complete earlier steps first.'));return}const jobs=[];if(current==='peaks'){for(let i=0;i<p.length;i+=2){const row=el('div','peak-channel-row');area.append(row);jobs.push(...p.slice(i,i+2).map(item=>plotCard(item,'',row)));}const summaries=await call('peak_summary_plots');if(token!==renderToken)return;jobs.push(...summaries.map(item=>plotCard(item,'',peakSummaryPlot)));}else{jobs.push(...p.map(item=>plotCard(item,'',area)));}await Promise.all(jobs.map(([c,d])=>draw(c,d,current)));}catch(e){if(token===renderToken)status(String(e.message||e),'error')}}
 const uploadZone=$('drop');
 const csvInput=$('csvFiles');
 const pendingImports=[];
