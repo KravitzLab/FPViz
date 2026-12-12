@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.19.1
+
+- Render the signal-quality charts with SVG so a large set of plots cannot exhaust the browser's WebGL context limit.
+
 ## 0.19.0
 
 - Rename the slicing workflow tab to Exclude artifacts and add a separate Quality Control tab after Preprocessing, replacing the Tracking tab.
