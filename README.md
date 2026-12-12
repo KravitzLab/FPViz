@@ -6,7 +6,7 @@ Free, open-source, browser-based preprocessing and visualization for RWD fiber p
 
 - Load a whole RWD recording folder at once, or a photometry CSV with optional tracking and events data. You can also explore the workflow with the included RWD sample recording.
 - Preview the original photometry traces in **Exclude artifacts**. Drag to keep or remove time ranges, or enter their bounds manually.
-- Compare **Quality Control** reports side by side. Each channel has its own score, measurements, amplitude distribution, average transients and artifact suggestions.
+- Compare **Quality Control** reports side by side. Each channel has its own score, four illustrated checks and artifact suggestions.
 - Fit double-exponential bleaching curves to the 470 nm and 410 nm channels, then use the debleached 410 nm reference to estimate and subtract motion artifacts.
 - Process recordings with several fibers or sensors. FPViz detects each channel, asks you to name it (for example by brain region) and choose its colors, and processes and plots each channel separately. Plots of simultaneous channels zoom and pan together.
 - Calculate Z-scores using either the lowest percentile of a selected baseline window (25% by default) or the full corrected trace. Inspect full and zoomed traces at each step.
@@ -59,13 +59,13 @@ Opening Quality Control first previews the same bleaching fit. Changing the blea
 
 ### Reading the plots
 
-The four small graphs show the typical large peak and dip sizes in signal units, the linear power spectrum split at 2 Hz, a real peak with a decay-to-rise ratio closest to the median, and a sample of the UV–fluorescence pairs with the full fitted line. The two colored segments on the example peak mark rise and decay times at half height. A single example can differ slightly from the median.
+- **Peak dominance** shows one dot per peak or dip selected for scoring, on a shared vertical scale in signal units (AU). The horizontal lines and labels show the arithmetic means of those sets. The score uses the two medians to limit the effect of unusually large events. A dash means that direction has no qualifying events.
+- **Power below 2 Hz** displays power on a logarithmic scale in decibels. The dashed line marks 2 Hz. The percentage uses linear power, so the shaded area on the screen does not give the percentage.
+- **Decay / rise** shows the mean of the measurable upward peaks aligned at their tops after subtracting each local baseline. The blue and channel-colored bars below the curve show mean rise and fall times across these peaks. Each peak is timed at its own half height. Dividing the two means can give a different answer from the median of the individual ratios used for points.
+- **Reference overlap** shows a sample of the paired readings after bleaching correction and before motion subtraction. The fitted line and correlation use all retained pairs.
 
-**Amplitude distribution** shows the original samples relative to their median. Raw skewness includes slow drift. Open the Tail ratio help to see the 1st and 99th percentiles. The distances from the median to these percentiles give the upper-to-lower tail ratio.
+QC requires three continuous seconds on each side of an event. Peaks and dips are separated by about half a second within each direction. Prominence must reach at least three times the noise estimated from successive differences. Each event must also stand out from the drift-reduced mean and the median of the original signal on both sides. The smallest of these distances and the prominence determines event size. This helps prevent counting a return to baseline as a separate dip.
 
-**Average transients** includes every qualifying event with three continuous seconds on each side. QC looks for peaks and dips about half a second apart within each direction. It requires prominence of at least three times the noise estimated from successive differences. An event must also stand out from the drift-reduced mean and the median of the original signal on each side. The smallest of these three distances and the prominence determines the event size. This keeps a simple return to baseline from looking like an opposite event.
-
-The selector defaults to **≥ 1 SD** using each channel’s drift-reduced sample SD. **All sizes** keeps smaller events above the noise cutoff. The counts and averages update together across channels. Count balance is the difference in peak and dip counts divided by the total count. Changing the selector leaves scoring, preprocessing and Peak Detection unchanged.
 
 ### Reviewing possible artifacts
 

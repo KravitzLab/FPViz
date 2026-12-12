@@ -1,5 +1,11 @@
 # FPViz changelog
 
+## 0.26.0
+
+- Show each selected peak and dip with mean sizes, display spectral power in dB, and replace the example transient with the mean of the timed upward peaks and their average rise and fall durations.
+- Label reference overlap as measured before motion correction. Keep the same four scores, weights, cutoffs and five-minute calculations.
+- Remove the separate amplitude and transient panels. Keep artifact review and rescoring available for each recording.
+
 ## 0.25.0
 
 - Show the same signed correlation to three decimal places in Reference overlap and the UV–fluorescence fit. Use the strength of that correlation for points, including negative correlations. Calculate each five-minute result from its portion of the same bleaching-corrected traces.

@@ -389,10 +389,49 @@ test('the miniatures show the same input data as the three signal checks', () =>
   const linear = power.map(db => 10 ** (db / 10));
   const low = linear.reduce((sum, v, i) => sum + (i && frequency[i] < 2 ? v : 0), 0);
   near(metrics.low_fraction, low / linear.slice(1).reduce((a,b) => a+b), 1e-10);
-  const { x, y, rise, decay } = plots.example;
-  assert.ok(x[0] <= -rise && x.at(-1) >= decay);
-  near(y[x.indexOf(0)], 1, 1e-8);
-  near(decay / rise, metrics.decay_rise, .1);
+  const { peaks, dips, meanPeak, meanDip } = plots.sizes;
+  const median = a => (a[Math.floor((a.length - 1) / 2)] + a[Math.floor(a.length / 2)]) / 2;
+  const mean = a => a.reduce((sum, v) => sum + v, 0) / a.length;
+  assert.equal(peaks.length, 25);
+  assert.equal(dips.length, 25);
+  near(median(peaks), p, 1e-12);
+  near(median(dips), d, 1e-12);
+  near(mean(peaks), meanPeak, 1e-12);
+  near(mean(dips), meanDip, 1e-12);
+  assert.equal(plots.meanPeak.n, metrics.shape_peaks);
+});
+
+test('the average peak uses only timed upward events, with mean individual rise and decay durations', () => {
+  // Alternating triangular peaks, with half-height crossings 0.1 or 0.2 s
+  // before the apex and 0.4 or 0.6 s after. Tiny background keeps the noise estimate nonzero.
+  const rows = ['TimeStamp,CH1-470,CH1-410'];
+  for (let i = 0; i < 2000; i++) {
+    const x = (i % 200 - 100) / 20;
+    const odd = Math.floor(i / 200) % 2;
+    const width = x < 0 ? (odd ? .4 : .2) : (odd ? 1.2 : .8);
+    const v = Math.max(0, 1 - Math.abs(x) / width) * (odd ? 8 : 12);
+    rows.push([50 * i, 100 + v + 1e-5 * Math.sin(i), 300 + Math.cos(i / 7)].join(','));
+  }
+  const call = createEngine();
+  call('load', { name: 'ramps.csv', text: rows.join('\n'), unit: 'ms' });
+  const { plots, metrics } = call('quality_data')[0];
+  const { x, y, n, rise, decay } = plots.meanPeak;
+  assert.equal(n, 10);
+  near(y[x.indexOf(0)], 10, .0001);
+  near(rise, .15, .0001);
+  near(decay, .5, .0001);
+  near(metrics.decay_rise, 3.5, .0001);
+  assert.deepEqual(plots.sizes.dips, []);
+  assert.equal(plots.sizes.meanDip, null);
+  assert.equal(plots.sizes.peaks.length, 8);
+});
+
+test('an unmeasurable peak has no mean shape or fabricated data points', () => {
+  const call = createEngine();
+  call('load', qualityRecording(6000, row => { row[1] = 500; }));
+  const [channel] = call('quality_data');
+  assert.equal(channel.plots.meanPeak, null);
+  assert.deepEqual(channel.plots.sizes, { peaks: [], dips: [], meanPeak: null, meanDip: null });
 });
 
 test('QC suggestions are opt-in, channel-specific and reversible on the original time axis', () => {

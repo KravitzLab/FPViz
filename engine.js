@@ -1802,30 +1802,24 @@
     return rise > 0 && decay > 0 ? { rise, decay, ratio: decay / rise } : null;
   }
 
-  // Show a measured event nearest the median, with the actual half-height
-  // crossings. The ratio of an average waveform can be very different.
-  function examplePeak(events, median) {
-    if (!events.length) return null;
-    const event = events.reduce((a, b) => Math.abs(a.ratio - median) <= Math.abs(b.ratio - median) ? a : b);
-    const { rise, decay, signal, time, i, baseline } = event;
-    const padding = .4 * (rise + decay);
-    const start = Math.max(-3, -rise - padding), end = Math.min(3, decay + padding);
-    const left = bound(time, time[i] + start, true), right = bound(time, time[i] + end);
-    const x = [start, ...time.subarray(left, right).map(t => t - time[i]), end];
-    const wave = N.interpolate(x.map(t => time[i] + t), time, signal);
-    const y = Array.from(wave, value => (value - baseline) / (signal[i] - baseline));
-    return { x, y, rise, decay };
-  }
-
-  // Add every complete event to each eligible preview once. Its displayed
-  // count, legend and waveform must always describe the same events.
+  // Interpolate each complete event once. Keep the descriptive threshold
+  // summaries separate from the mean of the timed peaks used by the score.
   function waveformAccumulator(rate) {
     const half = Math.max(1, Math.round(rate * 3));
     const relative = Array.from({ length: 2 * half + 1 }, (_, i) => 3 * (i - half) / half);
     const accumulator = () => ({ n: 0, sum: new Float64Array(relative.length) });
+    const shape = accumulator();
+    let rise = 0, decay = 0;
     const levels = [0, 1, 1.5, 2, 3].map(minZ => ({ minZ, pos: accumulator(), neg: accumulator() }));
-    function add(signal, time, i, baseline, direction, size) {
+    function add(signal, time, i, baseline, direction, size, times) {
       const wave = N.interpolate(relative.map(offset => time[i] + offset), time, signal);
+      // Only the events with two measurable half-height crossings enter the shape check.
+      if (times) {
+        shape.n++;
+        rise += times.rise;
+        decay += times.decay;
+        for (let j = 0; j < wave.length; j++) shape.sum[j] += wave[j] - baseline;
+      }
       for (const level of levels) {
         if (size < level.minZ) break;
         const group = direction > 0 ? level.pos : level.neg;
@@ -1840,13 +1834,15 @@
         positive_n: pos.n, negative_n: neg.n, positive_total: pos.n, negative_total: neg.n,
         asymmetry: pos.n + neg.n ? (pos.n - neg.n) / (pos.n + neg.n) : null
       }));
-      return { relative, ...all, filtered };
+      return {
+        transients: { relative, ...all, filtered },
+        meanPeak: shape.n ? { x: relative, y: average(shape), n: shape.n, rise: rise / shape.n, decay: decay / shape.n } : null
+      };
     }
     return { add, finish };
   }
 
   // Use one detector for the preview, the badge and each timeline block.
-  // The preview selector affects neither the 1 SD comparison nor the 1.5 SD shape check.
   function qualityEvents(bySegment, detrended, rate, seconds, preview) {
     const deltas = [];
     for (const { residual } of bySegment) {
@@ -1855,7 +1851,7 @@
     const noise = robustSpread(deltas) / Math.sqrt(2);
     const center = N.mean(detrended), sd = N.sampleSD(detrended, center);
     const waves = preview && waveformAccumulator(rate);
-    const peaks = [], dips = [], ratios = [], events = [];
+    const peaks = [], dips = [], ratios = [];
     for (const { signal, residual, segmentTime: time } of bySegment) {
       if (!(sd > 0 && noise > 0)) continue;
       for (const direction of [1, -1]) {
@@ -1871,32 +1867,24 @@
           const height = Math.min(prominence, excursion, direction * (signal[i] - before), direction * (signal[i] - after));
           if (!(height > 0)) continue;
           const baseline = (before + after) / 2;
-          waves?.add(signal, time, i, baseline, direction, height / sd);
+          const times = direction > 0 && height >= 1.5 * sd ? halfHeightTimes(signal, time, i, baseline) : null;
+          waves?.add(signal, time, i, baseline, direction, height / sd, times);
           if (height < sd) continue;
-          if (direction < 0) {
-            dips.push(height);
-          } else {
-            peaks.push(height);
-            if (height >= 1.5 * sd) {
-              const times = halfHeightTimes(signal, time, i, baseline);
-              if (times) {
-                ratios.push(times.ratio);
-                if (preview) events.push({ ...times, signal, time, i, baseline });
-              }
-            }
-          }
+          (direction > 0 ? peaks : dips).push(height);
+          if (times) ratios.push(times.ratio);
         }
       }
     }
     // Compare typical large excursions on each side. Equal counts alone say
     // nothing about their sizes. One very tall spike should not set the scale.
     const limit = Math.max(5, Math.round(5 * seconds / 60));
-    const typical = list => list.length ? N.median(list.sort((a, b) => b - a).slice(0, limit)) : 0;
-    const p = typical(peaks), d = typical(dips);
+    const largest = list => list.sort((a, b) => b - a).slice(0, limit);
+    const up = largest(peaks), down = largest(dips);
+    const p = up.length ? N.median(up) : 0, d = down.length ? N.median(down) : 0;
     const ratio = ratios.length ? N.median(ratios) : null;
     if (preview) {
-      preview.example = examplePeak(events, ratio);
-      preview.transients = waves.finish();
+      Object.assign(preview, waves.finish());
+      preview.sizes = { peaks: up, dips: down, meanPeak: up.length ? N.mean(up) : null, meanDip: down.length ? N.mean(down) : null };
     }
     return {
       scored_peaks: peaks.length, scored_dips: dips.length, shape_peaks: ratios.length,
@@ -1975,9 +1963,9 @@
     const windowSkew = estimates.length ? N.median(estimates) : null;
     const preview = {};
     const checks = qualityChecks(bySegment, detrended, timing, rate, values, reference, motion?.fit.r, preview);
-    const { transients, example, spectrum } = preview;
+    const { transients, meanPeak, sizes, spectrum } = preview;
     const scatter = motion ? trace(motion.uv, motion.fl, 'Samples', '', 'markers', 1500) : null;
-    const plots = { example, spectrum, reference: scatter && {
+    const plots = { sizes, meanPeak, spectrum, reference: scatter && {
       x: scatter.x, y: scatter.y, slope: motion.fit.slope, intercept: motion.fit.intercept
     }};
     const frozenCount = frozen.reduce((total, value) => total + value, 0);
