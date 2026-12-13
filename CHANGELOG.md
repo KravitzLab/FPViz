@@ -1,5 +1,11 @@
 # FPViz changelog
 
+## 0.28.1
+
+- Recognize Time, Fluorescence and Isosbestic in any order, with optional X/Y tracking. Support single files, folders and ZIPs.
+- Detect alternating readings, preserve both clocks, and report the paired sample rate and unmatched rows. Keep the signal preview full width when position data are absent.
+- Preserve recording gaps during pairing, plotting, filtering and peak detection. Choose a period in Exclude artifacts to analyze either side of a long pause separately.
+
 ## 0.28.0
 
 - Load multiple CSVs, a folder tree or a ZIP and process each recording independently in the browser. Pair tracking and event files by folder and filename, and flag ambiguous matches.

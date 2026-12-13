@@ -63,7 +63,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.28.0');
+      worker = new Worker('batch-worker.js?v=0.28.1');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -470,7 +470,7 @@ function miniChart(series, title, options = {}) {
           ctx.beginPath(); ctx.arc(u,v,options.trend?2.2:1.55,0,2*Math.PI); ctx.fill();
           if (points) continue;
           ctx.beginPath();
-          if (!move) ctx.moveTo(X(x[i-1]),Y(y[i-1]));
+          if (!move && !options.breaks?.[i]) ctx.moveTo(X(x[i-1]),Y(y[i-1]));
           ctx.lineTo(u,v); ctx.stroke();
         } else if (move) ctx.moveTo(u,v);
         else ctx.lineTo(u,v);
@@ -505,7 +505,7 @@ function batchScore(channel, quality) {
   stability.title = score.stability.spread == null ? 'Needs at least three scored windows' : 'Spread of '+score.stability.spread.toFixed(1)+' points';
   area.append(stability);
   if (trend.length > 1) {
-    area.append(miniChart([{x:times, y:trend, color:channel.colors.signal}], 'QC over time', {unit:'m',trend:true}));
+    area.append(miniChart([{x:times, y:trend, color:channel.colors.signal}], 'QC over time', {unit:'m',trend:true,breaks:quality.breaks}));
   }
   const badge = el('div','batch-score');
   badge.dataset.level = score.label;
@@ -516,7 +516,7 @@ function batchScore(channel, quality) {
 
 function channelOverview(row, channel, index) {
   const {data:d,options:o} = row;
-  const c = el('div','batch-channel'), name = el('span','batch-channel-name',channel.label+' · '+channel.wave+' nm');
+  const c = el('div','batch-channel'), name = el('span','batch-channel-name',channel.wave ? channel.label+' · '+signalLabel(channel) : channel.label);
   name.style.setProperty('--line',channel.colors.signal);
   c.append(name);
   const plot = (series,title,options) => c.append(miniChart(series,title,options));
@@ -528,7 +528,7 @@ function channelOverview(row, channel, index) {
     if (raw) plot(raw,'Raw signal (AU)',{legend:true, ranges:stage === 'slice'
       ? [...(q?.flagged || []), ...(d.info.slice?.ranges || [])] : []});
     if (stage === 'load' && d.raw?.[1] && !index) {
-      plot(d.raw[1].series,'Tracking (px)',{video:true});
+      plot(d.raw[1].series,d.info.tracking_source === 'embedded' ? 'Position' : 'Tracking (px)',{video:true});
       c.classList.add('with-small');
     }
     if (stage === 'slice') {
@@ -539,7 +539,7 @@ function channelOverview(row, channel, index) {
     if (batch.view === 'fit' && d.fit) plot(d.fit[index].series, 'Bleaching (AU)', {legend:true});
     if (batch.view === 'motion' && d.motion) {
       const lines = d.motion[index].series;
-      plot(lines,lines[1].name+' · UV vs. fluorescence',{unit:' AU'});
+      plot(lines,lines[1].name+' · '+(channel.wave ? 'UV' : 'Isosbestic')+' vs. fluorescence',{unit:' AU'});
     }
     if (batch.view === 'norm' && norm) plot([{...norm[0],color:channel.colors.signal}],'Corrected Z-score · '+o.percentile+'% baseline');
   } else if (stage === 'spectral' && d.spectra) {
@@ -597,7 +597,15 @@ function refreshBatchRow(row) {
   meta.append(el('div','batch-folder',String(index+1).padStart(2,'0')+(folder?'   ·   '+folder:'')),heading);
   if (data.info) {
     const duration = ['load','slice'].includes(stage) ? data.info.raw_last-data.info.raw_first : data.info.duration;
-    meta.append(el('span','',formatPeakTime(duration)+'   ·   '+Number(data.info.rate.toFixed(2))+' Hz'+(data.info.event_file ? '   ·   Events' : '')));
+    const {input} = data.info;
+    const time = el('span','',formatPeakTime(duration)+'   ·   '+Number(data.info.rate.toFixed(2))+' Hz'+(data.info.event_file ? '   ·   Events' : ''));
+    time.title = acquisitionNote(input);
+    meta.append(time);
+    if (input?.periods.length > 1 && ['load','slice'].includes(stage)) {
+      const periods = el('span','',input.periods.length+' periods · '+formatPeakTime(input.recorded_s)+' recorded');
+      periods.title = 'Longest pause '+formatPeakTime(input.longest_gap_s)+'. Open Exclude artifacts to keep one period.';
+      meta.append(periods);
+    }
   }
   if (ready) {
     const open = el('button','batch-open','Open ›');

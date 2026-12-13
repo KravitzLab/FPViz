@@ -190,6 +190,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .load-grid .card h2 { font-size: 14px; }
 .load-preview { display: flex; flex-direction: column; }
 .load-preview .plot { height: 300px; }
+.load-preview[hidden] { display:none; }
+@media(min-width:851px) { .load-preview.no-tracking { grid-column:2 / -1; } }
 #loadStatus { margin: 10px 0 0; padding: 8px; }
 .preview-body {
   display: grid;
@@ -211,8 +213,12 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 }
 .slice-card > p { margin: 4px 0 8px; }
 .slice-card > .actions { margin-top: 8px; }
+.period-picker:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:8px 0; }
+.period-picker select { width:auto; max-width:100%; padding:5px 8px; }
+.period-picker label { margin:0; }
 #slicePlot { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px; }
 .qc-pane { min-width:0;border:1px solid var(--border);border-radius:8px;padding:10px; }
+.qc-pane:only-child { grid-column:1 / -1; }
 .qc-pane h3 { margin:0 0 5px; }
 .qc-pane .plot,.qc-pane .empty { height:clamp(250px,40vh,380px); }
 .qc-pane .empty { display:grid;place-items:center; }
@@ -545,7 +551,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 }
 
 </style>
-<link rel="stylesheet" href="batch.css?v=0.28.0">
+<link rel="stylesheet" href="batch.css?v=0.28.1">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -556,7 +562,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.28.0</span>
+      <span>v0.28.1</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -602,7 +608,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
           <input class="upload-input" id="csvFiles" type="file" accept=".csv,.zip,text/csv,application/zip,application/x-zip-compressed" multiple aria-label="Browse for CSV or ZIP files" aria-describedby="csvFormat">
           <label for="csvFiles" class="browse-button">CSV or ZIP</label>
         </div>
-        <span id="csvFormat" hidden>Choose folders, ZIP archives or RWD photometry CSVs with Time or TimeStamp, CH1-470, and CH1-410, optionally with a tracking CSV with TimeStamp and Position as X;Y and an events CSV with TimeStamp, Name, and State. Videos are skipped. Each photometry CSV is analyzed separately. Processed photometry uses time in seconds, fluorescence, and isobestic. Raw RWD and tracking timestamps use milliseconds.</span>
+        <span id="csvFormat" hidden>Choose folders, ZIP archives or photometry CSVs. Use RWD or Time, Fluorescence and Isosbestic with optional X_position and Y_position. Tracking and events CSVs can be included. Videos are skipped. Each photometry CSV is analyzed separately. Processed photometry uses time in seconds, fluorescence, and isobestic. Raw RWD and tracking timestamps use milliseconds.</span>
       </div>
       <div id="loadStatus" class="status" role="status" aria-live="polite" hidden></div>
       <div id="channelSummary" class="channel-summary" hidden>
@@ -628,6 +634,11 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="card slice-card">
     <h2>Exclude artifacts</h2>
     <p id="sliceHint">Drag across either plot to exclude data.</p>
+    <div class="period-picker" id="periodPicker" hidden>
+      <label for="recordingPeriod">Keep</label>
+      <select id="recordingPeriod"></select>
+      <span class="hint">One fit spans the selected data. Choose a period to fit it separately.</span>
+    </div>
     <div id="slicePlot"></div>
     <ul id="sliceRanges" class="slice-ranges" aria-label="Selected ranges" hidden></ul>
     <p id="sliceSummary" class="hint" role="status"></p>
@@ -729,7 +740,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
       <section id="motion" aria-labelledby="motionHeading" hidden>
         <h2 id="motionHeading">Motion correction</h2>
         <div class="processing-pair">
-          <div><h3>UV–fluorescence fit</h3><div id="motionFitPlots"></div></div>
+          <div><h3 id="motionFitTitle">UV–fluorescence fit</h3><div id="motionFitPlots"></div></div>
           <div><h3>Motion subtraction</h3><div id="motionPlots"></div></div>
         </div>
       </section>
@@ -898,10 +909,10 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div id="batchRows"></div>
 </div>
 </main></div><footer>FPViz · Research preview</footer>
-<script src="numerics.js?v=0.28.0"></script>
-<script src="engine.js?v=0.28.0"></script>
-<script src="batch-files.js?v=0.28.0"></script>
-<script src="batch.js?v=0.28.0"></script>
+<script src="numerics.js?v=0.28.1"></script>
+<script src="engine.js?v=0.28.1"></script>
+<script src="batch-files.js?v=0.28.1"></script>
+<script src="batch.js?v=0.28.1"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -949,7 +960,7 @@ function closeFitWorker(worker) {
 window.addEventListener('pagehide',()=>idleFitWorkers.forEach((_,worker)=>closeFitWorker(worker)));
 async function fitInBackground(time,values,maximum,signal) {
   if(signal.aborted)return null;
-  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.28.0');
+  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.28.1');
   clearTimeout(idleFitWorkers.get(worker));
   idleFitWorkers.delete(worker);
   let cancel,result;
@@ -1188,7 +1199,28 @@ theme.onchange = () => {
   }
   if (info || batch) render();
 };
+// A period is an ordinary include range. Selecting one still requires
+// Apply slice, preserves artifact removals and participates in Undo.
+$('recordingPeriod').onchange=()=>{
+  const period=info.input.periods[Number($('recordingPeriod').value)];
+  sliceRanges=sliceRanges.filter(range=>range.mode==='exclude');
+  if(period) sliceRanges.unshift({mode:'include',start:period.start,end:period.end});
+  drawSliceRanges();
+  redrawSliceSelections();
+};
 function resetSliceFields(newRecording=false) {
+  const periods=info.input?.periods??[];
+  $('periodPicker').hidden=periods.length<2;
+  const picker=$('recordingPeriod');
+  picker.replaceChildren(new Option('All periods','-1'));
+  for(const [i,p] of periods.entries()) {
+    const option=new Option('Period '+(i+1)+' · '+formatPeakTime(p.start)+' – '+formatPeakTime(p.end),String(i));
+    option.disabled=p.samples<6;
+    picker.add(option);
+  }
+  const custom=new Option('Custom selection','-2');
+  custom.disabled=true;
+  picker.add(custom);
   if (newRecording) {
     $('sliceExclude').checked=true;
     $('sliceOptions').open=false;
@@ -1210,6 +1242,14 @@ function hasSliceDraft() {
 function updateSliceControls() {
   const preview=info ? call('preview_slice',{ranges:sliceRanges}) : null;
   const dirty=hasSliceDraft();
+  const picker=$('recordingPeriod');
+  picker.disabled=busy||!info;
+  if (!info || !info.input?.periods.length) $('periodPicker').hidden=true;
+  else {
+    const kept=sliceRanges.filter(r=>r.mode==='include');
+    const match=kept.length===1 ? info.input.periods.findIndex(p=>p.start===kept[0].start && p.end===kept[0].end) : -1;
+    picker.value=!kept.length?'-1':match<0?'-2':String(match);
+  }
   for (const id of ['sliceStart','sliceEnd','sliceInclude','sliceExclude','addSliceRange']) {
     $(id).disabled=busy||!info;
   }
@@ -1218,8 +1258,8 @@ function updateSliceControls() {
   $('reviewArtifacts').disabled=busy||!info||dirty;
   for (const button of $('sliceRanges').querySelectorAll('button')) button.disabled=busy;
   $('sliceHint').textContent=$('sliceInclude').checked
-    ? 'Drag across either plot to keep a period.'
-    : 'Drag across either plot to exclude data.';
+    ? 'Drag to keep a period.'
+    : 'Drag to exclude data.';
   const summary=$('sliceSummary');
   if (!preview) summary.textContent='Load a recording to select time ranges.';
   else if (preview.samples<6) summary.textContent='Keep at least six samples to apply this slice.';
@@ -1603,14 +1643,33 @@ function clearPlots(area) {
   area.replaceChildren();
 }
 
+const signalLabel=c=>c.wave?c.wave+' nm':'Fluorescence';
+const referenceLabel=c=>c.wave?'410 nm':'Isosbestic';
+function trackingMessage() {
+  return info?.input?.position_columns.length
+    ? 'No usable X/Y positions.' : 'No tracking has been uploaded.';
+}
+function acquisitionNote(input) {
+  if(!input) return '';
+  const notes=[];
+  if(input.alternating) notes.push('Paired alternating readings');
+  if(input.periods.length>1) notes.push(input.periods.length+' periods · longest pause '+formatPeakTime(input.longest_gap_s));
+  return notes.join(' · ');
+}
 async function renderLoadPreviews(photo,tracking) {
   const [photometry,position]=info ? call('plots',{stage:'load'}) : [];
+  const hideTracking=Boolean(info?.input && !position);
+  tracking.parentElement.hidden=hideTracking;
+  photo.parentElement.classList.toggle('no-tracking',hideTracking);
+  $('photoPreviewTitle').textContent=hideTracking && info.input.position_columns.length
+    ? 'Photometry preview · No usable X/Y positions' : 'Photometry preview';
   const previews=[
     [photo,photometry,'Load a photometry CSV to see the signal.','photometry-preview'],
     [tracking,position,pendingTracking
       ? pendingTracking.name+' is ready. Load a photometry CSV to pair it.'
-      : 'No tracking has been uploaded.','tracking-preview']
+      : trackingMessage(),'tracking-preview']
   ];
+  if(hideTracking)previews.pop();
   await Promise.all(previews.map(async ([pane,data,message,filename])=>{
     if (!data || !window.Plotly) {
       pane.append(el('div','empty',data ? 'Preview unavailable. Check your internet connection.' : message));
@@ -1626,8 +1685,9 @@ async function renderQualityControl(area) {
   const [photometry, tracking] = info ? call('plots',{stage:'slice'}) : [];
   const panes = [
     ['Photometry', photometry, 'Load a photometry CSV to see the signal.'],
-    ['Tracking', tracking, 'No tracking has been uploaded.']
+    ['Tracking', tracking, trackingMessage()]
   ];
+  if(info?.input && !tracking)panes.pop();
   await Promise.all(panes.map(async ([title,data,empty])=>{
     const pane=el('section','qc-pane');
     pane.append(el('h3','',title));
@@ -1796,6 +1856,7 @@ for(const side of ['Low','High']) {
 }
 
 async function renderPreprocessing() {
+  $('motionFitTitle').textContent=info?.input?'Isosbestic–fluorescence fit':'UV–fluorescence fit';
   const jobs=[];
   for (const step of processingView==='fit'?['fit','debleach']:[processingView]) {
     const container=$(step+'Plots');
@@ -1943,7 +2004,7 @@ function qualityFactorLabel(factor,channel) {
     peak_dominance:'Are the larger peaks taller than the dips are deep? Each dot is one event used for scoring. White lines show average sizes in signal units (AU). The score uses the middle sizes so one huge spike has less influence.',
     low_fraction:'The colored line shows slower changes below 2 Hz. Gray shows faster changes, which can include noise. The vertical scale is logarithmic (dB) so weaker frequencies are easier to see. The percentage uses the original power values.',
     decay_rise:'How quickly do peaks rise and fade? The curve is the average of the peaks we could time. The blue and colored bars show average times from half height to the top and back down to half height.',
-    reference_r:'This is the same r as the UV–fluorescence fit. Bleaching has been removed, but motion has not been subtracted yet. Each dot pairs one reference and signal reading. They move together for positive r and in opposite directions for negative r. Either can reflect movement.'
+    reference_r:'This is the same r as the reference fit in Preprocessing. Bleaching has been removed, but motion has not been subtracted yet. Each dot pairs one reference and signal reading. They move together for positive r and in opposite directions for negative r. Either can reflect movement.'
   };
   const higher=strong>weak;
   const limits=factor.magnitude?'Full points only when the unrounded r is less than 0.05 away from zero.':points===weight&&(higher?value<strong:value>strong)
@@ -2171,7 +2232,7 @@ function qualityMini(factor, channel) {
     const dots=x.map((u,i)=>'M'+X(u).toFixed(2)+','+Y(y[i]).toFixed(2)+'h.01').join('');
     path(dots,'var(--muted)',2,'none',.58);
     line(X(left),Y(fit(left)),X(right),Y(fit(right)),'var(--danger)',1.8);
-    label('410 vs '+channel.wave+' nm');
+    label(channel.wave?'410 vs '+channel.wave+' nm':'Isosbestic vs fluorescence');
     description='Before motion correction. Bleaching-corrected reference on x and signal on y. Fit uses every retained pair. r = '+qualityValue(factor.value,factor.key)+'.';
   }
   figure.setAttribute('aria-label',description);
@@ -2261,8 +2322,8 @@ function drawArtifactPreview(chart,range,channelIndex) {
   layout.margin.l=68;
   layout.xaxis.range=[lo,hi];
   layout.xaxis.anchor='y2';
-  layout.yaxis2={...layout.yaxis,domain:[0,.44],title:'410 nm',zeroline:false,nticks:3};
-  Object.assign(layout.yaxis,{domain:[.56,1],title:channel.wave+' nm',zeroline:false,nticks:3});
+  layout.yaxis2={...layout.yaxis,domain:[0,.44],title:referenceLabel(channel),zeroline:false,nticks:3};
+  Object.assign(layout.yaxis,{domain:[.56,1],title:signalLabel(channel),zeroline:false,nticks:3});
   layout.shapes=[{type:'rect',xref:'x',yref:'paper',x0:start,x1:end,y0:0,y1:1,
     fillcolor:'rgba(239,118,111,.2)',line:{width:0},layer:'below'}];
   const data=plotSeries({series},'scatter');
@@ -2335,7 +2396,7 @@ function qualityArtifactReview(channel,channelIndex,jobs,exclusions) {
   const boxes=ranges.map((range,index)=>{
     const row=el('div','qc-choice'),box=el('input');
     const span=formatPeakTime(range.start)+'–'+formatPeakTime(range.end);
-    const source=range.fluorescence?(range.reference?'Both':channel.wave+' nm'):'410 nm';
+    const source=range.fluorescence?(range.reference?'Both':signalLabel(channel)):referenceLabel(channel);
     const preview=el('button','',span);
     preview.title='Preview '+sliceTime(range.start)+'–'+sliceTime(range.end)+' s';
     preview.append(el('small','',source));
@@ -2653,7 +2714,7 @@ async function renderSignalQuality(area) {
     const panel=el('section','quality-channel');
     const header=el('header','quality-header');
     const name=channel.label===channel.id?channel.id:channel.id+' · '+channel.label;
-    const heading=el('h2','',name+' · '+channel.wave+' nm');
+    const heading=el('h2','',name+' · '+signalLabel(channel));
     heading.id='quality-heading-'+index;
     panel.setAttribute('aria-labelledby',heading.id);
     panel.style.setProperty('--signal',channel.signal_color);
@@ -2845,7 +2906,10 @@ function loadNextImport() {
       }
       const inHours=info.duration>=3600;
       const duration=(info.duration/(inHours?3600:60)).toLocaleString(undefined,{maximumFractionDigits:2});
-      notes.push('Loaded '+info.name+' · '+info.rate.toFixed(2)+' Hz · '+duration+(inHours?' h.':' min.'));
+      notes.push('Loaded '+info.name+' · '+info.rate.toFixed(2)+' Hz · '+duration+(inHours?' h':' min')+(info.input?.periods.length?' elapsed':''));
+      const note=acquisitionNote(info.input);
+      if(note) notes.push(note);
+      if(info.input?.periods.length>1) notes.push('Choose a period in Exclude artifacts to fit it separately.');
       if (info.channels.length>1) {
         notes.push(`Found ${info.channels.length} channels: ${info.channels.map(channel=>channel.id).join(', ')}.`);
         channelPromptPending=true;
@@ -3629,13 +3693,13 @@ function openChannelDialog(fromLoad=false) {
     name.value=saved.label??channel.label;
     const label=el('label','',channel.id);
     label.htmlFor=name.id;
-    for (const [kind,wave] of [['signal',channel.wave],['reference','410']]) {
+    for (const [kind,wave] of [['signal',signalLabel(channel)],['reference',referenceLabel(channel)]]) {
       const pick=el('label','color-pick'), input=el('input');
       input.type='color';
       input.name=kind;
       input.value=rememberedSignalsConflict?channel.default_colors[kind]:(saved.colors?.[kind]??channel.colors[kind]);
       input.dataset.default=channel.default_colors[kind];
-      pick.append(input,`${wave} nm`);
+      pick.append(input,wave);
       colors.append(pick);
     }
     colors.append(el('small','',`${channel.signal} with ${channel.reference} as the isosbestic reference`));
@@ -3673,7 +3737,7 @@ $('renameChannels').onclick=()=>openChannelDialog();
 update();
 render();
 </script>
-<script src="batch-ui.js?v=0.28.0"></script>
+<script src="batch-ui.js?v=0.28.1"></script>
 </body></html>
 
 

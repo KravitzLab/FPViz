@@ -93,7 +93,8 @@
     try {
       out.quality = run('quality_data').map(({id, score, suggestions, windows}) => ({
         id, score, flags: suggestions.length, flagged: suggestions.map(({start,end}) => ({start,end,mode:'flag'})),
-        times: windows.map(w => w.start / 60), trend: windows.map(w => w.score.value)
+        times: windows.map(w => w.start / 60), trend: windows.map(w => w.score.value),
+        breaks: windows.map(w => w.newRun)
       }));
     } catch (error) { errors.push('QC · ' + error.message); }
     if (info.peaks) {
@@ -127,7 +128,8 @@
   const columns = ['Recording', 'Source', 'Channel', 'Wavelength_nm', 'Samples', 'Duration_s', 'Rate_Hz',
     'QC', 'Flags', 'Peak_dominance', 'Power_below_2Hz_fraction', 'Decay_rise', 'Reference_r',
     'Stability_deduction', 'Baseline_percentile', 'Low_Hz', 'High_Hz', 'Prominence', 'Peaks',
-    'Tracking', 'Events', 'Perievent_type', 'Complete_trials', 'Notes'];
+    'Tracking', 'Events', 'Perievent_type', 'Complete_trials', 'Notes',
+    'Source_rows', 'Alternating', 'Source_recorded_s', 'Longest_pause_s', 'Unpaired_rows'];
   function summaryCSV(rows) {
     function escape(value) {
       let s = String(value ?? '');
@@ -143,8 +145,11 @@
         lines.push([index + 1, record.path, channel.label, channel.wave, info?.n, info?.duration, info?.rate,
           score?.value, q?.flags, factors.peak_dominance, factors.low_fraction, factors.decay_rise, factors.reference_r,
           score?.stability.deduction, options.percentile, info?.bandpass_filter?.low, info?.bandpass_filter?.high,
-          options.prominence, (peaks?.channels?.[i] ?? peaks)?.count, info?.tracking ? record.tracking?.name : '',
-          info?.event_file, peri?.type, peri?.complete, [...errors, ...warnings].join(' · ')].map(escape).join(','));
+          options.prominence, (peaks?.channels?.[i] ?? peaks)?.count,
+          info?.tracking_source === 'embedded' ? 'Embedded X/Y' : info?.tracking ? record.tracking?.name : '',
+          info?.event_file, peri?.type, peri?.complete, [...errors, ...warnings].join(' · '),
+          info?.input?.source_rows, info?.input?.alternating, info?.input?.recorded_s,
+          info?.input?.longest_gap_s, info?.input?.unmatched_rows].map(escape).join(','));
       }
     }
     return lines.join('\r\n') + '\r\n';

@@ -115,13 +115,28 @@
     return rows;
   }
 
+  // Some systems name the two readings instead of reporting wavelengths.
+  // Use the original keys for the data and audit, even if X follows Y.
+  function namedColumns(fields) {
+    const keys = new Map();
+    for (const field of fields) {
+      const key = field.toLowerCase().replace(/[\s_-]/g, '').replace(/^isobestic$/, 'isosbestic');
+      if (['time', 'fluorescence', 'isosbestic', 'xposition', 'yposition'].includes(key)) {
+        if (keys.has(key)) throw Error('Ambiguous CSV columns: ' + keys.get(key) + ' and ' + field);
+        keys.set(key, field);
+      }
+    }
+    const time = keys.get('time'), signal = keys.get('fluorescence'), reference = keys.get('isosbestic');
+    if (!time || !signal || !reference) return null;
+    return { time, signal, reference, x: keys.get('xposition'), y: keys.get('yposition') };
+  }
+
   function headerTypes(fields) {
     const columns = new Set(fields.map(field => field.trim()));
     const types = [];
     if ((columns.has('Time') || columns.has('TimeStamp'))
         && (detectChannels(columns).length || (columns.has('Fluorescence') && columns.has('UV')))) types.push('photometry');
-    if (columns.has('time') && columns.has('fluorescence')
-        && (columns.has('isobestic') || columns.has('isosbestic'))) types.push('processed-photometry');
+    if (namedColumns(columns)) types.push('processed-photometry');
     if (columns.has('TimeStamp') && columns.has('Position')) types.push('tracking');
     if (columns.has('TimeStamp') && columns.has('Name') && columns.has('State')) types.push('events');
     return types;
@@ -133,16 +148,16 @@
       if (types.length > 1) throw Error('CSV mixes file formats. Use separate photometry and tracking files.');
       if (types.length) return types[0];
     }
-    throw Error('CSV columns do not match an RWD photometry, tracking, or events file.');
+    throw Error('CSV columns do not match a photometry, tracking, or events file. Expected RWD or Time, Fluorescence and Isosbestic.');
   }
 
   function photometryLayout(data) {
     const fields = Object.keys(data);
-    const processed = headerTypes(fields).includes('processed-photometry');
+    const named = namedColumns(fields);
     let found;
-    if (processed) {
-      const reference = 'isobestic' in data ? 'isobestic' : 'isosbestic';
-      found = [{ id: 'CH1', label: 'CH1', wave: '470', signal: 'fluorescence', reference }];
+    if (named) {
+      const { signal, reference } = named;
+      found = [{ id: 'CH1', label: 'CH1', wave: null, signal, reference }];
     } else {
       found = detectChannels(fields);
       if (!found.length && 'Fluorescence' in data && 'UV' in data) {
@@ -150,8 +165,8 @@
       }
     }
     const sources = new Set(found.flatMap(channel => [channel.signal, channel.reference]));
-    const timeColumn = processed ? 'time' : 'TimeStamp' in data ? 'TimeStamp' : 'Time';
-    return { processed, found, sources, timeColumn };
+    const timeColumn = named ? named.time : 'TimeStamp' in data ? 'TimeStamp' : 'Time';
+    return { named, found, sources, timeColumn };
   }
 
   function readCSV(text, required, type) {
@@ -172,7 +187,8 @@
     const layout = type === 'photometry' ? photometryLayout(data) : null;
     const numeric = [], strings = [];
     for (const column of columns) {
-      const isReading = layout && (column.key === layout.timeColumn || layout.sources.has(column.key));
+      const isReading = layout && (column.key === layout.timeColumn || layout.sources.has(column.key)
+        || column.key === layout.named?.x || column.key === layout.named?.y);
       (isReading ? numeric : strings).push(column);
     }
     csvRecords(text, Infinity, (row, i) => {
@@ -323,6 +339,104 @@
     const output = ArrayBuffer.isView(values) ? new Float64Array(rows.length) : new Array(rows.length);
     for (let i = 0; i < rows.length; i++) output[i] = values[rows[i]];
     return output;
+  }
+
+  // An alternating acquisition writes one new reading and holds the other.
+  // Require consistent, complementary row parity throughout the file, with
+  // frequent changes on BOTH channels. Repeated or flat readings alone are
+  // not evidence of alternation.
+  function fluorescenceParity(signal, reference) {
+    if (signal.length < 64) return null;
+    let parity = null, signalChanges = 0, referenceChanges = 0;
+    for (let i = 1; i < signal.length; i++) {
+      const f = signal[i] !== signal[i - 1], r = reference[i] !== reference[i - 1];
+      if (!f && !r) continue;
+      if (f && r) return null;
+      const phase = f ? i % 2 : 1 - i % 2;
+      if (parity !== null && parity !== phase) return null;
+      parity = phase;
+      if (f) signalChanges++;
+      else referenceChanges++;
+    }
+    return Math.min(signalChanges, referenceChanges) >= .45 * (signal.length - 1) ? parity : null;
+  }
+
+  function prepareNamedRecording(raw, named, scale) {
+    const time = raw.TimeStamp, n = time.length, { x, y } = named;
+    const step = N.medianInPlace(differences(time));
+    // Keep annotated tables row-for-row. A discrete annotation on the
+    // reference row must never silently disappear during pairing.
+    const plain = Object.keys(raw).every(key => ['TimeStamp', 'Fluorescence', 'UV', x, y].includes(key));
+    const phase = plain ? fluorescenceParity(raw.Fluorescence, raw.UV) : null;
+    const paired = phase !== null;
+    const signal = paired ? new Uint32Array(n >> 1) : null;
+    const reference = paired ? new Uint32Array(n >> 1) : null;
+    const ids = new Float64Array(paired ? n >> 1 : n);
+    let count = 0, gaps = 0, longest = 0, gapTime = 0, segment = -1;
+    for (let first = 0, stop = 1; stop <= n; stop++) {
+      // Restart on the first *new* reading after a pause, even if it is
+      // now the other channel. Never pair over a pause or fill in samples.
+      if (stop < n) {
+        const dt = time[stop] - time[stop - 1];
+        if (dt < 1.5 * step) continue;
+        gaps++;
+        longest = Math.max(longest, dt);
+        gapTime += dt;
+      }
+      if (paired) {
+        if (stop - first >= 2) segment++;
+        for (let i = first; i + 1 < stop; i += 2) {
+          const f = +(i % 2 !== phase);
+          signal[count] = i + f;
+          reference[count] = i + 1 - f;
+          ids[count++] = segment;
+        }
+      } else {
+        ids.fill(++segment, first, stop);
+        count = stop;
+      }
+      first = stop;
+    }
+    if (count < 6) throw Error('Need at least six complete fluorescence and reference pairs.');
+    if (paired) {
+      const f = signal.subarray(0, count), r = reference.subarray(0, count);
+      raw.TimeStamp = pick(time, f);
+      raw.ReferenceTime_Original = pick(time, r);
+      raw.Fluorescence = pick(raw.Fluorescence, f);
+      raw.UV = pick(raw.UV, r);
+      if (x || y) {
+        // Prefer the position at the fluorescence sample. Fall back to a
+        // complete coordinate pair on its partner, never one axis at a time.
+        const rows = f.slice();
+        if (x && y) for (let i = 0; i < count; i++) {
+          if ((!finite(raw[x][f[i]]) || !finite(raw[y][f[i]])) && finite(raw[x][r[i]]) && finite(raw[y][r[i]])) rows[i] = r[i];
+        }
+        if (x) raw[x] = pick(raw[x], rows);
+        if (y) raw[y] = pick(raw[y], rows);
+      }
+    }
+    raw.SpliceSegment = ids.subarray(0, count);
+    // Only minute-long pauses get a shortcut in Exclude artifacts. Even
+    // smaller gaps still break the trace and the time-series calculations.
+    const periods = [];
+    if (longest / scale >= 60) {
+      const t = raw.TimeStamp;
+      for (let i = 1, first = 0; i <= count; i++) {
+        if (i < count && t[i] - t[i - 1] < 60 * scale) continue;
+        periods.push({ start: (t[first] - t[0]) / scale, end: (t[i - 1] - t[0]) / scale, samples: i - first });
+        first = i;
+      }
+    }
+    let positions = 0;
+    if (x && y) for (let i = 0; i < count; i++) {
+      if (finite(raw[x][i]) && finite(raw[y][i])) positions++;
+    }
+    return {
+      source_rows: n, alternating: paired, unmatched_rows: paired ? n - 2 * count : 0,
+      origin_s: raw.TimeStamp[0] / scale, gaps, longest_gap_s: longest / scale, periods,
+      recorded_s: (time[n - 1] - time[0] - gapTime) / scale,
+      position_columns: [x, y].filter(Boolean), positions
+    };
   }
 
   function* segments(ids) {
@@ -590,7 +704,7 @@
 
     load({ text, name, unit = 'auto' }) {
       const { data: parsed, layout } = readCSV(text, ['Time', 'TimeStamp'], 'photometry');
-      const { processed, found, sources, timeColumn } = layout;
+      const { named, found, sources, timeColumn } = layout;
       if (!found.length) throw Error('Missing column: Fluorescence (CH1-470) and UV (CH1-410)');
       const key = (channel, base) => found.length === 1 ? base : channel.id + '_' + base;
       const raw = Object.create(null);
@@ -608,25 +722,27 @@
         }
       }
       const time = raw.TimeStamp;
-      const scale = unit === 'ms' || (unit === 'auto' && !processed && time.at(-1) > 60000) ? 1000 : 1;
-      const seconds = new Float64Array(time.length), samples = new Float64Array(time.length);
+      const scale = unit === 'ms' || (unit === 'auto' && !named && time.at(-1) > 60000) ? 1000 : 1;
       for (let i = 0; i < time.length; i++) {
         if (!finite(time[i]) || (i && time[i] <= time[i - 1])) {
           throw Error('Need at least six finite, strictly increasing timestamps.');
         }
-        seconds[i] = time[i] / scale;
-        samples[i] = i;
       }
       if (time.length < 6) throw Error('Need at least six finite, strictly increasing timestamps.');
       if (!found.every(channel => channels.every(base => raw[key(channel, base)].every(finite)))) {
         throw Error('Signals contain missing/non-numeric values. Clean the source CSV first.');
       }
 
-      raw.TimeStamp_Sec = seconds;
-      raw.TimeStamp_Original = time;
-      raw.TimeStamp_Sec_Original = seconds;
-      raw.OriginalSample = samples;
-      raw.SpliceSegment = new Float64Array(time.length);
+      const input = named && prepareNamedRecording(raw, named, scale);
+      raw.TimeStamp_Original = raw.TimeStamp;
+      // Numeric Time in these files may be the acquisition clock in seconds.
+      // Keep it for export and use elapsed time for all analysis windows.
+      if (input) raw.TimeStamp = raw.TimeStamp_Original.map(t => t - raw.TimeStamp_Original[0]);
+      const seconds = raw.TimeStamp.map(t => t / scale);
+      raw.TimeStamp_Sec = raw.TimeStamp_Sec_Original = seconds;
+      raw.OriginalSample = new Float64Array(seconds.length);
+      for (let i = 0; i < seconds.length; i++) raw.OriginalSample[i] = i;
+      raw.SpliceSegment ??= new Float64Array(seconds.length);
       this.raw = raw;
       this.name = name;
       this.scale = scale;
@@ -637,6 +753,20 @@
       this.selection = this.trackRaw = this.trackPreview = null;
       this.eventSource = this.eventTypes = null;
       this.settings = { time_unit: unit, channels: this.channelSettings() };
+      if (input) {
+        this.settings.input = input;
+        if (input.positions >= 2) {
+          this.trackRaw = [raw[named.x], raw[named.y]];
+          if (input.positions < seconds.length) {
+            // Sparse tracking may have no consecutive positions. Show
+            // measured points without drawing paths through missing frames.
+            const [x, y] = this.trackRaw, rows = new Uint32Array(input.positions);
+            for (let i = 0, j = 0; i < x.length; i++) if (finite(x[i]) && finite(y[i])) rows[j++] = i;
+            this.trackPreview = trace(pick(x, rows), pick(y, rows), 'Position', '#659df0', 'markers');
+          } else this.trackPreview = segmentedTrace(...this.trackRaw, raw.SpliceSegment, 'Position', '#659df0', 6000);
+          this.settings.tracking_source = 'embedded';
+        }
+      }
       this.rawInterval = N.medianInPlace(differences(raw.TimeStamp_Sec));
       this.reset();
       return this.info();
@@ -645,6 +775,7 @@
     info() {
       const d = this.data, time = d.TimeStamp_Sec, raw = this.raw.TimeStamp_Sec;
       return {
+        ...(this.settings.input ? { input: this.settings.input, tracking_source: this.settings.tracking_source } : {}),
         name: this.name, n: time.length, duration: time.at(-1) - time[0], first: time[0], last: time.at(-1),
         rate: 1 / this.interval, unit: this.scale === 1000 ? 'ms' : 's', cuts: this.log.length,
         slice: this.settings.slice ?? null, raw_first: raw[0], raw_last: raw.at(-1), raw_n: raw.length,
@@ -726,6 +857,24 @@
       for (const name of Object.keys(this.data)) if (name.startsWith('Tracking_')) delete this.data[name];
     }
 
+    // Sidecars may use elapsed seconds or the original acquisition clock.
+    // Prefer the shared clock when it accounts for as many rows.
+    sidecarClock(times, scales) {
+      const raw = this.raw.TimeStamp_Sec, first = raw[0], last = raw.at(-1);
+      let best = { count: -1 };
+      for (const origin of new Set([this.settings.input?.origin_s ?? 0, 0])) {
+        for (const scale of scales) {
+          let count = 0;
+          for (const t of times) {
+            const seconds = t / scale - origin;
+            if (seconds >= first && seconds <= last) count++;
+          }
+          if (count > best.count) best = { origin, scale, count };
+        }
+      }
+      return best;
+    }
+
     loadTracking({ text, unit = 'same' }) {
       if (!this.raw) throw Error('Load photometry first.');
       const { data: parsed } = readCSV(text, ['TimeStamp'], 'tracking');
@@ -757,8 +906,13 @@
       }
       const [time, ...position] = sorted;
       if (time.length < 2) throw Error('Need at least two valid tracking samples.');
+      if (this.settings.input?.origin_s) {
+        const { origin } = this.sidecarClock(time, [1]);
+        if (origin) for (let i = 0; i < time.length; i++) time[i] -= origin;
+      }
       const track = position.map(values => N.interpolate(this.raw.TimeStamp_Sec, time, values, true));
       if (!track[0].some(finite)) throw Error('No overlap: check tracking and photometry timestamp units.');
+      if (this.settings.input) this.settings.tracking_source = 'external';
       this.trackRaw = track;
       this.trackPreview = trace(...position, 'Position', '#659df0');
       this.clearTracking();
@@ -828,6 +982,7 @@
     }
 
     clearSampleCaches() {
+      this.relativeFitTime = null;
       this.bleachCache = new Map();
       this.fitHistory = new Map();
       this.qualityCache = this.previousQuality = this.jitterCache = null;
@@ -841,10 +996,13 @@
       if (this.selection) {
         const n = this.selection.reduce((sum, [first, stop]) => sum + stop - first, 0);
         const ids = this.data.SpliceSegment = new Float64Array(n);
-        let offset = 0;
-        for (const [segment, [first, stop]] of this.selection.entries()) {
-          ids.fill(segment, offset, offset + stop - first);
-          offset += stop - first;
+        const source = this.raw.SpliceSegment;
+        let offset = 0, segment = -1;
+        for (const [first, stop] of this.selection) {
+          for (let i = first; i < stop; i++) {
+            if (i === first || source[i] !== source[i - 1]) segment++;
+            ids[offset++] = segment;
+          }
         }
         for (const name of Object.keys(this.data)) {
           if (name !== 'SpliceSegment') this.data[name] = copyBlocks(this.raw[name], this.selection, n);
@@ -982,7 +1140,8 @@
       d.TimeStamp = d.TimeStamp_Sec.map(value => value * this.scale);
       d.SpliceSegment = new Float64Array(rows.length);
       for (let i = 1; i < rows.length; i++) {
-        d.SpliceSegment[i] = d.SpliceSegment[i - 1] + +(d.OriginalSample[i] - d.OriginalSample[i - 1] > 1);
+        const boundary = rows[i] !== rows[i - 1] + 1 || old.SpliceSegment[rows[i]] !== old.SpliceSegment[rows[i - 1]];
+        d.SpliceSegment[i] = d.SpliceSegment[i - 1] + +boundary;
       }
       this.clearSampleCaches();
       this.data = d;
@@ -1003,6 +1162,14 @@
       this.fitHistory.set(key, params);
       if (this.fitHistory.size > 8) this.fitHistory.delete(this.fitHistory.keys().next().value);
       return params;
+    }
+
+    // If a period was selected after a long pause, fit from the first
+    // retained measurement. Keep the recording clock for plots and events.
+    fitTime() {
+      const time = this.data.TimeStamp_Sec;
+      if (!this.settings.input || !time[0]) return time;
+      return this.relativeFitTime ??= time.map(t => t - time[0]);
     }
 
     // Warm the same fit cache for QC and preprocessing. A later edit or
@@ -1039,7 +1206,7 @@
           if (maximum <= 0) continue;
           let parameters;
           try {
-            parameters = await fitInBackground(time.slice(lo, hi), values.slice(), maximum, job.controller.signal, key);
+            parameters = await fitInBackground(this.fitTime().slice(lo, hi), values.slice(), maximum, job.controller.signal, key);
           } catch {
             // If workers are unavailable, the normal synchronous fit still runs.
             continue;
@@ -1059,7 +1226,7 @@
       const source = this.raw[key], cached = this.bleachCache.get(source);
       if (cached && cached.lo === lo && cached.hi === hi) return cached;
       if (hi - lo < 6) throw Error('Fit window needs at least six samples.');
-      const time = this.data.TimeStamp_Sec, values = this.data[key], y = values.subarray(lo, hi);
+      const time = this.fitTime(), values = this.data[key], y = values.subarray(lo, hi);
       const known = this.fitParameters(lo, hi);
       parameters ??= known.get(source);
       if (!parameters) {
@@ -1098,7 +1265,7 @@
       this.clearProcessing();
       this.fit = fit;
       Object.assign(d, residuals);
-      return this.settings.fit = { start, end, parameters, quality };
+      return this.settings.fit = { start, end, parameters, quality, ...(this.settings.input ? { origin_s: time[0] } : {}) };
     }
 
     referenceFit(channel, { start = 0, end = null } = {}) {
@@ -1254,18 +1421,15 @@
       const rows = parsed.TimeStamp.map((value, i) => [number(value), parsed.Name[i].trim(), number(parsed.State[i])])
         .filter(([time, label, state]) => finite(time) && label && finite(state));
       if (!rows.length) throw Error('Events CSV has no valid rows.');
-      // RWD event files use the photometry clock. Pick whichever unit places more events inside the recording.
-      const raw = this.raw.TimeStamp_Sec, first = raw[0], last = raw.at(-1);
-      const inside = scale => rows.reduce((count, [time]) => count + +(time / scale >= first && time / scale <= last), 0);
-      const scale = inside(this.scale) >= inside(this.scale === 1000 ? 1 : 1000) ? this.scale : this.scale === 1000 ? 1 : 1000;
-      if (!inside(scale)) throw Error('No events fall within the photometry recording. Check that the files belong together.');
+      const { origin, scale, count } = this.sidecarClock(rows.map(row => row[0]), [this.scale, this.scale === 1000 ? 1 : 1000]);
+      if (!count) throw Error('No events fall within the photometry recording. Check that the files belong together.');
       const channels = new Map();
       for (const [time, label, state] of rows.sort((a, b) => a[0] - b[0])) {
         if (!channels.has(label)) channels.set(label, { times: [], states: [] });
-        channels.get(label).times.push(time / scale);
+        channels.get(label).times.push(time / scale - origin);
         channels.get(label).states.push(state);
       }
-      this.eventSource = { name, rows: rows.length, scale, channels };
+      this.eventSource = { name, rows: rows.length, scale, origin, channels };
       this.eventTypes = this.perievent = null;
       delete this.settings.events;
       delete this.settings.perievent;
@@ -1370,6 +1534,7 @@
       ));
       this.settings.events = {
         source: this.eventSource.name, polarity,
+        ...(this.settings.input ? { time_scale: this.eventSource.scale, origin_s: this.eventSource.origin } : {}),
         types: decoded.map(({ name, channel, width, tolerance, times, show, measures }) => ({
           name, channel, width_ms: width, tolerance_ms: width === null ? null : tolerance, count: times.length,
           show, measures: measureSettings(measures)
@@ -1598,7 +1763,9 @@
       ];
       const names = [...order.filter(key => key in d), ...Object.keys(d).filter(key => !order.includes(key))];
       // Several channels export as Label_Column, using the names given to each channel.
-      const headers = this.channels.length === 1 ? names : names.map(name => {
+      const headers = this.settings.input ? names.map(name =>
+        name === 'UV' ? 'Isosbestic' : name === 'Debleached UV' ? 'Debleached Isosbestic' : name
+      ) : this.channels.length === 1 ? names : names.map(name => {
         const channel = this.channels.find(candidate => name.startsWith(candidate.id + '_'));
         return channel ? channel.label + name.slice(channel.id.length) : name;
       });
@@ -1645,8 +1812,11 @@
         const end = Math.floor((bucket + 1) * n / (edgeCount - 1));
         let min = -1, max = -1, gap = -1;
         for (let i = first; i < end; i++) {
-          if (!finite(y[i])) {
-            if (gap < 0) gap = i;
+          if (!finite(x[i]) || !finite(y[i])) {
+            // A short dropout and an hour-long pause can fall in the
+            // same bucket. Preserve every explicit segment boundary.
+            if (!finite(x[i])) selected.add(i);
+            else if (gap < 0) gap = i;
           } else {
             if (min < 0 || y[i] < y[min]) min = i;
             if (max < 0 || y[i] > y[max]) max = i;
@@ -1699,20 +1869,23 @@
     // Processing steps draw one plot per channel, tagged with its label.
     const perChannel = build => list.flatMap(channel => [].concat(build(channel))
       .map(chart => many ? { ...chart, channel: channel.label } : chart));
+    const light = channel => channel.wave ? channel.wave + ' nm' : 'Fluorescence';
+    const control = channel => channel.wave ? '410 nm' : 'Isosbestic';
     const rawSeries = channel => [
-      T(d[K(channel, channels[0])], named(channel, channel.wave + ' nm'), signalColor(channel)),
-      T(d[K(channel, channels[1])], named(channel, '410 nm'), referenceColor(channel))
+      T(d[K(channel, channels[0])], named(channel, light(channel)), signalColor(channel)),
+      T(d[K(channel, channels[1])], named(channel, control(channel)), referenceColor(channel))
     ];
     const titled = (channel, title) => many ? channel.label + ' · ' + title : title;
     if (stage === 'load' || stage === 'slice' || stage === 'artifact') {
       const previews = [P('Raw fluorescence and isosbestic', list.flatMap(rawSeries))];
+      const unit = session.settings.tracking_source === 'embedded' ? '' : ' (px)';
       if (stage === 'load' && session.trackPreview) {
-        previews.push({ ...P('Tracking position', [session.trackPreview], 'Y (px)', 'X (px)'), videoCoordinates: true });
+        previews.push({ ...P('Tracking position', [session.trackPreview], 'Y' + unit, 'X' + unit), videoCoordinates: true });
       }
       if (stage === 'slice' && session.trackRaw) {
         previews.push(P('Tracking coordinates', [
           T(session.trackRaw[0], 'X', green), T(session.trackRaw[1], 'Y', blue)
-        ], 'Position (px)'));
+        ], 'Position' + unit));
       }
       return previews;
     }
@@ -1725,17 +1898,17 @@
       return perChannel(channel => {
         const [signal, reference] = channels.map(base => K(channel, base));
         return P(titled(channel, 'Bleaching fits'), [
-          T(d[signal], named(channel, channel.wave + ' raw'), signalColor(channel)),
-          dashed(T(session.fit[signal], named(channel, channel.wave + ' fit'), signalColor(channel))),
-          T(d[reference], named(channel, '410 raw'), referenceColor(channel)),
-          dashed(T(session.fit[reference], named(channel, '410 fit'), referenceColor(channel)))
+          T(d[signal], named(channel, (channel.wave || 'Fluorescence') + ' raw'), signalColor(channel)),
+          dashed(T(session.fit[signal], named(channel, (channel.wave || 'Fluorescence') + ' fit'), signalColor(channel))),
+          T(d[reference], named(channel, channel.wave ? '410 raw' : 'Isosbestic raw'), referenceColor(channel)),
+          dashed(T(session.fit[reference], named(channel, channel.wave ? '410 fit' : 'Isosbestic fit'), referenceColor(channel)))
         ]);
       });
     }
     if (stage === 'debleach' && session.fit) {
       return perChannel(channel => P(titled(channel, 'Debleached traces'), [
-        T(d[K(channel, debleached[0])], named(channel, channel.wave + ' nm'), signalColor(channel)),
-        dashed(T(d[K(channel, debleached[1])], named(channel, '410 nm'), referenceColor(channel)))
+        T(d[K(channel, debleached[0])], named(channel, light(channel)), signalColor(channel)),
+        dashed(T(d[K(channel, debleached[1])], named(channel, control(channel)), referenceColor(channel)))
       ]));
     }
     if (stage === 'motion' && session.motion) {
@@ -1749,7 +1922,7 @@
           { ...P(titled(channel, 'Motion regression'), [
             pairs,
             trace(extent, extent.map(value => intercept + slope * value), 'OLS fit · r = ' + r.toFixed(3), red)
-          ], 'Debleached fluorescence', 'Debleached UV'), panel: 'regression' },
+          ], 'Debleached fluorescence', channel.wave ? 'Debleached UV' : 'Debleached isosbestic'), panel: 'regression' },
           P(titled(channel, 'Motion correction'), [
             T(fl, 'Debleached', green), T(d[K(channel, 'Estimated Motion')], 'Estimated motion', purple),
             T(d[K(channel, 'CorrectedFluorescence')], 'Corrected', blue)
@@ -2351,8 +2524,8 @@
     });
     const unscored = reason => ({ value: null, label: 'Unscored', reason, factors });
     if (flat) return { value: 0, label: 'Poor', reason: 'Fluorescence is flat throughout the recording.', factors };
-    if (flatReference) return unscored('The reference is flat. Check the 410 nm channel.');
-    if (!finite(metrics.reference_r)) return unscored('Reference fit unavailable. Check the bleaching fit and the 410 nm channel.');
+    if (flatReference) return unscored('The reference is flat. Check the reference channel.');
+    if (!finite(metrics.reference_r)) return unscored('Reference fit unavailable. Check the bleaching fit and the reference channel.');
     if (rate < 5) return unscored('The fast-noise check needs at least 5 Hz sampling.');
     if (seconds < 30) return unscored('Need 30 s of data in continuous segments of at least 6 s.');
     if (irregular > .05) return unscored('Uneven timestamps make the noise estimate unreliable.');
