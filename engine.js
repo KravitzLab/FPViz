@@ -175,6 +175,15 @@
     return [start == null ? 0 : bound(time, start), end == null ? time.length : bound(time, end, true)];
   }
 
+  function baselineStats(y, time, start, end, percentile) {
+    const window = y.subarray(...windowBounds(time, start, end));
+    if (window.length < 2) throw Error('Z-score window needs more samples.');
+    const threshold = N.quantile(window.slice().sort(), percentile / 100);
+    const selected = window.filter(value => value <= threshold);
+    const avg = N.mean(selected), sd = N.sampleSD(selected, avg);
+    return { mean: avg, sd, n: selected.length, threshold };
+  }
+
   function differences(values) {
     return Float64Array.from({ length: values.length - 1 }, (_, i) => values[i + 1] - values[i]);
   }
@@ -862,16 +871,12 @@
       const d = this.data, stats = {}, scores = {};
       for (const channel of this.channels) {
         const y = d[this.col(channel, 'CorrectedFluorescence')];
-        const window = y.subarray(...windowBounds(d.TimeStamp_Sec, start, end));
-        if (window.length < 2) throw Error('Z-score window needs more samples.');
-        const threshold = N.quantile(window.slice().sort(), percentile / 100);
-        const selected = window.filter(value => value <= threshold);
-        const avg = N.mean(selected), sd = N.sampleSD(selected, avg);
+        const { mean: avg, sd, n, threshold } = baselineStats(y, d.TimeStamp_Sec, start, end, percentile);
         const fullMean = N.mean(y), fullSD = N.sampleSD(y, fullMean);
         if (!finite(sd) || sd <= 0 || !finite(fullSD) || fullSD <= 0) {
           throw Error((this.channels.length > 1 ? channel.label + ': ' : '') + 'Baseline or full trace SD is zero/undefined.');
         }
-        stats[channel.id] = { mean: avg, sd, n: selected.length, threshold };
+        stats[channel.id] = { mean: avg, sd, n, threshold };
         scores[channel.id] = [y.map(value => (value - fullMean) / fullSD), y.map(value => (value - avg) / sd)];
       }
       this.clearProcessing('norm');
@@ -1975,7 +1980,7 @@
       transient_asymmetry: transients.filtered[0].asymmetry
     };
     return {
-      metrics, score: checks.score, suggestions, windows, windowCount: estimates.length, missing, frozenCount, transients, plots,
+      metrics, score: applyStability(checks.score, windows), suggestions, windows, windowCount: estimates.length, missing, frozenCount, transients, plots,
       cutoff: checks.cutoff, percentiles: { p01, p50, p99 }
     };
   }
@@ -2014,9 +2019,27 @@
     // Large shared changes can resemble strong transients before motion correction.
     const capped = Math.abs(metrics.reference_r) >= .8 && value > 69;
     if (capped) value = 69;
-    const label = value >= 80 ? 'Strong' : value >= 50 ? 'Review' : 'Poor';
-    return { value, label, factors, capped };
+    return { value, label: qualityLevel(value), factors, capped };
   }
+
+  function qualityLevel(value) {
+    return value >= 80 ? 'Strong' : value >= 50 ? 'Review' : 'Poor';
+  }
+
+  // Compare independent, complete five-minute scores only. A constant
+  // recording never gains points, and missing blocks are never scored as zero.
+  function applyStability(score, windows) {
+    const scores = windows.map(w => w.score.value).filter(finite).sort((a, b) => a - b);
+    const valid = scores.length, base = score.value;
+    const eligible = valid >= 3 && base !== null;
+    // Window scores are integers. Round away floating point noise at half-point ties.
+    const spread = eligible ? Math.round((N.quantile(scores, .9) - N.quantile(scores, .1)) * 10) / 10 : null;
+    const deduction = eligible ? Math.min(base, 10, Math.max(0, Math.round((spread - 10) / 5))) : 0;
+    const value = base === null ? null : base - deduction;
+    const stability = { valid, total: windows.length, spread, base, deduction };
+    return { ...score, value, label: value === null ? score.label : qualityLevel(value), stability };
+  }
+
 
   function qualityHistogram(signal, { p01, p50, p99 }, bins = 60) {
     let extent = 0;
@@ -2039,7 +2062,28 @@
     return session.spectralData(args);
   }
 
-  function qualityData(session, fitWindow) {
+  // QC can be the first tab opened. Preview the same unfiltered Z-score
+  // without publishing processing results or modifying the recording.
+  function qualityTrace(session, channel, motion, timing, percentile) {
+    if (!motion || !finite(motion.fit.r)) return null;
+    const d = session.data;
+    let z = d[session.col(channel, zColumns[1])];
+    if (!z) {
+      const { intercept, slope } = motion.fit;
+      const y = d[session.col(channel, 'CorrectedFluorescence')] ??
+        motion.fl.map((v, i) => v - (intercept + slope * motion.uv[i]));
+      const { mean, sd } = baselineStats(y, d.TimeStamp_Sec, null, null, percentile);
+      if (!finite(sd) || sd <= 0) return null;
+      z = y.map(value => (value - mean) / sd);
+    }
+    return {
+      time: d.TimeStamp_Sec_Original.slice(), z: z.slice(), runs: timing.ids,
+      percentile: session.norm?.percentile ?? percentile
+    };
+  }
+
+
+  function qualityData(session, { includeTrace = false, percentile = 25, ...fitWindow }) {
     if (!session.data || !session.channels.length) throw Error('Load photometry first.');
     const d = session.data, time = d.TimeStamp_Sec, ids = d.SpliceSegment, rate = 1 / session.interval;
     const timing = qualityTiming(time, ids, rate);
@@ -2071,7 +2115,8 @@
         suggestions: summary.suggestions, window_count: summary.windowCount, windows: summary.windows,
         missing: summary.missing, frozen: summary.frozenCount,
         histogram: qualityHistogram(signal, summary.percentiles),
-        transients: summary.transients, plots: summary.plots
+        transients: summary.transients, plots: summary.plots,
+        ...(includeTrace ? { corrected: qualityTrace(session, channel, motion, timing, percentile) } : {})
       });
     }
     return output;

@@ -434,6 +434,87 @@ test('an unmeasurable peak has no mean shape or fabricated data points', () => {
   assert.deepEqual(channel.plots.sizes, { peaks: [], dips: [], meanPeak: null, meanDip: null });
 });
 
+test('QC previews the final corrected Z-score without advancing the workflow or filtering it', () => {
+  const call = createEngine();
+  call('load', qualityRecording(9800));
+  call('set_slice', { ranges: [{ mode: 'exclude', start: 51, end: 73 }] });
+  const bounds = { start: 40, end: 800 };
+  const before = call('audit'), info = call('info');
+  const preview = call('quality_data', { ...bounds, includeTrace: true, percentile: 40 });
+  assert.deepEqual(call('info'), info);
+  assert.equal(call('audit'), before);
+  call('fit', bounds);
+  call('motion');
+  call('norm', { percentile: 40 });
+  call('set_bandpass_filter', { low: .1, high: 3 });
+  const after = call('quality_data', { includeTrace: true });
+  const norm = call('plots', { stage: 'norm', limit: 20000 });
+  for (const [i, channel] of preview.entries()) {
+    const { time, z, runs, percentile } = channel.corrected;
+    assert.equal(percentile, 40);
+    assert.deepEqual(channel, after[i]);
+    assert.equal(time.length, info.n);
+    assert.equal(z.length, time.length);
+    assert.equal(runs.at(-1), 1);
+    assert.ok(time[runs.indexOf(1)] > 73);
+    assert.deepEqual([...time], norm[i].series[0].x.filter(Number.isFinite));
+    assert.deepEqual([...z], norm[i].series[0].y.filter(Number.isFinite));
+  }
+  assert.notDeepEqual(preview[0].corrected.z, preview[1].corrected.z);
+});
+
+test('QC marks recording gaps and handles a channel with no usable reference', () => {
+  const call = createEngine();
+  call('load', qualityRecording(6400, (row, i) => {
+    if (i >= 3100) row[0] += 5000;
+    row[4] = 400;
+  }));
+  const [ok, bad] = call('quality_data', { includeTrace: true });
+  assert.equal(ok.corrected.runs.indexOf(1), 3100);
+  assert.equal(ok.corrected.time[3100], 315);
+  assert.equal(bad.corrected, null);
+  assert.equal(bad.score.value, null);
+  assert.equal(bad.score.stability.deduction, 0);
+  assert.equal(ok.score.stability.spread, null);
+  assert.equal(ok.score.stability.deduction, 0);
+});
+
+test('QC stability leaves steady blocks alone and caps the penalty for alternating signals', () => {
+  function measure(variable) {
+    const rows = ['TimeStamp,CH1-470,CH1-410'];
+    for (let i = 0; i < 15000; i++) {
+      const t = i / 10, noisy = variable && Math.floor(i / 3000) % 2;
+      const signal = noisy ? 500 + .25 * Math.sin(i * 1.7) + .3 * Math.cos(i * .87) + .25 * Math.sin(i * .835)
+        : 500 + 10 * Math.exp(-Math.abs(t % 10 - 5) / (t % 10 < 5 ? .25 : .6)) + .1 * Math.sin(i * 2.3) + .03 * Math.cos(i * 2.45);
+      const reference = noisy ? signal * .5 : 250 + Math.cos(i * .53);
+      rows.push([t * 1000, signal, reference].join(','));
+    }
+    const call = createEngine();
+    call('load', { text: rows.join('\n'), name: 'alternating.csv', unit: 'ms' });
+    return call('quality_data')[0];
+  }
+  const steady = measure(false), changing = measure(true);
+  assert.deepEqual(steady.score.stability, { valid: 5, total: 5, base: 100, spread: 0, deduction: 0 });
+  const { spread, deduction, base } = changing.score.stability;
+  const ordered = changing.windows.map(w => w.score.value).sort((a, b) => a - b);
+  near(spread, .6 * (ordered[4] - ordered[0]) + .4 * (ordered[3] - ordered[1]), 1e-10);
+  assert.equal(deduction, 10);
+  assert.equal(changing.score.value, base - 10);
+  assert.ok(changing.windows.every(w => !w.score.stability));
+  assert.deepEqual(changing.windows.filter((_, i) => !(i % 2)).map(w => w.score.value), [100, 100, 100]);
+});
+
+test('QC stability ignores unscored and partial blocks and compares each channel separately', () => {
+  const call = createEngine();
+  call('load', qualityRecording(9300, (row, i) => {
+    if (i >= 3000 && i < 6000) row[2] = 400;
+    if (i >= 6000) row[2] = row[1] - 100;
+  }));
+  const [channel] = call('quality_data');
+  assert.equal(channel.windows[1].score.value, null);
+  assert.deepEqual(channel.score.stability, { valid: 2, total: 3, spread: null, deduction: 0, base: channel.score.value });
+});
+
 test('QC suggestions are opt-in, channel-specific and reversible on the original time axis', () => {
   const call = createEngine();
   call('load', qualityRecording(7200, (row, i) => {

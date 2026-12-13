@@ -460,7 +460,52 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .qc-apply { justify-content:flex-end; margin:0 0 12px; }
 .qc-review { position:relative; padding:12px 15px; }
 #qualityPanels .qc-review > .qc-help { position:absolute; top:15px; right:15px; }
-.quality-overview + .qc-review { margin-top:12px; }
+.qc-checks { min-width:0; }
+.qc-stability {
+  margin-top:14px; padding-top:11px; border-top:1px solid var(--border);
+  display:flex; align-items:center; flex-wrap:wrap; gap:6px 14px; font-size:12px; color:var(--muted);
+}
+.qc-stability .qc-term { color:var(--text); font-weight:600; }
+.qc-stability .qc-deduction { margin-left:auto; font-weight:600; color:var(--warn); }
+.qc-stability button.qc-low { background:none; padding:1px 0; border:none; font-weight:500; color:var(--accent2); }
+.qc-stability button.qc-low:hover { text-decoration:underline; }
+.qc-trace { padding:12px 15px; min-width:0; }
+.qc-trace-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:5px 10px; }
+.qc-trace-head h3 { margin:0; }
+.qc-trace .peak-zoombar { margin:0; gap:4px 8px; }
+.qc-graph { height:clamp(136px,20vh,205px); position:relative; margin-top:6px; }
+.qc-trace canvas { display:block; width:100%; height:100%; }
+.qc-graph canvas { cursor:crosshair; touch-action:pan-y; }
+.qc-cursor { position:absolute; pointer-events:none; inset-block:6px 23px; background:color-mix(in srgb,var(--signal) 25%,transparent); border-left:1px solid var(--signal); }
+.qc-readout { position:absolute; pointer-events:none; top:3px; padding:3px 7px; border-radius:4px; color:var(--text); background:var(--panel2); border:1px solid var(--border); font-size:12px; }
+.qc-scroll { position:relative; height:33px; margin:5px 15px 0 43px; background:var(--panel2); border-radius:4px; }
+.qc-scroll input[type=range] {
+  position:absolute; inset:0; appearance:none; margin:0; width:100%; height:100%; background:transparent;
+  border:none; padding:0; cursor:grab; touch-action:pan-y;
+}
+.qc-scroll input:active { cursor:grabbing; }
+.qc-scroll input:disabled { cursor:default; opacity:.35; }
+.qc-scroll input::-webkit-slider-thumb {
+  appearance:none; width:max(8px,var(--thumb)); height:33px; border:1px solid var(--signal); border-radius:4px;
+  background:color-mix(in srgb,var(--signal) 22%,transparent);
+}
+.qc-scroll input::-moz-range-thumb {
+  width:max(8px,var(--thumb)); height:31px; border:1px solid var(--signal); border-radius:4px;
+  background:color-mix(in srgb,var(--signal) 22%,transparent);
+}
+@container (max-width:760px) {
+  .qc-trace { padding:10px; }
+  .qc-trace-head { align-items:flex-start; flex-direction:column; }
+  .qc-trace .peak-zoom-presets button { min-width:27px; padding:4px 6px; }
+  .qc-trace .peak-zoom-nav { padding-left:3px; }
+  .qc-stability { gap:5px 10px; }
+}
+@container (max-width:440px) {
+  .qc-checks { width:100%; }
+  .qc-trace .peak-zoom-nav { padding-left:0; border-left:0; }
+}
+
+.qc-no-loss { margin-left:auto; }
 .qc-review summary { cursor:pointer; color:var(--warn); font-weight:650; padding-right:22px; }
 .qc-review summary span { color:var(--muted); font-size:12px; font-weight:400; margin-left:8px; }
 .qc-review-body { display:grid; grid-template-columns:minmax(270px,26%) minmax(0,1fr); gap:14px; align-items:center; margin-top:6px; }
@@ -510,7 +555,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.26.0</span>
+      <span>v0.27.0</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -828,7 +873,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <div id="plotArea" class="plots-grid"></div>
 </main></div><footer>FPViz · Research preview</footer>
 <script src="numerics.js?v=0.18.6"></script>
-<script src="engine.js?v=0.26.0"></script>
+<script src="engine.js?v=0.27.0"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -986,6 +1031,7 @@ function syncPeakZoomFromChart(update) {
   applyPeakZoom(Boolean(update['xaxis.autorange']));
 }
 function setInitialTimes(){
+  qualityView={start:null,span:300};
   spectralSpan=60;
   spectralStart=info.first;
   peakZoomSpan=300;
@@ -1441,11 +1487,14 @@ function renderTrialViewer(area,result,heatChart,heatShapes,yTitle,options) {
   return show(perieventTrial).then(()=>linkTimeAxis(chart,perieventAxis));
 }
 
-let qualityResizeObserver;
+let qualityResizeObserver,releaseQualityViewer;
+let qualityView={start:null,span:300};
 function clearPlots(area) {
   if (area.id==='qualityPanels') {
     hideQualityHelp();
     qualityResizeObserver?.disconnect();
+    releaseQualityViewer?.();
+    releaseQualityViewer=null;
   }
   if (window.Plotly) for (const plot of area.querySelectorAll('.plot')) Plotly.purge(plot);
   area.replaceChildren();
@@ -1766,9 +1815,10 @@ function qualityScoreHelp(score) {
   if(score.value===null)return qualityHelp('Quality score',score.reason,'The dash means FPViz can’t give this recording a reliable score.');
   const parts=score.factors.map(f=>f.points);
   const total=parts.reduce((sum,n)=>sum+n,0);
-  const sum=parts.join(' + ')+' = '+total;
+  const {deduction,base}=score.stability;
+  const sum=parts.join(' + ')+' = '+total+(score.capped?' (capped at 69)':'')+(deduction?'. After the stability deduction, '+base+' − '+deduction+' = '+score.value:'');
   if(score.value===0&&parts.includes(null))return qualityHelp('Quality score','The signal never changed, so it scores zero. Check the original file and the connection to the sensor.');
-  const cap=score.capped?' The two signals match so closely that the score stops at 69. Check for movement.':'';
+  const cap=score.capped?' The close match to the reference may reflect movement.':'';
   return qualityHelp('Quality score',sum+' points.'+cap,levels,
     'Longer bars mean more points. Green starts at 80% of the points for that check, amber at 50%, and red is below 50%.');
 }
@@ -1807,13 +1857,14 @@ function qualityGuide(channel) {
     el('p','','The first three checks use the original signal with slow drift removed. Peak dominance compares events at least one standard deviation (SD) high or deep. It takes the median of the largest events on each side, allowing about five per minute across the recording. It divides the difference in their sizes by their sum.'),
     el('p','','Decay / rise takes the median of individual fall-to-rise ratios for peaks of at least 1.5 SD. The plot averages their shapes and times separately. A score needs five measurable peaks, a changing reference and at least 30 seconds of regular data sampled at 5 Hz or faster. A flat signal scores zero.'),
     el('p','','Reference overlap uses both signals after bleaching correction and before subtracting movement. Changing the bleaching fit can change this check. If r is 0.80 or farther from zero in either direction, the score stops at 69.'),
-    el('p','','The badge shows the whole recording. The line scores each complete five-minute block separately. Hover or use the arrow keys to explore it. Gaps, exclusions and unscored blocks break the line.'));
+    el('p','','QC stability can deduct up to 10 points after any reference cap. It measures the spread between the 10th and 90th percentiles of the five-minute scores. Subtract 10 from this spread, divide by 5 and round to the nearest point. Small changes cost nothing. At least three complete, scored blocks are required.'),
+    el('p','','The badge shows the whole recording. The line shows the four checks for each five-minute block before the stability adjustment. Click a point or press Enter to view that stretch. Gaps, exclusions and unscored blocks break the line.'));
   return guide;
 }
 
 // The badge uses the retained recording. Its line shows the combined checks
 // in each complete block on a fixed 0–100 scale and the original clock.
-function qualityTrend(windows) {
+function qualityTrend(windows,focusBlock) {
   const trend=el('div','qc-trend');
   trend.tabIndex=0;
   trend.setAttribute('role','slider');
@@ -1854,7 +1905,7 @@ function qualityTrend(windows) {
   trend.append(svg,ends);
   const {tip,show}=qualityTooltip(trend,'',[],visible=>trend.classList.toggle('active',visible));
   const detail=el('p');
-  tip.append(detail,el('p','','Each point combines the checks for five minutes. Start and End are the first and last complete blocks. The big number uses the whole recording you kept.'));
+  tip.append(detail,el('p','','Each point combines the checks for five minutes. Start and End are the first and last complete blocks. Click or press Enter to inspect this stretch. The large score also accounts for stability.'));
   let current=0;
   function select(index) {
     current=index;
@@ -1871,7 +1922,7 @@ function qualityTrend(windows) {
     if(!tip.hidden)positionQualityHelp();
   }
   select(0);
-  trend.onclick=()=>show(true);
+  trend.onclick=()=>focusBlock(windows[current]);
   trend.onpointerdown=trend.onpointermove=event=>{
     const rect=svg.getBoundingClientRect();
     const at=100*(event.clientX-rect.left)/rect.width;
@@ -1880,6 +1931,7 @@ function qualityTrend(windows) {
     if(event.pointerType==='touch')show(true);
   };
   trend.onkeydown=event=>{
+    if(event.key==='Enter'||event.key===' '){event.preventDefault();trend.click();return}
     const next={ArrowLeft:current-1,ArrowDown:current-1,ArrowRight:current+1,ArrowUp:current+1,
       Home:0,End:windows.length-1}[event.key];
     if(!Number.isInteger(next))return;
@@ -2015,7 +2067,34 @@ function qualityMini(factor, channel) {
   return figure;
 }
 
-function qualityOverview(channel) {
+function qualityStability(channel,focusBlock) {
+  const {valid,total,spread,base,deduction}=channel.score.stability;
+  const row=el('div','qc-stability');
+  row.append(qualityLabel('span','QC stability',
+    'Does signal quality stay similar over time? FPViz scores each complete five-minute stretch separately. It compares the middle 80% of those scores so a single extreme reading has less influence.',
+    'The first 10 points of spread are free. Each extra 5 costs one point, rounded to the nearest point, up to 10. Changes in either direction count. At least three scored stretches are needed.',
+    base===null?'This recording is unscored.':spread===null?'Too few scored stretches to assess stability. No points deducted.':
+      'Across '+valid+' scored stretches the spread is '+spread.toFixed(1)+' points. '+base+' − '+deduction+' = '+channel.score.value+'.'));
+  if(spread===null) {
+    row.append(el('span','',base===null?'Unscored':'Needs 3 scored windows · '+valid+' available'));
+    return row;
+  }
+  const count=valid===total?valid+' × 5 min':valid+' of '+total+' windows scored';
+  row.append(el('span','',count+' · '+spread.toFixed(1)+' pt spread'));
+  if(channel.corrected) {
+    const lowest=channel.windows.filter(w=>Number.isFinite(w.score.value)).reduce((a,b)=>a.score.value<=b.score.value?a:b);
+    const jump=el('button','qc-low','Lowest '+lowest.score.value+' at '+formatPeakTime(lowest.start)+' ›');
+    jump.type='button';
+    jump.title='Show this five-minute window in the corrected trace';
+    jump.onclick=()=>focusBlock(lowest);
+    row.append(jump);
+  }
+  row.append(el('span',deduction?'qc-deduction':'qc-no-loss',deduction?'−'+deduction+' pt'+(deduction===1?'':'s'):'No deduction'));
+  return row;
+}
+
+
+function qualityOverview(channel,focusBlock) {
   const {score}=channel;
   const overview=el('section','card quality-overview');
   const total=el('div','quality-score');
@@ -2023,7 +2102,7 @@ function qualityOverview(channel) {
   const number=el('div');
   number.append(el('strong','',score.value??'—'),el('small','',score.value===null?'No score':'/ 100'),qualityScoreHelp(score));
   total.append(number);
-  if(channel.windows.length>1&&channel.windows.some(w=>w.score.value!==null))total.append(qualityTrend(channel.windows));
+  if(channel.windows.length>1&&channel.windows.some(w=>w.score.value!==null))total.append(qualityTrend(channel.windows,focusBlock));
   const breakdown=el('div','quality-breakdown');
   for(const factor of score.factors) {
     const {weight,points}=factor;
@@ -2037,7 +2116,9 @@ function qualityOverview(channel) {
     component.append(qualityFactorLabel(factor,channel),el('strong','',qualityValue(factor.value,factor.key)),qualityMini(factor,channel),meter,el('small','',caption));
     breakdown.append(component);
   }
-  overview.append(breakdown,total);
+  const checks=el('div','qc-checks');
+  checks.append(breakdown,qualityStability(channel,focusBlock));
+  overview.append(checks,total);
   return overview;
 }
 
@@ -2164,6 +2245,248 @@ function qualityArtifactReview(channel,channelIndex,jobs,exclusions) {
   return review;
 }
 
+// All channel views share one time range on the original clock. Zooming
+// changes only what is drawn. It never changes the data or score.
+function qualityViewer(channels) {
+  const source=channels.find(c=>c.corrected)?.corrected;
+  const first=source?.time[0]??info.first,last=source?.time.at(-1)??info.last;
+  const length=last-first,views=[];
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  let start,end;
+  function show(at,span) {
+    const width=Math.min(length,span??length);
+    start=clamp(at,first,last-width);
+    end=Math.min(last,start+width);
+    qualityView={start,span};
+    for(const view of views)view.update();
+  }
+  show(qualityView.start??first,qualityView.span);
+  function focusBlock(block) {
+    hideQualityHelp();
+    show(block.start,300);
+  }
+  function card(channel) {
+    const panel=el('section','card qc-trace');
+    if(!channel.corrected) {
+      panel.append(el('div','hint','Corrected trace unavailable. Check the bleaching fit, reference and baseline variation.'));
+      return panel;
+    }
+    const {time,z,runs,percentile}=channel.corrected;
+    const name=channel.id+' corrected trace';
+    const head=el('div','qc-trace-head');
+    head.append(qualityLabel('h3','Corrected Z-score',
+      'This is the final preprocessed signal before any optional spectral filter. The baseline uses the lowest '+percentile+'% of corrected readings. Amber bands mark possible artifacts.',
+      'Drag across the trace to zoom. Drag the overview below to scroll. Double-click for the full recording. Zooming leaves the score unchanged.'));
+    const bar=el('div','peak-zoombar'),presets=el('div','peak-zoom-presets'),nav=el('div','peak-zoom-nav');
+    const output=el('output'),back=el('button','','‹'),forward=el('button','','›');
+    back.type=forward.type='button';
+    back.setAttribute('aria-label','Previous time window');
+    forward.setAttribute('aria-label','Next time window');
+    back.onclick=()=>show(start-(end-start),qualityView.span);
+    forward.onclick=()=>show(end,qualityView.span);
+    const choices=[[60,'1m'],[300,'5m'],[900,'15m'],[1800,'30m'],[3600,'1h'],[null,'All']];
+    const buttons=choices.map(([span,label])=>{
+      const b=el('button','',label);
+      b.type='button';
+      b.onclick=()=>show(start,span);
+      presets.append(b);
+      return b;
+    });
+    nav.append(back,output,forward);
+    bar.append(presets,nav);
+    head.append(bar);
+    const graph=el('div','qc-graph'),canvas=el('canvas'),cursor=el('div','qc-cursor'),tip=el('span','qc-readout');
+    cursor.hidden=tip.hidden=true;
+    graph.append(canvas,cursor,tip);
+    const track=el('div','qc-scroll'),mini=el('canvas'),slider=el('input');
+    slider.type='range';
+    slider.setAttribute('aria-label',name+' · scroll through recording');
+    slider.title='Drag to scroll or use the arrow keys';
+    slider.min=first;
+    slider.step='any';
+    slider.oninput=()=>show(slider.valueAsNumber,qualityView.span);
+    slider.onkeydown=e=>{
+      const step=(end-start)*(e.key.startsWith('Page')?1:.1);
+      const dest={ArrowLeft:start-step,ArrowRight:start+step,ArrowUp:start+step,ArrowDown:start-step,
+        PageUp:start-step,PageDown:start+step,Home:first,End:last}[e.key];
+      if(dest!==undefined){e.preventDefault();show(dest,qualityView.span)}
+    };
+    track.append(mini,slider);
+    panel.append(head,graph,track);
+    let layout,drag=null,miniWidth=0;
+    function search(t,after=false) {
+      let lo=0,hi=time.length;
+      while(lo<hi) {
+        const mid=(lo+hi)>>1;
+        if(time[mid]<t||(after&&time[mid]===t))lo=mid+1;
+        else hi=mid;
+      }
+      return lo;
+    }
+    function tickStep(range,count) {
+      const scale=10**Math.floor(Math.log10(range/count));
+      return scale*([1,2,2.5,5,10].find(v=>v*scale>=range/count)??10);
+    }
+    function paint(node,a,b,overview) {
+      const w=node.clientWidth,h=node.clientHeight;
+      if(!w||!h)return;
+      const ratio=window.devicePixelRatio||1;
+      node.width=Math.round(w*ratio);
+      node.height=Math.round(h*ratio);
+      const ctx=node.getContext('2d'),css=getComputedStyle(panel);
+      ctx.scale(ratio,ratio);
+      const i0=search(a),i1=search(b,true);
+      const left=overview?0:43,right=overview?w:w-15,top=overview?2:8,bottom=overview?h-2:h-24;
+      const width=right-left,X=t=>left+(t-a)*width/(b-a);
+      let min=Infinity,max=-Infinity;
+      for(let i=i0;i<i1;i++){min=Math.min(min,z[i]);max=Math.max(max,z[i])}
+      if(i0===i1){min=-1;max=1}
+      const pad=Math.max(.05,(max-min)*.06);
+      min-=pad;max+=pad;
+      const Y=v=>bottom-(bottom-top)*(v-min)/(max-min);
+      ctx.fillStyle=css.getPropertyValue('--muted');
+      ctx.font='11px system-ui,sans-serif';
+      ctx.textBaseline='middle';
+      if(!overview) {
+        layout={a,b,i0,i1,left,right,width,X};
+        ctx.strokeStyle=css.getPropertyValue('--border');
+        ctx.lineWidth=.8;
+        ctx.beginPath();
+        ctx.textAlign='right';
+        const dy=tickStep(max-min,4);
+        for(let k=Math.ceil(min/dy);k<=Math.floor(max/dy);k++){
+          const y=Y(k*dy);
+          ctx.moveTo(left,y);ctx.lineTo(right,y);
+          ctx.fillText(Number((k*dy).toPrecision(3)),left-7,y,36);
+        }
+        const count=Math.max(2,Math.floor(width/80));
+        const dt=[.1,.2,.5,1,2,5,10,15,30,60,120,300,600,900,1800,3600].find(step=>step*count>=b-a)??tickStep(b-a,count);
+        ctx.textAlign='center';
+        for(let k=Math.ceil(a/dt);k<=Math.floor(b/dt);k++) {
+          const t=k*dt,x=X(t);
+          ctx.moveTo(x,top);ctx.lineTo(x,bottom);
+          ctx.fillText(dt<1?t.toFixed(2)+'s':formatPeakTime(t),Math.min(w-28,x),h-10);
+        }
+        ctx.stroke();
+        if(i0===i1)ctx.fillText('No retained samples in this window',left+width/2,h/2);
+      }
+      ctx.fillStyle=css.getPropertyValue('--warn');
+      ctx.globalAlpha=.25;
+      for(const range of channel.suggestions){
+        if(range.end<a||range.start>b)continue;
+        const x=X(Math.max(a,range.start));
+        ctx.fillRect(x,top,Math.max(2,X(Math.min(b,range.end))-x),bottom-top);
+      }
+      ctx.globalAlpha=overview ? .7 : 1;
+      ctx.strokeStyle=ctx.fillStyle=channel.signal_color;
+      ctx.lineWidth=overview ? .95 : 1.25;
+      ctx.lineJoin='round';
+      ctx.beginPath();
+      // Keep all samples at close zoom. For dense views, keep each screen
+      // column's low and high in time order, and never draw through a gap.
+      const dense=i1-i0>width*5;
+      let bucket=-1,low=-1,high=-1,previous=-1;
+      function add(i) {
+        if(i===previous)return;
+        ctx.lineTo(X(time[i]),Y(z[i]));previous=i;
+      }
+      function flush(){
+        if(low<0)return;
+        add(Math.min(low,high));add(Math.max(low,high));
+        low=high=-1;
+      }
+      for(let i=i0;i<i1;i++){
+        if(i===i0||runs[i]!==runs[i-1]) {
+          flush();
+          if(i>i0)add(i-1);
+          ctx.moveTo(X(time[i]),Y(z[i]));previous=i;bucket=-1;
+          if(i+1===i1||runs[i+1]!==runs[i])ctx.fillRect(X(time[i])-.8,Y(z[i])-.8,1.6,1.6);
+        }
+        if(!dense){add(i);continue}
+        const column=Math.floor(X(time[i]));
+        if(column!==bucket){flush();bucket=column;low=high=i}
+        else{if(z[i]<z[low])low=i;if(z[i]>z[high])high=i}
+      }
+      flush();
+      if(i1>i0)add(i1-1);
+      ctx.stroke();
+    }
+    function update() {
+      if(!panel.isConnected)return;
+      output.textContent=formatPeakTime(start)+'–'+formatPeakTime(end);
+      canvas.setAttribute('aria-label',name+' · '+output.textContent);
+      slider.setAttribute('aria-valuetext',output.textContent);
+      buttons.forEach((button,i)=>{
+        const active=choices[i][0]===qualityView.span;
+        button.classList.toggle('active',active);
+        button.setAttribute('aria-pressed',String(active));
+      });
+      back.disabled=start<=first+.001;
+      forward.disabled=end>=last-.001;
+      slider.disabled=back.disabled&&forward.disabled;
+      slider.max=Math.max(first,last-(end-start));
+      slider.value=start;
+      slider.style.setProperty('--thumb',100*(end-start)/length+'%');
+      cursor.hidden=tip.hidden=true;
+      paint(canvas,start,end,false);
+      if(miniWidth!==mini.clientWidth){miniWidth=mini.clientWidth;paint(mini,first,last,true)}
+    }
+    const local=e=>clamp(e.clientX-canvas.getBoundingClientRect().left,layout.left,layout.right);
+    const at=x=>layout.a+(x-layout.left)/layout.width*(layout.b-layout.a);
+    canvas.onpointerdown=e=>{
+      if(!layout||e.button!==0)return;
+      drag=local(e);
+      canvas.setPointerCapture(e.pointerId);
+      cursor.hidden=tip.hidden=true;
+    };
+    canvas.onpointermove=e=>{
+      if(!layout)return;
+      const x=local(e);
+      if(drag!==null){
+        cursor.hidden=false;
+        cursor.style.left=Math.min(x,drag)+'px';
+        cursor.style.width=Math.max(1,Math.abs(x-drag))+'px';
+        return;
+      }
+      const t=at(x),i=search(t);
+      const j=i>=layout.i1||i>layout.i0&&t-time[i-1]<time[i]-t?i-1:i;
+      if(j<layout.i0||j>=layout.i1||Math.abs(layout.X(time[j])-x)>12) {
+        cursor.hidden=tip.hidden=true;return;
+      }
+      cursor.hidden=tip.hidden=false;
+      cursor.style.left=layout.X(time[j])+'px';
+      cursor.style.width='1px';
+      tip.textContent=time[j].toFixed(2)+' s · Z '+z[j].toFixed(2);
+      tip.style.left=clamp(x+10,0,graph.clientWidth-tip.offsetWidth)+'px';
+    };
+    canvas.onpointerup=e=>{
+      if(drag===null)return;
+      const x=local(e),lo=at(Math.min(x,drag)),hi=at(Math.max(x,drag));
+      if(Math.abs(x-drag)>=6&&hi-lo>=1)show(lo,hi-lo);
+      drag=null;cursor.hidden=true;
+    };
+    canvas.onpointercancel=()=>{drag=null;cursor.hidden=tip.hidden=true};
+    canvas.onpointerleave=()=>{if(drag===null)cursor.hidden=tip.hidden=true};
+    canvas.ondblclick=()=>show(first,null);
+    graph.onwheel=e=>{
+      const dx=e.deltaX||(e.shiftKey?e.deltaY:0);
+      if(!layout||!dx||slider.disabled)return;
+      e.preventDefault();
+      show(start+dx*(end-start)/layout.width,qualityView.span);
+    };
+    views.push({panel,update});
+    return panel;
+  }
+  function attach() {
+    if(!views.length)return;
+    const observer=new ResizeObserver(()=>views.forEach(v=>v.update()));
+    for(const view of views){observer.observe(view.panel);view.update()}
+    return ()=>observer.disconnect();
+  }
+  return {card,focusBlock,attach};
+}
+
+
 async function renderSignalQuality(area) {
   if(!info){area.append(el('div','empty','Load data first.'));return}
   const progress=el('div','hint','Calculating signal quality…');
@@ -2171,7 +2494,8 @@ async function renderSignalQuality(area) {
   await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
   if(!progress.isConnected)return;
   progress.remove();
-  const channels=call('quality_data',fitWindow());
+  const channels=call('quality_data',{...fitWindow(),includeTrace:true,percentile:number('percentile')});
+  const viewer=qualityViewer(channels);
   const multi=channels.length>1;
   const reports=el('div',multi?'quality-reports multi':'quality-reports');
   const jobs=[];
@@ -2199,7 +2523,7 @@ async function renderSignalQuality(area) {
       if(channel.frozen)issues.push(channel.frozen.toLocaleString()+' frozen');
       header.append(el('span','qc-continuity',issues.join(' · ')+' readings'));
     } else if(!flagged)header.append(el('span','muted','No flags'));
-    panel.append(header,qualityOverview(channel));
+    panel.append(header,qualityOverview(channel,viewer.focusBlock),viewer.card(channel));
     if(flagged) {
       const review=qualityArtifactReview(channel,index,jobs,exclusions);
       review.id='quality-review-'+index;
@@ -2210,6 +2534,7 @@ async function renderSignalQuality(area) {
     reports.append(panel);
   }
   area.append(reports);
+  releaseQualityViewer=viewer.attach();
   if(reviewCount>1)area.append(exclusions.actions);
 
   if(!jobs.length)return;

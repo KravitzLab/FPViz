@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.27.0
+
+- Put each corrected Z-score trace below its QC score. Synchronize time presets, scrolling and drag zoom across channels. Select a five-minute score or jump directly to the lowest one.
+- Deduct up to 10 points for variation between five-minute QC scores. Keep the original four checks and show the calculation in the stability help. Short recordings and unscored windows receive no penalty for missing evidence.
+
 ## 0.26.0
 
 - Show each selected peak and dip with mean sizes, display spectral power in dB, and replace the example transient with the mean of the timed upward peaks and their average rise and fall durations.

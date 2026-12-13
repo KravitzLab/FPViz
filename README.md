@@ -6,7 +6,7 @@ Free, open-source, browser-based preprocessing and visualization for RWD fiber p
 
 - Load a whole RWD recording folder at once, or a photometry CSV with optional tracking and events data. You can also explore the workflow with the included RWD sample recording.
 - Preview the original photometry traces in **Exclude artifacts**. Drag to keep or remove time ranges, or enter their bounds manually.
-- Compare **Quality Control** reports side by side. Each channel has its own score, four illustrated checks and artifact suggestions.
+- Compare **Quality Control** reports side by side. Each channel has its own score, four illustrated checks, a stability adjustment, a corrected trace and artifact suggestions.
 - Fit double-exponential bleaching curves to the 470 nm and 410 nm channels, then use the debleached 410 nm reference to estimate and subtract motion artifacts.
 - Process recordings with several fibers or sensors. FPViz detects each channel, asks you to name it (for example by brain region) and choose its colors, and processes and plots each channel separately. Plots of simultaneous channels zoom and pan together.
 - Calculate Z-scores using either the lowest percentile of a selected baseline window (25% by default) or the full corrected trace. Inspect full and zoomed traces at each step.
@@ -55,7 +55,13 @@ FPViz interpolates between the limits and rounds each check to the nearest point
 
 Opening Quality Control first previews the same bleaching fit. Changing the bleaching fit window in Preprocessing can change the correlation. If the fit is unavailable the channel stays unscored and the other diagnostics remain available.
 
-**The badge** scores the entire retained recording. Its line shows the same checks independently in each complete five-minute block. Start and End refer to the first and last blocks. Hover, tap or use the arrow keys to see the time range and points. Gaps, exclusions and unscored blocks break the line. A score needs five measurable upward peaks at least 1.5 SD high, a changing reference and 30 seconds of regular data in stretches of at least six seconds at 5 Hz or faster. A flat signal scores zero. Missing and frozen readings have separate warnings.
+**QC stability** checks how much the scores vary between complete five-minute blocks. It uses the 90th percentile minus the 10th percentile of the scored blocks. Both improvement and decline count. The first 10 points of spread cost nothing. For every additional 5 points, deduct one point, rounding the deduction to the nearest integer and limiting it to 10. For example, a 30-point spread costs four points. Subtract this once from the whole-recording score after any reference cap, with a floor of zero. Stable recordings earn no bonus. Missing, incomplete and unscored blocks never count as zero. Fewer than three scored blocks leave the score unchanged. These settings are experimental. Changes in activity or behavior can also affect the score.
+
+**The badge** scores the entire retained recording. Its line shows the same checks independently in each complete five-minute block. Start and End refer to the first and last blocks. Hover or use the arrow keys to inspect each block. Click a point, press Enter or use the lowest score link to inspect that window on the corrected trace. The line uses the original four checks, before the stability deduction. Gaps, exclusions and unscored blocks break the line. A score needs five measurable upward peaks at least 1.5 SD high, a changing reference and 30 seconds of regular data in stretches of at least six seconds at 5 Hz or faster. A flat signal scores zero. Missing and frozen readings have separate warnings.
+
+### Inspecting the corrected trace
+
+Each QC report includes the final Z-score after bleaching and motion correction, using the baseline percentile from Preprocessing and before optional spectral filtering. Opening QC first previews this calculation without changing processing state. The two channels share the visible time range. Choose 1m, 5m, 15m, 30m, 1h or All. The default is five minutes. Step with the arrows, drag the overview to scroll, drag across the trace to zoom, or double-click to show everything. Hover to read a sample. Amber shading shows possible artifacts. Gaps and cuts break the line. Dense views preserve the lowest and highest samples per screen column. Zooming leaves scores unchanged.
 
 ### Reading the plots
 
