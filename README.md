@@ -89,6 +89,8 @@ For the v0.27.1 speed update, the engine was compared with v0.27.0 on 135 record
 
 For v0.27.2, the same 135 recordings matched v0.27.1, including the processed CSVs. Eight bundled recordings also matched on event timing, trial alignment and perievent exports before and after exclusions. The comparison covered all three trial baseline options and included tracking where available.
 
+For v0.27.3, all 135 recordings matched v0.27.2 on fits, QC reports, corrected traces, spectral results, peak outputs and processed CSVs. The comparison included a second Z-score baseline and filtered exports. Event, tracking and trial outputs also matched across the eight bundled recordings.
+
 The regression tests run with `node --test tests/engine.test.js`.
 
 FPViz is a research preview. Compare its output with your RWD preprocessing notebook before relying on it for research analysis.

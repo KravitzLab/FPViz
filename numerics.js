@@ -34,7 +34,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 'use strict';
 
 (function (root) {
-  function dot(a, b) {
+  // Keep the long, typed-array loops separate from the five-element
+  // parameter vectors. Accumulate each product in acquisition order.
+  function sampleDot(a, b) {
     let sum = 0, i = 0;
     const end = a.length - 3;
     for (; i < end; i += 4) {
@@ -44,6 +46,11 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
       sum += a[i + 3] * b[i + 3];
     }
     for (; i < a.length; i++) sum += a[i] * b[i];
+    return sum;
+  }
+  function dot(a, b) {
+    let sum = 0;
+    for (let i = 0; i < a.length; i++) sum += a[i] * b[i];
     return sum;
   }
   const norm = a => Math.sqrt(dot(a, a));
@@ -56,18 +63,20 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
     const vectors = Array.from({ length: n }, (_, j) => Array.from({ length: n }, (_, i) => +(i === j)));
     for (let j = 0; j < n; j++) {
       const reflector = columns[j].subarray(j);
-      const length = norm(reflector);
+      const length = Math.sqrt(sampleDot(reflector, reflector));
       if (!length) continue;
       const diagonal = reflector[0] < 0 ? length : -length;
       reflector[0] -= diagonal;
-      const weight = 2 / dot(reflector, reflector);
+      const weight = 2 / sampleDot(reflector, reflector);
       for (const target of [...columns.slice(j + 1), residual]) {
         const tail = target.subarray(j);
-        const projection = weight * dot(reflector, tail);
+        const projection = weight * sampleDot(reflector, tail);
         for (let i = 0; i < tail.length; i++) tail[i] -= projection * reflector[i];
       }
       columns[j][j] = diagonal;
-      columns[j].fill(0, j + 1);
+      // Only the leading n rows enter the small SVD. The rest are
+      // overwritten with the next Jacobian before they are read again.
+      columns[j].fill(0, j + 1, n);
     }
 
     // One-sided Jacobi SVD of the small triangular factor.
@@ -86,8 +95,11 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
           const sine = t * cosine;
           for (const basis of [matrix, vectors]) {
             const u = basis[i], v = basis[j];
-            basis[i] = u.map((value, k) => cosine * value - sine * v[k]);
-            basis[j] = v.map((value, k) => sine * u[k] + cosine * value);
+            for (let k = 0; k < n; k++) {
+              const x = u[k], y = v[k];
+              u[k] = cosine * x - sine * y;
+              v[k] = sine * x + cosine * y;
+            }
           }
           rotated = true;
         }
@@ -201,20 +213,23 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
     const slowExp = new Float64Array(rows), fastExp = new Float64Array(rows);
     function residualAt([c, fast, slow, tau, multiplier], residual) {
       const fastTau = tau * multiplier;
+      let sum = 0;
       for (let i = 0; i < t.length; i++) {
         const time = -t[i];
         const slowValue = Math.exp(time / tau), fastValue = Math.exp(time / fastTau);
         slowExp[i] = slowValue;
         fastExp[i] = fastValue;
-        residual[i] = c + slow * slowValue + fast * fastValue - y[i];
+        const error = c + slow * slowValue + fast * fastValue - y[i];
+        residual[i] = error;
+        sum += error * error;
       }
+      return .5 * sum;
     }
     const tolerance = 1e-8;
     let residual = new Float64Array(rows), trialResidual = new Float64Array(rows);
-    residualAt(point, residual);
+    let cost = residualAt(point, residual);
     const extendedResidual = new Float64Array(rows + n);
     const columns = Array.from({ length: n }, () => new Float64Array(rows + n));
-    let cost = .5 * dot(residual, residual);
     let radius, alpha = 0, evaluations = 1;
 
     while (evaluations < 1000) {
@@ -259,8 +274,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
       extendedResidual.set(residual);
       extendedResidual.fill(0, rows);
       for (let i = 0; i < n; i++) {
-        const column = columns[i];
-        for (let j = 0; j < rows; j++) column[j] *= scaling[i];
+        const column = columns[i], factor = scaling[i];
+        for (let j = 0; j < rows; j++) column[j] *= factor;
         column.fill(0, rows);
         column[rows + i] = Math.sqrt(Math.abs(gradient[i]));
       }
@@ -278,8 +293,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
           if (proposed >= upper[i]) return upper[i] * (1 - Number.EPSILON / 2);
           return proposed;
         });
-        residualAt(next, trialResidual);
-        const nextCost = .5 * dot(trialResidual, trialResidual);
+        const nextCost = residualAt(next, trialResidual);
         evaluations++;
         const length = norm(step.direction);
         if (!Number.isFinite(nextCost)) {
@@ -318,11 +332,14 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   // Fall back to native sorting if the pivots do not narrow the search.
   function selectInPlace(values, k) {
     const n = values.length;
-    if (n < 64) return values.sort()[k];
+    if (n < 12) return values.sort()[k];
     let left = 0, right = n - 1, budget = 5 * n;
     while (left < right) {
       budget -= right - left + 1;
-      if (budget < 0) return values.sort()[k];
+      if (budget < 0) {
+        values.subarray(left, right + 1).sort();
+        return values[k];
+      }
       const pivot = values[(left + right) >> 1];
       let low = left, high = right, i = left;
       while (i <= high) {
@@ -354,8 +371,16 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
   const medianInPlace = values => quantileInPlace(values, .5);
   const median = values => medianInPlace(new Float64Array(values));
-  const mean = values => values.reduce((sum, value) => sum + value, 0) / values.length;
-  const ss = (values, average) => values.reduce((sum, value) => sum + (value - average) ** 2, 0);
+  function mean(values) {
+    let sum = 0;
+    for (let i = 0; i < values.length; i++) sum += values[i];
+    return sum / values.length;
+  }
+  function ss(values, average) {
+    let sum = 0;
+    for (let i = 0; i < values.length; i++) sum += (values[i] - average) ** 2;
+    return sum;
+  }
   const sampleSD = (values, average) => Math.sqrt(ss(values, average) / (values.length - 1));
 
   function logGamma(x) {
@@ -398,9 +423,14 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
   function regression(x, y) {
     const xMean = mean(x), yMean = mean(y);
-    const sx = ss(x, xMean), sy = ss(y, yMean);
+    let sx = 0, sy = 0, cross = 0;
+    for (let i = 0; i < x.length; i++) {
+      const dx = x[i] - xMean, dy = y[i] - yMean;
+      sx += dx * dx;
+      sy += dy * dy;
+      cross += dx * dy;
+    }
     if (sx === 0) throw Error('Cannot calculate a linear regression if all x values are identical');
-    const cross = x.reduce((sum, value, i) => sum + (value - xMean) * (y[i] - yMean), 0);
     const slope = cross / sx;
     const r = sy === 0 ? 0 : Math.max(-1, Math.min(1, cross / Math.sqrt(sx * sy)));
     const df = x.length - 2;
@@ -455,7 +485,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
     return { sections, order };
   }
 
-  function zeroPhase(values, { sections, order }) {
+  function zeroPhase(values, { sections, order }, output) {
     const edge = 3 * (order + 1);
     const last = values.length - 1;
     const extended = new Float64Array(values.length + 2 * edge);
@@ -464,22 +494,39 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
       extended[i] = 2 * values[0] - values[edge - i];
       extended[edge + values.length + i] = 2 * values[last] - values[last - i - 1];
     }
-    function pass(data) {
+    function pass(start, stop, step) {
       for (const { a, b } of sections) {
-        // Each section has unity DC gain. Start its delay state at steady state.
-        const state = new Float64Array(a.length - 1);
-        for (let j = state.length - 1; j >= 0; j--) {
-          state[j] = (state[j + 1] ?? 0) + (b[j + 1] - a[j + 1]) * data[0];
-        }
-        for (let i = 0; i < data.length; i++) {
-          const input = data[i], output = b[0] * input + state[0];
-          for (let j = 0; j < state.length; j++) state[j] = (state[j + 1] ?? 0) + b[j + 1] * input - a[j + 1] * output;
-          data[i] = output;
+        // Run the same delay equations in either direction, starting at
+        // steady state. Keep the two delays of a biquad in local variables.
+        const initial = extended[start];
+        if (a.length === 3) {
+          const [, a1, a2] = a, [b0, b1, b2] = b;
+          let s1 = 0 + (b2 - a2) * initial;
+          let s0 = s1 + (b1 - a1) * initial;
+          for (let i = start; i !== stop; i += step) {
+            const x = extended[i], y = b0 * x + s0;
+            s0 = s1 + b1 * x - a1 * y;
+            s1 = 0 + b2 * x - a2 * y;
+            extended[i] = y;
+          }
+        } else {
+          const state = new Float64Array(a.length - 1);
+          for (let j = state.length - 1; j >= 0; j--) {
+            state[j] = (state[j + 1] ?? 0) + (b[j + 1] - a[j + 1]) * initial;
+          }
+          for (let i = start; i !== stop; i += step) {
+            const x = extended[i], y = b[0] * x + state[0];
+            for (let j = 0; j < state.length; j++) state[j] = (state[j + 1] ?? 0) + b[j + 1] * x - a[j + 1] * y;
+            extended[i] = y;
+          }
         }
       }
-      return data;
     }
-    return pass(pass(extended).reverse()).reverse().slice(edge, edge + values.length);
+    pass(0, extended.length, 1);
+    pass(extended.length - 1, -1, -1);
+    if (!output) return extended.slice(edge, edge + values.length);
+    output.set(extended.subarray(edge, edge + values.length));
+    return output;
   }
 
   // The monotone stacks compute each peak's basin minima up to a higher sample.

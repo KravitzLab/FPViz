@@ -136,6 +136,24 @@
     throw Error('CSV columns do not match an RWD photometry, tracking, or events file.');
   }
 
+  function photometryLayout(data) {
+    const fields = Object.keys(data);
+    const processed = headerTypes(fields).includes('processed-photometry');
+    let found;
+    if (processed) {
+      const reference = 'isobestic' in data ? 'isobestic' : 'isosbestic';
+      found = [{ id: 'CH1', label: 'CH1', wave: '470', signal: 'fluorescence', reference }];
+    } else {
+      found = detectChannels(fields);
+      if (!found.length && 'Fluorescence' in data && 'UV' in data) {
+        found = [{ id: 'CH1', label: 'CH1', wave: '470', signal: 'Fluorescence', reference: 'UV' }];
+      }
+    }
+    const sources = new Set(found.flatMap(channel => [channel.signal, channel.reference]));
+    const timeColumn = processed ? 'time' : 'TimeStamp' in data ? 'TimeStamp' : 'Time';
+    return { processed, found, sources, timeColumn };
+  }
+
   function readCSV(text, required, type) {
     const headers = csvRecords(text, 2);
     let header = headers.findIndex(row => headerTypes(row).some(candidate => candidate === type || (type === 'photometry' && candidate === 'processed-photometry')));
@@ -147,28 +165,32 @@
       if (!key || key.startsWith('Unnamed')) return;
       if (Object.hasOwn(data, key)) throw Error('Duplicate CSV column: ' + key);
       data[key] = [];
-      columns.push({ j, values: data[key] });
+      columns.push({ j, key, values: data[key] });
     });
+    // Convert readings as each row arrives. Text annotations and auxiliary
+    // columns retain their original spelling, including leading zeroes.
+    const layout = type === 'photometry' ? photometryLayout(data) : null;
+    const numeric = [], strings = [];
+    for (const column of columns) {
+      const isReading = layout && (column.key === layout.timeColumn || layout.sources.has(column.key));
+      (isReading ? numeric : strings).push(column);
+    }
     csvRecords(text, Infinity, (row, i) => {
       if (i <= header) return;
       if (row.length > headers[header].length) throw Error('A CSV row has more fields than the header.');
-      for (const { j, values } of columns) {
+      for (const { j, values } of numeric) values.push(number(row[j]));
+      for (const { j, values } of strings) {
         const value = row[j] ?? '';
         values.push(csvMissing.has(value) ? '' : value);
       }
     });
-    return data;
+    for (const { key, values } of numeric) data[key] = new Float64Array(values);
+    return { data, layout };
   }
 
   function number(value) {
     const trimmed = String(value ?? '').trim();
     return /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(trimmed) ? Number(trimmed) : NaN;
-  }
-
-  function numericColumn(values) {
-    const output = new Float64Array(values.length);
-    for (let i = 0; i < values.length; i++) output[i] = number(values[i]);
-    return output;
   }
 
   function* csvChunks(columns, headers) {
@@ -223,6 +245,12 @@
 
   function windowBounds(time, start, end) {
     return [start == null ? 0 : bound(time, start), end == null ? time.length : bound(time, end, true)];
+  }
+
+  function maximumValue(values) {
+    let largest = -Infinity;
+    for (let i = 0; i < values.length; i++) largest = Math.max(largest, values[i]);
+    return largest;
   }
 
   function baselineStats(y, time, start, end, percentile) {
@@ -561,50 +589,43 @@
     }
 
     load({ text, name, unit = 'auto' }) {
-      const parsed = readCSV(text, ['Time', 'TimeStamp'], 'photometry');
-      const processed = headerTypes(Object.keys(parsed)).includes('processed-photometry');
-      let found;
-      if (processed) {
-        const reference = 'isobestic' in parsed ? 'isobestic' : 'isosbestic';
-        found = [{ id: 'CH1', label: 'CH1', wave: '470', signal: 'fluorescence', reference }];
-      } else {
-        found = detectChannels(Object.keys(parsed));
-        if (!found.length && 'Fluorescence' in parsed && 'UV' in parsed) {
-          found = [{ id: 'CH1', label: 'CH1', wave: '470', signal: 'Fluorescence', reference: 'UV' }];
-        }
-      }
+      const { data: parsed, layout } = readCSV(text, ['Time', 'TimeStamp'], 'photometry');
+      const { processed, found, sources, timeColumn } = layout;
       if (!found.length) throw Error('Missing column: Fluorescence (CH1-470) and UV (CH1-410)');
       const key = (channel, base) => found.length === 1 ? base : channel.id + '_' + base;
-      const sources = new Set(found.flatMap(channel => [channel.signal, channel.reference]));
-      const timeColumn = processed ? 'time' : 'TimeStamp' in parsed ? 'TimeStamp' : 'Time';
       const raw = Object.create(null);
       for (const [column, values] of Object.entries(parsed)) {
         if (sources.has(column)) continue;
         const target = column === timeColumn ? 'TimeStamp' : column;
         if (Object.hasOwn(raw, target)) throw Error('Duplicate CSV column: ' + target);
-        raw[target] = target === 'TimeStamp' ? numericColumn(values) : values;
+        raw[target] = values;
       }
       if (!('TimeStamp' in raw)) throw Error('Missing column: TimeStamp');
       for (const channel of found) {
         for (const [base, column] of [[channels[0], channel.signal], [channels[1], channel.reference]]) {
           if (Object.hasOwn(raw, key(channel, base))) throw Error('Duplicate CSV column: ' + key(channel, base));
-          raw[key(channel, base)] = numericColumn(parsed[column]);
+          raw[key(channel, base)] = parsed[column];
         }
       }
       const time = raw.TimeStamp;
-      if (time.length < 6 || !time.every(finite) || !differences(time).every(dt => dt > 0)) {
-        throw Error('Need at least six finite, strictly increasing timestamps.');
+      const scale = unit === 'ms' || (unit === 'auto' && !processed && time.at(-1) > 60000) ? 1000 : 1;
+      const seconds = new Float64Array(time.length), samples = new Float64Array(time.length);
+      for (let i = 0; i < time.length; i++) {
+        if (!finite(time[i]) || (i && time[i] <= time[i - 1])) {
+          throw Error('Need at least six finite, strictly increasing timestamps.');
+        }
+        seconds[i] = time[i] / scale;
+        samples[i] = i;
       }
+      if (time.length < 6) throw Error('Need at least six finite, strictly increasing timestamps.');
       if (!found.every(channel => channels.every(base => raw[key(channel, base)].every(finite)))) {
         throw Error('Signals contain missing/non-numeric values. Clean the source CSV first.');
       }
 
-      const scale = unit === 'ms' || (unit === 'auto' && !processed && time.at(-1) > 60000) ? 1000 : 1;
-      raw.TimeStamp_Sec = time.map(value => value / scale);
+      raw.TimeStamp_Sec = seconds;
       raw.TimeStamp_Original = time;
-      raw.TimeStamp_Sec_Original = raw.TimeStamp_Sec;
-      raw.OriginalSample = new Float64Array(time.length);
-      for (let i = 0; i < time.length; i++) raw.OriginalSample[i] = i;
+      raw.TimeStamp_Sec_Original = seconds;
+      raw.OriginalSample = samples;
       raw.SpliceSegment = new Float64Array(time.length);
       this.raw = raw;
       this.name = name;
@@ -627,7 +648,7 @@
         name: this.name, n: time.length, duration: time.at(-1) - time[0], first: time[0], last: time.at(-1),
         rate: 1 / this.interval, unit: this.scale === 1000 ? 'ms' : 's', cuts: this.log.length,
         slice: this.settings.slice ?? null, raw_first: raw[0], raw_last: raw.at(-1), raw_n: raw.length,
-        events: d.Events?.reduce((count, value) => count + +(value !== ''), 0) ?? 0,
+        events: this.eventCount ??= d.Events?.reduce((count, value) => count + +(value !== ''), 0) ?? 0,
         tracking: this.track !== null, fit: this.fit !== null, motion: this.motion !== null,
         norm: this.norm !== null, tracked: this.tracking !== null, peaks: this.peaks !== null,
         bandpass_filter: this.settings.bandpass_filter ?? null, bandpass_applied: Boolean(this.bandpass),
@@ -707,7 +728,7 @@
 
     loadTracking({ text, unit = 'same' }) {
       if (!this.raw) throw Error('Load photometry first.');
-      const parsed = readCSV(text, ['TimeStamp'], 'tracking');
+      const { data: parsed } = readCSV(text, ['TimeStamp'], 'tracking');
       if (!parsed.Position) throw Error('Tracking CSV must have Position (X;Y) column.');
       const scale = unit === 'same' ? this.scale : unit === 'ms' ? 1000 : 1;
       // Most files are already chronological. Parse straight into columns,
@@ -805,6 +826,7 @@
 
     clearSampleCaches() {
       this.qualityCache = this.previousQuality = this.jitterCache = null;
+      this.eventCount = null;
       this.eventMappings = new WeakMap();
     }
 
@@ -986,7 +1008,7 @@
       const run = async () => {
         while (queue.length && current()) {
           const key = queue.shift(), values = data[key].subarray(lo, hi);
-          const maximum = values.reduce((largest, value) => Math.max(largest, value), -Infinity);
+          const maximum = maximumValue(values);
           if (maximum <= 0) continue;
           let parameters;
           try {
@@ -1012,12 +1034,15 @@
       if (hi - lo < 6) throw Error('Fit window needs at least six samples.');
       const time = this.data.TimeStamp_Sec, values = this.data[key], y = values.subarray(lo, hi);
       if (!parameters) {
-        const maximum = y.reduce((largest, value) => Math.max(largest, value), -Infinity);
+        const maximum = maximumValue(y);
         if (maximum <= 0) throw Error(key + ' fit requires positive maximum signal.');
         parameters = N.fitExponential(time.subarray(lo, hi), y, maximum);
       }
-      const fitted = time.map(t => N.doubleExponential(t, parameters));
-      const residual = values.map((value, i) => value - fitted[i]);
+      const fitted = new Float64Array(time.length), residual = new Float64Array(time.length);
+      for (let i = 0; i < time.length; i++) {
+        fitted[i] = N.doubleExponential(time[i], parameters);
+        residual[i] = values[i] - fitted[i];
+      }
       const total = N.ss(y, N.mean(y));
       const errors = N.ss(residual.subarray(lo, hi), 0);
       const quality = { r2: total > 0 ? 1 - errors / total : null, rmse: Math.sqrt(errors / y.length), warnings: [] };
@@ -1069,8 +1094,12 @@
       for (const channel of this.channels) {
         const fl = d[this.col(channel, debleached[0])], uv = d[this.col(channel, debleached[1])];
         const { intercept, slope } = motion[channel.id];
-        const estimated = d[this.col(channel, 'Estimated Motion')] = uv.map(value => intercept + slope * value);
-        d[this.col(channel, 'CorrectedFluorescence')] = fl.map((value, i) => value - estimated[i]);
+        const estimated = d[this.col(channel, 'Estimated Motion')] = new Float64Array(uv.length);
+        const corrected = d[this.col(channel, 'CorrectedFluorescence')] = new Float64Array(fl.length);
+        for (let i = 0; i < fl.length; i++) {
+          estimated[i] = intercept + slope * uv[i];
+          corrected[i] = fl[i] - estimated[i];
+        }
       }
       this.motion = motion;
       return this.settings.motion = this.perChannel(motion);
@@ -1088,7 +1117,12 @@
           throw Error((this.channels.length > 1 ? channel.label + ': ' : '') + 'Baseline or full trace SD is zero/undefined.');
         }
         stats[channel.id] = { mean: avg, sd, n, threshold };
-        scores[channel.id] = [y.map(value => (value - fullMean) / fullSD), y.map(value => (value - avg) / sd)];
+        const full = new Float64Array(y.length), baseline = new Float64Array(y.length);
+        for (let i = 0; i < y.length; i++) {
+          full[i] = (y[i] - fullMean) / fullSD;
+          baseline[i] = (y[i] - avg) / sd;
+        }
+        scores[channel.id] = [full, baseline];
       }
       this.clearProcessing('norm');
       for (const channel of this.channels) zColumns.forEach((base, j) => { d[this.col(channel, base)] = scores[channel.id][j]; });
@@ -1183,7 +1217,7 @@
     }
     loadEvents({ text, name = 'Events.csv' }) {
       if (!this.raw) throw Error('Load photometry first.');
-      const parsed = readCSV(text, ['TimeStamp', 'Name', 'State'], 'events');
+      const { data: parsed } = readCSV(text, ['TimeStamp', 'Name', 'State'], 'events');
       for (const key of ['TimeStamp', 'Name', 'State']) {
         if (!parsed[key]) throw Error('Events CSV needs TimeStamp, Name, and State columns.');
       }
@@ -1790,33 +1824,50 @@
   }
 
 
-  function qualityFFT(real, imag) {
-    const n = real.length;
+  // Reuse the window, bit-reversal indices and rotations for each FFT
+  // length (16 to 1024). These tables never contain recording data.
+  const fftPlans = new Map();
+  function fftPlan(n) {
+    if (fftPlans.has(n)) return fftPlans.get(n);
+    const reverse = new Uint16Array(n);
     for (let i = 1, j = 0; i < n; i++) {
       let bit = n >> 1;
       for (; j & bit; bit >>= 1) j ^= bit;
       j ^= bit;
-      if (i < j) {
-        [real[i], real[j]] = [real[j], real[i]];
-        [imag[i], imag[j]] = [imag[j], imag[i]];
+      reverse[i] = j;
+    }
+    const cosine = new Float64Array(n), sine = new Float64Array(n);
+    for (let half = 1; half < n; half *= 2) {
+      const angle = -2 * Math.PI / (2 * half), stepR = Math.cos(angle), stepI = Math.sin(angle);
+      let wr = 1, wi = 0;
+      for (let j = 0; j < half; j++) {
+        cosine[half + j] = wr;
+        sine[half + j] = wi;
+        [wr, wi] = [wr * stepR - wi * stepI, wr * stepI + wi * stepR];
       }
     }
-    for (let size = 2; size <= n; size <<= 1) {
-      const angle = -2 * Math.PI / size, stepR = Math.cos(angle), stepI = Math.sin(angle);
-      for (let start = 0; start < n; start += size) {
-        let wr = 1, wi = 0;
-        for (let j = 0; j < size / 2; j++) {
-          const even = start + j, odd = even + size / 2;
+    const window = Float64Array.from({ length: n }, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / (n - 1)));
+    const windowPower = window.reduce((sum, value) => sum + value * value, 0);
+    const plan = { window, windowPower, reverse, cosine, sine };
+    fftPlans.set(n, plan);
+    return plan;
+  }
+
+  function qualityFFT(real, imag, { cosine, sine }) {
+    for (let half = 1; half < real.length; half *= 2) {
+      for (let start = 0; start < real.length; start += 2 * half) {
+        for (let j = 0; j < half; j++) {
+          const even = start + j, odd = even + half;
+          const wr = cosine[half + j], wi = sine[half + j];
           const tr = wr * real[odd] - wi * imag[odd], ti = wr * imag[odd] + wi * real[odd];
           real[odd] = real[even] - tr; imag[odd] = imag[even] - ti;
           real[even] += tr; imag[even] += ti;
-          [wr, wi] = [wr * stepR - wi * stepI, wr * stepI + wi * stepR];
         }
       }
     }
   }
 
-  function qualityPSD(values, ids, rate) {
+  function qualityPSD(values, ids, rate, includePlot = true) {
     const runs = [...segments(ids)].map(([start, end]) => values.subarray(start, end));
     const longest = runs.reduce((max, run) => Math.max(max, run.length), 0);
     const size = 2 ** Math.floor(Math.log2(Math.min(1024, longest)));
@@ -1827,8 +1878,7 @@
     const stride = Math.max(1, Math.ceil(possible / 256));
     let accepted = 0;
     const real = new Float64Array(size), imag = new Float64Array(size);
-    const window = Float64Array.from({ length: size }, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / (size - 1)));
-    const windowPower = window.reduce((sum, value) => sum + value * value, 0);
+    const plan = fftPlan(size), { window, windowPower, reverse } = plan;
     for (const run of runs) {
       let localFrame = 0;
       for (let start = 0; start + size <= run.length; start += hop, localFrame++) {
@@ -1837,8 +1887,8 @@
         let avg = 0;
         for (let i = 0; i < size; i++) avg += run[start + i];
         avg /= size;
-        for (let i = 0; i < size; i++) real[i] = (run[start + i] - avg) * window[i];
-        qualityFFT(real, imag);
+        for (let i = 0; i < size; i++) real[reverse[i]] = (run[start + i] - avg) * window[i];
+        qualityFFT(real, imag, plan);
         for (let k = 0; k <= bins; k++) {
           const edge = k === 0 || k === bins ? 1 : 2;
           power[k] += edge * (real[k] ** 2 + imag[k] ** 2) / (rate * windowPower);
@@ -1848,13 +1898,17 @@
     }
     if (!accepted) return { frequency: [], power: [], fraction: null, cutoff };
     for (let k = 0; k <= bins; k++) power[k] /= accepted;
-    const total = power.slice(1).reduce((sum, value) => sum + value, 0);
-    const high = power.reduce((sum, value, k) => sum + (k * rate / size >= cutoff ? value : 0), 0);
+    let total = 0, high = 0;
+    for (let k = 1; k <= bins; k++) {
+      total += power[k];
+      if (k * rate / size >= cutoff) high += power[k];
+    }
+    const fraction = total > 0 ? high / total : null;
+    if (!includePlot) return { fraction, cutoff };
     return {
       frequency: Array.from({ length: bins + 1 }, (_, k) => k * rate / size),
       power: Array.from(power, value => 10 * Math.log10(Math.max(value, 1e-30))),
-      fraction: total > 0 ? high / total : null,
-      cutoff
+      fraction, cutoff
     };
   }
 
@@ -1882,9 +1936,9 @@
     for (const [start, end] of segments(ids)) {
       const part = values.subarray(start, end);
       if (part.length < 12) { output.set(part, start); skipped++; continue; }
-      const raised = highpass ? N.zeroPhase(part, highpass) : part;
-      const filtered = lowpass ? N.zeroPhase(raised, lowpass) : raised;
-      output.set(filtered, start);
+      const target = output.subarray(start, end);
+      if (highpass) N.zeroPhase(part, highpass, target);
+      if (lowpass) N.zeroPhase(highpass ? target : part, lowpass, target);
     }
     return { values: output, skipped };
   }
@@ -2102,6 +2156,16 @@
     const noise = deltas.length ? 1.4826 * medianDeviation(deltas, N.medianInPlace(deltas)) / Math.sqrt(2) : 0;
     const center = N.mean(detrended), sd = N.sampleSD(detrended, center);
     const waves = preview && waveformAccumulator(rate);
+    // The two three-second baseline windows are short but evaluated for
+    // thousands of peaks. Reuse storage and select only their middle ranks.
+    let scratch = new Float64Array(0);
+    function localMedian(signal, start, end) {
+      const n = end - start;
+      if (!n) return NaN;
+      if (scratch.length < n) scratch = new Float64Array(n);
+      for (let i = 0; i < n; i++) scratch[i] = signal[start + i];
+      return N.medianInPlace(n === scratch.length ? scratch : scratch.subarray(0, n));
+    }
     const peaks = [], dips = [], ratios = [];
     for (const { signal, residual, segmentTime: time } of bySegment) {
       if (!(sd > 0 && noise > 0)) continue;
@@ -2114,8 +2178,8 @@
           if (!waves && Math.min(excursion, prominence) < sd) continue;
           // A moving mean alone can turn the return from a peak into a dip.
           // Require a real excursion relative to BOTH sides on the original signal.
-          const before = N.quantile(signal.slice(bound(time, onset - 3), i).sort(), .5);
-          const after = N.quantile(signal.slice(i + 1, bound(time, onset + 3, true)).sort(), .5);
+          const before = localMedian(signal, bound(time, onset - 3), i);
+          const after = localMedian(signal, i + 1, bound(time, onset + 3, true));
           const height = Math.min(prominence, excursion, direction * (signal[i] - before), direction * (signal[i] - after));
           if (!(height > 0)) continue;
           const baseline = (before + after) / 2;
@@ -2147,7 +2211,7 @@
 
   function qualityChecks(bySegment, detrended, timing, rate, values, reference, r, preview) {
     const usable = bySegment.reduce((n, part) => n + part.residual.length, 0);
-    const psd = qualityPSD(detrended, timing.ids, rate);
+    const psd = qualityPSD(detrended, timing.ids, rate, !!preview);
     if (preview) preview.spectrum = psd;
     const metrics = {
       ...qualityEvents(bySegment, detrended, rate, usable / rate, preview),
@@ -2164,12 +2228,16 @@
 
   function qualityStats(values, reference, time, timing, rate, samples, hits, motion) {
     const { ids, missing } = timing;
-    const n = values.length, sorted = values.slice().sort();
-    const mean = N.mean(values), variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / n;
-    const sd = Math.sqrt(variance);
-    const skewness = sd ? values.reduce((sum, value) => sum + ((value - mean) / sd) ** 3, 0) / n : null;
-    const excessKurtosis = sd ? values.reduce((sum, value) => sum + ((value - mean) / sd) ** 4, 0) / n - 3 : null;
-    const p01 = N.quantile(sorted, .01), p50 = N.quantile(sorted, .5), p99 = N.quantile(sorted, .99);
+    const n = values.length, work = values.slice();
+    const mean = N.mean(values), sd = Math.sqrt(N.ss(values, mean) / n);
+    let cube = 0, fourth = 0;
+    if (sd) for (let i = 0; i < n; i++) {
+      const z = (values[i] - mean) / sd;
+      cube += z ** 3;
+      fourth += z ** 4;
+    }
+    const skewness = sd ? cube / n : null, excessKurtosis = sd ? fourth / n - 3 : null;
+    const p50 = N.medianInPlace(work), p01 = N.quantileInPlace(work, .01), p99 = N.quantileInPlace(work, .99);
     const tailRatio = p50 > p01 ? (p99 - p50) / (p50 - p01) : null;
     const radius = Math.max(1, Math.round(rate * 2.5));
     const bySegment = [], windows = [], suggestions = [];
@@ -2321,7 +2389,8 @@
         motion.fl.map((v, i) => v - (intercept + slope * motion.uv[i]));
       const { mean, sd } = baselineStats(y, d.TimeStamp_Sec, null, null, percentile);
       if (!finite(sd) || sd <= 0) return null;
-      z = y.map(value => (value - mean) / sd);
+      z = new Float64Array(y.length);
+      for (let i = 0; i < y.length; i++) z[i] = (y[i] - mean) / sd;
     }
     return {
       time: d.TimeStamp_Sec_Original.slice(), z: z.slice(), runs: timing.ids,
@@ -2350,7 +2419,11 @@
     if (!session.data) throw Error('Load photometry first.');
     const key = qualityKey(session, args);
     if (!hasQuality(session.qualityCache, key)) {
-      const reports = computeQuality(session, args);
+      // The baseline affects the corrected trace only. For the same
+      // bleaching fit, reuse the checks, plots and five-minute scores.
+      const cached = session.qualityCache;
+      const reports = computeQuality(session, args,
+        cached?.lo === key.lo && cached.hi === key.hi ? cached.reports : null);
       if (typeof structuredClone !== 'function') return reports;
       session.qualityCache = { reports, ...key };
     }
@@ -2365,7 +2438,7 @@
     });
   }
 
-  function computeQuality(session, { includeTrace = false, percentile = 25, ...fitWindow }) {
+  function computeQuality(session, { includeTrace = false, percentile = 25, ...fitWindow }, previous) {
     if (!session.data || !session.channels.length) throw Error('Load photometry first.');
     const d = session.data, time = d.TimeStamp_Sec, ids = d.SpliceSegment, rate = 1 / session.interval;
     const timing = qualityTiming(time, ids, rate);
@@ -2389,6 +2462,10 @@
           // plots and other channels must still be available for review.
           if (!/fit requires|Fit window|Optimal parameters|linear regression/.test(error.message)) throw error;
         }
+      }
+      if (previous) {
+        output.push({ ...previous[output.length], corrected: qualityTrace(session, channel, motion, timing, percentile) });
+        continue;
       }
       const summary = qualityStats(signal, reference, d.TimeStamp_Sec_Original, timing, rate, d.OriginalSample, channel.artifactHits, motion);
       output.push({

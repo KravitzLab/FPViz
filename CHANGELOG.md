@@ -1,5 +1,12 @@
 # FPViz changelog
 
+## 0.27.3
+
+- Read timestamps and channel values as numbers during CSV import and reuse the event count until the retained samples change.
+- Speed up the bleaching fit, motion correction and first QC calculation. Changing only the Z-score baseline updates the corrected trace while keeping the QC checks.
+- Reuse Fourier transform tables across channels and five-minute windows. Reduce copying during forward and reverse filtering.
+- Draw the latest QC scroll position once per animation frame and keep the overview in place while scrolling.
+
 ## 0.27.2
 
 - Reuse the previous QC report for immediate Undo when retained samples, fit and baseline settings match. Avoid redrawing an unchanged artifact preview.

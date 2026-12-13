@@ -654,6 +654,31 @@ test('CSV column parsing retains quoted annotations, empty fields and embedded l
   assert.equal(call('info').n, 6);
 });
 
+test('numeric import keeps text columns and event counts through slices, splices and reloads', () => {
+  const call = createEngine();
+  const { photometry } = recording();
+  const rows = photometry.split('\r\n').map((line, i) =>
+    line.startsWith('TimeStamp,') ? line + ',MouseID' : i > 1 ? line + ',0012' : line);
+  const file = { text: rows.join('\r\n'), unit: 'ms' };
+  call('load', file);
+  const count = () => call('info').events;
+  assert.equal(count(), 1);
+  call('fit'); call('motion'); call('norm');
+  const [header, first] = call('export').split('\n');
+  assert.equal(first.split(',')[header.split(',').indexOf('MouseID')], '0012');
+  call('set_slice', { start: 120, end: 240 });
+  assert.equal(count(), 0);
+  call('set_slice', { ranges: [] });
+  assert.equal(count(), 1);
+  call('splice', { start: 93, end: 97 });
+  assert.equal(count(), 0);
+  call('load', file);
+  assert.equal(count(), 1);
+  const invalid = 'Time,Fluorescence,UV\n0,2,3\n1,3,4\n2,NA,5\n3,4,6\n4,5,7\n5,6,8';
+  assert.throws(() => call('load', { text: invalid }), /missing\/non-numeric/);
+  assert.equal(count(), 1);
+});
+
 test('background fits share work, preserve the audit and fall back if a worker fails', async () => {
   const file = qualityRecording(8200);
   const sync = createEngine();
@@ -747,6 +772,30 @@ test('reopening QC isolates report edits and follows the selected baseline and c
   assert.deepEqual(adjusted.score, before.score);
 });
 
+test('changing just the QC baseline matches a fresh two-channel report, including after cuts', () => {
+  function load() {
+    const call = createEngine();
+    call('load', qualityRecording(3400));
+    return call;
+  }
+  const call = load();
+  call('quality_data');
+  const read = (engine, percentile) => engine('quality_data', { includeTrace: true, percentile });
+  const before = read(call, 25);
+  const fresh = load();
+  const adjusted = read(call, 35);
+  assert.deepEqual(adjusted, read(fresh, 35));
+  for (let i = 0; i < 2; i++) {
+    assert.notDeepEqual(adjusted[i].corrected.z, before[i].corrected.z);
+    assert.deepEqual(adjusted[i].score, before[i].score);
+  }
+  const range = { ranges: [{ mode: 'exclude', start: 10, end: 22 }] };
+  call('set_slice', range);
+  fresh('set_slice', range);
+  read(call, 25);
+  assert.deepEqual(read(call, 45), read(fresh, 45));
+});
+
 test('reused peak thresholds and spectra match fresh analyses after changes to filters and windows', () => {
   const setup = () => {
     const call = qualityFixture({ samples: 3200 });
@@ -780,6 +829,43 @@ test('reused peak thresholds and spectra match fresh analyses after changes to f
 
 test('prominence keeps the midpoint of plateaus and crosses equal-height peaks', () => {
   assert.deepEqual(findPeaks([0,4,4,2,4,4,0], 0, 7, 1), [[1,4],[4,4]]);
+});
+
+test('spectrum tables match a direct Fourier transform as window length changes', () => {
+  for (const samples of [128, 256, 64, 128]) {
+    const call = qualityFixture({ samples });
+    call('fit'); call('motion'); call('norm');
+    const [{ rate, spectrum, preview_series: series }] = call('spectral_data');
+    const y = series[0].y;
+    const mean = y.reduce((s, v) => s + v, 0) / samples;
+    const hann = y.map((_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / (samples - 1)));
+    const energy = hann.reduce((s, v) => s + v * v, 0);
+    assert.equal(spectrum.power.length, samples / 2 + 1);
+    for (const k of [0, 1, 3, 7, samples / 2]) {
+      let real = 0, imag = 0;
+      for (let i = 0; i < samples; i++) {
+        const angle = -2 * Math.PI * k * i / samples, v = (y[i] - mean) * hann[i];
+        real += v * Math.cos(angle);
+        imag += v * Math.sin(angle);
+      }
+      const sides = k === 0 || k === samples / 2 ? 1 : 2;
+      const expected = sides * (real ** 2 + imag ** 2) / (rate * energy);
+      near(10 ** (spectrum.power[k] / 10), expected, 1e-10 * Math.max(1, expected));
+    }
+  }
+});
+
+test('forward and reverse filter passes allow a shared output buffer without crossing boundaries', () => {
+  const values = Float64Array.from({ length: 1000 }, (_, i) => Math.sin(i / 20) + 0.3 * Math.cos(i));
+  for (const order of [1, 2, 3, 6, 8]) {
+    const filter = butterworth(order, 2, 20);
+    const dest = values.slice(), part = dest.subarray(100, 900);
+    const expected = zeroPhase(part, filter);
+    assert.equal(zeroPhase(part, filter, part), part);
+    assert.deepEqual(part, expected);
+    assert.deepEqual(dest.subarray(0, 100), values.subarray(0, 100));
+    assert.deepEqual(dest.subarray(900), values.subarray(900));
+  }
 });
 
 test('order-eight filtering remains stable at a low cutoff', () => {
