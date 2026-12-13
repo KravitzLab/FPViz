@@ -313,16 +313,16 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
     return sorted[lo] + (sorted[hi] - sorted[lo]) * (index - lo);
   }
 
-  // Select the middle value in a disposable buffer of finite readings.
+  // Select a rank in a disposable typed buffer of finite readings.
   // Partition ties together (regular timestamps often have thousands).
   // Fall back to native sorting if the pivots do not narrow the search.
-  function medianInPlace(values) {
-    const n = values.length, k = n >> 1;
-    if (n < 64) return quantile(values.sort(), .5);
+  function selectInPlace(values, k) {
+    const n = values.length;
+    if (n < 64) return values.sort()[k];
     let left = 0, right = n - 1, budget = 5 * n;
     while (left < right) {
       budget -= right - left + 1;
-      if (budget < 0) return quantile(values.sort(), .5);
+      if (budget < 0) return values.sort()[k];
       const pivot = values[(left + right) >> 1];
       let low = left, high = right, i = left;
       while (i <= high) {
@@ -339,12 +339,20 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
       else if (k > high) left = high + 1;
       else break;
     }
-    if (n % 2) return values[k];
-    let lower = values[0];
-    for (let i = 1; i < k; i++) lower = Math.max(lower, values[i]);
-    return lower + (values[k] - lower) * .5;
+    return values[k];
   }
 
+  function quantileInPlace(values, fraction) {
+    const position = (values.length - 1) * fraction;
+    const k = Math.ceil(position), upper = selectInPlace(values, k);
+    if (position === k) return upper;
+    // Selection leaves the next lower rank somewhere in the left partition.
+    let lower = values[0];
+    for (let i = 1; i < k; i++) lower = Math.max(lower, values[i]);
+    return lower + (upper - lower) * (position - Math.floor(position));
+  }
+
+  const medianInPlace = values => quantileInPlace(values, .5);
   const median = values => medianInPlace(new Float64Array(values));
   const mean = values => values.reduce((sum, value) => sum + value, 0) / values.length;
   const ss = (values, average) => values.reduce((sum, value) => sum + (value - average) ** 2, 0);
@@ -511,7 +519,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   }
 
   root.FPVizNumerics = {
-    doubleExponential, fitExponential, quantile, median, medianInPlace, mean, ss, sampleSD, regression,
+    doubleExponential, fitExponential, quantile, selectInPlace, quantileInPlace, median, medianInPlace, mean, ss, sampleSD, regression,
     interpolate, butterworth, zeroPhase, findPeaks
   };
   if (typeof module !== 'undefined') module.exports = root.FPVizNumerics;

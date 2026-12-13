@@ -171,22 +171,51 @@
     return output;
   }
 
-  function writeCSV(data, names = Object.keys(data), headers = names) {
+  function* csvChunks(columns, headers) {
     function quote(value) {
-      if (typeof value === 'number' && !finite(value)) return '';
+      if (typeof value === 'number') return finite(value) ? value : '';
       const text = String(value ?? '');
       return /[",\r\n]/.test(text) ? '"' + text.replaceAll('"', '""') + '"' : text;
     }
-    const rows = [headers.map(quote).join(',')];
-    for (let i = 0; i < data[names[0]].length; i++) rows.push(names.map(name => quote(data[name][i])).join(','));
-    return rows.join('\n') + '\n';
+    const fields = new Array(columns.length), rows = [headers.map(quote).join(',')];
+    // Bound temporary strings for both long recordings and wide trial tables.
+    const batch = Math.max(1, Math.floor(32768 / columns.length));
+    for (let i = 0; i < columns[0].length; i++) {
+      for (let j = 0; j < columns.length; j++) fields[j] = quote(columns[j][i]);
+      rows.push(fields.join(','));
+      if (rows.length >= batch) {
+        yield rows.join('\n') + '\n';
+        rows.length = 0;
+      }
+    }
+    if (rows.length) yield rows.join('\n') + '\n';
   }
 
-  function bound(values, target, after = false) {
+  async function csvBlob(chunks) {
+    // Encode as we go so large downloads need no single full-size JS string.
+    const parts = [];
+    let start = performance.now();
+    for (const chunk of chunks) {
+      parts.push(new Blob([chunk]));
+      if (performance.now() - start > 32) {
+        await new Promise(resolve => setTimeout(resolve, 0));
+        start = performance.now();
+      }
+    }
+    return new Blob(parts, { type: 'text/csv' });
+  }
+
+  function writeCSV(data, { names = Object.keys(data), headers = names, asBlob = false } = {}) {
+    const chunks = csvChunks(names.map(name => data[name]), headers);
+    return asBlob ? csvBlob(chunks) : Array.from(chunks).join('');
+  }
+
+  function bound(values, target, after = false, key = null) {
     let lo = 0, hi = values.length;
     while (lo < hi) {
       const mid = Math.floor((lo + hi) / 2);
-      if (values[mid] < target || (after && values[mid] === target)) lo = mid + 1;
+      const value = key === null ? values[mid] : values[mid][key];
+      if (value < target || (after && value === target)) lo = mid + 1;
       else hi = mid;
     }
     return lo;
@@ -200,7 +229,7 @@
     const window = y.subarray(...windowBounds(time, start, end));
     if (window.length < 2) throw Error('Z-score window needs more samples.');
     const selected = window.slice();
-    const threshold = N.quantile(selected.sort(), percentile / 100);
+    const threshold = N.quantileInPlace(selected, percentile / 100);
     // Accumulate in acquisition order, exactly as for the full recording.
     let count = 0;
     for (let i = 0; i < window.length; i++) if (window[i] <= threshold) selected[count++] = window[i];
@@ -245,6 +274,23 @@
     }
     return blocks;
   }
+  function sameSelection(a, b) {
+    return a === b || (a && b && a.length === b.length &&
+      a.every(([first, stop], i) => first === b[i][0] && stop === b[i][1]));
+  }
+
+  function copyBlocks(values, blocks, n) {
+    const typed = ArrayBuffer.isView(values);
+    const output = typed ? new Float64Array(n) : new Array(n);
+    let offset = 0;
+    for (const [first, stop] of blocks) {
+      if (typed) output.set(values.subarray(first, stop), offset);
+      else for (let i = first; i < stop; i++) output[offset + i - first] = values[i];
+      offset += stop - first;
+    }
+    return output;
+  }
+
   function pick(values, rows) {
     const output = ArrayBuffer.isView(values) ? new Float64Array(rows.length) : new Array(rows.length);
     for (let i = 0; i < rows.length; i++) output[i] = values[rows[i]];
@@ -297,42 +343,58 @@
     return clusters.sort((a, b) => b.count - a.count);
   }
 
-  // Derived event types are built from earlier types by a rule and come out as ordinary event lists.
-  // Every event keeps an anchor time (where it is marked), a reference time (what latencies count from)
-  // and its linked events (what the rule found), so measures can be written once for every rule.
-  // `span` is the stretch of recording that was observed. An event whose rule outcome depends on time
-  // outside it is unmatched rather than guessed.
-  function contextEvents(source, other, { window: [a, b], present, anchor }, span, same) {
-    const found = [], unmatched = [], kept = [];
-    source.times.forEach((t, i) => {
-      const lo = bound(other.times, t + a), hi = bound(other.times, t + b, true), hits = [];
-      for (let j = lo; j < hi; j++) if (!(same && j === i)) hits.push(j);
-      if (!hits.length && (t + a < span[0] || t + b > span[1])) { unmatched.push(t); return; }
-      if ((hits.length > 0) !== present) return;
-      found[i] = hits;
-      kept.push(i);
-    });
-    const result = { times: [], refs: [], links: [], unmatched: unmatched.length, of: source.times.length - unmatched.length };
-    if (anchor === 'other') {
-      // Each linked event is marked once, credited to the nearest source event that found it.
-      const nearest = new Map();
-      for (const i of kept) {
-        const j = found[i][0], t = source.times[i], previous = nearest.get(j);
-        if (previous === undefined || Math.abs(other.times[j] - t) < Math.abs(other.times[j] - source.times[previous])) nearest.set(j, i);
-      }
-      for (const [j, i] of [...nearest].sort(([x], [y]) => x - y)) {
-        result.times.push(other.times[j]);
-        result.refs.push(source.times[i]);
-        result.links.push(found[i].map(k => other.times[k]));
-      }
-      result.of = null;
-    } else {
-      for (const i of kept) {
-        result.times.push(source.times[i]);
-        result.refs.push(source.times[i]);
-        result.links.push(found[i].map(k => other.times[k]));
-      }
+  // Store the endpoints of each matching range, not a copy of all the
+  // events inside it. Overlapping windows can otherwise use quadratic space.
+  function eventRange(times, start, stop, omit = -1) {
+    const count = stop - start - Number(omit >= start && omit < stop);
+    // Only the source occurrence is excluded, even for simultaneous events.
+    const first = start === omit ? start + 1 : start;
+    const last = stop - 1 === omit ? stop - 2 : stop - 1;
+    return { times, first, last, count, omit };
+  }
+
+  function eventWindow(times, t, a, b, omit) {
+    return eventRange(times, bound(times, t + a), bound(times, t + b, true), omit);
+  }
+
+  // Only the median gap requires looking inside a range. If the source
+  // falls between two matches, count the gap across it exactly once.
+  function medianGap({ times, first, last, count, omit }) {
+    if (count < 2) return NaN;
+    const gaps = new Float64Array(count - 1);
+    let previous = first, k = 0;
+    for (let i = first + 1; i <= last; i++) {
+      if (i === omit) continue;
+      gaps[k++] = times[i] - times[previous];
+      previous = i;
     }
+    return N.medianInPlace(gaps);
+  }
+
+  // Each event has a marker time, a reference for latency, and a linked
+  // range for measurements. Windows crossing recording edges are unmatched
+  // when the observed part cannot establish the outcome.
+  function contextEvents(source, other, { window: [a, b], present, anchor }, span) {
+    const result = { times: [], refs: [], links: [], unmatched: 0, of: null };
+    const nearest = new Map();
+    const add = (time, ref, link) => {
+      result.times.push(time);
+      result.refs.push(ref);
+      result.links.push(link);
+    };
+    source.times.forEach((t, i) => {
+      const link = eventWindow(other.times, t, a, b, source === other ? i : -1);
+      if (!link.count && (t + a < span[0] || t + b > span[1])) { result.unmatched++; return; }
+      if ((link.count > 0) !== present) return;
+      if (anchor === 'source') { add(t, t, link); return; }
+      // Credit a linked event to the closest source that found it.
+      const j = link.first, previous = nearest.get(j);
+      if (!previous || Math.abs(other.times[j] - t) < Math.abs(other.times[j] - previous.t)) {
+        nearest.set(j, { t, link });
+      }
+    });
+    if (anchor === 'source') result.of = source.times.length - result.unmatched;
+    else for (const [j, { t, link }] of [...nearest].sort(([x], [y]) => x - y)) add(other.times[j], t, link);
     return result;
   }
 
@@ -341,27 +403,27 @@
     let start = 0;
     for (let end = 1; end <= times.length; end++) {
       if (end < times.length && times[end] - times[end - 1] <= max_gap) continue;
-      const bout = times.slice(start, end);
+      const link = eventRange(times, start, end);
       start = end;
-      // A bout near either edge of the recording may continue outside it, so its size is unknown,
+      // A bout near the recording edge may continue outside the recording,
       // unless it is already too large to qualify.
-      const tooMany = max_count !== null && bout.length > max_count;
-      if (tooMany) continue;
-      if (bout[0] - max_gap < span[0] || bout.at(-1) + max_gap > span[1]) { result.unmatched++; continue; }
-      if (bout.length < min_count) continue;
-      const marks = anchor === 'all' ? bout : [anchor === 'end' ? bout.at(-1) : bout[0]];
-      for (const t of marks) {
-        result.times.push(t);
-        result.refs.push(bout[0]);
-        result.links.push(bout);
+      if (max_count !== null && link.count > max_count) continue;
+      if (times[link.first] - max_gap < span[0] || times[link.last] + max_gap > span[1]) { result.unmatched++; continue; }
+      if (link.count < min_count) continue;
+      const first = anchor === 'end' ? link.last : link.first;
+      const last = anchor === 'start' ? link.first : link.last;
+      for (let i = first; i <= last; i++) {
+        result.times.push(times[i]);
+        result.refs.push(times[link.first]);
+        result.links.push(link);
       }
     }
     return result;
   }
 
   const allKinds = ['pulse', 'context', 'absent', 'bout'];
-  const median = values => values.length ? N.median(Float64Array.from(values)) : NaN;
-  const gaps = links => links.slice(1).map((t, i) => t - links[i]);
+  const median = values => values.length ? N.median(values) : NaN;
+  const linkSpan = ({ times, first, last, count }) => count ? times[last] - times[first] : NaN;
   // Per-event measures. `kinds` lists the event types that offer each one: pulse (decoded from TTL),
   // context (followed or preceded by a linked event), absent (a context rule requiring no event) and bout.
   // Comparisons take another type and a window, and work for every kind.
@@ -373,17 +435,17 @@
     { id: 'until_next', label: 'Time until next event (s)', column: 'UntilNext_s', kinds: allKinds,
       compute: ({ times }) => times.map((t, i) => i + 1 < times.length ? times[i + 1] - t : NaN) },
     { id: 'latency', label: 'Latency to linked event (s)', column: 'Latency_s', kinds: ['context'],
-      compute: ({ refs, links }) => links.map((link, i) => link.length ? link[0] - refs[i] : NaN) },
+      compute: ({ refs, links }) => links.map(({ times, first, count }, i) => count ? times[first] - refs[i] : NaN) },
     { id: 'linked_count', label: 'Number of linked events', column: 'LinkedCount', kinds: ['context', 'bout'],
-      compute: ({ links }) => links.map(link => link.length) },
+      compute: ({ links }) => links.map(link => link.count) },
     { id: 'span', label: 'First to last linked event (s)', column: 'Span_s', kinds: ['context', 'bout'],
-      compute: ({ links }) => links.map(link => link.length ? link.at(-1) - link[0] : NaN) },
+      compute: ({ links }) => links.map(linkSpan) },
     { id: 'rate', label: 'Rate of linked events (Hz)', column: 'Rate_Hz', kinds: ['context', 'bout'],
-      compute: ({ links }) => links.map(link => link.length > 1 && link.at(-1) > link[0] ? (link.length - 1) / (link.at(-1) - link[0]) : NaN) },
+      compute: ({ links }) => links.map(link => linkSpan(link) > 0 ? (link.count - 1) / linkSpan(link) : NaN) },
     { id: 'mean_gap', label: 'Mean gap between linked events (s)', column: 'MeanGap_s', kinds: ['context', 'bout'],
-      compute: ({ links }) => links.map(link => link.length > 1 ? (link.at(-1) - link[0]) / (link.length - 1) : NaN) },
+      compute: ({ links }) => links.map(link => link.count > 1 ? linkSpan(link) / (link.count - 1) : NaN) },
     { id: 'median_gap', label: 'Median gap between linked events (s)', column: 'MedianGap_s', kinds: ['context', 'bout'],
-      compute: ({ links }) => links.map(link => median(gaps(link))) },
+      compute: ({ links }) => links.map(medianGap) },
     { id: 'count_in', label: 'Count of', column: 'Count', kinds: allKinds, compare: true },
     { id: 'latency_first', label: 'Latency to first', column: 'LatencyFirst', kinds: allKinds, compare: true },
     { id: 'latency_last', label: 'Latency to last', column: 'LatencyLast', kinds: allKinds, compare: true }
@@ -392,12 +454,9 @@
   function compareValues(type, other, { id, window: [a, b] }, span) {
     return type.times.map((t, i) => {
       if (t + a < span[0] || t + b > span[1]) return NaN;
-      const hits = [];
-      for (let j = bound(other.times, t + a); j < bound(other.times, t + b, true); j++) {
-        if (!(other === type && j === i)) hits.push(other.times[j]);
-      }
-      if (id === 'count_in') return hits.length;
-      return hits.length ? (id === 'latency_first' ? hits[0] : hits.at(-1)) - t : NaN;
+      const { first, last, count } = eventWindow(other.times, t, a, b, other === type ? i : -1);
+      if (id === 'count_in') return count;
+      return count ? other.times[id === 'latency_first' ? first : last] - t : NaN;
     });
   }
 
@@ -639,7 +698,8 @@
     }
 
     clearTracking() {
-      this.track = this.trackRaw?.map(values => pick(values, this.data.OriginalSample)) ?? null;
+      this.track = this.data.OriginalSample === this.raw.OriginalSample
+        ? this.trackRaw : this.trackRaw?.map(values => pick(values, this.data.OriginalSample)) ?? null;
       this.tracking = null;
       delete this.settings.tracking;
       for (const name of Object.keys(this.data)) if (name.startsWith('Tracking_')) delete this.data[name];
@@ -650,22 +710,38 @@
       const parsed = readCSV(text, ['TimeStamp'], 'tracking');
       if (!parsed.Position) throw Error('Tracking CSV must have Position (X;Y) column.');
       const scale = unit === 'same' ? this.scale : unit === 'ms' ? 1000 : 1;
-      if (!parsed.Position.some(value => value.includes(';'))) throw Error('Position must be X;Y.');
-      const rows = parsed.Position.map((value, i) => {
-        const separator = value.indexOf(';');
-        return separator < 0 ? [] : [number(parsed.TimeStamp[i]) / scale,
-          number(value.slice(0, separator)), number(value.slice(separator + 1))];
-      }).filter(row => row.length && row.every(finite)).sort((a, b) => a[0] - b[0])
-        .filter((row, i, sorted) => i === 0 || row[0] !== sorted[i - 1][0]);
-      if (rows.length < 2) throw Error('Need at least two valid tracking samples.');
-      const time = rows.map(row => row[0]);
-      const position = [1, 2].map(i => rows.map(row => row[i]));
+      // Most files are already chronological. Parse straight into columns,
+      // and sort indices only when a timestamp actually moves backwards.
+      const columns = Array.from({ length: 3 }, () => new Float64Array(parsed.Position.length));
+      let count = 0, ordered = true, hasPosition = false;
+      for (let i = 0; i < parsed.Position.length; i++) {
+        const value = parsed.Position[i], separator = value.indexOf(';');
+        if (separator < 0) continue;
+        hasPosition = true;
+        const t = number(parsed.TimeStamp[i]) / scale;
+        const x = number(value.slice(0, separator)), y = number(value.slice(separator + 1));
+        if (!finite(t) || !finite(x) || !finite(y)) continue;
+        if (count && t === columns[0][count - 1]) continue;
+        if (count && t < columns[0][count - 1]) ordered = false;
+        columns[0][count] = t;
+        columns[1][count] = x;
+        columns[2][count++] = y;
+      }
+      if (!hasPosition) throw Error('Position must be X;Y.');
+      let sorted = columns.map(values => values.subarray(0, count));
+      if (!ordered) {
+        const indices = Array.from({ length: count }, (_, i) => i).sort((i, j) => columns[0][i] - columns[0][j]);
+        const unique = indices.filter((i, j) => !j || columns[0][i] !== columns[0][indices[j - 1]]);
+        sorted = columns.map(values => pick(values, unique));
+      }
+      const [time, ...position] = sorted;
+      if (time.length < 2) throw Error('Need at least two valid tracking samples.');
       const track = position.map(values => N.interpolate(this.raw.TimeStamp_Sec, time, values, true));
       if (!track[0].some(finite)) throw Error('No overlap: check tracking and photometry timestamp units.');
       this.trackRaw = track;
       this.trackPreview = trace(...position, 'Position', '#659df0');
       this.clearTracking();
-      return { rows: rows.length, rate: sampleRate(time), coverage: this.trackingCoverage() };
+      return { rows: time.length, rate: sampleRate(time), coverage: this.trackingCoverage() };
     }
 
     trackingCoverage() {
@@ -679,9 +755,7 @@
       const blocks = selectionBlocks(time, ranges);
       const samples = blocks.reduce((sum, [first, stop]) => sum + stop - first, 0);
       const selection = samples === time.length ? null : blocks;
-      const unchanged = selection === this.selection || (selection && this.selection
-        && selection.length === this.selection.length
-        && selection.every(([first, stop], i) => first === this.selection[i][0] && stop === this.selection[i][1]));
+      const unchanged = sameSelection(selection, this.selection);
       return { selection, samples, ranges, changed: !unchanged };
     }
 
@@ -693,6 +767,11 @@
     setSlice(args) {
       const { selection, samples, ranges, changed } = this.slicePlan(args);
       if (samples < 6) throw Error('The slice must keep at least six samples.');
+      // Only the latest QC exclusion has a fast undo. Never reuse the
+      // report of a spliced trace for the original, unspliced selection.
+      const previous = args.keepQuality && !this.log.length && this.qualityCache
+        ? { selection: this.selection, cache: this.qualityCache } : null;
+      const undo = args.keepQuality && this.previousQuality;
       this.selection = selection;
       if (selection) {
         const time = this.raw.TimeStamp_Sec;
@@ -702,7 +781,11 @@
           samples, ranges: ranges.map(range => ({ ...range })), periods
         };
       } else delete this.settings.slice;
-      if (changed) this.reset();
+      if (changed) {
+        this.reset();
+        if (undo && sameSelection(undo.selection, selection)) this.qualityCache = undo.cache;
+        this.previousQuality = previous;
+      }
       return changed;
     }
 
@@ -720,19 +803,25 @@
       this.interval = intervals.length ? N.medianInPlace(intervals) : this.rawInterval;
     }
 
+    clearSampleCaches() {
+      this.qualityCache = this.previousQuality = this.jitterCache = null;
+      this.eventMappings = new WeakMap();
+    }
+
     reset() {
-      this.qualityCache = this.jitterCache = null;
+      this.clearSampleCaches();
       this.data = Object.assign(Object.create(null), this.raw);
       if (this.selection) {
-        const rows = [], ids = [];
+        const n = this.selection.reduce((sum, [first, stop]) => sum + stop - first, 0);
+        const ids = this.data.SpliceSegment = new Float64Array(n);
+        let offset = 0;
         for (const [segment, [first, stop]] of this.selection.entries()) {
-          for (let i = first; i < stop; i++) {
-            rows.push(i);
-            ids.push(segment);
-          }
+          ids.fill(segment, offset, offset + stop - first);
+          offset += stop - first;
         }
-        for (const name of Object.keys(this.data)) this.data[name] = pick(this.data[name], rows);
-        this.data.SpliceSegment = Float64Array.from(ids);
+        for (const name of Object.keys(this.data)) {
+          if (name !== 'SpliceSegment') this.data[name] = copyBlocks(this.raw[name], this.selection, n);
+        }
         this.updateInterval();
       } else this.interval = this.rawInterval;
       this.log = [];
@@ -868,7 +957,7 @@
       for (let i = 1; i < rows.length; i++) {
         d.SpliceSegment[i] = d.SpliceSegment[i - 1] + +(d.OriginalSample[i] - d.OriginalSample[i - 1] > 1);
       }
-      this.qualityCache = this.jitterCache = null;
+      this.clearSampleCaches();
       this.data = d;
       this.updateInterval();
       this.log.push(record);
@@ -879,8 +968,10 @@
 
     // Warm the same fit cache for QC and preprocessing. A later edit or
     // replacement load must never receive results from a previous window.
-    async prepareFits({ start = 0, end = null }, fitInBackground) {
+    async prepareFits(args, fitInBackground) {
       if (!fitInBackground || this.fit || !this.data) return;
+      if (args.forQuality && hasQuality(this.qualityCache, qualityKey(this, args))) return;
+      const { start = 0, end = null } = args;
       const data = this.data, time = data.TimeStamp_Sec, cache = this.bleachCache;
       const [lo, hi] = windowBounds(time, start, end);
       if (hi - lo < 8000) return;
@@ -1034,7 +1125,8 @@
           short++;
           continue;
         }
-        const values = N.interpolate(Array.from({ length }, (_, i) => i + left), valid, valid.map(i => raw[i]));
+        const values = length === valid.length ? raw.subarray(left, left + length)
+          : N.interpolate(Array.from({ length }, (_, i) => i + left), valid, valid.map(i => raw[i]));
         const result = N.zeroPhase(values, filter).map(value => Math.max(0, value));
         filtered.set(result, left);
       }
@@ -1187,17 +1279,13 @@
         }
         if (byWidth.length) unmatched.push({ channel, count: missed });
       }
-      for (const type of decoded) {
-        type.refs = type.times.slice();
-        type.links = type.times.map(() => []);
-      }
       const raw = this.raw.TimeStamp_Sec, span = [raw[0], raw.at(-1)];
       const all = [...decoded];
       const byName = name => all.find(type => type.name === name);
       for (const type of rules) {
         const { rule } = type, source = byName(rule.source);
         const result = rule.op === 'bout' ? boutEvents(source, rule, span)
-          : contextEvents(source, byName(rule.other), rule, span, rule.other === rule.source);
+          : contextEvents(source, byName(rule.other), rule, span);
         all.push({ ...type, ...result, widths: result.times.map(() => NaN) });
       }
       for (const type of all) {
@@ -1207,6 +1295,8 @@
           if (!other) throw Error(`${type.name} compares with an unknown event type: ${spec.type}`);
           return compareValues(type, other, spec, span);
         });
+        // Subsequent rules and exports only need times and measured values.
+        type.refs = type.links = null;
       }
       this.eventTypes = all;
       this.perievent = null;
@@ -1246,6 +1336,9 @@
 
     // Map recording times onto the current trace. Events in removed periods are dropped.
     mapEvents(times) {
+      // Event definitions replace their time arrays. A slice, splice or
+      // new recording clears all mappings to the old sample coordinates.
+      if (this.eventMappings.has(times)) return this.eventMappings.get(times);
       const raw = this.raw.TimeStamp_Sec, d = this.data, original = d.OriginalSample, time = d.TimeStamp_Sec;
       const mapped = [];
       times.forEach((t, index) => {
@@ -1262,16 +1355,26 @@
             || d.SpliceSegment[row + 1] !== d.SpliceSegment[row]) return;
         mapped.push({ t: time[row] + fraction * (time[row + 1] - time[row]), row, nearest: fraction < 0.5 ? row : row + 1, index });
       });
+      this.eventMappings.set(times, mapped);
       return mapped;
     }
 
-    eventOverlay({ space = 'data' }) {
+    eventOverlay({ space = 'data', lo = null, hi = null }) {
       if (!this.eventTypes || !this.raw) return [];
       const raw = this.raw.TimeStamp_Sec;
-      return this.eventTypes.filter(type => type.show).map(({ name, color, times }) => ({
-        name, color,
-        times: space === 'raw' ? times.filter(t => t >= raw[0] && t <= raw.at(-1)) : this.mapEvents(times).map(event => event.t)
-      }));
+      return this.eventTypes.filter(type => type.show).map(({ name, color, times }) => {
+        // Search the cached events directly. A one-minute pan should only
+        // allocate space for timestamps that are actually on screen.
+        const original = space === 'raw', key = original ? null : 't';
+        const events = original ? times : this.mapEvents(times);
+        const first = original ? bound(times, raw[0]) : 0;
+        const stop = original ? bound(times, raw.at(-1), true) : events.length;
+        const start = lo === null ? first : Math.max(first, bound(events, lo, false, key));
+        const end = hi === null ? stop : Math.min(stop, bound(events, hi, true, key));
+        const visible = [];
+        for (let i = start; i < end; i++) visible.push(original ? events[i] : events[i].t);
+        return { name, color, times: visible, ...(lo === null && hi === null ? {} : { total: stop - first }) };
+      });
     }
 
     eventsCSV() {
@@ -1319,35 +1422,44 @@
       if (baseline !== 'none' && before < 2) throw Error('Baseline correction needs at least two pre-event samples.');
       if (before + after + 1 > 100000) throw Error('Perievent window incompatible with sampling rate.');
       const relative = Float64Array.from({ length: before + after + 1 }, (_, i) => (i - before) * step);
-      const bounds = [];
-      for (const [start, end] of segments(d.SpliceSegment)) bounds.push([start, end]);
-      const segmentOf = row => bounds.find(([start, end]) => row >= start && row < end);
-      // Which windows are complete depends only on time, so every channel shares the same trials.
+      // Segment numbers are contiguous and shared across channels. Keep an
+      // onset and segment per trial instead of a copy of its entire time grid.
+      const bounds = [...segments(d.SpliceSegment)];
       const windows = [], onsets = [];
       const mapped = this.mapEvents(event.times);
       for (const { t, row } of mapped) {
-        const [start, end] = segmentOf(row);
+        const segment = d.SpliceSegment[row], [start, end] = bounds[segment];
         if (t + relative[0] < time[start] || t + relative.at(-1) > time[end - 1]) continue;
-        windows.push({ start, end, query: Array.from(relative, offset => t + offset) });
+        windows.push(segment);
         onsets.push(t);
       }
       const n = windows.length;
       const results = this.channels.map(channel => {
         const y = d[this.col(channel, sourceColumn)];
-        const trials = windows.map(({ start, end, query }) => {
-          const values = N.interpolate(query, time.subarray(start, end), y.subarray(start, end));
+        const runs = bounds.map(([start, end]) => ({
+          time: time.subarray(start, end), signal: y.subarray(start, end)
+        }));
+        const mean = new Float64Array(relative.length), sem = new Float64Array(relative.length);
+        const trials = windows.map((segment, i) => {
+          const run = runs[segment];
+          const values = N.interpolate(relative, run.time, run.signal, false, onsets[i]);
           if (baseline !== 'none') {
-            const reference = values.slice(0, before), avg = N.mean(reference);
+            const reference = values.subarray(0, before), avg = N.mean(reference);
             const sd = baseline === 'zscore' ? N.sampleSD(reference, avg) : 1;
             for (let j = 0; j < values.length; j++) values[j] = (values[j] - avg) / sd;
           }
+          for (let j = 0; j < values.length; j++) mean[j] += values[j];
           return values;
         });
-        const mean = new Float64Array(relative.length).fill(NaN), sem = mean.slice();
-        for (let j = 0; n && j < relative.length; j++) {
-          const values = Float64Array.from(trials, trial => trial[j]);
-          mean[j] = N.mean(values);
-          if (n > 1) sem[j] = N.sampleSD(values, mean[j]) / Math.sqrt(n);
+        // Same two passes and summation order, without transposing the trials.
+        for (let j = 0; j < mean.length; j++) mean[j] /= n;
+        if (n < 2) sem.fill(NaN);
+        else {
+          for (const trial of trials) {
+            for (let j = 0; j < trial.length; j++) sem[j] += (trial[j] - mean[j]) ** 2;
+          }
+          const rootN = Math.sqrt(n);
+          for (let j = 0; j < sem.length; j++) sem[j] = Math.sqrt(sem[j] / (n - 1)) / rootN;
         }
         return { id: channel.id, trials, mean, sem };
       });
@@ -1358,12 +1470,35 @@
       };
     }
 
-    perieventResult() {
+    // Use the same two discrete ranks as the heatmap and skip invalid cells.
+    // Retain only the limits for this analysis, never a sorted trial matrix.
+    heatmapRange() {
+      const result = this.perievent;
+      if (!result.range) {
+        const values = new Float64Array(result.relative.length * result.onsets.length * result.channels.length);
+        let n = 0;
+        for (const { trials } of result.channels) {
+          for (const trial of trials) {
+            for (let i = 0; i < trial.length; i++) if (finite(trial[i])) values[n++] = trial[i];
+          }
+        }
+        const cells = values.subarray(0, n);
+        result.range = n ? [.02, .98].map(p => N.selectInPlace(cells, Math.floor(p * n))) : [];
+      }
+      return result.range.slice();
+    }
+
+    perieventResult({ includeRange = false }) {
       if (!this.perievent) return null;
       const { relative, onsets, type, color, column, baseline, channels: results } = this.perievent;
-      const clean = values => Array.from(values, value => finite(value) ? value : null);
+      const clean = values => {
+        const out = new Array(values.length);
+        for (let i = 0; i < values.length; i++) out[i] = finite(values[i]) ? values[i] : null;
+        return out;
+      };
       return {
-        type, color, column, baseline, relative: clean(relative), onsets,
+        type, color, column, baseline, relative: clean(relative), onsets: onsets.slice(),
+        ...(includeRange ? { range: this.heatmapRange() } : {}),
         channels: results.map(({ id, trials, mean, sem }) => {
           const { label, colors } = this.channels.find(channel => channel.id === id);
           return { id, label, color: colors.signal, mean: clean(mean), sem: clean(sem), trials: trials.map(clean) };
@@ -1371,7 +1506,7 @@
       };
     }
 
-    perieventCSV() {
+    perieventCSV({ asBlob = false }) {
       if (!this.perievent) throw Error('Run perievent analysis first.');
       const { relative, onsets, channels: results } = this.perievent;
       const data = { Time_Relative_s: relative };
@@ -1381,10 +1516,10 @@
         data[prefix + 'SEM'] = sem;
         trials.forEach((values, i) => { data[`${prefix}Trial_${i + 1}_at_${onsets[i].toFixed(3)}s`] = values; });
       }
-      return writeCSV(data);
+      return writeCSV(data, { asBlob });
     }
 
-    exportCSV() {
+    exportCSV({ asBlob = false }) {
       if (!this.norm) throw Error('Finish normalization before exporting.');
       let d = this.data;
       if (this.eventTypes) {
@@ -1403,7 +1538,7 @@
         const channel = this.channels.find(candidate => name.startsWith(candidate.id + '_'));
         return channel ? channel.label + name.slice(channel.id.length) : name;
       });
-      return writeCSV(d, names, headers);
+      return writeCSV(d, { names, headers, asBlob });
     }
 
     peakCSV() {
@@ -2195,22 +2330,29 @@
   }
 
 
-  // Keep one report for the current retained samples. Filtering and peak
-  // settings are downstream of QC. A slice, splice, reset or load clears it.
-  function qualityData(session, args) {
-    if (!session.data) throw Error('Load photometry first.');
+  // The same checks guard the worker warmup and the report, including
+  // reports restored by Undo. Peak and filter settings are downstream.
+  function qualityKey(session, args) {
     const time = session.data.TimeStamp_Sec;
     const fit = session.settings.fit ?? args, norm = session.norm;
     const [lo, hi] = windowBounds(time, fit.start === undefined ? 0 : fit.start, fit.end);
     const [first, stop] = windowBounds(time, norm?.start, norm?.end);
     const percentile = norm?.percentile ?? (args.percentile === undefined ? 25 : args.percentile);
-    const cached = session.qualityCache;
-    const includeTrace = !!args.includeTrace;
-    if (!cached || cached.lo !== lo || cached.hi !== hi || (includeTrace &&
-        (!cached.includeTrace || cached.first !== first || cached.stop !== stop || cached.percentile !== percentile))) {
+    return { lo, hi, first, stop, percentile, includeTrace: !!args.includeTrace };
+  }
+
+  function hasQuality(cached, { lo, hi, first, stop, percentile, includeTrace }) {
+    return cached && cached.lo === lo && cached.hi === hi && (!includeTrace ||
+      (cached.includeTrace && cached.first === first && cached.stop === stop && cached.percentile === percentile));
+  }
+
+  function qualityData(session, args) {
+    if (!session.data) throw Error('Load photometry first.');
+    const key = qualityKey(session, args);
+    if (!hasQuality(session.qualityCache, key)) {
       const reports = computeQuality(session, args);
       if (typeof structuredClone !== 'function') return reports;
-      session.qualityCache = { reports, lo, hi, first, stop, percentile, includeTrace };
+      session.qualityCache = { reports, ...key };
     }
     // Keep callers from altering cached scores or sample buffers. Channel
     // names and colors can change independently of the numerical results.
@@ -2218,7 +2360,7 @@
       const channel = session.channels[i];
       report.label = channel.label;
       report.signal_color = channel.colors.signal;
-      if (includeTrace) report.corrected = corrected;
+      if (key.includeTrace) report.corrected = corrected;
       return structuredClone(report);
     });
   }
@@ -2276,8 +2418,8 @@
       events_csv: () => session.eventsCSV(),
       event_measures: () => eventMeasures.map(({ id, label, kinds, compare = false }) => ({ id, label, kinds, compare })),
       perievent: args => session.perieventAnalysis(args),
-      perievent_result: () => session.perieventResult(),
-      perievent_csv: () => session.perieventCSV(),
+      perievent_result: args => session.perieventResult(args),
+      perievent_csv: args => session.perieventCSV(args),
       preview_slice: args => session.previewSlice(args),
       set_slice: args => session.setSlice(args),
       splice: args => session.splice(args),
@@ -2295,7 +2437,7 @@
       plots: args => plots(session, args),
       peak_summary_plots: () => plots(session, { stage: 'peaks', summaryOnly: true }),
       info: () => session.info(),
-      export: () => session.exportCSV(),
+      export: args => session.exportCSV(args),
       peak_csv: () => session.peakCSV(),
       audit: () => session.audit(),
       log: () => session.log

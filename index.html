@@ -555,7 +555,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.27.1</span>
+      <span>v0.27.2</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -872,8 +872,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 </section>
 <div id="plotArea" class="plots-grid"></div>
 </main></div><footer>FPViz · Research preview</footer>
-<script src="numerics.js?v=0.27.1"></script>
-<script src="engine.js?v=0.27.1"></script>
+<script src="numerics.js?v=0.27.2"></script>
+<script src="engine.js?v=0.27.2"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -911,7 +911,7 @@ function status(msg,kind=''){
   output.textContent=msg;
 }
 async function fitInBackground(time,values,maximum,signal) {
-  const worker=new Worker('fit-worker.js?v=0.27.1');
+  const worker=new Worker('fit-worker.js?v=0.27.2');
   let cancel;
   try {
     return await new Promise((resolve,reject)=>{
@@ -933,7 +933,7 @@ const call=FPVizEngine.createEngine({
 
 function number(id){let v=$(id).value;if(v.trim()===''||!Number.isFinite(Number(v)))throw Error('Enter a valid number for '+id);return +v}
 function basename(){return (info?.name||'photometry').replace(/\.csv$/i,'')}
-function download(name,text,type){let a=el('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+function download(name,text,type){let a=el('a');a.href=URL.createObjectURL(text instanceof Blob?text:new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function update() {
 const n=info;
 updatePeakZoomControls();
@@ -1008,9 +1008,10 @@ async function applyPeakZoom(resetY=false) {
     const traces=call('plots',{stage:'peaks',...peakWindowArgs(),tracesOnly:true});
     const layout={'xaxis.autorange':false,'xaxis.range':[peakZoomStart,peakZoomEnd]};
     if(resetY)layout['yaxis.autorange']=true;
+    const overlays=eventLinesForPlot('data',peakWindowArgs());
     await Promise.all(charts.map((chart,index)=>{
-      const series=traces[index].series;
-      return Plotly.update(chart,{x:series.map(trace=>trace.x),y:series.map(trace=>trace.y)},layout,[0,1]);
+      const series=[...traces[index].series,...overlays];
+      return Plotly.update(chart,{x:series.map(trace=>trace.x),y:series.map(trace=>trace.y)},layout,series.map((_,i)=>i));
     }));
   } catch(error) {
     if(stage==='peaks')status(String(error.message||error),'error');
@@ -1249,7 +1250,7 @@ async function applySlice(ranges, qualityChange=null) {
   const preview=call('preview_slice',{ranges});
   if (preview.changed && (info.fit || info.tracked) &&
       !confirm('Changing the slice resets processing. Continue?')) return;
-  const changed=call('set_slice',{ranges});
+  const changed=call('set_slice',{ranges,keepQuality:stage==='quality'});
   qualityUndo=qualityChange;
   await refreshInfo();
   resetSliceFields();
@@ -1317,15 +1318,24 @@ function draw(chart,data,current,compact=false){let css=getComputedStyle(documen
 // Draw each event type as one trace of vertical lines on a hidden 0–1 axis, so the legend can toggle it.
 function eventTraces(data,layout) {
   if (!data.eventSpace || !info?.event_types.length) return [];
-  const overlay=call('event_overlay',{space:data.eventSpace}).filter(type=>type.times.length);
-  if (!overlay.length) return [];
-  layout.yaxis2={overlaying:'y',range:[0,1],visible:false,fixedrange:true};
-  layout.showlegend=true;
-  return overlay.map(({name,color,times})=>{
+  const traces=eventLinesForPlot(data.eventSpace,data.peakRaw?peakWindowArgs():{});
+  if (traces.length) {
+    layout.yaxis2={overlaying:'y',range:[0,1],visible:false,fixedrange:true};
+    layout.showlegend=true;
+  }
+  return traces;
+}
+
+function eventLinesForPlot(space,range) {
+  if (!info?.event_types.length) return [];
+  const overlay=call('event_overlay',{space,...range}).filter(type=>type.total??type.times.length);
+  return overlay.map(({name,color,times,total})=>{
     const x=[], y=[];
     for (const t of times) x.push(t,t,null), y.push(0,1,null);
+    // Keep a stable trace and legend entry even in windows without events.
+    if (!times.length) { x.push(null); y.push(null); }
     return {
-      x,y,name:`${name} (${times.length})`,type:'scatter',mode:'lines',yaxis:'y2',
+      x,y,name:`${name} (${total??times.length})`,type:'scatter',mode:'lines',yaxis:'y2',
       line:{color,width:1.1},opacity:.6,hovertemplate:`${name.replaceAll('%','%%')} · %{x:.2f} s<extra></extra>`
     };
   });
@@ -1349,7 +1359,7 @@ function rgba(hex,alpha) {
 
 const perieventAxis='Time relative to event (s)';
 async function renderPerievent(area) {
-  const result=info?.perievent ? call('perievent_result') : null;
+  const result=info?.perievent ? call('perievent_result',{includeRange:true}) : null;
   if (!result) {
     area.append(el('div','empty',!info ? 'Load data first.' : !info.event_types.length
       ? 'Define event types in Event Detection first.' : 'Choose an event type and run the analysis.'));
@@ -1377,11 +1387,11 @@ async function renderPerievent(area) {
   heatLayout.yaxis.gridcolor='rgba(0,0,0,0)';
   // Clip the color range to the 2nd–98th percentiles so a few extreme samples do not wash out the trials.
   // All channels share one color scale, so their heatmaps can be compared directly.
-  const values=result.channels.flatMap(channel=>channel.trials.flat()).filter(value=>value!==null).sort((a,b)=>a-b);
-  const at=fraction=>values[Math.min(values.length-1,Math.floor(fraction*values.length))];
-  const limit=Math.max(Math.abs(at(.02)),Math.abs(at(.98)));
+  const [low,high]=result.range;
+  const limit=Math.max(Math.abs(low),Math.abs(high));
   heatLayout.coloraxis={
-    ...(result.baseline!=='none' ? {colorscale:'RdBu',cmin:-limit,cmax:limit} : {colorscale:'Viridis',cmin:at(.02),cmax:at(.98)}),
+    colorscale:result.baseline==='none'?'Viridis':'RdBu',
+    ...(result.range.length ? (result.baseline==='none' ? {cmin:low,cmax:high} : {cmin:-limit,cmax:limit}) : {}),
     colorbar:{title:{text:yTitle,side:'right'},thickness:12}
   };
   // Several channels: one heatmap per channel, side by side, sharing the trial axis.
@@ -1407,9 +1417,10 @@ async function renderPerievent(area) {
         hovertemplate:`%{x:.2f} s, %{y:.3g}<extra>${(prefix+'mean').replaceAll('%','%%')}</extra>`}
     ];
   });
+  const onsetLabels=result.onsets.map(t=>new Array(x.length).fill(t));
   const heatTraces=result.channels.map((channel,i)=>({
     z:channel.trials,x,y:channel.trials.map((_,j)=>j+1),type:'heatmap',coloraxis:'coloraxis',xaxis:axisName(i),yaxis:'y',
-    customdata:channel.trials.map((_,j)=>x.map(()=>result.onsets[j])),
+    customdata:onsetLabels,
     hovertemplate:`${many ? channel.label.replaceAll('%','%%')+' · ' : ''}Trial %{y} at %{customdata:.2f} s<br>%{x:.2f} s: %{z:.3g}<br>Click to view this trial<extra></extra>`
   }));
   await Promise.all([
@@ -1457,7 +1468,18 @@ function renderTrialViewer(area,result,heatChart,heatShapes,yTitle,options) {
   // Other events inside this trial's window, as vertical lines relative to its onset.
   // Other occurrences of the aligned type are dashed so they stand apart from the event at 0.
   const nearbyEvents=onset=>overlay.map(({name,color,times})=>{
-    const offsets=times.map(t=>t-onset).filter(offset=>offset>=x[0] && offset<=x.at(-1) && !(name===result.type && offset===0));
+    const offsets=[];
+    let lo=0,hi=times.length;
+    while(lo<hi) {
+      const mid=(lo+hi)>>>1;
+      if(times[mid]-onset<x[0])lo=mid+1;
+      else hi=mid;
+    }
+    for(let i=lo;i<times.length;i++) {
+      const offset=times[i]-onset;
+      if(offset>x.at(-1))break;
+      if(name!==result.type||offset!==0)offsets.push(offset);
+    }
     return {name,color,offsets,same:name===result.type};
   }).filter(type=>type.offsets.length);
   const eventLines=nearby=>nearby.map(({name,color,offsets,same})=>{
@@ -1512,6 +1534,7 @@ function renderTrialViewer(area,result,heatChart,heatShapes,yTitle,options) {
 }
 
 let qualityResizeObserver,releaseQualityViewer;
+const previewDraws=new WeakMap();
 let qualityView={start:null,span:300};
 function clearPlots(area) {
   if (area.id==='qualityPanels') {
@@ -1520,7 +1543,14 @@ function clearPlots(area) {
     releaseQualityViewer?.();
     releaseQualityViewer=null;
   }
-  if (window.Plotly) for (const plot of area.querySelectorAll('.plot')) Plotly.purge(plot);
+  if (window.Plotly) for (const plot of area.querySelectorAll('.plot')) {
+    // A fast exclusion or tab change can detach the preview while Plotly
+    // is still emitting its final draw event. Purge only after that draw.
+    const pending=previewDraws.get(plot);
+    const purge=()=>Plotly.purge(plot);
+    if(pending)pending.then(purge,purge);
+    else purge();
+  }
   area.replaceChildren();
 }
 
@@ -2237,9 +2267,20 @@ function qualityArtifactReview(channel,channelIndex,jobs,exclusions) {
   const allLabel=el('label');
   all.type='checkbox';
   allLabel.append(all,'Select all');
+  let active=-1;
   function inspect(index) {
+    if(active===index)return previewDraws.get(chart);
+    active=index;
     list.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
-    if(window.Plotly)return drawArtifactPreview(chart,ranges[index],channelIndex);
+    if(window.Plotly) {
+      const draw=()=>{
+        if(chart.isConnected&&active===index)return drawArtifactPreview(chart,ranges[index],channelIndex);
+      };
+      const pending=previewDraws.get(chart);
+      const next=pending?pending.then(draw,draw):draw();
+      previewDraws.set(chart,next);
+      return next;
+    }
     chart.replaceChildren(el('div','empty','Trace preview unavailable. Check your internet connection.'));
   }
   const boxes=ranges.map((range,index)=>{
@@ -2527,11 +2568,11 @@ async function renderSignalQuality(area) {
   area.append(progress);
   await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
   if(!progress.isConnected)return;
-  const bounds=fitWindow();
-  await call('prepare_fits',bounds);
+  const options={...fitWindow(),includeTrace:true,percentile:number('percentile')};
+  await call('prepare_fits',{...options,forQuality:true});
   if(!progress.isConnected)return;
   progress.remove();
-  const channels=call('quality_data',{...bounds,includeTrace:true,percentile:number('percentile')});
+  const channels=call('quality_data',options);
   const viewer=qualityViewer(channels);
   const multi=channels.length>1;
   const reports=el('div',multi?'quality-reports multi':'quality-reports');
@@ -2968,7 +3009,15 @@ $('prominence').oninput=schedulePeakDetection;
 document.querySelectorAll('[data-peak-span]').forEach(button=>button.onclick=()=>choosePeakZoom(button.dataset.peakSpan==='all'?null:Number(button.dataset.peakSpan)));
 $('peakZoomBack').onclick=()=>choosePeakZoom(peakZoomSpan,-1);
 $('peakZoomForward').onclick=()=>choosePeakZoom(peakZoomSpan,1);
-$('peakDownload').onclick=()=>task(async()=>download(basename()+'_peaks.csv',await call('peak_csv'),'text/csv'));$('exportBtn').onclick=()=>task(async()=>{download(basename()+'_processed.csv',await call('export'),'text/csv');status('CSV ready.','ok')});$('auditBtn').onclick=()=>task(async()=>download(basename()+'_processing_audit.json',await call('audit'),'application/json'));
+$('peakDownload').onclick=()=>task(async()=>download(basename()+'_peaks.csv',await call('peak_csv'),'text/csv'));
+async function downloadCSV(action,suffix) {
+  status('Preparing CSV…');
+  const name=basename()+suffix+'.csv';
+  download(name,await call(action,{asBlob:true}),'text/csv');
+  status('CSV ready.','ok');
+}
+$('exportBtn').onclick=()=>task(()=>downloadCSV('export','_processed'));
+$('auditBtn').onclick=()=>task(async()=>download(basename()+'_processing_audit.json',await call('audit'),'application/json'));
 
 // Event Detection: decode TTL pulses into named event types.
 const eventPalette=['#f2a541','#d65db1','#2ec4d6','#9b7be0','#ff7f3f','#a3c94a','#ff6fa1','#e9d758','#4f9dde','#8fd694','#c9a0dc','#f0e68c','#ffb3a7','#7fdbca','#b0bec5','#ffd166'];
@@ -3426,7 +3475,7 @@ $('periBtn').onclick=()=>task(async()=>{
   await render();
   status(`Averaged ${r.complete} of ${r.events} ${r.type} events.`+(r.excluded?` ${r.excluded} were outside retained data or too close to an edge.`:''),r.complete?(r.excluded?'warn':'ok'):'error');
 });
-$('periDownload').onclick=()=>task(async()=>download(basename()+'_perievent.csv',call('perievent_csv'),'text/csv'));
+$('periDownload').onclick=()=>task(()=>downloadCSV('perievent_csv','_perievent'));
 
 // Channels: a recording with several fibers or sensors is named and colored once, after loading.
 // Names and colors are remembered by channel ID (CH1, CH2, ...) and offered again for the next recording.

@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createEngine } = require('../engine.js');
-const { findPeaks, butterworth, zeroPhase, regression, median, fitExponential } = require('../numerics.js');
+const { findPeaks, butterworth, zeroPhase, regression, median, quantile, quantileInPlace, selectInPlace, fitExponential } = require('../numerics.js');
 
 function near(actual, expected, tolerance) {
   assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} differs from ${expected} by more than ${tolerance}`);
@@ -628,6 +628,18 @@ test('median selection matches a full sort for ties, odd and even lengths and pr
   }
 });
 
+test('rank selection reproduces sorted heat limits and interpolated baseline percentiles', () => {
+  for (const n of [1, 63, 64, 65, 7200]) {
+    const values = Float64Array.from({ length: n }, (_, i) => (i * 29 % 73) - 36);
+    const sorted = values.slice().sort();
+    for (const fraction of [0, .02, .137, .25, .5, .98, 1]) {
+      const k = Math.min(n - 1, Math.floor(n * fraction));
+      assert.equal(selectInPlace(values, k), sorted[k]);
+      assert.equal(quantileInPlace(values, fraction), quantile(sorted, fraction));
+    }
+  }
+});
+
 test('CSV column parsing retains quoted annotations, empty fields and embedded line breaks', () => {
   const call = createEngine();
   const text = '\uFEFFmetadata\r\n"TimeStamp","CH1-470",CH1-410,Events,Note\r\n\r\n' +
@@ -661,6 +673,36 @@ test('background fits share work, preserve the audit and fall back if a worker f
   assert.deepEqual(call('motion'), sync('motion'));
   assert.deepEqual(call('norm'), sync('norm'));
   assert.deepEqual(call('export'), sync('export'));
+});
+
+test('QC undo reuses only a matching report and still honors changed baselines and replacement files', async () => {
+  let jobs = 0;
+  const call = createEngine({ fitInBackground: async () => { jobs++; return null; } });
+  const options = { includeTrace: true, percentile: 25 };
+  const prepare = args => call('prepare_fits', { forQuality: true, ...options, ...args });
+  const slice = ranges => call('set_slice', { ranges, keepQuality: true });
+  call('load', qualityRecording(8200));
+  const original = call('quality_data', options);
+  const ranges = [{ mode: 'exclude', start: 10, end: 12 }];
+  slice(ranges);
+  await prepare();
+  assert.equal(jobs, 4);
+  assert.notDeepEqual(call('quality_data', options), original);
+  slice([]);
+  await prepare();
+  assert.equal(jobs, 4);
+  assert.deepEqual(call('quality_data', options), original);
+  assert.equal(call('info').fit, false);
+  await prepare({ percentile: 35 });
+  assert.equal(jobs, 8);
+  assert.notDeepEqual(call('quality_data', { ...options, percentile: 35 })[0].corrected, original[0].corrected);
+  slice(ranges);
+  call('load', qualityRecording(8200, row => { row[1] = row[3]; }));
+  slice(ranges);
+  slice([]);
+  await prepare();
+  assert.equal(jobs, 12);
+  assert.notDeepEqual(call('quality_data', options)[0].score, original[0].score);
 });
 
 test('a late worker result cannot change a replacement recording with the same name and length', async () => {
@@ -880,6 +922,97 @@ function eventsCSV() {
   for (const [seconds, name, width] of pulses) rows.push(`${seconds * 1000},${name},0`, `${seconds * 1000 + width},${name},1`);
   return rows.join('\n');
 }
+
+test('event overlays keep total counts and remap on cuts, reset and new definitions', () => {
+  const call = createEngine();
+  loadFixture(call);
+  call('load_events', { text: eventsCSV() });
+  const define = channel => call('define_events', { types: [{ name: 'Cue', channel }] });
+  define('Input1');
+  const window = () => call('event_overlay', { lo: 20, hi: 60 })[0];
+  assert.deepEqual(window().times, [20, 40, 60]);
+  assert.equal(window().total, 5);
+  assert.deepEqual(call('event_overlay', { lo: 1, hi: 2 })[0].times, []);
+  call('set_slice', { ranges: [{ mode: 'exclude', start: 39, end: 41 }] });
+  assert.deepEqual(window().times, [20, 60]);
+  assert.equal(window().total, 4);
+  call('set_slice', { ranges: [] });
+  assert.deepEqual(window().times, [20, 40, 60]);
+  define('Input2');
+  assert.deepEqual(window().times, [50]);
+});
+
+test('event comparisons include boundary matches and exclude only the current occurrence', () => {
+  const call = createEngine();
+  loadFixture(call);
+  const pulses = [20, 30, 30, 40, 80].flatMap(t => [t * 1000 + ',A,0', t * 1000 + ',A,1']);
+  call('load_events', { text: ['TimeStamp,Name,State', ...pulses].join('\n') });
+  const measures = ['count_in', 'latency_first', 'latency_last'].map(id => ({ id, type: 'A', window: [-10, 10] }));
+  call('define_events', { polarity: 0, types: [{ name: 'A', channel: 'A', measures }] });
+  const rows = call('events_csv').trim().split('\n').slice(1);
+  assert.deepEqual(rows.map(row => row.split(',').slice(5).join(',')),
+    ['2,10,10', '3,-10,10', '3,-10,10', '2,-10,-10', '0,,']);
+});
+
+test('linked-event measures span the omitted source and preserve bout anchors', () => {
+  const call = createEngine();
+  loadFixture(call);
+  const pulses = [20, 23, 27, 35, 39].flatMap(t => [t * 1000 + ',A,0', (t * 1000 + 5) + ',A,1']);
+  call('load_events', { text: ['TimeStamp,Name,State', ...pulses].join('\n') });
+  const measures = ['linked_count', 'span', 'mean_gap', 'median_gap', 'rate'].map(id => ({ id }));
+  call('define_events', { types: [{ name: 'A', channel: 'A' }], derived: [
+    { name: 'Near', rule: { op: 'context', source: 'A', other: 'A', window: [-15, 15] }, measures },
+    { name: 'Together', rule: { op: 'bout', source: 'A', max_gap: 5, min_count: 2, anchor: 'all' }, measures }
+  ] });
+  const csv = call('events_csv').trim().split('\n');
+  const values = name => csv.find(line => line.startsWith(name + ',A,27,')).split(',').slice(5).map(Number);
+  // At 27 s the other events are at 20, 23, 35 and 39 s. Gaps are 3, 12 and 4 s.
+  assert.deepEqual(values('Near'), [4, 19, 19 / 3, 4, 3 / 19]);
+  assert.deepEqual(values('Together'), [3, 7, 3.5, 3.5, 2 / 7]);
+});
+
+test('perievent limits, mean and SEM handle zero, one and many trials across channels', async () => {
+  const call = createEngine();
+  call('load', qualityRecording(2200));
+  call('load_events', { text: eventsCSV() });
+  call('define_events', { types: [{ name: 'Many', channel: 'Input1' }, { name: 'One', channel: 'Input2' }] });
+  call('fit'); call('motion'); call('norm');
+  for (const [type, pre, n] of [['Many', 2, 5], ['One', 2, 1], ['One', 55, 0]]) {
+    call('perievent', { type, pre, post: 1, baseline: 'subtract' });
+    const result = call('perievent_result', { includeRange: true });
+    assert.equal(result.onsets.length, n);
+    assert.equal(result.channels.length, 2);
+    const sorted = result.channels.flatMap(c => c.trials.flat()).filter(x => x !== null).sort((a, b) => a - b);
+    const bounds = n ? [.02, .98].map(p => sorted[Math.floor(p * sorted.length)]) : [];
+    assert.deepEqual(result.range, bounds);
+    result.range.push(-1);
+    assert.deepEqual(call('perievent_result', { includeRange: true }).range, bounds);
+    for (const { trials, mean, sem } of result.channels) {
+      if (!n) assert.ok(mean.every(x => x === null));
+      if (n === 1) assert.deepEqual(mean, trials[0]);
+      if (n < 2) assert.ok(sem.every(x => x === null));
+    }
+    assert.equal(await (await call('perievent_csv', { asBlob: true })).text(), call('perievent_csv'));
+  }
+});
+
+test('tracking retains first valid duplicates and CSV downloads preserve quotes, gaps and row order', async () => {
+  const call = createEngine();
+  const { photometry } = recording();
+  call('load', { text: photometry, unit: 'ms' });
+  const text = 'TimeStamp,Position\n6000,1;2\n10000,3;4\n6000,99;99\n12500,NA;5\n8000,2;3\n8000,11;12';
+  assert.equal(call('load_tracking', { text }).rows, 3);
+  const position = call('plots', { stage: 'load' }).at(-1).series[0];
+  assert.deepEqual(position.x, [1, 2, 3]);
+  assert.deepEqual(position.y, [2, 3, 4]);
+  call('set_slice', { ranges: [{ mode: 'exclude', start: 50, end: 53 }] });
+  call('fit'); call('motion'); call('norm'); call('tracking');
+  const csv = call('export');
+  assert.match(csv, /"Pellet, ""taken"""/);
+  const blob = await call('export', { asBlob: true });
+  assert.equal(blob.type, 'text/csv');
+  assert.equal(await blob.text(), csv);
+});
 
 test('event detection decodes inputs by pulse width and follows slices', () => {
   const call = createEngine();

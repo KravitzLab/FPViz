@@ -1,5 +1,12 @@
 # FPViz changelog
 
+## 0.27.2
+
+- Reuse the previous QC report for immediate Undo when retained samples, fit and baseline settings match. Avoid redrawing an unchanged artifact preview.
+- Speed up trial alignment and calculate shared heatmap color limits once per analysis. Keep the same trial values, means, error bands and colors.
+- Draw only the event markers visible in Peak Detection and keep the full counts in the legend. Measure overlapping event windows without copying every matching timestamp.
+- Copy retained intervals in blocks, skip sorting chronological tracking files and prepare processed and perievent CSV downloads in small batches.
+
 ## 0.27.1
 
 - Read CSVs directly into columns and prepare bleaching fits in parallel while the raw preview is open. Cancel outstanding fits if the recording or retained time range changes.
