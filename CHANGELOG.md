@@ -1,5 +1,12 @@
 # FPViz changelog
 
+## 0.28.0
+
+- Load multiple CSVs, a folder tree or a ZIP and process each recording independently in the browser. Pair tracking and event files by folder and filename, and flag ambiguous matches.
+- Compare compact previews across all nine tabs, search by path, sort by QC or flags, and open a recording to inspect the full plots. Show each fiber separately and use the full width when tracking is absent.
+- Apply a recording’s preprocessing, filter, peak, event or alignment settings to compatible files. Keep artifact exclusions local to each recording.
+- Download a channel summary CSV or one ZIP with the full results and audit for each recording.
+
 ## 0.27.4
 
 - Speed up double-exponential bleaching correction by reusing working memory and reducing the number of passes through the samples. Keep the same fit model, tolerances and sampling rate.

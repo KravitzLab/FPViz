@@ -905,7 +905,7 @@
       return { enabled: active, ...(this.settings.bandpass_filter ?? {}) };
     }
 
-    spectralData({ start = null, end = null } = {}) {
+    spectralData({ start = null, end = null, limit = 6000 } = {}) {
       if (!this.norm) throw Error('Run Preprocessing first.');
       const d = this.data, time = d.TimeStamp_Sec, ids = d.SpliceSegment, rate = 1 / this.interval;
       if (this.spectralCache?.norm !== this.norm) {
@@ -931,11 +931,11 @@
       return this.channels.map((channel, index) => {
         const { z, filtered, ...spectra } = this.spectralCache.channels[index];
         const series = [
-          segmentedTrace(windowTime, z.subarray(first, stop), segments, 'Preprocessed Z-score', channel.colors.signal, 6000)
+          segmentedTrace(windowTime, z.subarray(first, stop), segments, 'Preprocessed Z-score', channel.colors.signal, limit)
         ];
         if (filtered) {
           series.push(segmentedTrace(windowTime, filtered.subarray(first, stop), segments,
-            filteredTraceName(this.bandpass), channel.colors.reference, 6000));
+            filteredTraceName(this.bandpass), channel.colors.reference, limit));
         }
         return {
           ...spectra, id: channel.id, label: channel.label,
@@ -1039,7 +1039,7 @@
           if (maximum <= 0) continue;
           let parameters;
           try {
-            parameters = await fitInBackground(time.slice(lo, hi), values.slice(), maximum, job.controller.signal);
+            parameters = await fitInBackground(time.slice(lo, hi), values.slice(), maximum, job.controller.signal, key);
           } catch {
             // If workers are unavailable, the normal synchronous fit still runs.
             continue;
@@ -1552,7 +1552,7 @@
       return result.range.slice();
     }
 
-    perieventResult({ includeRange = false }) {
+    perieventResult({ includeRange = false, summaryOnly = false } = {}) {
       if (!this.perievent) return null;
       const { relative, onsets, type, color, column, baseline, channels: results } = this.perievent;
       const clean = values => {
@@ -1565,7 +1565,7 @@
         ...(includeRange ? { range: this.heatmapRange() } : {}),
         channels: results.map(({ id, trials, mean, sem }) => {
           const { label, colors } = this.channels.find(channel => channel.id === id);
-          return { id, label, color: colors.signal, mean: clean(mean), sem: clean(sem), trials: trials.map(clean) };
+          return { id, label, color: colors.signal, mean: clean(mean), sem: clean(sem), ...(summaryOnly ? {} : { trials: trials.map(clean) }) };
         })
       };
     }

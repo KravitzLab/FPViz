@@ -545,6 +545,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 }
 
 </style>
+<link rel="stylesheet" href="batch.css?v=0.28.0">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -555,7 +556,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.27.4</span>
+      <span>v0.28.0</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -580,21 +581,28 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 </dialog>
 <nav class="workflow-tabs" id="tabs" aria-label="Processing workflow"></nav>
 <div class="layout">
-<main><div id="status" class="status" role="status" aria-live="polite" hidden></div>
+<main>
+<div id="batchDetail" class="batch-tools" hidden>
+  <button id="batchBack" type="button">‹ All recordings</button>
+  <div id="batchCurrent"></div>
+  <button id="batchCopy" type="button" hidden></button>
+  <div class="batch-pager"><button id="batchPrev" aria-label="Previous recording">‹</button><span id="batchPosition"></span><button id="batchNext" aria-label="Next recording">›</button></div>
+</div>
+<div id="status" class="status" role="status" aria-live="polite" hidden></div>
 <section class="section active" id="load" aria-label="Load data">
   <div class="load-grid">
     <div class="card load-controls">
-      <div class="upload-zone" id="drop" title="Drag an RWD recording folder, or an RWD photometry CSV (Time or TimeStamp, CH1-470, CH1-410) with an optional tracking CSV (TimeStamp, Position as X;Y) and events CSV (TimeStamp, Name, State). Videos and other non-CSV files are skipped. Processed photometry uses time (seconds), fluorescence, and isobestic. Raw RWD and tracking timestamps use milliseconds.">
+      <div class="upload-zone" id="drop" title="Drop CSVs, a folder or a ZIP. FPViz looks in each recording folder for matching tracking and event files.">
         <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
-        <strong>Drag and drop a recording folder or CSVs here</strong>
+        <strong>Drop CSVs, a folder or a ZIP</strong>
         <span class="hint">or</span>
         <div class="browse-row">
           <input class="upload-input" id="csvFolder" type="file" webkitdirectory multiple aria-label="Browse for a recording folder" aria-describedby="csvFormat">
           <label for="csvFolder" class="browse-button">Browse folder</label>
-          <input class="upload-input" id="csvFiles" type="file" accept=".csv,text/csv" multiple aria-label="Browse for photometry, tracking, and events CSVs" aria-describedby="csvFormat">
-          <label for="csvFiles" class="browse-button">Browse files</label>
+          <input class="upload-input" id="csvFiles" type="file" accept=".csv,.zip,text/csv,application/zip,application/x-zip-compressed" multiple aria-label="Browse for CSV or ZIP files" aria-describedby="csvFormat">
+          <label for="csvFiles" class="browse-button">CSV or ZIP</label>
         </div>
-        <span id="csvFormat" hidden>Choose an RWD recording folder, or an RWD photometry CSV with Time or TimeStamp, CH1-470, and CH1-410, optionally with a tracking CSV with TimeStamp and Position as X;Y and an events CSV with TimeStamp, Name, and State. Videos and other non-CSV files in a folder are skipped and never read. Processed photometry uses time in seconds, fluorescence, and isobestic. Raw RWD and tracking timestamps use milliseconds.</span>
+        <span id="csvFormat" hidden>Choose folders, ZIP archives or RWD photometry CSVs with Time or TimeStamp, CH1-470, and CH1-410, optionally with a tracking CSV with TimeStamp and Position as X;Y and an events CSV with TimeStamp, Name, and State. Videos are skipped. Each photometry CSV is analyzed separately. Processed photometry uses time in seconds, fluorescence, and isobestic. Raw RWD and tracking timestamps use milliseconds.</span>
       </div>
       <div id="loadStatus" class="status" role="status" aria-live="polite" hidden></div>
       <div id="channelSummary" class="channel-summary" hidden>
@@ -871,9 +879,29 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   </div>
 </section>
 <div id="plotArea" class="plots-grid"></div>
+<div id="batchOverview" hidden>
+  <div class="batch-tools">
+    <div class="batch-title"><h2 id="batchHeading"></h2><span id="batchProgress" role="status"></span></div>
+    <button id="batchPause" type="button">Pause</button>
+    <input id="batchSearch" type="search" aria-label="Find recording" placeholder="Find recording">
+    <select id="batchSort" aria-label="Sort recordings" title="QC sorting uses the lowest channel score for each recording">
+      <option value="input">File order</option><option value="name">Name</option>
+      <option value="low">Lowest QC</option><option value="high">Highest QC</option>
+      <option value="flags">Most flags</option>
+    </select>
+    <button id="batchCSV" type="button">Summary CSV</button>
+    <button id="batchZIP" type="button" class="primary">Download ZIP</button>
+  </div>
+  <progress id="batchMeter" aria-label="Recordings processed"></progress>
+  <div id="batchStage"></div>
+  <details id="batchNotices" hidden><summary></summary><div></div></details>
+  <div id="batchRows"></div>
+</div>
 </main></div><footer>FPViz · Research preview</footer>
-<script src="numerics.js?v=0.27.4"></script>
-<script src="engine.js?v=0.27.4"></script>
+<script src="numerics.js?v=0.28.0"></script>
+<script src="engine.js?v=0.28.0"></script>
+<script src="batch-files.js?v=0.28.0"></script>
+<script src="batch.js?v=0.28.0"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -921,7 +949,7 @@ function closeFitWorker(worker) {
 window.addEventListener('pagehide',()=>idleFitWorkers.forEach((_,worker)=>closeFitWorker(worker)));
 async function fitInBackground(time,values,maximum,signal) {
   if(signal.aborted)return null;
-  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.27.4');
+  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.28.0');
   clearTimeout(idleFitWorkers.get(worker));
   idleFitWorkers.delete(worker);
   let cancel,result;
@@ -943,15 +971,16 @@ async function fitInBackground(time,values,maximum,signal) {
     } else closeFitWorker(worker);
   }
 }
-const call=FPVizEngine.createEngine({
-  fitInBackground:window.Worker && window.AbortController && location.protocol!=='file:' ? fitInBackground : null
-});
+const backgroundFit=window.Worker && window.AbortController && location.protocol!=='file:' ? fitInBackground : null;
+const newEngine=()=>FPVizEngine.createEngine({fitInBackground:backgroundFit});
+let call=newEngine(), batch=null;
 
 function number(id){let v=$(id).value;if(v.trim()===''||!Number.isFinite(Number(v)))throw Error('Enter a valid number for '+id);return +v}
 function basename(){return (info?.name||'photometry').replace(/\.csv$/i,'')}
 function download(name,text,type){let a=el('a');a.href=URL.createObjectURL(text instanceof Blob?text:new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function update() {
 const n=info;
+if (batch) updateBatchControls();
 updatePeakZoomControls();
 updateSpectralZoomControls();
 updateUploadControls();
@@ -1092,6 +1121,10 @@ async function task(fn,msg){if(busy)return;busy=true;update();try{await fn();if(
 async function go(k){
   if(busy)return;
   showStage(k);
+  if (batch && !batch.active) {
+    window.scrollTo(0,0);
+    return render();
+  }
   if (info && !info.norm && ['processing','spectral','peaks','events','perievent','export'].includes(k)) {
     await processRecording();
   } else if (k!=='peaks') await render();
@@ -1153,7 +1186,7 @@ theme.onchange = () => {
   try { localStorage.setItem('fpviz-theme', theme.value); } catch {
     // The selected theme still applies for this page.
   }
-  if (info) render();
+  if (info || batch) render();
 };
 function resetSliceFields(newRecording=false) {
   if (newRecording) {
@@ -2680,6 +2713,7 @@ async function render(){let token=++renderToken;
 const plotArea=$('plotArea'),slicePlot=$('slicePlot'),peakPlot=$('peakPlots'),peakSummaryPlot=$('peakSummaryPlots'),qualityPanels=$('qualityPanels'),area=stage==='slice'?slicePlot:stage==='peaks'?peakPlot:plotArea;
 const photo=$('photoPreview'),tracking=$('trackingPreview');
 for (const container of [plotArea,slicePlot,peakPlot,peakSummaryPlot,qualityPanels,$('spectralPlots'),photo,tracking,$('motionFitPlots'),$('perieventPlots'),...processingPlots.map(step=>$(step+'Plots'))]) clearPlots(container);
+if(batch && !batch.active) { renderBatch(); return; }
 if(stage==='perievent'){
   try { await renderPerievent($('perieventPlots')); }
   catch(error){ if(token===renderToken) status(String(error.message||error),'error'); }
@@ -2718,10 +2752,6 @@ function updateUploadControls() {
   $('demoBtn').disabled=busy;
 }
 
-// Only CSVs are ever opened. Videos and other files in a recording folder are skipped by name before anything is read.
-const isCSV=name=>/\.csv$/i.test(name) && !name.startsWith('.');
-const folderOf=path=>path.includes('/') ? path.slice(0,path.lastIndexOf('/')) : '';
-
 function initializeRecording() {
   results={};
   processingView='norm';
@@ -2735,17 +2765,18 @@ function initializeRecording() {
 // files holds File objects or {file,path} pairs. skipped counts non-CSV files already left out while walking a folder.
 function importCSVs(files,folder=false,skipped=0) {
   const entries=files.map(item=>item instanceof File ? {file:item,path:item.webkitRelativePath||item.name} : item);
-  const csvs=entries.filter(entry=>isCSV(entry.file.name));
+  const csvs=entries.filter(entry=>FPVizFiles.input(entry.file.name) &&
+    (!folder || !entry.path.includes('/') || !/\.zip$/i.test(entry.file.name)));
   skipped+=entries.length-csvs.length;
   if (!csvs.length) {
-    if (entries.length || skipped) status(`No CSV files found. Skipped ${skipped} other ${skipped===1?'file':'files'}.`,'error');
+    if (entries.length || skipped) status(`No supported files found. Skipped ${skipped} other ${skipped===1?'file':'files'}.`,'error');
     return;
   }
-  pendingImports.push({entries:csvs,folder:folder||csvs.some(entry=>entry.path.includes('/')),skipped});
+  pendingImports.push({entries:csvs,skipped});
   loadNextImport();
 }
 
-// Walk dropped folders without opening any file. Only CSV entries become File objects.
+// Read only supported files when walking a dropped folder.
 async function collectEntries(roots) {
   const entries=[];
   let skipped=0;
@@ -2757,7 +2788,7 @@ async function collectEntries(roots) {
         if (!batch.length) break;
         for (const child of batch) await walk(child);
       }
-    } else if (isCSV(entry.name)) {
+    } else if (FPVizFiles.input(entry.name)) {
       const file=await new Promise((resolve,reject)=>entry.file(resolve,reject));
       entries.push({file,path:entry.fullPath.replace(/^\//,'')});
     } else skipped++;
@@ -2768,40 +2799,41 @@ async function collectEntries(roots) {
 
 function loadNextImport() {
   if (busy || !pendingImports.length) return;
-  const {entries,folder,skipped}=pendingImports.shift();
+  const {entries,skipped}=pendingImports.shift();
   return task(async()=>{
     status('Reading CSVs…');
-    // Classify each CSV from its first 64 KB, then read in full only the files that are used.
-    const descriptors=await Promise.all(entries.map(async ({file,path})=>{
-      try {
-        const head=await file.slice(0,65536).text();
-        return { name:file.name,path,file,type:call('classify_csv',{text:head}) };
-      } catch (error) {
-        return { name:file.name,path,error:error.message };
-      }
-    }));
-    const photoFiles=descriptors.filter(file=>file.type==='photometry'||file.type==='processed-photometry');
-    const trackFiles=descriptors.filter(file=>file.type==='tracking');
-    const eventFiles=descriptors.filter(file=>file.type==='events');
-    const recordings=[...new Set(photoFiles.map(file=>folderOf(file.path)))];
-    if (folder && recordings.length>1) {
-      throw Error(`This folder holds ${recordings.length} recordings (${recordings.map(path=>path.split('/').pop()).join(', ')}). Choose one recording folder at a time.`);
+    const found=await FPVizFiles.discover(entries,call,(done,total)=>{
+      if (total>1) status('Reading files… '+done+' / '+total);
+    });
+    const {recordings,files,warnings}=found;
+    const ignored=skipped+found.skipped;
+    if(recordings.length>1) {
+      return startBatch(recordings,warnings,ignored);
     }
-    if (photoFiles.length>1 || trackFiles.length>1 || eventFiles.length>1) {
-      throw Error('Choose one photometry CSV, up to one tracking CSV, and up to one events CSV per import.');
-    }
-    for (const file of [photoFiles[0],trackFiles[0],eventFiles[0]]) if (file) file.text=await file.file.text();
-
-    const notes=[], unused=descriptors.filter(file=>file.error);
-    const errors=folder ? [] : unused.map(file=>file.name+' · '+file.error);
-    const skippedParts=folder ? [
-      ...(unused.length ? [unused.map(file=>file.name).join(', ')] : []),
-      ...(skipped ? [`${skipped} other ${skipped===1?'file':'files'}`] : [])
-    ] : [];
-    const photo=photoFiles[0], tracking=trackFiles[0]??pendingTracking;
+    const record=recordings[0], photo=record?.photo;
+    if(!record && !files.length) throw Error(warnings[0]||'No supported CSVs found.');
+    if(!record && batch && !batch.active) throw Error('Open a recording before attaching events or tracking.');
+    const sidecar=type=>{
+      if(record)return record[type];
+      const matches=files.filter(f=>f.type===type);
+      if(matches.length>1)throw Error('Choose one '+type+' file to attach to this recording.');
+      return matches[0];
+    };
+    const trackFile=sidecar('tracking'), eventFile=sidecar('events');
+    const descriptors=[photo,trackFile,eventFile].filter(Boolean);
+    for (const file of descriptors) file.text=await file.file.text();
+    const notes=[], errors=record ? warnings : [];
+    const skippedParts=ignored ? [ignored+' other '+(ignored===1?'file':'files')] : [];
+    const tracking=trackFile??pendingTracking;
     if (photo) {
       try {
-        call('load',{text:photo.text,name:photo.name,unit:photo.type==='processed-photometry'?'s':'ms'});
+        const target=batch?newEngine():call;
+        target('load',{text:photo.text,name:photo.name,unit:photo.type==='processed-photometry'?'s':'ms'});
+        if(batch) {
+          closeBatch();
+          call=target;
+          showStage('load');
+        }
       } catch (error) {
         throw Error(photo.name+' · '+error.message);
       }
@@ -2819,7 +2851,7 @@ function loadNextImport() {
         channelPromptPending=true;
       }
     }
-    if (tracking && (photo || trackFiles.length)) {
+    if (tracking && (photo || trackFile)) {
       if (!info) {
         pendingTracking=tracking;
         notes.push('Tracking is ready. Drop a photometry CSV to pair it.');
@@ -2827,13 +2859,17 @@ function loadNextImport() {
         pendingTracking=null;
         try {
           call('load_tracking',{text:tracking.text,unit:'ms'});
+          if(batch?.active) {
+            batch.active.record.tracking={...tracking,text:undefined};
+            batch.active.attachmentsChanged=true;
+          }
           notes.push('Loaded tracking · '+tracking.name);
         } catch (error) {
           errors.push(tracking.name+' · '+error.message);
         }
       }
     }
-    const events=eventFiles[0]??(photo?pendingEvents:null);
+    const events=eventFile??(photo?pendingEvents:null);
     if (events) {
       if (!info) {
         pendingEvents=events;
@@ -2842,6 +2878,11 @@ function loadNextImport() {
         pendingEvents=null;
         try {
           const summary=call('load_events',{text:events.text,name:events.name});
+          if(batch?.active) {
+            batch.active.record.events={...events,text:undefined};
+            batch.active.attachmentsChanged=true;
+            batch.appliedEvents=null;
+          }
           const inputs=summary.channels.map(channel=>channel.name).join(', ');
           notes.push(`Loaded events · ${events.name} · ${inputs}`);
           info=call('info');
@@ -2853,9 +2894,6 @@ function loadNextImport() {
           errors.push(events.name+' · '+error.message);
         }
       }
-    }
-    if (folder && !photo && !trackFiles.length && !eventFiles.length) {
-      errors.push('No photometry, tracking, or events CSV was found in this folder.');
     }
     if (info) await refreshInfo();
     refreshEventSummary();
@@ -3445,7 +3483,7 @@ function updateEventControls() {
   $('eventsFile').disabled=busy||!info;
   // Keep the perievent event list in step with the defined types.
   const types=info?.event_types??[];
-  const key=types.map(type=>type.name).join('\n');
+  const key=JSON.stringify(types.map(type=>[type.name,type.count]));
   if (key!==periTypesKey) {
     const select=$('periType'), previous=select.value;
     select.replaceChildren(...types.map(type=>{
@@ -3472,7 +3510,9 @@ function eventTypesForEngine() {
 }
 
 function applyEventTypes() {
-  const result=call('define_events',{types:eventTypesForEngine(),derived:derivedForEngine(),polarity:eventPolarity()});
+  const rules={types:eventTypesForEngine(),derived:derivedForEngine(),polarity:eventPolarity()};
+  const result=call('define_events',rules);
+  if(batch?.active) batch.appliedEvents=structuredClone({rules,eventDefs,derivedDefs});
   info=call('info');
   drawEventResult(result);
   return result;
@@ -3632,7 +3672,9 @@ $('channelCancel').onclick=()=>$('channelDialog').close();
 $('renameChannels').onclick=()=>openChannelDialog();
 update();
 render();
-</script></body></html>
+</script>
+<script src="batch-ui.js?v=0.28.0"></script>
+</body></html>
 
 
 

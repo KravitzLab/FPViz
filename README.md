@@ -4,7 +4,7 @@ Free, open-source, browser-based preprocessing and visualization for RWD fiber p
 
 **[Launch FPViz](https://kravitzlab.github.io/FPViz/)** · [Report a bug or suggest a feature](https://github.com/KravitzLab/FPViz/issues)
 
-- Load a whole RWD recording folder at once, or a photometry CSV with optional tracking and events data. You can also explore the workflow with the included RWD sample recording.
+- Open a recording, a whole folder of recordings, multiple CSVs or a ZIP. FPViz pairs tracking and events with the corresponding photometry files. You can also explore the workflow with the included RWD sample recording.
 - Preview the original photometry traces in **Exclude artifacts**. Drag to keep or remove time ranges, or enter their bounds manually.
 - Compare **Quality Control** reports side by side. Each channel has its own score, four illustrated checks, a stability adjustment, a corrected trace and artifact suggestions.
 - Fit double-exponential bleaching curves to the 470 nm and 410 nm channels, then use the debleached 410 nm reference to estimate and subtract motion artifacts.
@@ -23,9 +23,19 @@ For fit windows with at least 8,000 samples, FPViz can start fitting each fiber�
 
 FPViz remembers the fit parameters for the last eight windows on the current samples. Returning to a window reuses its parameters only when the exact sample range matches. A new recording or a change to retained samples starts a new fit history. Undoing a QC exclusion restores the matching history.
 
+## Working with multiple recordings
+
+Choose **Browse folder** for a directory tree, or **CSV or ZIP** for a ZIP or multiple files. You can also drop them on **Load data**. With two or more photometry CSVs, FPViz automatically preprocesses each recording and calculates its spectra, channel QC and peaks. Each file has its own time axis and fit. The compact previews use fewer display points while the analysis uses the original samples.
+
+- For RWD exports, keep each session's `Fluorescence.csv`, `Track.csv` and `Events.csv` together in its own folder. If several recordings share a folder, use matching names such as `Mouse1.csv`, `Mouse1_track.csv` and `Mouse1_events.csv`. Check import notes for unmatched files. Videos are ignored.
+- Switch tabs to compare results across recordings. Search by path or sort by the lowest channel QC score or flag count. **Pause** lets the current files finish. Open a completed row for its interactive plots, use the arrows to move between results, or choose **All recordings** to return.
+- Adjust the settings for one recording, then use **Apply … to all** to copy the current tab's settings to compatible recordings. Exclusions stay specific to each recording. Event decoding and perievent alignment require event files and your event definitions.
+- **Summary CSV** has one row per channel. **Download ZIP** includes that summary and a numbered folder for each successful recording, with processed data, peaks, an audit and any decoded events or perievent results. The search box filters the view only. The ZIP lists failed recordings in `skipped.txt`.
+- ZIP import supports ordinary stored and deflated CSVs. For encrypted, split or ZIP64 archives, or more than 512 MiB per CSV or 2 GiB of CSVs in one archive, extract the files first and use **Browse folder**. Opening a different batch replaces the current one.
+
 ## Quick start
 
-1. Drop an RWD recording folder on the upload box, or choose **Browse folder**. FPViz picks out `Fluorescence.csv`, `Track.csv`, and `Events.csv` by their columns. It skips other CSVs (such as `Fluorescence-unaligned.csv` and `Outputs.csv`) and never opens videos or other non-CSV files. Choose one recording folder at a time. Your browser may ask to confirm an "upload" of the folder, but files stay on your computer. You can also drop or browse for individual CSVs: a photometry CSV needs `Time` or `TimeStamp`, `CH1-470`, and `CH1-410`, with headers on row 1 or 2. If the file has more channels (`CH2-470`, `CH2-410`, and so on, or `CHn-560`), FPViz asks you to name each one. You can also pick the colors of each channel's traces. The names label the plots and prefix the exported columns, and you can change names and colors later with **Edit names and colors**. Choose **Load sample data** to try the workflow with the included [RWD photometry recording](Sampledata/example/Fluorescence.csv), which contains 470 nm and 410 nm traces and event markers.
+1. Drop a recording folder or choose **Browse folder**. You can also drop individual files or choose **CSV or ZIP**. FPViz recognizes CSVs by their columns. Your browser may ask to confirm a folder upload. The recordings stay on your computer. A photometry CSV needs `Time` or `TimeStamp`, `CH1-470` and `CH1-410`, with headers on row 1 or 2. If the file has more channels (`CH2-470`, `CH2-410`, and so on, or `CHn-560`), FPViz asks you to name each one. You can also pick the colors of each channel's traces. The names label the plots and prefix the exported columns, and you can change names and colors later with **Edit names and colors**. Choose **Load sample data** to try the workflow with the included [RWD photometry recording](Sampledata/example/Fluorescence.csv), which contains 470 nm and 410 nm traces and event markers.
 2. Drop an optional tracking CSV into the same box, either together with photometry or separately. It needs `TimeStamp` and `Position` (formatted as `X;Y` in pixels). Raw RWD photometry and tracking use milliseconds. Processed photometry with `time`, `fluorescence`, and `isobestic` (or `isosbestic`) uses seconds. Imported Z-scores and event columns are preserved as source columns in processed exports. FPViz identifies and loads the files automatically and shows both previews.
 3. In **Exclude artifacts**, drag horizontally on the original photometry trace to exclude periods. Open **More slice options** to switch to **Keep** or enter exact start and end times. Choose **Apply slice** to use the retained periods for preprocessing. Removed periods keep their original position on the time axis as gaps.
 4. Open **Preprocessing** to run the pipeline and see the final Z-scored trace. Use the sidebar to view bleaching or motion correction and adjust the fit window in 300-second steps. The baseline percentile adjusts in 5% steps, and the pipeline updates automatically.
@@ -95,7 +105,9 @@ For v0.27.3, all 135 recordings matched v0.27.2 on fits, QC reports, corrected t
 
 For v0.27.4, all 135 recordings (4,126,999 samples) matched v0.27.3 on bleaching fits and plots, corrected traces, QC reports, spectral results, peak outputs and processed CSVs. The comparison also checked changing and restoring fit windows on a subset. Event and trial results matched on all eight bundled recordings.
 
-The regression tests run with `node --test tests/engine.test.js`.
+For v0.28.0, importing a 135-recording ZIP reproduced the individual QC scores across 4,126,999 samples. The exported archive passed integrity checks and contained 135 processed CSVs, 135 peak CSVs, 135 audits and a channel summary. A separate folder test covered nine bundled recordings with 11 channels. Two recordings were also tested with individual exclusions, shared settings, event rules and perievent analysis.
+
+Run the regression tests with `node --test tests/*.test.js`.
 
 FPViz is a research preview. Compare its output with your RWD preprocessing notebook before relying on it for research analysis.
 

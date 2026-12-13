@@ -1,0 +1,155 @@
+// Shared by the batch workers and the full, interactive recording view.
+(function (root) {
+  'use strict';
+  const limit = 1000;
+  function bounds(info, options) {
+    const start = info.first + (options.startStep ?? 0) * 300;
+    const end = options.endStep == null ? null : Math.min(info.last, info.first + options.endStep * 300);
+    if (start >= (end ?? info.last)) throw Error('Fit starts outside this recording. Choose an earlier start.');
+    return {start, end};
+  }
+
+  async function open({record, options, cache}, preview, fitInBackground) {
+    const {photo, tracking, events} = record;
+    const errors = [], warnings = [...record.warnings];
+    // Each import gives each immutable source File a unique ID. Neither the
+    // filename nor a shared settings template can identify a recording.
+    const key = JSON.stringify([record.id, options.ranges ?? [], options.startStep ?? 0, options.endStep ?? null]);
+    const reuse = record.id != null && cache?.key === key ? cache.parameters : null;
+    const run = root.FPVizEngine.createEngine({
+      fitInBackground: reuse ? (t, y, max, signal, column) => reuse[column] : fitInBackground
+    });
+    run('load', {name: photo.name, text: await photo.file.text(), unit: photo.type === 'processed-photometry' ? 's' : 'ms'});
+    if (options.channels) run('set_channels', {channels: options.channels});
+    if (tracking) {
+      try { run('load_tracking', {text: await tracking.file.text(), unit: 'ms'}); }
+      catch (error) { warnings.push(tracking.name + ' · ' + error.message); }
+    }
+    let eventSummary, eventResult;
+    if (events) {
+      try { eventSummary = run('load_events', {text: await events.file.text(), name: events.name}); }
+      catch (error) { warnings.push(events.name + ' · ' + error.message); }
+    }
+    if (options.ranges?.length) run('set_slice', {ranges: options.ranges});
+    if (eventSummary && options.events) {
+      try {
+        eventSummary = run('event_summary', {polarity: options.events.rules.polarity});
+        eventResult = run('define_events', options.events.rules);
+      } catch (error) { errors.push('Events · ' + error.message); }
+    }
+    if (preview) preview({info: run('info'), raw: run('plots', {stage: 'load', limit})});
+    const results = {};
+    let fitCache = null;
+    try {
+      const current = run('info'), window = bounds(current, options);
+      if (reuse || fitInBackground) await run('prepare_fits', window);
+      results.fit = run('fit', window);
+      fitCache = {key, parameters: results.fit.parameters};
+      run('motion');
+      results.norm = run('norm', {start: current.first, end: null, percentile: options.percentile});
+    } catch (error) { errors.push('Preprocessing · ' + error.message); }
+    if (results.norm) {
+      let valid = true;
+      if (options.filter) {
+        try { run('set_bandpass_filter', options.filter); }
+        catch (error) { valid = false; errors.push('Filter · ' + error.message); }
+      }
+      // Never label an unfiltered analysis as filtered.
+      if (valid) {
+        try { results.peaks = run('peaks', {prominence: options.prominence}); }
+        catch (error) { errors.push('Peaks · ' + error.message); }
+        if (eventResult && options.peri) {
+          try { results.perievent = run('perievent', options.peri); }
+          catch (error) { errors.push('Perievent · ' + error.message); }
+        }
+      }
+    }
+    return {run, results, cache: fitCache, errors, warnings, eventSummary, eventResult};
+  }
+
+  // Only lightweight plot series and scalar metrics leave a worker. Full
+  // raw, fitted, corrected and trial arrays are released between recordings.
+  function summarize({run, results, cache, errors, warnings, eventSummary}, includeRaw = true) {
+    const info = run('info'), plots = stage => run('plots', {stage, limit});
+    const out = {info, errors, warnings, cache, peaks: results.peaks, peri: results.perievent};
+    if (includeRaw) out.raw = plots('load');
+    out.events = eventSummary?.channels.map(({name, pulses}) => ({name, pulses}));
+    if (info.event_types.length) out.overlay = run('event_overlay');
+    if (info.fit) out.fit = plots('fit');
+    if (info.motion) out.motion = plots('motion').filter(p => p.panel === 'regression');
+    if (info.norm) {
+      out.norm = plots('norm');
+      try {
+        out.spectra = run('spectral_data', {limit}).map(c => ({
+          frequency: c.peaks[0]?.frequency, jitter: c.jitter,
+          series: [c.spectrum, c.filtered_spectrum].filter(Boolean).map((s, i) => ({
+            x: s.frequency, y: s.power, name: i ? 'Filtered' : 'Preprocessed',
+            color: i ? c.reference_color : c.signal_color, dash: i ? 'dash' : null
+          })),
+          traces: c.preview_series
+        }));
+      } catch (error) { errors.push('Spectrum · ' + error.message); }
+    }
+    try {
+      out.quality = run('quality_data').map(({id, score, suggestions, windows}) => ({
+        id, score, flags: suggestions.length, flagged: suggestions.map(({start,end}) => ({start,end,mode:'flag'})),
+        times: windows.map(w => w.start / 60), trend: windows.map(w => w.score.value)
+      }));
+    } catch (error) { errors.push('QC · ' + error.message); }
+    if (info.peaks) {
+      out.peakPlots = plots('peaks').map(p => {
+        if (p.transient) p.series = p.series.filter(s => s.name.endsWith(' selected'));
+        return p;
+      });
+    }
+    if (info.perievent) {
+      const peri = run('perievent_result', {summaryOnly: true});
+      out.means = peri.channels.map(c => ({x: peri.relative, y: c.mean, name: c.label, color: c.color}));
+    }
+    return out;
+  }
+
+  async function process(request, preview, fitInBackground) {
+    const data = await open(request, preview, fitInBackground);
+    if (!request.export) return summarize(data, !preview);
+    const {run, errors} = data, info = run('info');
+    if (errors.length) throw Error(errors.join(' · '));
+    const files = {
+      'processed.csv': await run('export', {asBlob: true}),
+      'peaks.csv': run('peak_csv'),
+      'audit.json': run('audit')
+    };
+    if (info.event_types.length) files['events.csv'] = run('events_csv');
+    if (info.perievent) files['perievent.csv'] = await run('perievent_csv', {asBlob: true});
+    return {files};
+  }
+
+  const columns = ['Recording', 'Source', 'Channel', 'Wavelength_nm', 'Samples', 'Duration_s', 'Rate_Hz',
+    'QC', 'Flags', 'Peak_dominance', 'Power_below_2Hz_fraction', 'Decay_rise', 'Reference_r',
+    'Stability_deduction', 'Baseline_percentile', 'Low_Hz', 'High_Hz', 'Prominence', 'Peaks',
+    'Tracking', 'Events', 'Perievent_type', 'Complete_trials', 'Notes'];
+  function summaryCSV(rows) {
+    function escape(value) {
+      let s = String(value ?? '');
+      if (typeof value === 'string' && /^[\s]*[=+\-@]/.test(s)) s = "'" + s;
+      return '"' + s.replaceAll('"', '""') + '"';
+    }
+    const lines = [columns.join(',')];
+    for (const {index, record, data, options} of rows) {
+      const {info, quality, peaks, peri, warnings = [], errors = []} = data;
+      for (const [i, channel] of (info?.channels ?? [{}]).entries()) {
+        const q = quality?.[i], score = q?.score;
+        const factors = Object.fromEntries((score?.factors ?? []).map(f => [f.key, f.value]));
+        lines.push([index + 1, record.path, channel.label, channel.wave, info?.n, info?.duration, info?.rate,
+          score?.value, q?.flags, factors.peak_dominance, factors.low_fraction, factors.decay_rise, factors.reference_r,
+          score?.stability.deduction, options.percentile, info?.bandpass_filter?.low, info?.bandpass_filter?.high,
+          options.prominence, (peaks?.channels?.[i] ?? peaks)?.count, info?.tracking ? record.tracking?.name : '',
+          info?.event_file, peri?.type, peri?.complete, [...errors, ...warnings].join(' · ')].map(escape).join(','));
+      }
+    }
+    return lines.join('\r\n') + '\r\n';
+  }
+
+  root.FPVizBatch = {open, process, summarize, summaryCSV, bounds};
+  if (typeof module !== 'undefined') module.exports = root.FPVizBatch;
+})(globalThis);

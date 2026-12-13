@@ -1,0 +1,640 @@
+'use strict';
+
+// A batch owns immutable input files, compact previews and per-file settings.
+// Only the current detail view holds a full interactive engine on this page.
+let nextRecording = 0;
+const batchWorkers = new Set();
+function stopBatchWorkers() {
+  for (const worker of batchWorkers) worker.terminate();
+  batchWorkers.clear();
+}
+function closeBatch() {
+  stopBatchWorkers();
+  batchCharts.disconnect();
+  $('batchRows').replaceChildren();
+  $('batchOverview').hidden = $('batchDetail').hidden = true;
+  document.querySelector('main').classList.remove('batch-mode');
+  batch = null;
+  clearTimeout(peakRunTimer);
+  peakRunPending = false;
+  results = {};
+  info = qualityUndo = pendingTracking = pendingEvents = eventSummary = null;
+  eventDefs = [];
+  derivedDefs = [];
+  periTypesKey = '';
+  $('eventsResult').replaceChildren();
+  $('eventsSummary').replaceChildren();
+  $('perieventResult').replaceChildren();
+  $('eventPolarity').value = 'auto';
+  refreshEventSummary();
+  drawDerived();
+  $('status').hidden = $('loadStatus').hidden = true;
+}
+async function startBatch(recordings, warnings, ignored) {
+  closeBatch();
+  call = newEngine();
+  const rows = recordings.map((record, index) => ({
+    index, record: {...record, id: ++nextRecording}, state: 'waiting',
+    options: {percentile: number('percentile'), prominence: number('prominence')},
+    data: {}, card: el('article', 'batch-card')
+  }));
+  batch = {rows, paused: false, workers: 0, active: null, view: 'norm', scroll: 0};
+  const notices = $('batchNotices');
+  notices.hidden = !warnings.length && !ignored;
+  notices.querySelector('summary').textContent = [
+    warnings.length && warnings.length + ' import notes', ignored && ignored + ' other files skipped'
+  ].filter(Boolean).join(' · ');
+  notices.querySelector('div').replaceChildren(...warnings.map(w => el('p','',w)));
+  $('batchSearch').value = '';
+  $('batchSort').value = 'input';
+  showStage('load');
+  await render();
+  window.scrollTo(0,0);
+  pumpBatch();
+}
+
+function batchRequest(row, exporting = false) {
+  return {record: row.record, options: row.options, cache: row.data.cache, export: exporting};
+}
+
+// Reuse one worker per lane. Browsers without worker support use the same
+// engine on the page, yielding between files and using fit workers if available.
+function batchLane() {
+  let worker;
+  if (window.Worker && location.protocol !== 'file:') {
+    try {
+      worker = new Worker('batch-worker.js?v=0.28.0');
+      batchWorkers.add(worker);
+    } catch { /* use the local engine */ }
+  }
+  function close() {
+    if (!worker) return;
+    worker.terminate();
+    batchWorkers.delete(worker);
+    worker = null;
+  }
+  function run(request, preview) {
+    if (!worker) return FPVizBatch.process(request, preview, backgroundFit);
+    return new Promise((resolve, reject) => {
+      worker.onmessage = ({data}) => {
+        if (data.preview) preview(data.preview);
+        else if (data.error) reject(Error(data.error));
+        else resolve(data.result);
+      };
+      worker.onerror = worker.onmessageerror = event => {
+        event.preventDefault();
+        close();
+        resolve(FPVizBatch.process(request, preview, backgroundFit));
+      };
+      worker.postMessage(request);
+    });
+  }
+  return {run, close};
+}
+
+async function processLane(owner) {
+  const lane = batchLane();
+  owner.workers++;
+  try {
+    while (batch === owner && !owner.paused) {
+      const row = owner.rows.find(item => item.state === 'waiting');
+      if (!row) break;
+      row.state = 'running';
+      refreshBatchRow(row);
+      try {
+        const data = await lane.run(batchRequest(row), preview => {
+          if (batch !== owner) return;
+          Object.assign(row.data, preview);
+          refreshBatchRow(row);
+        });
+        if (batch !== owner) return;
+        row.data = {...data, raw: row.data.raw};
+      } catch (error) {
+        row.data = {errors: [error.message], warnings: []};
+      }
+      row.state = 'done';
+      if (batch !== owner) return;
+      refreshBatchRow(row);
+      updateBatchControls();
+      if ($('batchSort').value !== 'input' && !batch.active) orderBatchRows();
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }
+  } finally {
+    owner.workers--;
+    lane.close();
+    if (batch === owner) updateBatchControls();
+  }
+}
+function pumpBatch() {
+  if (!batch || batch.paused) return;
+  const lanes = Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 2) - 1));
+  while (batch.workers < lanes && batch.rows.some(row => row.state === 'waiting')) processLane(batch);
+}
+$('batchPause').onclick = () => {
+  batch.paused = !batch.paused;
+  updateBatchControls();
+  pumpBatch();
+};
+
+function batchOrder() {
+  const search = $('batchSearch').value.toLowerCase().trim();
+  const rows = batch.rows.filter(r => r.record.path.toLowerCase().includes(search));
+  const mode = $('batchSort').value;
+  if (mode === 'name') rows.sort((a,b) => a.record.path.localeCompare(b.record.path, undefined, {numeric:true}));
+  if (mode === 'flags') rows.sort((a,b) => flagCount(b) - flagCount(a));
+  if (mode === 'low' || mode === 'high') {
+    const sign = mode === 'low' ? 1 : -1;
+    const rank = row => {
+      const scores = (row.data.quality || []).map(c => c.score.value).filter(Number.isFinite);
+      return scores.length ? sign * Math.min(...scores) : Infinity;
+    };
+    rows.sort((a,b) => rank(a) - rank(b));
+  }
+  return rows;
+}
+function flagCount(row) {
+  return row.data.quality?.reduce((n,c) => n + c.flags, 0) ?? 0;
+}
+function orderBatchRows() {
+  const rows = batchOrder();
+  $('batchRows').replaceChildren(...rows.map(r => r.card));
+  if (!rows.length) $('batchRows').append(el('div','empty','No matching recordings.'));
+  batch.visible = rows;
+  $('batchHeading').textContent = (rows.length === batch.rows.length ? '' : rows.length+' of ')+batch.rows.length+' recordings';
+}
+$('batchSearch').oninput = $('batchSort').onchange = orderBatchRows;
+function navigable() {
+  return batch.visible.filter(r => r.state === 'done' && r.data.info);
+}
+const batchSettings = {
+  load: ['channel names and colors', 'channels'],
+  processing: ['fit and baseline','startStep','endStep','percentile'],
+  spectral: ['filter','filter'],
+  peaks: ['prominence','prominence'],
+  events: ['event rules','events'],
+  perievent: ['event rules and alignment','events','peri']
+};
+function updateBatchControls() {
+  const {rows,active,paused} = batch;
+  const finished = rows.filter(r => r.state === 'done');
+  const done = finished.length === rows.length;
+  const problems = finished.filter(row => row.data.errors?.length).length;
+  const message = (paused && !done ? 'Paused · ' : '') + finished.length + ' / ' + rows.length + ' processed'
+    + (problems ? ' · ' + problems + ' need review' : '');
+  $('batchProgress').textContent = message;
+  $('batchMeter').max = rows.length;
+  $('batchMeter').value = finished.length;
+  $('batchMeter').hidden = done;
+  $('batchPause').hidden = done;
+  $('batchPause').textContent = paused ? 'Resume' : 'Pause';
+  $('batchCSV').disabled = $('batchZIP').disabled = busy || !done;
+  $('batchZIP').title = 'All recordings, including those outside the search results';
+  $('batchOverview').hidden = !!active;
+  $('batchDetail').hidden = !active;
+  document.querySelector('main').classList.toggle('batch-mode', !active);
+  if (!active) return;
+  const available = navigable(), pos = available.indexOf(active);
+  $('batchCurrent').textContent = $('batchCurrent').title = active.record.path;
+  $('batchPosition').textContent = (pos+1) + ' / ' + available.length;
+  $('batchBack').disabled = busy;
+  $('batchPrev').disabled = busy || pos <= 0;
+  $('batchNext').disabled = busy || pos >= available.length-1;
+  const copy = $('batchCopy'), settings = batchSettings[stage];
+  copy.hidden = !settings;
+  if (settings) {
+    copy.textContent = 'Apply '+settings[0]+' to all';
+    copy.disabled = busy || !done || (stage === 'events' && !info?.event_types.length)
+      || (stage === 'perievent' && !info?.perievent) || (['processing','spectral','peaks'].includes(stage) && !info?.norm);
+    copy.title = done ? 'Keep individual artifact exclusions' : 'Available after processing finishes';
+  }
+}
+
+function detailOptions() {
+  const peri = JSON.parse(call('audit')).settings.perievent;
+  return {
+    channels: Object.fromEntries(info.channels.map(c => [c.id, {label:c.label, colors:c.colors}])),
+    ranges: info.slice?.ranges ?? [],
+    startStep: number('fitStart'),
+    endStep: $('fitEnd').value === $('fitEnd').max ? null : number('fitEnd'),
+    percentile: number('percentile'), prominence: number('prominence'),
+    filter: info.bandpass_filter ? {low:info.bandpass_filter.low, high:info.bandpass_filter.high} : null,
+    events: batch.appliedEvents,
+    peri: peri ? {type:peri.type, pre:peri.pre, post:peri.post, column:peri.column, baseline:peri.baseline} : null
+  };
+}
+function enqueueRecord(row, options) {
+  row.options = structuredClone(options);
+  row.data = {cache:row.data.cache, info:row.data.info, raw:row.data.raw};
+  row.state = 'waiting';
+}
+function saveDetail() {
+  if (!batch.active) return;
+  const row = batch.active, options = detailOptions();
+  if (JSON.stringify(options) !== batch.initial || row.attachmentsChanged) {
+    enqueueRecord(row, options);
+    row.attachmentsChanged = false;
+  }
+  batch.active = null;
+  clearTimeout(peakRunTimer);
+  peakRunPending = false;
+  pumpBatch();
+}
+async function batchOverview() {
+  saveDetail();
+  info = qualityUndo = null;
+  call = newEngine();
+  results = {};
+  $('status').hidden = $('loadStatus').hidden = true;
+  update();
+  await render();
+  window.scrollTo(0, batch.scroll);
+}
+async function inspectRecording(row) {
+  if (row.state !== 'done' || !row.data.info || busy) return;
+  await task(async () => {
+    const previous = batch.active;
+    if (!previous) batch.scroll = window.scrollY;
+    const data = await FPVizBatch.open(batchRequest(row), null, backgroundFit);
+    if (previous) saveDetail();
+    batch.active = row;
+    batchCharts.disconnect();
+    $('batchRows').replaceChildren();
+    call = data.run;
+    info = call('info');
+    const opt = row.options;
+    results = data.results;
+    qualityUndo = null;
+    perieventTrial = 1;
+    periTypesKey = '';
+    sliceRanges = [];
+    $('percentile').value = opt.percentile;
+    $('prominence').value = $('prominenceValue').textContent = opt.prominence;
+    batch.appliedEvents = data.eventResult ? opt.events : null;
+    eventDefs = structuredClone(opt.events?.eventDefs ?? []);
+    derivedDefs = structuredClone(opt.events?.derivedDefs ?? []);
+    $('eventPolarity').value = opt.events?.rules.polarity ?? 'auto';
+    $('eventsResult').replaceChildren();
+    $('eventsSummary').replaceChildren();
+    $('perieventResult').replaceChildren();
+    resetSliceFields(true);
+    setInitialTimes();
+    $('fitStart').value = opt.startStep || 0;
+    if (opt.endStep != null) $('fitEnd').value = opt.endStep;
+    syncProcessingSliders();
+    refreshEventSummary();
+    drawDerived();
+    if (data.eventResult) drawEventResult(data.eventResult);
+    update();
+    const p = data.results.perievent;
+    $('periType').value = p?.type ?? info.event_types[0]?.name ?? '';
+    $('periPre').value = p?.pre ?? 5;
+    $('periPost').value = p?.post ?? 10;
+    $('periBaseline').value = p?.baseline ?? 'none';
+    $('periSignal').value = p?.column ?? 'Corrected_Fluorescence_Z_25';
+    if (p) $('perieventResult').replaceChildren(metric(p.events,'Events'),metric(p.complete,'Complete windows'),metric(p.excluded,'Excluded'));
+    batch.initial = JSON.stringify(detailOptions());
+    status([...data.errors,...data.warnings].join('\n'),data.errors.length?'error':'warn');
+    await render();
+    window.scrollTo(0,0);
+  });
+}
+
+$('batchBack').onclick = () => task(batchOverview);
+for (const [id, delta] of [['batchNext',1],['batchPrev',-1]]) {
+  $(id).onclick = () => {
+    const rows = navigable();
+    const row = rows[rows.indexOf(batch.active) + delta];
+    if (row) inspectRecording(row);
+  };
+}
+$('batchCopy').onclick = () => task(async () => {
+  const [label,...keys] = batchSettings[stage], source = detailOptions();
+  const edits = [];
+  for (const row of batch.rows) {
+    if (row === batch.active || !row.data.info) continue;
+    if (keys.includes('events') && !row.data.info.event_file) continue;
+    if (keys.includes('channels') && row.data.info.channels.map(c=>c.id).join() !== info.channels.map(c=>c.id).join()) continue;
+    if (stage === 'spectral' && source.filter && (row.data.spectra?.[0]?.jitter > .02 ||
+        [source.filter.low,source.filter.high].some(hz => hz >= row.data.info.rate/2))) continue;
+    const options = {...row.options};
+    for (const key of keys) options[key] = source[key];
+    if (stage === 'events') options.peri = null;
+    if (stage === 'processing') {
+      try { FPVizBatch.bounds(row.data.info, options); } catch { continue; }
+    }
+    edits.push({row, options});
+  }
+  if (!edits.length) { status('No other compatible recordings.','warn'); return; }
+  const skipped = batch.rows.length - 1 - edits.length;
+  if (!confirm('Apply '+label+' to '+edits.length+' other recordings?'+(skipped?' '+skipped+' incompatible recordings will be skipped.':'')+
+    (stage === 'events' ? ' Previous perievent results on those recordings will be cleared.' : '')+' Individual exclusions will be preserved.')) return;
+  for (const {row, options} of edits) enqueueRecord(row, options);
+  await batchOverview();
+  pumpBatch();
+});
+$('batchCSV').onclick = () => download('FPViz_summary.csv',FPVizBatch.summaryCSV(batch.rows),'text/csv');
+$('batchZIP').onclick = () => task(async () => {
+  const archive = FPVizFiles.archive(), lane = batchLane(), failed = [];
+  const rows = batch.rows;
+  try {
+    for (const row of rows) {
+      const {index,record,data} = row;
+      status('Preparing ZIP… ' + (index + 1) + ' / ' + rows.length);
+      if (data.errors.length) { failed.push(record.path + ' · ' + data.errors.join(' · ')); continue; }
+      let files;
+      try { ({files} = await lane.run(batchRequest(row,true))); }
+      catch (error) { failed.push(record.path + ' · ' + error.message); continue; }
+      const stem = recordingName(record).replace(/\.csv$/i,'').replace(/[^\p{L}\p{N}_-]+/gu,'_').slice(0,90);
+      const directory = String(index+1).padStart(3,'0') + '_' + stem;
+      for (const [file, value] of Object.entries(files)) await archive.add(directory+'/'+file,value);
+    }
+    await archive.add('summary.csv',FPVizBatch.summaryCSV(rows));
+    if (failed.length) await archive.add('skipped.txt',failed.join('\n'));
+    download('FPViz_results.zip', archive.finish(),'application/zip');
+    status((rows.length-failed.length)+' recordings exported.'+(failed.length?' See skipped.txt for '+failed.length+' skipped recordings.':''),failed.length?'warn':'ok');
+  } finally { lane.close(); }
+});
+
+// Resize only charts near the viewport. No Plotly instances or WebGL
+// contexts are allocated for the scrollable summaries.
+const chartSize = new ResizeObserver(entries => {
+  for (const {target} of entries) if (target.isConnected) target.draw();
+});
+const chartVisibility = new IntersectionObserver(entries => {
+  for (const {target, isIntersecting} of entries) {
+    if (isIntersecting && target.isConnected) chartSize.observe(target);
+    else {
+      chartSize.unobserve(target);
+      target.width = target.height = 0;
+    }
+  }
+}, {rootMargin: '350px'});
+const batchCharts = {
+  disconnect() { chartVisibility.disconnect(); chartSize.disconnect(); },
+  remove(card) {
+    for (const canvas of card.querySelectorAll('canvas')) {
+      chartVisibility.unobserve(canvas);
+      chartSize.unobserve(canvas);
+    }
+  }
+};
+
+function miniChart(series, title, options = {}) {
+  const box = el('div','batch-plot'), header = el('div','batch-caption');
+  header.append(el('strong','',title));
+  if (options.legend) for (const line of series) {
+    if (!line.name) continue;
+    const key = el('span','batch-key',line.name);
+    key.style.setProperty('--line',line.color);
+    if (line.dash) key.classList.add('dashed');
+    header.append(key);
+  }
+  const canvas = el('canvas');
+  canvas.setAttribute('role','img');
+  canvas.setAttribute('aria-label',title+' · '+series.map(s=>s.name).filter(Boolean).join(', '));
+  box.append(header, canvas);
+  canvas.draw = () => {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (w < 20 || h < 10) return;
+    const scale = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = w*scale;
+    canvas.height = h*scale;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.scale(scale,scale);
+    const styles = getComputedStyle(canvas);
+    const color = name => styles.getPropertyValue('--'+name);
+    let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
+    for (const {x,y} of series) {
+      for (let i = 0; i < x.length; i++) {
+        if (!Number.isFinite(x[i]) || !Number.isFinite(y[i])) continue;
+        xmin = Math.min(xmin,x[i]); xmax = Math.max(xmax,x[i]);
+        ymin = Math.min(ymin,y[i]); ymax = Math.max(ymax,y[i]);
+      }
+    }
+    ctx.font = '10px system-ui';
+    ctx.fillStyle = color('muted');
+    if (!Number.isFinite(xmin)) {
+      ctx.fillText(options.empty || 'No data',4,h/2);
+      return;
+    }
+    if (options.trend) { ymin = 0; ymax = 100; }
+    const digits = v => String(Number(v.toPrecision(3)));
+    const left = options.video ? 3 : Math.max(24, ...[ymin,ymax].map(v=>ctx.measureText(digits(v)).width+6));
+    const right = w-4, top = 7, bottom = options.video ? h-4 : h-17;
+    const X = t => left+(right-left)*(xmax === xmin ? .5 : (t-xmin)/(xmax-xmin));
+    const Y = v => {
+      const f = ymax === ymin ? .5 : (v-ymin)/(ymax-ymin);
+      return options.video ? top+(bottom-top)*f : bottom-(bottom-top)*f;
+    };
+    if (!options.video) {
+      ctx.strokeStyle = color('border');
+      ctx.lineWidth = .65;
+      ctx.textAlign = 'right';
+      for (const value of new Set([ymax,ymin])) {
+        ctx.fillText(digits(value),left-5,Y(value)+3);
+        ctx.beginPath(); ctx.moveTo(left,Y(value)); ctx.lineTo(right,Y(value)); ctx.stroke();
+      }
+      const tick = n => options.unit ? digits(n)+options.unit : formatPeakTime(n);
+      ctx.fillText(tick(xmax),right,h-2);
+      ctx.textAlign = 'left';
+      if (xmin !== xmax) ctx.fillText(tick(xmin),left,h-2);
+      if (xmin < 0 && xmax > 0) {
+        ctx.beginPath(); ctx.moveTo(X(0),top); ctx.lineTo(X(0),bottom); ctx.stroke();
+      }
+    }
+    ctx.save();
+    ctx.beginPath();ctx.rect(left-2,top-3,right-left+5,bottom-top+6);ctx.clip();
+    for (const {start,end,mode} of options.ranges || []) {
+      ctx.fillStyle = color(mode === 'include' ? 'accent' : mode === 'flag' ? 'warn' : 'danger');
+      ctx.globalAlpha = .28;
+      ctx.fillRect(X(start),top,Math.max(2,X(end)-X(start)),bottom-top);
+    }
+    for (const evt of options.overlay || []) {
+      ctx.fillStyle = evt.color;
+      ctx.globalAlpha = .4;
+      for (const t of evt.times) ctx.fillRect(X(t),top,1,bottom-top);
+    }
+    for (const {x,y,kind,color:stroke,dash} of series) {
+      const points = kind === 'markers';
+      ctx.globalAlpha = options.video ? .18 : points && !options.peaks ? .38 : 1;
+      ctx.strokeStyle = ctx.fillStyle = stroke || color('accent2');
+      ctx.lineWidth = options.video ? .6 : dash || options.trend ? 1.8 : 1.15;
+      ctx.setLineDash(dash ? [5,3] : []);
+      ctx.beginPath();
+      let move = true;
+      for (let i = 0; i < x.length; i++) {
+        if (!Number.isFinite(x[i]) || !Number.isFinite(y[i])) { move = true; continue; }
+        const u = X(x[i]), v = Y(y[i]);
+        if (points || options.trend || x.length === 1) {
+          ctx.beginPath(); ctx.arc(u,v,options.trend?2.2:1.55,0,2*Math.PI); ctx.fill();
+          if (points) continue;
+          ctx.beginPath();
+          if (!move) ctx.moveTo(X(x[i-1]),Y(y[i-1]));
+          ctx.lineTo(u,v); ctx.stroke();
+        } else if (move) ctx.moveTo(u,v);
+        else ctx.lineTo(u,v);
+        move = false;
+      }
+      if (!points) ctx.stroke();
+    }
+    ctx.restore();
+  };
+  chartVisibility.observe(canvas);
+  return box;
+}
+
+function batchScore(channel, quality) {
+  const area = el('div','batch-score-row');
+  if (!quality) return area;
+  const {score,trend,flags,times} = quality;
+  for (const factor of score.factors) {
+    const item = el('div','batch-factor');
+    const track = el('div','batch-factor-track'), fill = el('div');
+    const fraction = score.value === null || !score.value ? 0 : factor.points / factor.weight;
+    fill.style.width = 100*fraction+'%';
+    fill.style.background = fraction>=.8 ? 'var(--accent)' : fraction>=.5 ? 'var(--warn)' : 'var(--danger)';
+    track.append(fill);
+    item.append(el('span','',factor.label),el('strong','',qualityValue(factor.value,factor.key)),track);
+    item.title = factor.points == null ? 'Unscored' : factor.points+' / '+factor.weight+' points';
+    area.append(item);
+  }
+  const deduction = score.stability.deduction;
+  const stability = el('div','batch-factor');
+  stability.append(el('span','','Stability'),el('strong','',score.stability.spread == null ? '—' : deduction ? '−'+deduction+' pts' : 'Stable'));
+  stability.title = score.stability.spread == null ? 'Needs at least three scored windows' : 'Spread of '+score.stability.spread.toFixed(1)+' points';
+  area.append(stability);
+  if (trend.length > 1) {
+    area.append(miniChart([{x:times, y:trend, color:channel.colors.signal}], 'QC over time', {unit:'m',trend:true}));
+  }
+  const badge = el('div','batch-score');
+  badge.dataset.level = score.label;
+  badge.append(el('strong','',score.value ?? '—'),el('span','',flags ? flags+' flagged' : 'No flags'));
+  area.append(badge);
+  return area;
+}
+
+function channelOverview(row, channel, index) {
+  const {data:d,options:o} = row;
+  const c = el('div','batch-channel'), name = el('span','batch-channel-name',channel.label+' · '+channel.wave+' nm');
+  name.style.setProperty('--line',channel.colors.signal);
+  c.append(name);
+  const plot = (series,title,options) => c.append(miniChart(series,title,options));
+  const note = message => c.append(el('span','batch-note',message));
+  const norm = d.norm?.[index]?.series;
+  const raw = d.raw?.[0]?.series.slice(index*2,index*2+2);
+  const q = d.quality?.[index];
+  if (stage === 'load' || stage === 'slice') {
+    if (raw) plot(raw,'Raw signal (AU)',{legend:true, ranges:stage === 'slice'
+      ? [...(q?.flagged || []), ...(d.info.slice?.ranges || [])] : []});
+    if (stage === 'load' && d.raw?.[1] && !index) {
+      plot(d.raw[1].series,'Tracking (px)',{video:true});
+      c.classList.add('with-small');
+    }
+    if (stage === 'slice') {
+      const saved = d.info.slice?.ranges?.length || 0;
+      note((saved ? saved+' ranges' : 'Full recording')+' · '+(q?.flags ? q.flags+' flagged' : 'No flags'));
+    }
+  } else if (stage === 'processing') {
+    if (batch.view === 'fit' && d.fit) plot(d.fit[index].series, 'Bleaching (AU)', {legend:true});
+    if (batch.view === 'motion' && d.motion) {
+      const lines = d.motion[index].series;
+      plot(lines,lines[1].name+' · UV vs. fluorescence',{unit:' AU'});
+    }
+    if (batch.view === 'norm' && norm) plot([{...norm[0],color:channel.colors.signal}],'Corrected Z-score · '+o.percentile+'% baseline');
+  } else if (stage === 'spectral' && d.spectra) {
+    const s = d.spectra[index], filter = d.info.bandpass_filter;
+    const hz = s.frequency == null ? '' : ' · peak '+s.frequency.toFixed(3)+' Hz';
+    plot(s.series,'Power (dB/Hz)'+hz,{unit:' Hz'});
+    const band = filter ? [filter.low && '≥ '+filter.low,filter.high && '≤ '+filter.high].filter(Boolean).join(' · ')+' Hz' : 'Filter off';
+    plot(s.traces,band,{legend:true});
+  } else if (stage === 'quality' && q) {
+    c.append(batchScore(channel,q));
+  } else if (stage === 'peaks' && d.peakPlots) {
+    const {count} = d.peaks.channels?.[index] ?? d.peaks;
+    const [line,markers] = d.peakPlots[index*2].series;
+    plot([{...line,color:channel.colors.signal},markers],count+' peaks · prominence '+d.peaks.prominence+' Z',{peaks:true});
+    plot(d.peakPlots[index*2+1].series,'Mean transient',{unit:'s',empty:'No complete peaks'});
+    c.classList.add('with-small');
+  } else if (stage === 'events') {
+    const types = d.info.event_types;
+    const counts = (types.length ? types : d.events || []).map(t => t.name+' × '+(t.count ?? t.pulses));
+    if (norm && d.events) plot(d.spectra?.[index].traces.slice(-1) || norm,counts.join(' · ')||'No pulses',{overlay:d.overlay});
+    else note(counts.join(' · ') || 'No events attached');
+  } else if (stage === 'perievent') {
+    if (d.means) plot([d.means[index]],d.peri.type+' · '+d.peri.complete+' / '+d.peri.events+' trials',{unit:'s'});
+    else note(!d.events ? 'No events attached' : !d.info.event_types.length ? 'Define event types first' : 'Choose an event and run alignment');
+  } else if (stage === 'export') {
+    const items = [d.info.norm && 'Processed', d.peaks && 'Peaks', d.info.event_types.length && 'Events', d.peri && 'Perievent', 'Audit'];
+    note(d.errors.length ? 'Review before exporting' : items.filter(Boolean).join('   ·   '));
+  }
+  if (c.children.length === 1) note(row.state === 'done' ? 'Unavailable' : 'Processing…');
+  return c;
+}
+
+function recordingName(record) {
+  const parts = record.path.split('/');
+  const parent = parts.at(-2);
+  const generic = /^(fluorescence|photometry|signal)\.csv$/i.test(record.photo.name);
+  return generic && parent && !/\.zip$/i.test(parent) ? parent : record.photo.name;
+}
+
+function refreshBatchRow(row) {
+  if (!batch || batch.active) return;
+  const {card,record,index,data,state} = row;
+  batchCharts.remove(card);
+  const ready = state === 'done' && !!data.info;
+  card.classList.toggle('is-ready',ready);
+  card.dataset.state = state;
+  card.onclick = ready ? () => inspectRecording(row) : null;
+  const meta = el('div','batch-meta');
+  const path = record.path.split('/'), name = path.pop();
+  const title = recordingName(record);
+  const heading = el('h3','',title);
+  heading.title = record.path;
+  if (title !== name) path.pop();
+  const folder = path.join(' / ');
+  meta.append(el('div','batch-folder',String(index+1).padStart(2,'0')+(folder?'   ·   '+folder:'')),heading);
+  if (data.info) {
+    const duration = ['load','slice'].includes(stage) ? data.info.raw_last-data.info.raw_first : data.info.duration;
+    meta.append(el('span','',formatPeakTime(duration)+'   ·   '+Number(data.info.rate.toFixed(2))+' Hz'+(data.info.event_file ? '   ·   Events' : '')));
+  }
+  if (ready) {
+    const open = el('button','batch-open','Open ›');
+    open.setAttribute('aria-label','Open '+record.path);
+    meta.append(open);
+  } else meta.append(el('span','batch-state',state==='running' ? 'Processing…' : state==='waiting' ? 'Queued' : 'Could not load'));
+  const body = el('div','batch-body');
+  if (data.info && (data.raw || state === 'done')) data.info.channels.forEach((channel,i) => body.append(channelOverview(row,channel,i)));
+  if (state !== 'done' && !body.children.length) body.append(el('div','batch-placeholder'));
+  for (const message of data.errors || []) body.append(el('div','batch-error',message));
+  for (const message of data.warnings || []) body.append(el('div','batch-warning',message));
+  card.replaceChildren(meta,body);
+}
+
+function renderBatch() {
+  batchCharts.disconnect();
+  const tools = $('batchStage');
+  tools.replaceChildren();
+  if (stage === 'processing') {
+    for (const [key,label] of processingViews) {
+      const button = el('button','',label);
+      button.setAttribute('aria-pressed',key === batch.view);
+      button.onclick = () => { batch.view = key; renderBatch(); };
+      tools.append(button);
+    }
+  }
+  const hints = {
+    slice: 'Open a recording to edit its ranges. Amber marks possible artifacts, red excludes and green keeps.',
+    processing: 'Open a recording to adjust the fit or baseline.',
+    spectral: 'Open a recording to set a filter for one or all.',
+    quality: 'Open a recording for the corrected trace and flagged intervals.',
+    peaks: 'Open a recording to adjust peak prominence for one or all.',
+    events: 'Define events in one recording, then apply its rules to matching files.',
+    perievent: 'Run an alignment in one recording, then apply it to matching files.',
+    export: 'The ZIP contains separate results for each recording and a summary for all channels.'
+  };
+  if (hints[stage]) tools.append(el('span','',hints[stage]));
+  for (const row of batch.rows) refreshBatchRow(row);
+  orderBatchRows();
+}
