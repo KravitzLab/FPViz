@@ -697,7 +697,7 @@
     clearProcessing(stage = 'fit') {
       if (stage === 'fit') {
         this.preparing?.controller.abort();
-        this.bleachCache = new Map();
+        this.preparing = null;
       }
       const sections = {
         fit: debleached, motion: ['Estimated Motion', 'CorrectedFluorescence'], norm: zColumns,
@@ -791,7 +791,7 @@
       // Only the latest QC exclusion has a fast undo. Never reuse the
       // report of a spliced trace for the original, unspliced selection.
       const previous = args.keepQuality && !this.log.length && this.qualityCache
-        ? { selection: this.selection, cache: this.qualityCache } : null;
+        ? { selection: this.selection, cache: this.qualityCache, fits: this.fitHistory } : null;
       const undo = args.keepQuality && this.previousQuality;
       this.selection = selection;
       if (selection) {
@@ -804,7 +804,10 @@
       } else delete this.settings.slice;
       if (changed) {
         this.reset();
-        if (undo && sameSelection(undo.selection, selection)) this.qualityCache = undo.cache;
+        if (undo && sameSelection(undo.selection, selection)) {
+          this.qualityCache = undo.cache;
+          this.fitHistory = undo.fits;
+        }
         this.previousQuality = previous;
       }
       return changed;
@@ -825,6 +828,8 @@
     }
 
     clearSampleCaches() {
+      this.bleachCache = new Map();
+      this.fitHistory = new Map();
       this.qualityCache = this.previousQuality = this.jitterCache = null;
       this.eventCount = null;
       this.eventMappings = new WeakMap();
@@ -988,6 +993,18 @@
       return record;
     }
 
+    // Window keys use the exact sample bounds for this retained trace.
+    // Keep only the five fitted parameters per input for older windows.
+    // Never keep historical full-length fitted or residual arrays.
+    fitParameters(lo, hi) {
+      const key = lo + ':' + hi;
+      const params = this.fitHistory.get(key) ?? new Map();
+      this.fitHistory.delete(key);
+      this.fitHistory.set(key, params);
+      if (this.fitHistory.size > 8) this.fitHistory.delete(this.fitHistory.keys().next().value);
+      return params;
+    }
+
     // Warm the same fit cache for QC and preprocessing. A later edit or
     // replacement load must never receive results from a previous window.
     async prepareFits(args, fitInBackground) {
@@ -996,13 +1013,23 @@
       const { start = 0, end = null } = args;
       const data = this.data, time = data.TimeStamp_Sec, cache = this.bleachCache;
       const [lo, hi] = windowBounds(time, start, end);
-      if (hi - lo < 8000) return;
       const previous = this.preparing;
       if (previous?.cache === cache && previous.lo === lo && previous.hi === hi) return previous.done;
-      const queue = this.channels.flatMap(channel => channels.map(base => this.col(channel, base)))
-        .filter(key => cache.get(key)?.lo !== lo || cache.get(key)?.hi !== hi);
+      if (previous) {
+        previous.controller.abort();
+        this.preparing = null;
+      }
+      if (hi - lo < 8000) return;
+      const known = this.fitParameters(lo, hi);
+      const inputs = new Map();
+      for (const channel of this.channels) {
+        for (const base of channels) {
+          const key = this.col(channel, base), source = this.raw[key];
+          if (!known.has(source)) inputs.set(source, key);
+        }
+      }
+      const queue = [...inputs.values()];
       if (!queue.length) return;
-      previous?.controller.abort();
       const job = this.preparing = { cache, lo, hi, controller: new AbortController() };
       const current = () => this.preparing === job && this.bleachCache === cache;
       const run = async () => {
@@ -1029,10 +1056,12 @@
     // QC can run before preprocessing. Share the exact fit without publishing
     // processed columns, changing the audit log or fitting the same data twice.
     bleachingTrace(key, lo, hi, parameters) {
-      const cached = this.bleachCache.get(key);
+      const source = this.raw[key], cached = this.bleachCache.get(source);
       if (cached && cached.lo === lo && cached.hi === hi) return cached;
       if (hi - lo < 6) throw Error('Fit window needs at least six samples.');
       const time = this.data.TimeStamp_Sec, values = this.data[key], y = values.subarray(lo, hi);
+      const known = this.fitParameters(lo, hi);
+      parameters ??= known.get(source);
       if (!parameters) {
         const maximum = maximumValue(y);
         if (maximum <= 0) throw Error(key + ' fit requires positive maximum signal.');
@@ -1047,7 +1076,8 @@
       const errors = N.ss(residual.subarray(lo, hi), 0);
       const quality = { r2: total > 0 ? 1 - errors / total : null, rmse: Math.sqrt(errors / y.length), warnings: [] };
       const result = { lo, hi, fitted, residual, parameters, quality };
-      this.bleachCache.set(key, result);
+      known.set(source, parameters);
+      this.bleachCache.set(source, result);
       return result;
     }
 
@@ -1060,8 +1090,8 @@
           const key = this.col(channel, base);
           const result = this.bleachingTrace(key, lo, hi);
           fit[key] = result.fitted;
-          parameters[key] = result.parameters;
-          quality[key] = result.quality;
+          parameters[key] = result.parameters.slice();
+          quality[key] = { ...result.quality, warnings: result.quality.warnings.slice() };
           residuals[this.col(channel, debleached[j])] = result.residual;
         });
       }

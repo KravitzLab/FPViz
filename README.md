@@ -19,7 +19,9 @@ Free, open-source, browser-based preprocessing and visualization for RWD fiber p
 
 Recordings and results stay in your browser. FPViz imports and analyzes recordings in JavaScript. An internet connection is needed to load Plotly for the interactive plots. Refreshing clears the current recording and results.
 
-For recordings with at least 8,000 samples, FPViz can prepare bleaching fits in the background while you review the raw preview. It uses up to four local browser workers. Opening Preprocessing runs the remaining steps. Changing the recording, exclusion ranges or fit window discards outdated fits. If background workers are unavailable, FPViz calculates the same fits when needed.
+For fit windows with at least 8,000 samples, FPViz can start fitting each fiber’s signal and reference while the raw preview loads. It uses up to four local browser workers. Opening Preprocessing runs the remaining steps. If workers are unavailable, FPViz calculates the same fits on demand.
+
+FPViz remembers the fit parameters for the last eight windows on the current samples. Returning to a window reuses its parameters only when the exact sample range matches. A new recording or a change to retained samples starts a new fit history. Undoing a QC exclusion restores the matching history.
 
 ## Quick start
 
@@ -90,6 +92,8 @@ For the v0.27.1 speed update, the engine was compared with v0.27.0 on 135 record
 For v0.27.2, the same 135 recordings matched v0.27.1, including the processed CSVs. Eight bundled recordings also matched on event timing, trial alignment and perievent exports before and after exclusions. The comparison covered all three trial baseline options and included tracking where available.
 
 For v0.27.3, all 135 recordings matched v0.27.2 on fits, QC reports, corrected traces, spectral results, peak outputs and processed CSVs. The comparison included a second Z-score baseline and filtered exports. Event, tracking and trial outputs also matched across the eight bundled recordings.
+
+For v0.27.4, all 135 recordings (4,126,999 samples) matched v0.27.3 on bleaching fits and plots, corrected traces, QC reports, spectral results, peak outputs and processed CSVs. The comparison also checked changing and restoring fit windows on a subset. Event and trial results matched on all eight bundled recordings.
 
 The regression tests run with `node --test tests/engine.test.js`.
 

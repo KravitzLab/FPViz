@@ -555,7 +555,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.27.3</span>
+      <span>v0.27.4</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -872,8 +872,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 </section>
 <div id="plotArea" class="plots-grid"></div>
 </main></div><footer>FPViz · Research preview</footer>
-<script src="numerics.js?v=0.27.3"></script>
-<script src="engine.js?v=0.27.3"></script>
+<script src="numerics.js?v=0.27.4"></script>
+<script src="engine.js?v=0.27.4"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -910,11 +910,23 @@ function status(msg,kind=''){
   output.hidden=!msg;
   output.textContent=msg;
 }
+// Reuse the compiled solver during a series of fit-window changes.
+// A worker handles one fit at a time. Cancelled or failed workers are discarded.
+const idleFitWorkers=new Map();
+function closeFitWorker(worker) {
+  clearTimeout(idleFitWorkers.get(worker));
+  idleFitWorkers.delete(worker);
+  worker.terminate();
+}
+window.addEventListener('pagehide',()=>idleFitWorkers.forEach((_,worker)=>closeFitWorker(worker)));
 async function fitInBackground(time,values,maximum,signal) {
-  const worker=new Worker('fit-worker.js?v=0.27.3');
-  let cancel;
+  if(signal.aborted)return null;
+  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.27.4');
+  clearTimeout(idleFitWorkers.get(worker));
+  idleFitWorkers.delete(worker);
+  let cancel,result;
   try {
-    return await new Promise((resolve,reject)=>{
+    result=await new Promise((resolve,reject)=>{
       cancel=()=>resolve(null);
       signal.addEventListener('abort',cancel,{once:true});
       worker.onmessage=event=>resolve(event.data);
@@ -922,9 +934,13 @@ async function fitInBackground(time,values,maximum,signal) {
       worker.onmessageerror=reject;
       worker.postMessage({time,values,maximum},[time.buffer,values.buffer]);
     });
+    return result;
   } finally {
     signal.removeEventListener('abort',cancel);
-    worker.terminate();
+    worker.onmessage=worker.onerror=worker.onmessageerror=null;
+    if(result&&!signal.aborted&&idleFitWorkers.size<4) {
+      idleFitWorkers.set(worker,setTimeout(()=>closeFitWorker(worker),30000));
+    } else closeFitWorker(worker);
   }
 }
 const call=FPVizEngine.createEngine({
@@ -2790,6 +2806,11 @@ function loadNextImport() {
         throw Error(photo.name+' · '+error.message);
       }
       initializeRecording();
+      // Fit while the raw preview and any event/tracking files are loading.
+      // Processing still publishes its results only when requested.
+      if (stage==='load' && !pendingImports.length) {
+        call('prepare_fits',fitWindow()).catch(()=>{}); // Reattempt on demand in Preprocessing or QC.
+      }
       const inHours=info.duration>=3600;
       const duration=(info.duration/(inHours?3600:60)).toLocaleString(undefined,{maximumFractionDigits:2});
       notes.push('Loaded '+info.name+' · '+info.rate.toFixed(2)+' Hz · '+duration+(inHours?' h.':' min.'));
@@ -2839,11 +2860,6 @@ function loadNextImport() {
     if (info) await refreshInfo();
     refreshEventSummary();
     await render();
-    // Use the time spent reviewing the raw preview or naming channels.
-    // This prepares fit parameters only, without committing a processing step.
-    if (photo && stage==='load' && !pendingImports.length) {
-      call('prepare_fits',fitWindow()).catch(()=>{}); // Reattempt on demand in Preprocessing or QC.
-    }
     if (skippedParts.length) notes.push('Skipped '+skippedParts.join(' and ')+'.');
     status([...notes,...errors].join('\n'),errors.length ? notes.length ? 'warn' : 'error' : 'ok');
   }).then(()=>{
@@ -2910,17 +2926,20 @@ function updateProcessingInputs() {
   syncProcessingSliders();
 }
 
-async function showProcessingStep(message, completed) {
-  if (stage==='processing') {
-    $('processingProgress').hidden=false;
-    $('processingStatus').textContent=message;
-    $('processingMeter').value=completed;
-  } else status(message);
-  await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
-}
-
 function processRecording(changedStage) {
   return task(async()=>{
+    let lastPaint=-Infinity;
+    async function showProcessingStep(message,completed) {
+      if (stage==='processing') {
+        $('processingProgress').hidden=false;
+        $('processingStatus').textContent=message;
+        $('processingMeter').value=completed;
+      } else status(message);
+      // Let slow steps paint progress without adding a frame per cached step.
+      if (performance.now()-lastPaint<50) return;
+      await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+      lastPaint=performance.now();
+    }
     status('');
     try {
       if (changedStage) {
@@ -2928,9 +2947,11 @@ function processRecording(changedStage) {
         await refreshInfo();
       }
       if (!info.fit) {
-        await showProcessingStep('Fitting bleaching curves…',0);
         const bounds=fitWindow();
-        await call('prepare_fits',bounds);
+        await Promise.all([
+          showProcessingStep('Fitting bleaching curves…',0),
+          call('prepare_fits',bounds)
+        ]);
         results.fit=call('fit',bounds);
       }
       if (!info.motion) {

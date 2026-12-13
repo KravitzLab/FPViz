@@ -1,5 +1,11 @@
 # FPViz changelog
 
+## 0.27.4
+
+- Speed up double-exponential bleaching correction by reusing working memory and reducing the number of passes through the samples. Keep the same fit model, tolerances and sampling rate.
+- Start fitting while the raw preview loads. Reuse browser workers for nearby adjustments and draw the results without waiting an extra frame for every processing step.
+- Remember the last eight fit windows for the current samples. Return to a previous window or undo a QC exclusion without solving the same curves again. Keep each fiber’s own signal and reference separate.
+
 ## 0.27.3
 
 - Read timestamps and channel values as numbers during CSV import and reuse the event count until the retained samples change.

@@ -57,29 +57,59 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   const scale = (a, s) => a.map(value => value * s);
   const add = (a, b, s = 1) => a.map((value, i) => value + s * b[i]);
 
-  // Householder QR keeps the five-column least-squares model well conditioned.
-  function spectrum(columns, residual) {
-    const n = columns.length;
-    const vectors = Array.from({ length: n }, (_, j) => Array.from({ length: n }, (_, i) => +(i === j)));
-    for (let j = 0; j < n; j++) {
-      const reflector = columns[j].subarray(j);
-      const length = Math.sqrt(sampleDot(reflector, reflector));
-      if (!length) continue;
-      const diagonal = reflector[0] < 0 ? length : -length;
-      reflector[0] -= diagonal;
-      const weight = 2 / sampleDot(reflector, reflector);
-      for (const target of [...columns.slice(j + 1), residual]) {
-        const tail = target.subarray(j);
-        const projection = weight * sampleDot(reflector, tail);
-        for (let i = 0; i < tail.length; i++) tail[i] -= projection * reflector[i];
+  // Left-looking Householder QR. Each column is transformed by the earlier
+  // reflectors in order. While applying one reflector, accumulate the dot
+  // product for the next, or the final norm, in the same sample order.
+  function reduceColumns(columns, residual, scaling) {
+    const n = columns.length, rows = residual.length - n;
+    const weights = new Float64Array(n), diagonal = new Float64Array(n);
+    for (let j = 0; j <= n; j++) {
+      const target = j < n ? columns[j] : residual;
+      const first = columns[0];
+      let product = 0;
+      if (j < n) {
+        const factor = scaling[j];
+        for (let i = 0; i < rows; i++) {
+          target[i] *= factor;
+          product += first[i] * target[i];
+        }
+        for (let i = rows; i < target.length; i++) product += first[i] * target[i];
+      } else product = sampleDot(first, target);
+      for (let k = 0; k < j; k++) {
+        const reflector = columns[k], next = k + 1 === j ? target : columns[k + 1];
+        if (!diagonal[k]) {
+          product = sampleDot(next.subarray(k + 1), target.subarray(k + 1));
+          continue;
+        }
+        const projection = weights[k] * product;
+        target[k] -= projection * reflector[k];
+        if (k + 1 === n) break; // Only the first n transformed residuals enter the model.
+        product = 0;
+        for (let i = k + 1; i < target.length; i++) {
+          target[i] -= projection * reflector[i];
+          product += next[i] * target[i];
+        }
       }
-      columns[j][j] = diagonal;
-      // Only the leading n rows enter the small SVD. The rest are
-      // overwritten with the next Jacobian before they are read again.
+      if (j === n) break;
+      const length = Math.sqrt(product);
+      if (!length) continue;
+      diagonal[j] = target[j] < 0 ? length : -length;
+      target[j] -= diagonal[j];
+      const tail = target.subarray(j);
+      weights[j] = 2 / sampleDot(tail, tail);
+    }
+    for (let j = 0; j < n; j++) {
+      if (!diagonal[j]) continue;
+      columns[j][j] = diagonal[j];
       columns[j].fill(0, j + 1, n);
     }
+  }
 
-    // One-sided Jacobi SVD of the small triangular factor.
+  // One-sided Jacobi SVD of the small triangular factor.
+  function spectrum(columns, residual, scaling) {
+    reduceColumns(columns, residual, scaling);
+    const n = columns.length;
+    const vectors = Array.from({ length: n }, (_, j) => Array.from({ length: n }, (_, i) => +(i === j)));
     const matrix = columns.map(column => Array.from(column.subarray(0, n)));
     for (let sweep = 0; sweep < 50; sweep++) {
       let rotated = false;
@@ -210,8 +240,13 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
     const upper = [maximum, maximum, maximum, 36000, 1];
     let point = [maximum / 2, maximum / 4, maximum / 4, 7500, .1];
     const n = point.length, rows = t.length;
-    const slowExp = new Float64Array(rows), fastExp = new Float64Array(rows);
-    function residualAt([c, fast, slow, tau, multiplier], residual) {
+    // Each iteration consumes the exponentials before overwriting their
+    // columns with derivatives. The QR pass and trial steps can then use
+    // those same buffers, even when the first trial step is rejected.
+    const columns = Array.from({ length: n }, () => new Float64Array(rows + n));
+    const residual = new Float64Array(rows + n);
+    const fastExp = columns[1], slowExp = columns[2];
+    function residualAt([c, fast, slow, tau, multiplier]) {
       const fastTau = tau * multiplier;
       let sum = 0;
       for (let i = 0; i < t.length; i++) {
@@ -226,10 +261,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
       return .5 * sum;
     }
     const tolerance = 1e-8;
-    let residual = new Float64Array(rows), trialResidual = new Float64Array(rows);
-    let cost = residualAt(point, residual);
-    const extendedResidual = new Float64Array(rows + n);
-    const columns = Array.from({ length: n }, () => new Float64Array(rows + n));
+    let cost = residualAt(point);
     let radius, alpha = 0, evaluations = 1;
 
     while (evaluations < 1000) {
@@ -271,15 +303,13 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
       const scaling = distance.map(Math.sqrt);
       radius ??= norm(point.map((value, i) => value / scaling[i])) || 1;
       const scaledGradient = gradient.map((value, i) => value * scaling[i]);
-      extendedResidual.set(residual);
-      extendedResidual.fill(0, rows);
+      residual.fill(0, rows);
       for (let i = 0; i < n; i++) {
-        const column = columns[i], factor = scaling[i];
-        for (let j = 0; j < rows; j++) column[j] *= factor;
+        const column = columns[i];
         column.fill(0, rows);
         column[rows + i] = Math.sqrt(Math.abs(gradient[i]));
       }
-      const components = spectrum(columns, extendedResidual);
+      const components = spectrum(columns, residual, scaling);
 
       while (evaluations < 1000) {
         const candidate = trustStep(components, radius, alpha, rows);
@@ -293,7 +323,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
           if (proposed >= upper[i]) return upper[i] * (1 - Number.EPSILON / 2);
           return proposed;
         });
-        const nextCost = residualAt(next, trialResidual);
+        const nextCost = residualAt(next);
         evaluations++;
         const length = norm(step.direction);
         if (!Number.isFinite(nextCost)) {
@@ -306,7 +336,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
           || norm(delta) < tolerance * (tolerance + norm(point));
         if (improvement > 0) {
           point = next;
-          [residual, trialResidual] = [trialResidual, residual];
           cost = nextCost;
         }
         if (converged) return point;

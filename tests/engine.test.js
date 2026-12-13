@@ -700,6 +700,85 @@ test('background fits share work, preserve the audit and fall back if a worker f
   assert.deepEqual(call('export'), sync('export'));
 });
 
+function singleFiberRecording(count) {
+  const file = qualityRecording(count);
+  file.text = file.text.split('\n').map(row => row.split(',').slice(0, 3).join(',')).join('\n');
+  return file;
+}
+
+test('one signal and one reference reuse the exact fit window without changing the trace or audit', async () => {
+  let jobs = 0;
+  const call = createEngine({ fitInBackground: async (time, values, max) => {
+    jobs++;
+    return fitExponential(time, values, max);
+  } });
+  call('load', singleFiberRecording(8300));
+  async function processWindow(bounds) {
+    call('clear_processing', { stage: 'fit' });
+    await call('prepare_fits', bounds);
+    assert.equal(call('info').fit, false);
+    const fit = call('fit', bounds);
+    call('motion');
+    call('norm');
+    return { fit, csv: call('export'), audit: call('audit') };
+  }
+  const first = await processWindow({});
+  assert.equal(jobs, 2);
+  const original = structuredClone(first);
+  first.fit.parameters.Fluorescence[0] = -1;
+  first.fit.quality.UV.warnings.push('edited');
+  const adjusted = await processWindow({ start: 10 });
+  assert.equal(jobs, 4);
+  assert.notEqual(adjusted.csv, original.csv);
+  // Both times start at sample 100. Record the requested time in the audit.
+  const same = await processWindow({ start: 9.99 });
+  assert.equal(same.fit.start, 9.99);
+  assert.equal(same.csv, adjusted.csv);
+  assert.equal(jobs, 4);
+  assert.deepEqual(await processWindow({}), original);
+  assert.equal(jobs, 4);
+  call('set_slice', { ranges: [{ mode: 'exclude', start: 10, end: 12 }] });
+  await processWindow({});
+  assert.equal(jobs, 6);
+});
+
+test('bleaching history keeps only the eight most recently used sample windows', async () => {
+  let jobs = 0;
+  const call = createEngine({ fitInBackground: async () => {
+    jobs++;
+    return [500, 1, 2, 300, .1];
+  } });
+  call('load', singleFiberRecording(8200));
+  for (let start = 0; start < 8; start++) await call('prepare_fits', { start });
+  assert.equal(jobs, 16);
+  await call('prepare_fits', { start: 0 });
+  await call('prepare_fits', { start: 8 });
+  await call('prepare_fits', { start: 0 });
+  assert.equal(jobs, 18);
+  await call('prepare_fits', { start: 1 });
+  assert.equal(jobs, 20);
+});
+
+test('returning to a known window cancels a pending fit for different samples', async () => {
+  let release, pending;
+  const wait = new Promise(resolve => { release = resolve; });
+  const call = createEngine({ fitInBackground: async (time, values, max, signal) => {
+    if (time[0] === 0) return [500, 1, 2, 300, .1];
+    pending = signal;
+    await wait;
+    return [999, 1, 2, 300, .1];
+  } });
+  call('load', singleFiberRecording(8200));
+  await call('prepare_fits');
+  const job = call('prepare_fits', { start: 10 });
+  await call('prepare_fits');
+  assert.equal(pending.aborted, true);
+  release();
+  await job;
+  assert.equal(call('fit').parameters.Fluorescence[0], 500);
+  assert.notEqual(call('fit', { start: 10 }).parameters.Fluorescence[0], 999);
+});
+
 test('QC undo reuses only a matching report and still honors changed baselines and replacement files', async () => {
   let jobs = 0;
   const call = createEngine({ fitInBackground: async () => { jobs++; return null; } });
@@ -718,15 +797,17 @@ test('QC undo reuses only a matching report and still honors changed baselines a
   assert.equal(jobs, 4);
   assert.deepEqual(call('quality_data', options), original);
   assert.equal(call('info').fit, false);
+  // A new Z-score baseline needs the restored fit but no new bleaching solve.
   await prepare({ percentile: 35 });
-  assert.equal(jobs, 8);
+  assert.equal(jobs, 4);
+  assert.equal(call('info').fit, false);
   assert.notDeepEqual(call('quality_data', { ...options, percentile: 35 })[0].corrected, original[0].corrected);
   slice(ranges);
   call('load', qualityRecording(8200, row => { row[1] = row[3]; }));
   slice(ranges);
   slice([]);
   await prepare();
-  assert.equal(jobs, 12);
+  assert.equal(jobs, 8);
   assert.notDeepEqual(call('quality_data', options)[0].score, original[0].score);
 });
 
