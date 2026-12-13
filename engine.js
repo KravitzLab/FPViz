@@ -68,13 +68,18 @@
     '1.#IND', '1.#QNAN', '<NA>', 'N/A', 'NA', 'NULL', 'NaN', 'None', 'n/a', 'nan', 'null'
   ]);
 
-  function csvRecords(input, limit = Infinity) {
+  // Stream full files directly into columns. Only the header probe keeps rows.
+  function csvRecords(input, limit = Infinity, consume = null) {
     const text = input.replace(/^\uFEFF/, '');
     const rows = [];
-    let row = [], field = '', quoted = false, lineHasContent = false;
+    let row = [], field = '', quoted = false, lineHasContent = false, count = 0;
     function finishRow() {
       row.push(field);
-      if (lineHasContent || field.trim() || row.length > 1) rows.push(row);
+      if (lineHasContent || row.length > 1 || field.trim()) {
+        if (consume) consume(row, count);
+        else rows.push(row);
+        count++;
+      }
       row = [];
       field = '';
       lineHasContent = false;
@@ -96,8 +101,14 @@
       } else if (ch === '\n' || ch === '\r') {
         if (ch === '\r' && text[i + 1] === '\n') i++;
         finishRow();
-        if (rows.length === limit) return rows;
-      } else field += ch;
+        if (count === limit) return rows;
+      } else {
+        // Most samples are plain numbers. Copy the field once, preserving
+        // quoted commas, embedded newlines and escaped quotes above.
+        const start = i;
+        while (i + 1 < text.length && text[i + 1] !== ',' && text[i + 1] !== '\n' && text[i + 1] !== '\r') i++;
+        field += text.slice(start, i + 1);
+      }
     }
     if (quoted) throw Error('CSV contains an unterminated quoted field.');
     finishRow();
@@ -126,21 +137,25 @@
   }
 
   function readCSV(text, required, type) {
-    const rows = csvRecords(text);
-    const headers = rows.slice(0, 2);
+    const headers = csvRecords(text, 2);
     let header = headers.findIndex(row => headerTypes(row).some(candidate => candidate === type || (type === 'photometry' && candidate === 'processed-photometry')));
     if (header < 0) header = headers.findIndex(row => row.some(field => required.includes(field.trim())));
     if (header < 0) throw Error('CSV header not recognized: expected ' + required.join(', '));
-    const data = Object.create(null), records = rows.slice(header + 1);
-    if (records.some(row => row.length > rows[header].length)) throw Error('A CSV row has more fields than the header.');
-    rows[header].forEach((field, j) => {
+    const data = Object.create(null), columns = [];
+    headers[header].forEach((field, j) => {
       const key = field.trim();
       if (!key || key.startsWith('Unnamed')) return;
       if (Object.hasOwn(data, key)) throw Error('Duplicate CSV column: ' + key);
-      data[key] = records.map(row => {
+      data[key] = [];
+      columns.push({ j, values: data[key] });
+    });
+    csvRecords(text, Infinity, (row, i) => {
+      if (i <= header) return;
+      if (row.length > headers[header].length) throw Error('A CSV row has more fields than the header.');
+      for (const { j, values } of columns) {
         const value = row[j] ?? '';
-        return csvMissing.has(value) ? '' : value;
-      });
+        values.push(csvMissing.has(value) ? '' : value);
+      }
     });
     return data;
   }
@@ -148,6 +163,12 @@
   function number(value) {
     const trimmed = String(value ?? '').trim();
     return /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(trimmed) ? Number(trimmed) : NaN;
+  }
+
+  function numericColumn(values) {
+    const output = new Float64Array(values.length);
+    for (let i = 0; i < values.length; i++) output[i] = number(values[i]);
+    return output;
   }
 
   function writeCSV(data, names = Object.keys(data), headers = names) {
@@ -178,14 +199,20 @@
   function baselineStats(y, time, start, end, percentile) {
     const window = y.subarray(...windowBounds(time, start, end));
     if (window.length < 2) throw Error('Z-score window needs more samples.');
-    const threshold = N.quantile(window.slice().sort(), percentile / 100);
-    const selected = window.filter(value => value <= threshold);
-    const avg = N.mean(selected), sd = N.sampleSD(selected, avg);
-    return { mean: avg, sd, n: selected.length, threshold };
+    const selected = window.slice();
+    const threshold = N.quantile(selected.sort(), percentile / 100);
+    // Accumulate in acquisition order, exactly as for the full recording.
+    let count = 0;
+    for (let i = 0; i < window.length; i++) if (window[i] <= threshold) selected[count++] = window[i];
+    const baseline = selected.subarray(0, count);
+    const avg = N.mean(baseline), sd = N.sampleSD(baseline, avg);
+    return { mean: avg, sd, n: count, threshold };
   }
 
   function differences(values) {
-    return Float64Array.from({ length: values.length - 1 }, (_, i) => values[i + 1] - values[i]);
+    const result = new Float64Array(values.length - 1);
+    for (let i = 0; i < result.length; i++) result[i] = values[i + 1] - values[i];
+    return result;
   }
 
   const sampleRate = time => 1 / N.median(differences(time));
@@ -218,7 +245,11 @@
     }
     return blocks;
   }
-  const pick = (values, rows) => ArrayBuffer.isView(values) ? Float64Array.from(rows, i => values[i]) : rows.map(i => values[i]);
+  function pick(values, rows) {
+    const output = ArrayBuffer.isView(values) ? new Float64Array(rows.length) : new Array(rows.length);
+    for (let i = 0; i < rows.length; i++) output[i] = values[rows[i]];
+    return output;
+  }
 
   function* segments(ids) {
     let start = 0;
@@ -427,6 +458,34 @@
     throw Error(`Choose a rule for ${typeName}.`);
   }
 
+  function peakThresholds(time, y, ids, relative, window) {
+    const candidates = [], wave = new Float64Array(relative.length);
+    const thresholds = {};
+    for (let level = 1; level <= 10; level++) {
+      thresholds[level] = { mean: new Float64Array(relative.length), count: 0, n: 0 };
+    }
+    for (const [start, end] of segments(ids)) {
+      const tx = time.subarray(start, end), ty = y.subarray(start, end);
+      for (const peak of N.findPeaks(y, start, end, 1)) {
+        candidates.push(peak);
+        const [i, value] = peak;
+        const complete = time[i] - window >= tx[0] && time[i] + window <= tx[tx.length - 1];
+        if (complete) N.interpolate(relative, tx, ty, false, time[i], wave);
+        for (let level = 1; level <= 10 && level <= value; level++) {
+          const stats = thresholds[level];
+          stats.count++;
+          if (!complete) continue;
+          stats.n++;
+          for (let j = 0; j < wave.length; j++) stats.mean[j] += wave[j];
+        }
+      }
+    }
+    for (const { mean, n } of Object.values(thresholds)) {
+      for (let i = 0; i < mean.length; i++) mean[i] /= n;
+    }
+    return { candidates, thresholds };
+  }
+
   class Session {
     constructor() {
       this.raw = this.data = this.selection = this.trackRaw = this.track = this.trackPreview = null;
@@ -464,13 +523,13 @@
         if (sources.has(column)) continue;
         const target = column === timeColumn ? 'TimeStamp' : column;
         if (Object.hasOwn(raw, target)) throw Error('Duplicate CSV column: ' + target);
-        raw[target] = target === 'TimeStamp' ? Float64Array.from(values, number) : values;
+        raw[target] = target === 'TimeStamp' ? numericColumn(values) : values;
       }
       if (!('TimeStamp' in raw)) throw Error('Missing column: TimeStamp');
       for (const channel of found) {
         for (const [base, column] of [[channels[0], channel.signal], [channels[1], channel.reference]]) {
           if (Object.hasOwn(raw, key(channel, base))) throw Error('Duplicate CSV column: ' + key(channel, base));
-          raw[key(channel, base)] = Float64Array.from(parsed[column], number);
+          raw[key(channel, base)] = numericColumn(parsed[column]);
         }
       }
       const time = raw.TimeStamp;
@@ -485,7 +544,8 @@
       raw.TimeStamp_Sec = time.map(value => value / scale);
       raw.TimeStamp_Original = time;
       raw.TimeStamp_Sec_Original = raw.TimeStamp_Sec;
-      raw.OriginalSample = Float64Array.from(time, (_, i) => i);
+      raw.OriginalSample = new Float64Array(time.length);
+      for (let i = 0; i < time.length; i++) raw.OriginalSample[i] = i;
       raw.SpliceSegment = new Float64Array(time.length);
       this.raw = raw;
       this.name = name;
@@ -497,7 +557,7 @@
       this.selection = this.trackRaw = this.trackPreview = null;
       this.eventSource = this.eventTypes = null;
       this.settings = { time_unit: unit, channels: this.channelSettings() };
-      this.rawInterval = N.median(differences(raw.TimeStamp_Sec));
+      this.rawInterval = N.medianInPlace(differences(raw.TimeStamp_Sec));
       this.reset();
       return this.info();
     }
@@ -555,12 +615,21 @@
     }
 
     clearProcessing(stage = 'fit') {
-      if (stage === 'fit') this.bleachCache = new Map();
+      if (stage === 'fit') {
+        this.preparing?.controller.abort();
+        this.bleachCache = new Map();
+      }
       const sections = {
         fit: debleached, motion: ['Estimated Motion', 'CorrectedFluorescence'], norm: zColumns,
         bandpass: bandpassColumns, peaks: [], perievent: []
       };
-      if (stage !== 'peaks' && stage !== 'perievent') this.spectralCache = null;
+      if (stage === 'bandpass' && this.spectralCache) {
+        // The original spectrum is unchanged. Drop only the previous overlay.
+        for (const channel of this.spectralCache.channels) {
+          channel.filtered = channel.filtered_spectrum = null;
+        }
+        this.spectralCache.bandpass = null;
+      } else if (stage !== 'peaks' && stage !== 'perievent') this.spectralCache = null;
       const entries = Object.entries(sections);
       for (const [key, columns] of entries.slice(entries.findIndex(([key]) => key === stage))) {
         this[key] = null;
@@ -640,7 +709,7 @@
     updateInterval() {
       const { TimeStamp_Sec: time, SpliceSegment: ids } = this.data;
       if (ids.at(-1) === 0) {
-        this.interval = N.median(differences(time));
+        this.interval = N.medianInPlace(differences(time));
         return;
       }
       const intervals = new Float64Array(time.length - ids.at(-1) - 1);
@@ -648,10 +717,11 @@
       for (let i = 1; i < time.length; i++) {
         if (ids[i] === ids[i - 1]) intervals[next++] = time[i] - time[i - 1];
       }
-      this.interval = intervals.length ? N.median(intervals) : this.rawInterval;
+      this.interval = intervals.length ? N.medianInPlace(intervals) : this.rawInterval;
     }
 
     reset() {
+      this.qualityCache = this.jitterCache = null;
       this.data = Object.assign(Object.create(null), this.raw);
       if (this.selection) {
         const rows = [], ids = [];
@@ -687,6 +757,14 @@
       return this.bandpass;
     }
 
+    samplingJitter() {
+      const { TimeStamp_Sec: time, SpliceSegment: ids } = this.data;
+      if (this.jitterCache?.time !== time) {
+        this.jitterCache = { time, value: samplingJitter(time, ids, this.interval) };
+      }
+      return this.jitterCache.value;
+    }
+
     setBandpassFilter({ enabled = true, low = 0.1, high = 5 } = {}) {
       if (!this.norm) throw Error('Run Preprocessing before filtering.');
       const lower = enabled && low !== 0 ? low : null;
@@ -700,7 +778,7 @@
         if (lower !== null && upper !== null && lower >= upper) {
           throw Error('The low cutoff must be below the high cutoff.');
         }
-        const jitter = samplingJitter(this.data.TimeStamp_Sec, this.data.SpliceSegment, this.interval);
+        const jitter = this.samplingJitter();
         if (jitter > .02) throw Error('Filtering requires evenly sampled data. Median interval jitter is ' + (100 * jitter).toFixed(2) + '%.');
         this.settings.bandpass_filter = { low: lower, high: upper, order: 2, phase: 'zero-phase' };
       } else {
@@ -714,19 +792,22 @@
     spectralData({ start = null, end = null } = {}) {
       if (!this.norm) throw Error('Run Preprocessing first.');
       const d = this.data, time = d.TimeStamp_Sec, ids = d.SpliceSegment, rate = 1 / this.interval;
-      const cache = this.spectralCache;
-      if (cache?.norm !== this.norm || cache.bandpass !== this.bandpass) {
-        const jitter = samplingJitter(time, ids, this.interval), nyquist = rate / 2;
+      if (this.spectralCache?.norm !== this.norm) {
+        const jitter = this.samplingJitter(), nyquist = rate / 2;
         const channels = this.channels.map(channel => {
           const z = d[this.col(channel, zColumns[1])];
-          const filtered = d[this.col(channel, bandpassColumns[1])];
           const spectrum = qualityPSD(z, ids, rate);
-          return {
-            z, filtered, rate, nyquist, jitter, spectrum, peaks: spectralPeaks(spectrum),
-            filtered_spectrum: filtered ? qualityPSD(filtered, ids, rate) : null
-          };
+          return { z, filtered: null, rate, nyquist, jitter, spectrum, peaks: spectralPeaks(spectrum), filtered_spectrum: null };
         });
-        this.spectralCache = { norm: this.norm, bandpass: this.bandpass, channels };
+        this.spectralCache = { norm: this.norm, bandpass: null, channels };
+      }
+      if (this.spectralCache.bandpass !== this.bandpass) {
+        this.channels.forEach((channel, i) => {
+          const cached = this.spectralCache.channels[i];
+          cached.filtered = d[this.col(channel, bandpassColumns[1])];
+          cached.filtered_spectrum = qualityPSD(cached.filtered, ids, rate);
+        });
+        this.spectralCache.bandpass = this.bandpass;
       }
 
       const [first, stop] = windowBounds(time, start, end);
@@ -787,6 +868,7 @@
       for (let i = 1; i < rows.length; i++) {
         d.SpliceSegment[i] = d.SpliceSegment[i - 1] + +(d.OriginalSample[i] - d.OriginalSample[i - 1] > 1);
       }
+      this.qualityCache = this.jitterCache = null;
       this.data = d;
       this.updateInterval();
       this.log.push(record);
@@ -795,16 +877,54 @@
       return record;
     }
 
+    // Warm the same fit cache for QC and preprocessing. A later edit or
+    // replacement load must never receive results from a previous window.
+    async prepareFits({ start = 0, end = null }, fitInBackground) {
+      if (!fitInBackground || this.fit || !this.data) return;
+      const data = this.data, time = data.TimeStamp_Sec, cache = this.bleachCache;
+      const [lo, hi] = windowBounds(time, start, end);
+      if (hi - lo < 8000) return;
+      const previous = this.preparing;
+      if (previous?.cache === cache && previous.lo === lo && previous.hi === hi) return previous.done;
+      const queue = this.channels.flatMap(channel => channels.map(base => this.col(channel, base)))
+        .filter(key => cache.get(key)?.lo !== lo || cache.get(key)?.hi !== hi);
+      if (!queue.length) return;
+      previous?.controller.abort();
+      const job = this.preparing = { cache, lo, hi, controller: new AbortController() };
+      const current = () => this.preparing === job && this.bleachCache === cache;
+      const run = async () => {
+        while (queue.length && current()) {
+          const key = queue.shift(), values = data[key].subarray(lo, hi);
+          const maximum = values.reduce((largest, value) => Math.max(largest, value), -Infinity);
+          if (maximum <= 0) continue;
+          let parameters;
+          try {
+            parameters = await fitInBackground(time.slice(lo, hi), values.slice(), maximum, job.controller.signal);
+          } catch {
+            // If workers are unavailable, the normal synchronous fit still runs.
+            continue;
+          }
+          if (current() && parameters) this.bleachingTrace(key, lo, hi, parameters);
+        }
+      };
+      const workers = Math.min(queue.length, 4, root.navigator?.hardwareConcurrency || 2);
+      job.done = Promise.all(Array.from({ length: workers }, run));
+      try { await job.done; }
+      finally { if (this.preparing === job) this.preparing = null; }
+    }
+
     // QC can run before preprocessing. Share the exact fit without publishing
     // processed columns, changing the audit log or fitting the same data twice.
-    bleachingTrace(key, lo, hi) {
+    bleachingTrace(key, lo, hi, parameters) {
       const cached = this.bleachCache.get(key);
       if (cached && cached.lo === lo && cached.hi === hi) return cached;
       if (hi - lo < 6) throw Error('Fit window needs at least six samples.');
       const time = this.data.TimeStamp_Sec, values = this.data[key], y = values.subarray(lo, hi);
-      const maximum = y.reduce((largest, value) => Math.max(largest, value), -Infinity);
-      if (maximum <= 0) throw Error(key + ' fit requires positive maximum signal.');
-      const parameters = N.fitExponential(time.subarray(lo, hi), y, maximum);
+      if (!parameters) {
+        const maximum = y.reduce((largest, value) => Math.max(largest, value), -Infinity);
+        if (maximum <= 0) throw Error(key + ' fit requires positive maximum signal.');
+        parameters = N.fitExponential(time.subarray(lo, hi), y, maximum);
+      }
       const fitted = time.map(t => N.doubleExponential(t, parameters));
       const residual = values.map((value, i) => value - fitted[i]);
       const total = N.ss(y, N.mean(y));
@@ -934,44 +1054,30 @@
       const d = this.data, time = d.TimeStamp_Sec;
       const half = Math.floor(window / this.interval);
       if (half < 1 || half > 100000) throw Error('Peak window incompatible with sampling rate.');
-      const relative = Array.from({ length: 2 * half + 1 }, (_, i) => i === 2 * half ? window : -window + i * (window / half));
-      const levels = Array.from({ length: 10 }, (_, i) => i + 1);
-      const byChannel = {};
-      for (const channel of this.channels) {
-        const y = d[this.col(channel, bandpassColumns[1])] ?? d[this.col(channel, zColumns[1])];
+      // All ten levels use the same detected candidates and waveforms. Keep
+      // just one window's results until the input trace or window changes.
+      if (this.peaks?.window !== window) {
+        const relative = Array.from({ length: 2 * half + 1 }, (_, i) => i === 2 * half ? window : -window + i * (window / half));
+        const results = {};
+        for (const channel of this.channels) {
+          const y = d[this.col(channel, bandpassColumns[1])] ?? d[this.col(channel, zColumns[1])];
+          results[channel.id] = peakThresholds(time, y, d.SpliceSegment, relative, window);
+        }
+        this.peaks = { relative, window, channels: results };
+      }
+      this.peaks.prominence = prominence;
+      const byChannel = this.peaks.channels;
+      for (const result of Object.values(byChannel)) {
+        const { mean, n } = result.thresholds[prominence];
         const indices = [], prominences = [];
-        const accumulators = Object.fromEntries(levels.map(level => [level, { mean: new Float64Array(relative.length), count: 0, complete: 0 }]));
-        for (const [start, end] of segments(d.SpliceSegment)) {
-          const found = N.findPeaks(y, start, end, levels[0]);
-          const tx = time.subarray(start, end), ty = y.subarray(start, end);
-          for (const [i, value] of found) {
-            if (value >= prominence) {
-              indices.push(i);
-              prominences.push(value);
-            }
-            let kinetics = null;
-            for (const level of levels) {
-              if (value < level) continue;
-              const stats = accumulators[level];
-              stats.count++;
-              if (!kinetics && time[i] - window >= tx[0] && time[i] + window <= tx.at(-1)) {
-                kinetics = N.interpolate(relative.map(offset => time[i] + offset), tx, ty);
-              }
-              if (kinetics) {
-                stats.complete++;
-                for (let j = 0; j < stats.mean.length; j++) stats.mean[j] += kinetics[j];
-              }
-            }
+        for (const [i, value] of result.candidates) {
+          if (value >= prominence) {
+            indices.push(i);
+            prominences.push(value);
           }
         }
-        const thresholds = Object.fromEntries(levels.map(level => {
-          const stats = accumulators[level];
-          return [level, { mean: stats.mean.map(value => value / stats.complete), count: stats.count, n: stats.complete }];
-        }));
-        const selected = thresholds[prominence];
-        byChannel[channel.id] = { indices, prominences, mean: selected.mean, n: selected.n, thresholds };
+        Object.assign(result, { indices, prominences, mean, n });
       }
-      this.peaks = { relative, prominence, channels: byChannel };
       const results = Object.values(byChannel);
       const summary = {
         prominence, window,
@@ -1306,12 +1412,17 @@
       const table = { Channel: [], TimeStamp_Sec: [], TimeStamp_Sec_Original: [], OriginalSample: [], Zscore: [], Prominence: [] };
       for (const channel of this.channels) {
         const { indices, prominences } = this.peaks.channels[channel.id];
-        table.Channel.push(...indices.map(() => channel.label));
-        table.TimeStamp_Sec.push(...pick(d.TimeStamp_Sec, indices));
-        table.TimeStamp_Sec_Original.push(...pick(d.TimeStamp_Sec_Original, indices));
-        table.OriginalSample.push(...pick(d.OriginalSample, indices));
-        table.Zscore.push(...pick(d[this.col(channel, bandpassColumns[1])] ?? d[this.col(channel, zColumns[1])], indices));
-        table.Prominence.push(...prominences);
+        const y = d[this.col(channel, bandpassColumns[1])] ?? d[this.col(channel, zColumns[1])];
+        // Avoid the argument-count limit of push(...samples) on long runs.
+        for (let j = 0; j < indices.length; j++) {
+          const i = indices[j];
+          if (multiple) table.Channel.push(channel.label);
+          table.TimeStamp_Sec.push(d.TimeStamp_Sec[i]);
+          table.TimeStamp_Sec_Original.push(d.TimeStamp_Sec_Original[i]);
+          table.OriginalSample.push(d.OriginalSample[i]);
+          table.Zscore.push(y[i]);
+          table.Prominence.push(prominences[j]);
+        }
       }
       if (!multiple) delete table.Channel;
       return writeCSV(table);
@@ -1579,14 +1690,15 @@
     const hop = size >> 1, bins = size >> 1, power = new Float64Array(bins + 1);
     const possible = runs.reduce((sum, run) => sum + Math.max(0, Math.floor((run.length - size) / hop) + 1), 0);
     const stride = Math.max(1, Math.ceil(possible / 256));
-    let frame = 0, accepted = 0;
+    let accepted = 0;
+    const real = new Float64Array(size), imag = new Float64Array(size);
     const window = Float64Array.from({ length: size }, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / (size - 1)));
     const windowPower = window.reduce((sum, value) => sum + value * value, 0);
     for (const run of runs) {
       let localFrame = 0;
-      for (let start = 0; start + size <= run.length; start += hop, localFrame++, frame++) {
+      for (let start = 0; start + size <= run.length; start += hop, localFrame++) {
         if (localFrame % stride) continue;
-        const real = new Float64Array(size), imag = new Float64Array(size);
+        imag.fill(0);
         let avg = 0;
         for (let i = 0; i < size; i++) avg += run[start + i];
         avg /= size;
@@ -1643,11 +1755,12 @@
   }
 
   function samplingJitter(time, ids, interval) {
-    const deviations = [];
+    const deviations = new Float64Array(time.length - 1);
+    let n = 0;
     for (let i = 1; i < time.length; i++) {
-      if (ids[i] === ids[i - 1]) deviations.push(Math.abs((time[i] - time[i - 1]) - interval));
+      if (ids[i] === ids[i - 1]) deviations[n++] = Math.abs((time[i] - time[i - 1]) - interval);
     }
-    return deviations.length ? N.median(deviations) / interval : 0;
+    return n ? N.medianInPlace(deviations.subarray(0, n)) / interval : 0;
   }
 
   function spectralPeaks(spectrum) {
@@ -1725,10 +1838,9 @@
     for (const [start, end] of segments(ids)) {
       residuals.set(qualityResidual(original.subarray(start, end), radius), start);
     }
-    const sorted = residuals.slice().sort();
-    const center = N.quantile(sorted, .5);
-    for (let i = 0; i < sorted.length; i++) sorted[i] = Math.abs(sorted[i] - center);
-    const mad = N.quantile(sorted.sort(), .5);
+    const work = residuals.slice();
+    const center = N.medianInPlace(work);
+    const mad = medianDeviation(work, center);
     // Guard against roundoff from the moving sum on flat or quantized signals.
     const max = original.reduce((v, x) => Math.max(v, Math.abs(x)), 0);
     const floor = Number.EPSILON * Math.max(1, max) * original.length;
@@ -1777,13 +1889,10 @@
     }));
   }
 
-  // Typical spread without letting a few large excursions set the scale.
-  function robustSpread(values) {
-    if (!values.length) return 0;
-    const sorted = Float64Array.from(values).sort();
-    const center = N.quantile(sorted, .5);
-    for (let i = 0; i < sorted.length; i++) sorted[i] = Math.abs(sorted[i] - center);
-    return 1.4826 * N.quantile(sorted.sort(), .5);
+  // The scratch buffer is already partitioned around its median.
+  function medianDeviation(work, center) {
+    for (let i = 0; i < work.length; i++) work[i] = Math.abs(work[i] - center);
+    return N.medianInPlace(work);
   }
 
   // Cross half height on the nearest flank of the peak. Use the recorded time
@@ -1816,8 +1925,9 @@
     const shape = accumulator();
     let rise = 0, decay = 0;
     const levels = [0, 1, 1.5, 2, 3].map(minZ => ({ minZ, pos: accumulator(), neg: accumulator() }));
+    const wave = new Float64Array(relative.length);
     function add(signal, time, i, baseline, direction, size, times) {
-      const wave = N.interpolate(relative.map(offset => time[i] + offset), time, signal);
+      N.interpolate(relative, time, signal, false, time[i], wave);
       // Only the events with two measurable half-height crossings enter the shape check.
       if (times) {
         shape.n++;
@@ -1849,18 +1959,20 @@
 
   // Use one detector for the preview, the badge and each timeline block.
   function qualityEvents(bySegment, detrended, rate, seconds, preview) {
-    const deltas = [];
+    const deltas = new Float64Array(bySegment.reduce((n, part) => n + part.residual.length - 1, 0));
+    let next = 0;
     for (const { residual } of bySegment) {
-      for (let i = 1; i < residual.length; i++) deltas.push(residual[i] - residual[i - 1]);
+      for (let i = 1; i < residual.length; i++) deltas[next++] = residual[i] - residual[i - 1];
     }
-    const noise = robustSpread(deltas) / Math.sqrt(2);
+    const noise = deltas.length ? 1.4826 * medianDeviation(deltas, N.medianInPlace(deltas)) / Math.sqrt(2) : 0;
     const center = N.mean(detrended), sd = N.sampleSD(detrended, center);
     const waves = preview && waveformAccumulator(rate);
     const peaks = [], dips = [], ratios = [];
     for (const { signal, residual, segmentTime: time } of bySegment) {
       if (!(sd > 0 && noise > 0)) continue;
       for (const direction of [1, -1]) {
-        const trace = direction === 1 ? residual : residual.map(value => -value);
+        const trace = direction === 1 ? residual : new Float64Array(residual.length);
+        if (direction < 0) for (let i = 0; i < trace.length; i++) trace[i] = -residual[i];
         for (const [i, prominence] of qualityPeaks(trace, noise, rate)) {
           const onset = time[i], excursion = direction * (residual[i] - center);
           if (onset - 3 < time[0] || onset + 3 > time.at(-1) || excursion <= 0) continue;
@@ -1917,7 +2029,7 @@
 
   function qualityStats(values, reference, time, timing, rate, samples, hits, motion) {
     const { ids, missing } = timing;
-    const n = values.length, sorted = Array.from(values).sort((a, b) => a - b);
+    const n = values.length, sorted = values.slice().sort();
     const mean = N.mean(values), variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / n;
     const sd = Math.sqrt(variance);
     const skewness = sd ? values.reduce((sum, value) => sum + ((value - mean) / sd) ** 3, 0) / n : null;
@@ -2083,7 +2195,35 @@
   }
 
 
-  function qualityData(session, { includeTrace = false, percentile = 25, ...fitWindow }) {
+  // Keep one report for the current retained samples. Filtering and peak
+  // settings are downstream of QC. A slice, splice, reset or load clears it.
+  function qualityData(session, args) {
+    if (!session.data) throw Error('Load photometry first.');
+    const time = session.data.TimeStamp_Sec;
+    const fit = session.settings.fit ?? args, norm = session.norm;
+    const [lo, hi] = windowBounds(time, fit.start === undefined ? 0 : fit.start, fit.end);
+    const [first, stop] = windowBounds(time, norm?.start, norm?.end);
+    const percentile = norm?.percentile ?? (args.percentile === undefined ? 25 : args.percentile);
+    const cached = session.qualityCache;
+    const includeTrace = !!args.includeTrace;
+    if (!cached || cached.lo !== lo || cached.hi !== hi || (includeTrace &&
+        (!cached.includeTrace || cached.first !== first || cached.stop !== stop || cached.percentile !== percentile))) {
+      const reports = computeQuality(session, args);
+      if (typeof structuredClone !== 'function') return reports;
+      session.qualityCache = { reports, lo, hi, first, stop, percentile, includeTrace };
+    }
+    // Keep callers from altering cached scores or sample buffers. Channel
+    // names and colors can change independently of the numerical results.
+    return session.qualityCache.reports.map(({ corrected, ...report }, i) => {
+      const channel = session.channels[i];
+      report.label = channel.label;
+      report.signal_color = channel.colors.signal;
+      if (includeTrace) report.corrected = corrected;
+      return structuredClone(report);
+    });
+  }
+
+  function computeQuality(session, { includeTrace = false, percentile = 25, ...fitWindow }) {
     if (!session.data || !session.channels.length) throw Error('Load photometry first.');
     const d = session.data, time = d.TimeStamp_Sec, ids = d.SpliceSegment, rate = 1 / session.interval;
     const timing = qualityTiming(time, ids, rate);
@@ -2122,7 +2262,7 @@
     return output;
   }
 
-  function createEngine() {
+  function createEngine({ fitInBackground } = {}) {
     const session = new Session();
     const operations = {
       classify_csv: classifyCSV,
@@ -2143,6 +2283,7 @@
       splice: args => session.splice(args),
       reset: () => session.reset(),
       clear_processing: ({ stage }) => session.clearProcessing(stage),
+      prepare_fits: args => session.prepareFits(args, fitInBackground),
       fit: args => session.debleach(args),
       motion: () => session.correct(),
       norm: args => session.normalize(args),

@@ -1,5 +1,11 @@
 # FPViz changelog
 
+## 0.27.1
+
+- Read CSVs directly into columns and prepare bleaching fits in parallel while the raw preview is open. Cancel outstanding fits if the recording or retained time range changes.
+- Reuse QC results, peak waveforms and unfiltered spectra. Changing a threshold or filter updates the existing plots.
+- Reduce temporary arrays during filtering, median calculations and event alignment. Keep the original sampling, fit equations and QC scoring rules.
+
 ## 0.27.0
 
 - Put each corrected Z-score trace below its QC score. Synchronize time presets, scrolling and drag zoom across channels. Select a five-minute score or jump directly to the lowest one.

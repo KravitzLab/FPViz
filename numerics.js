@@ -218,27 +218,38 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
     let radius, alpha = 0, evaluations = 1;
 
     while (evaluations < 1000) {
-      // The finite differences retain the original arithmetic and reuse exponentials
-      // whenever the perturbed parameter does not change their time constants.
-      const gradient = point.map((value, j) => {
-        let h = Math.sqrt(Number.EPSILON) * Math.max(1, Math.abs(value));
-        if (value + h > upper[j]) h = -h;
-        const nearby = point.slice();
-        nearby[j] += h;
-        h = nearby[j] - value;
-        const [c, fast, slow, tau, multiplier] = nearby;
-        const shiftedFastTau = tau * multiplier;
-        const column = columns[j];
-        let gradient = 0;
-        for (let i = 0; i < rows; i++) {
-          const slowValue = j === 3 ? Math.exp(-t[i] / tau) : slowExp[i];
-          const fastValue = j >= 3 ? Math.exp(-t[i] / shiftedFastTau) : fastExp[i];
-          const derivative = ((c + slow * slowValue + fast * fastValue - y[i]) - residual[i]) / h;
-          column[i] = derivative;
-          gradient += derivative * residual[i];
-        }
-        return gradient;
+      // Build all five finite-difference columns in one pass. Keep the
+      // original expression and accumulation order for each parameter.
+      const nearby = point.map((value, j) => {
+        const step = Math.sqrt(Number.EPSILON) * Math.max(1, Math.abs(value));
+        return value + (value + step > upper[j] ? -step : step);
       });
+      const [dc, df, ds, dt, dm] = nearby.map((value, j) => value - point[j]);
+      const [c, fast, slow, tau, multiplier] = point;
+      const [c1, fast1, slow1, tau1, multiplier1] = nearby;
+      const [constantCol, fastCol, slowCol, tauCol, multiplierCol] = columns;
+      const shiftedTau = tau1 * multiplier, shiftedMultiplier = tau * multiplier1;
+      let gc = 0, gf = 0, gs = 0, gt = 0, gm = 0;
+      for (let i = 0; i < rows; i++) {
+        const time = -t[i], value = y[i], error = residual[i];
+        const slowPart = slow * slowExp[i], fastPart = fast * fastExp[i];
+        const dConstant = (c1 + slowPart + fastPart - value - error) / dc;
+        const dFast = (c + slowPart + fast1 * fastExp[i] - value - error) / df;
+        const dSlow = (c + slow1 * slowExp[i] + fastPart - value - error) / ds;
+        const dTau = (c + slow * Math.exp(time / tau1) + fast * Math.exp(time / shiftedTau) - value - error) / dt;
+        const dMultiplier = (c + slowPart + fast * Math.exp(time / shiftedMultiplier) - value - error) / dm;
+        constantCol[i] = dConstant;
+        fastCol[i] = dFast;
+        slowCol[i] = dSlow;
+        tauCol[i] = dTau;
+        multiplierCol[i] = dMultiplier;
+        gc += dConstant * error;
+        gf += dFast * error;
+        gs += dSlow * error;
+        gt += dTau * error;
+        gm += dMultiplier * error;
+      }
+      const gradient = [gc, gf, gs, gt, gm];
       const distance = point.map((value, i) => gradient[i] < 0 ? upper[i] - value : gradient[i] > 0 ? value : 1);
       const optimum = Math.max(...gradient.map((value, i) => Math.abs(value * distance[i])));
       if (optimum < tolerance) return point;
@@ -302,7 +313,39 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
     return sorted[lo] + (sorted[hi] - sorted[lo]) * (index - lo);
   }
 
-  const median = values => quantile(Array.from(values).sort((a, b) => a - b), .5);
+  // Select the middle value in a disposable buffer of finite readings.
+  // Partition ties together (regular timestamps often have thousands).
+  // Fall back to native sorting if the pivots do not narrow the search.
+  function medianInPlace(values) {
+    const n = values.length, k = n >> 1;
+    if (n < 64) return quantile(values.sort(), .5);
+    let left = 0, right = n - 1, budget = 5 * n;
+    while (left < right) {
+      budget -= right - left + 1;
+      if (budget < 0) return quantile(values.sort(), .5);
+      const pivot = values[(left + right) >> 1];
+      let low = left, high = right, i = left;
+      while (i <= high) {
+        const value = values[i];
+        if (value < pivot) {
+          values[i++] = values[low];
+          values[low++] = value;
+        } else if (value > pivot) {
+          values[i] = values[high];
+          values[high--] = value;
+        } else i++;
+      }
+      if (k < low) right = low - 1;
+      else if (k > high) left = high + 1;
+      else break;
+    }
+    if (n % 2) return values[k];
+    let lower = values[0];
+    for (let i = 1; i < k; i++) lower = Math.max(lower, values[i]);
+    return lower + (values[k] - lower) * .5;
+  }
+
+  const median = values => medianInPlace(new Float64Array(values));
   const mean = values => values.reduce((sum, value) => sum + value, 0) / values.length;
   const ss = (values, average) => values.reduce((sum, value) => sum + (value - average) ** 2, 0);
   const sampleSD = (values, average) => Math.sqrt(ss(values, average) / (values.length - 1));
@@ -358,22 +401,23 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
     return { slope, intercept: yMean - slope * xMean, r, p };
   }
 
-  function interpolate(query, x, y, outside = false) {
-    const output = new Float64Array(query.length);
+  // Reuse an output buffer and shift a fixed time grid for event windows.
+  function interpolate(query, x, y, outside = false, offset = 0, output = new Float64Array(query.length)) {
+    const first = offset + query[0], last = x.length - 1;
     let lo = 1, hi = x.length - 1;
     while (lo < hi) {
       const mid = Math.floor((lo + hi) / 2);
-      if (x[mid] < query[0]) lo = mid + 1;
+      if (x[mid] < first) lo = mid + 1;
       else hi = mid;
     }
     let right = lo;
     for (let j = 0; j < query.length; j++) {
-      const q = query[j];
-      if (q < x[0] || q > x.at(-1)) {
-        output[j] = outside ? NaN : q < x[0] ? y[0] : y.at(-1);
+      const q = offset + query[j];
+      if (q < x[0] || q > x[last]) {
+        output[j] = outside ? NaN : q < x[0] ? y[0] : y[last];
         continue;
       }
-      while (right < x.length - 1 && x[right] < q) right++;
+      while (right < last && x[right] < q) right++;
       const left = right - 1;
       output[j] = q === x[right] ? y[right] : y[left] + (q - x[left]) * ((y[right] - y[left]) / (x[right] - x[left]));
     }
@@ -439,7 +483,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
       const i = reverse ? minima.length - 1 - j : j;
       const value = values[start + i];
       let minimum = value;
-      while (stack.length && values[start + stack.at(-1)] <= value) {
+      while (stack.length && values[start + stack[stack.length - 1]] <= value) {
         minimum = Math.min(minimum, minima[stack.pop()]);
       }
       minima[i] = minimum;
@@ -467,7 +511,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   }
 
   root.FPVizNumerics = {
-    doubleExponential, fitExponential, quantile, median, mean, ss, sampleSD, regression,
+    doubleExponential, fitExponential, quantile, median, medianInPlace, mean, ss, sampleSD, regression,
     interpolate, butterworth, zeroPhase, findPeaks
   };
   if (typeof module !== 'undefined') module.exports = root.FPVizNumerics;

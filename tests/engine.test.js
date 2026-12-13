@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createEngine } = require('../engine.js');
-const { findPeaks, butterworth, zeroPhase, regression } = require('../numerics.js');
+const { findPeaks, butterworth, zeroPhase, regression, median, fitExponential } = require('../numerics.js');
 
 function near(actual, expected, tolerance) {
   assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} differs from ${expected} by more than ${tolerance}`);
@@ -614,6 +614,126 @@ test('processing and exports match the v0.2.0 Pyodide reference', () => {
   assert.equal(header, expected.header);
   assert.match(call('export'), /"Pellet, ""taken"""/);
   assert.equal(JSON.parse(call('audit')).settings.slice.samples, 1101);
+});
+
+test('median selection matches a full sort for ties, odd and even lengths and preserves its input', () => {
+  for (const n of [1, 2, 63, 64, 65, 500, 1501, 10000]) {
+    for (const value of [i => i, i => n - i, () => 2, i => i % 3, i => Math.sin(i * 11.7)]) {
+      const data = Float64Array.from({ length: n }, (_, i) => value(i));
+      const original = data.slice(), sorted = data.slice().sort();
+      const a = sorted[Math.floor((n - 1) / 2)], b = sorted[Math.floor(n / 2)];
+      assert.equal(median(data), a + (b - a) * .5);
+      assert.deepEqual(data, original);
+    }
+  }
+});
+
+test('CSV column parsing retains quoted annotations, empty fields and embedded line breaks', () => {
+  const call = createEngine();
+  const text = '\uFEFFmetadata\r\n"TimeStamp","CH1-470",CH1-410,Events,Note\r\n\r\n' +
+    '0,"2.5e2",500,"Pellet, ""taken""","first\nsecond"\r\n' +
+    '100,202,501,,NA\r\n200,204,502\r\n300,205,503\r\n400,205,502\r\n500,206,501';
+  assert.equal(call('classify_csv', { text }), 'photometry');
+  assert.equal(call('load', { text, unit: 'ms' }).n, 6);
+  assert.equal(call('info').events, 1);
+  assert.equal(call('plots', { stage: 'load' })[0].series[0].y[0], 250);
+  assert.throws(() => call('load', { text: text + '\n600,210,502,,,"bad"' }), /more fields/);
+  assert.throws(() => call('load', { text: text + '\n600,210,502,"unfinished' }), /unterminated/);
+  assert.equal(call('info').n, 6);
+});
+
+test('background fits share work, preserve the audit and fall back if a worker fails', async () => {
+  const file = qualityRecording(8200);
+  const sync = createEngine();
+  sync('load', file);
+  let calls = 0;
+  const call = createEngine({ fitInBackground: async (time, y, max) => {
+    if (++calls === 2) throw Error('Unavailable worker');
+    return fitExponential(time, y, max);
+  } });
+  call('load', file);
+  const before = call('audit');
+  await Promise.all([call('prepare_fits'), call('prepare_fits')]);
+  assert.equal(calls, 4);
+  assert.equal(call('audit'), before);
+  assert.equal(call('info').fit, false);
+  assert.deepEqual(call('fit'), sync('fit'));
+  assert.deepEqual(call('motion'), sync('motion'));
+  assert.deepEqual(call('norm'), sync('norm'));
+  assert.deepEqual(call('export'), sync('export'));
+});
+
+test('a late worker result cannot change a replacement recording with the same name and length', async () => {
+  let release;
+  const barrier = new Promise(resolve => { release = resolve; });
+  let pending;
+  const call = createEngine({ fitInBackground: async (time, y, max, signal) => {
+    pending = signal;
+    await barrier;
+    return [1, 2, 3, 4, .5];
+  } });
+  call('load', qualityRecording(8100));
+  const job = call('prepare_fits');
+  const replacement = qualityRecording(8100, (row, i) => { row[1] += Math.sin(i / 3); });
+  const clean = createEngine();
+  clean('load', replacement);
+  call('load', replacement);
+  assert.equal(pending.aborted, true);
+  release();
+  await job;
+  assert.deepEqual(call('fit'), clean('fit'));
+});
+
+test('reopening QC isolates report edits and follows the selected baseline and channel details', () => {
+  const call = qualityFixture({ samples: 3300 });
+  const read = () => call('quality_data', { includeTrace: true })[0];
+  const before = read(), copy = read();
+  copy.corrected.z[0] = -999;
+  copy.windows[0].score.value = -1;
+  assert.deepEqual(read(), before);
+  assert.ok(!('corrected' in call('quality_data')[0]));
+  call('set_channels', { channels: { CH1: { label: 'VP', colors: { signal: '#9933aa' } } } });
+  assert.equal(read().label, 'VP');
+  assert.equal(read().signal_color, '#9933aa');
+  call('fit');
+  call('motion');
+  call('norm', { start: 20, end: 110, percentile: 40 });
+  const adjusted = read();
+  assert.equal(adjusted.corrected.percentile, 40);
+  assert.notDeepEqual(adjusted.corrected.z, before.corrected.z);
+  assert.deepEqual([...adjusted.corrected.z], call('plots', { stage: 'norm' })[0].series[0].y);
+  assert.deepEqual(adjusted.score, before.score);
+});
+
+test('reused peak thresholds and spectra match fresh analyses after changes to filters and windows', () => {
+  const setup = () => {
+    const call = qualityFixture({ samples: 3200 });
+    call('fit');
+    call('motion');
+    call('norm');
+    return call;
+  };
+  const call = setup();
+  const original = call('spectral_data');
+  for (const settings of [null, { low: .05, high: 3 }, { low: null, high: 1.5 }, { enabled: false }]) {
+    const fresh = setup();
+    if (settings) {
+      for (const engine of [call, fresh]) engine('set_bandpass_filter', settings);
+      assert.equal(call('info').peaks, false);
+    }
+    const spectrum = call('spectral_data');
+    assert.deepEqual(spectrum, fresh('spectral_data'));
+    if (settings?.enabled === false) assert.deepEqual(spectrum, original);
+    call('peaks', { prominence: 1, window: 3 });
+    call('peaks', { prominence: 10, window: 3 });
+    for (const window of [3, 1]) {
+      const options = { prominence: 4, window };
+      assert.deepEqual(call('peaks', options), fresh('peaks', options));
+      assert.equal(call('peak_csv'), fresh('peak_csv'));
+      assert.deepEqual(call('plots', { stage: 'peaks' }), fresh('plots', { stage: 'peaks' }));
+      assert.deepEqual(call('peak_summary_plots'), fresh('peak_summary_plots'));
+    }
+  }
 });
 
 test('prominence keeps the midpoint of plateaus and crosses equal-height peaks', () => {

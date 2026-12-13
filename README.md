@@ -19,6 +19,8 @@ Free, open-source, browser-based preprocessing and visualization for RWD fiber p
 
 Recordings and results stay in your browser. FPViz imports and analyzes recordings in JavaScript. An internet connection is needed to load Plotly for the interactive plots. Refreshing clears the current recording and results.
 
+For recordings with at least 8,000 samples, FPViz can prepare bleaching fits in the background while you review the raw preview. It uses up to four local browser workers. Opening Preprocessing runs the remaining steps. Changing the recording, exclusion ranges or fit window discards outdated fits. If background workers are unavailable, FPViz calculates the same fits when needed.
+
 ## Quick start
 
 1. Drop an RWD recording folder on the upload box, or choose **Browse folder**. FPViz picks out `Fluorescence.csv`, `Track.csv`, and `Events.csv` by their columns. It skips other CSVs (such as `Fluorescence-unaligned.csv` and `Outputs.csv`) and never opens videos or other non-CSV files. Choose one recording folder at a time. Your browser may ask to confirm an "upload" of the folder, but files stay on your computer. You can also drop or browse for individual CSVs: a photometry CSV needs `Time` or `TimeStamp`, `CH1-470`, and `CH1-410`, with headers on row 1 or 2. If the file has more channels (`CH2-470`, `CH2-410`, and so on, or `CHn-560`), FPViz asks you to name each one. You can also pick the colors of each channel's traces. The names label the plots and prefix the exported columns, and you can change names and colors later with **Edit names and colors**. Choose **Load sample data** to try the workflow with the included [RWD photometry recording](Sampledata/example/Fluorescence.csv), which contains 470 nm and 410 nm traces and event markers.
@@ -82,6 +84,8 @@ Suggestions use the original detrended traces. A sample is flagged when its dist
 ## Validation
 
 The JavaScript port was compared against FPViz v0.2.0 using its original Pyodide environment. Six synthetic workflows covered full and sliced recordings, artifact cuts, custom fit and baseline windows, irregular timestamps, tracking, and exports. All peak sample IDs and complete peak windows matched. The largest observed differences were 0.00141 signal units in the corrected trace and 0.00966 in percentile Z-scores. Individual fit parameters can differ when multiple parameter combinations produce nearly the same fitted curve.
+
+For the v0.27.1 speed update, the engine was compared with v0.27.0 on 135 recordings. Corrected traces, QC reports, peak CSVs and spectral results matched across 4,126,999 samples.
 
 The regression tests run with `node --test tests/engine.test.js`.
 
