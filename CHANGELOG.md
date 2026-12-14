@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.31.0
+
+- Add a searchable guide with help for each tab, a sample walkthrough, seven illustrated examples and troubleshooting tips. Choose Help or press **?** to open it.
+
 ## 0.30.0
 
 - Show the amplitude range in each column of dense batch traces to preserve brief extremes and avoid artificial zigzags.

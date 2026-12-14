@@ -568,22 +568,39 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 }
 
 </style>
-<link rel="stylesheet" href="batch.css?v=0.30.0">
+<link rel="stylesheet" href="guide.css?v=0.31.0">
+<link rel="stylesheet" href="batch.css?v=0.31.0">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
   <div class="brand">
     <svg viewBox="0 0 50 50" aria-hidden="true"><rect x="1" y="1" width="48" height="48" rx="12" fill="#263d4d" stroke="#38ad86"/><path d="M6 29 H14 L19 12 L25 37 L31 21 L35 29 H44" fill="none" stroke="#69d2b0" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 34 H44" stroke="#659df0" stroke-width="1" opacity=".7"/></svg>
     <h1>FP<span>Viz</span></h1>
+    <button id="guideOpen" type="button" aria-haspopup="dialog" title="Help for this tab (?)">Help <span aria-hidden="true">?</span></button>
   </div>
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.30.0</span>
+      <span>v0.31.0</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
 </header>
+<dialog id="guide" aria-labelledby="guideTitle">
+  <div class="guide-bar">
+    <strong id="guideTitle">FPViz guide</strong>
+    <button type="button" id="guideBack" aria-label="Previous help page">← Back</button>
+    <button type="button" id="guideClose" aria-label="Close guide">×</button>
+  </div>
+  <div class="guide-body">
+    <div class="guide-menu">
+      <input type="search" id="guideSearch" placeholder="Search help" aria-label="Search help">
+      <button type="button" id="guideBrowse" aria-expanded="false" aria-controls="guideTopics">Topics ▾</button>
+      <nav id="guideTopics" aria-label="Help topics"></nav>
+    </div>
+    <article id="guidePage" tabindex="0" aria-labelledby="guideHeading"></article>
+  </div>
+</dialog>
 <dialog id="appSettings" class="settings-drawer" aria-labelledby="settingsTitle">
   <div class="splithead"><h2 id="settingsTitle">Settings</h2><button id="closeSettings" type="button">Close</button></div>
   <label for="theme">Appearance</label>
@@ -633,7 +650,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
         <button id="renameChannels" type="button">Edit names and colors</button>
       </div>
       <div class="sample-data">
-        <p>Don't have data yet?</p>
+        <p><button type="button" aria-haspopup="dialog" id="guideStart">New to FPViz? Quick start →</button></p>
         <button id="demoBtn" type="button">Load sample data</button>
       </div>
     </div>
@@ -926,10 +943,10 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div id="batchRows"></div>
 </div>
 </main></div><footer>FPViz · Research preview</footer>
-<script src="numerics.js?v=0.30.0"></script>
-<script src="engine.js?v=0.30.0"></script>
-<script src="batch-files.js?v=0.30.0"></script>
-<script src="batch.js?v=0.30.0"></script>
+<script src="numerics.js?v=0.31.0"></script>
+<script src="engine.js?v=0.31.0"></script>
+<script src="batch-files.js?v=0.31.0"></script>
+<script src="batch.js?v=0.31.0"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -977,7 +994,7 @@ function closeFitWorker(worker) {
 window.addEventListener('pagehide',()=>idleFitWorkers.forEach((_,worker)=>closeFitWorker(worker)));
 async function fitInBackground(time,values,maximum,signal) {
   if(signal.aborted)return null;
-  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.30.0');
+  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.31.0');
   clearTimeout(idleFitWorkers.get(worker));
   idleFitWorkers.delete(worker);
   let cancel,result;
@@ -3873,7 +3890,8 @@ $('renameChannels').onclick=()=>openChannelDialog();
 update();
 render();
 </script>
-<script src="batch-ui.js?v=0.30.0"></script>
+<script src="batch-ui.js?v=0.31.0"></script>
+<script src="guide.js?v=0.31.0"></script>
 </body></html>
 
 
