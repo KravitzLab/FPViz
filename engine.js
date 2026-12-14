@@ -1830,9 +1830,50 @@
     return { x: clean(x), y: clean(y), name, color, kind };
   }
 
+  // Preview buckets deliberately overrepresent extremes. Compute the limits
+  // first, from the actual finite readings in each trace, on a disposable copy.
+  function traceLimits(values) {
+    const work = new Float64Array(values.length);
+    let n = 0, min = Infinity, max = -Infinity;
+    for (let i = 0; i < values.length; i++) {
+      const v = values[i];
+      if (!finite(v)) continue;
+      work[n++] = v;
+      min = Math.min(min, v);
+      max = Math.max(max, v);
+    }
+    if (!n) return null;
+    const full = [min, max], trim = Math.floor(n / 20);
+    if (!trim || max === min) return { full, central: full, time: full };
+    let lo = Infinity, hi = -Infinity;
+    for (let i = trim; i < n - trim; i++) {
+      lo = Math.min(lo, work[i]);
+      hi = Math.max(hi, work[i]);
+    }
+    const copy = work.subarray(0, n);
+    const p05 = N.quantileInPlace(copy, .05), p95 = N.quantileInPlace(copy, .95);
+    return { full, central: p05 < p95 ? [p05, p95] : full, time: lo < hi ? [lo, hi] : full };
+  }
+
+  // Take the union of the separate signal and reference ranges. Ignore
+  // annotations, marker overlays and traces without a sample axis.
+  function traceRange(series, mode) {
+    let min = Infinity, max = -Infinity;
+    for (const { limits } of series) {
+      const bounds = limits?.[mode];
+      if (!bounds) continue;
+      min = Math.min(min, bounds[0]);
+      max = Math.max(max, bounds[1]);
+    }
+    if (!finite(min) || !finite(max)) return null;
+    const pad = (max - min) * .06 || Math.max(.05, Math.abs(min) * .01);
+    return [min - pad, max + pad];
+  }
+
   function segmentedTrace(time, y, segments, name, color, limit) {
+    const limits = traceLimits(y);
     const gaps = segments.length ? segments.at(-1) - segments[0] : 0;
-    if (!gaps) return trace(time, y, name, color, 'line', limit);
+    if (!gaps) return { ...trace(time, y, name, color, 'line', limit), limits };
     const xs = new Float64Array(time.length + gaps), ys = new Float64Array(xs.length);
     let out = 0;
     for (let i = 0; i < time.length; i++) {
@@ -1843,7 +1884,7 @@
       xs[out] = time[i];
       ys[out++] = y[i];
     }
-    return trace(xs, ys, name, color, 'line', limit);
+    return { ...trace(xs, ys, name, color, 'line', limit), limits };
   }
 
   function plots(session, { stage, lo = null, hi = null, limit = 6000, summaryOnly = false, tracesOnly = false }) {
@@ -1918,6 +1959,7 @@
         const extent = uv.reduce(([min, max], v) => [Math.min(min, v), Math.max(max, v)], [Infinity, -Infinity]);
         // Only the dots are sampled. The line and signed r use every retained pair.
         const pairs = trace(uv, fl, 'Samples', gray, 'markers', limit);
+        pairs.limits = traceLimits(fl);
         return [
           { ...P(titled(channel, 'Motion regression'), [
             pairs,
@@ -2725,7 +2767,7 @@
     return (action, args = {}) => operations[action](args);
   }
 
-  root.FPVizEngine = { createEngine };
+  root.FPVizEngine = { createEngine, traceLimits, traceRange };
   if (typeof module !== 'undefined') module.exports = root.FPVizEngine;
 })(globalThis);
 

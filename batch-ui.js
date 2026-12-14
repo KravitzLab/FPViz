@@ -63,7 +63,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.28.1');
+      worker = new Worker('batch-worker.js?v=0.29.0');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -369,9 +369,18 @@ const chartVisibility = new IntersectionObserver(entries => {
     }
   }
 }, {rootMargin: '350px'});
+// Keep only the visible diagnostic SVGs mounted, even for large folders.
+const metricVisibility = new IntersectionObserver(entries => {
+  for (const {target, isIntersecting} of entries) {
+    if (isIntersecting && target.isConnected) {
+      if (!target.firstChild) target.append(target.figure());
+    } else target.replaceChildren();
+  }
+}, {rootMargin: '350px'});
 const batchCharts = {
-  disconnect() { chartVisibility.disconnect(); chartSize.disconnect(); },
+  disconnect() { chartVisibility.disconnect(); chartSize.disconnect(); metricVisibility.disconnect(); },
   remove(card) {
+    for (const metric of card.querySelectorAll('.batch-figure')) metricVisibility.unobserve(metric);
     for (const canvas of card.querySelectorAll('canvas')) {
       chartVisibility.unobserve(canvas);
       chartSize.unobserve(canvas);
@@ -419,6 +428,14 @@ function miniChart(series, title, options = {}) {
       return;
     }
     if (options.trend) { ymin = 0; ymax = 100; }
+    const range = !options.video && traceRange(series);
+    if (range) {
+      [ymin,ymax] = range;
+      canvas.title = yScale.value === 'full' ? 'Full range' :
+        yScale.selectedOptions[0].title + '. Choose Full range to inspect extremes.';
+      canvas.dataset.ymin = ymin;
+      canvas.dataset.ymax = ymax;
+    }
     const digits = v => String(Number(v.toPrecision(3)));
     const left = options.video ? 3 : Math.max(24, ...[ymin,ymax].map(v=>ctx.measureText(digits(v)).width+6));
     const right = w-4, top = 7, bottom = options.video ? h-4 : h-17;
@@ -444,7 +461,7 @@ function miniChart(series, title, options = {}) {
       }
     }
     ctx.save();
-    ctx.beginPath();ctx.rect(left-2,top-3,right-left+5,bottom-top+6);ctx.clip();
+    ctx.beginPath();ctx.rect(left-2,top-1,right-left+5,bottom-top+2);ctx.clip();
     for (const {start,end,mode} of options.ranges || []) {
       ctx.fillStyle = color(mode === 'include' ? 'accent' : mode === 'flag' ? 'warn' : 'danger');
       ctx.globalAlpha = .28;
@@ -467,7 +484,12 @@ function miniChart(series, title, options = {}) {
         if (!Number.isFinite(x[i]) || !Number.isFinite(y[i])) { move = true; continue; }
         const u = X(x[i]), v = Y(y[i]);
         if (points || options.trend || x.length === 1) {
-          ctx.beginPath(); ctx.arc(u,v,options.trend?2.2:1.55,0,2*Math.PI); ctx.fill();
+          ctx.beginPath();
+          if (points && options.peaks && (v < top || v > bottom)) {
+            const edge = v < top ? top : bottom, base = v < top ? top+4 : bottom-4;
+            ctx.moveTo(u,edge); ctx.lineTo(u-2.5,base); ctx.lineTo(u+2.5,base);
+          } else ctx.arc(u,v,options.trend?2.2:1.55,0,2*Math.PI);
+          ctx.fill();
           if (points) continue;
           ctx.beginPath();
           if (!move && !options.breaks?.[i]) ctx.moveTo(X(x[i-1]),Y(y[i-1]));
@@ -486,30 +508,41 @@ function miniChart(series, title, options = {}) {
 
 function batchScore(channel, quality) {
   const area = el('div','batch-score-row');
-  if (!quality) return area;
-  const {score,trend,flags,times} = quality;
+  const {score,trend,flags,times,plots} = quality;
+  const report = {plots,wave:channel.wave,signal_color:channel.colors.signal};
   for (const factor of score.factors) {
     const item = el('div','batch-factor');
     const track = el('div','batch-factor-track'), fill = el('div');
-    const fraction = score.value === null || !score.value ? 0 : factor.points / factor.weight;
+    const fraction = !score.value ? 0 : factor.points / factor.weight;
     fill.style.width = 100*fraction+'%';
     fill.style.background = fraction>=.8 ? 'var(--accent)' : fraction>=.5 ? 'var(--warn)' : 'var(--danger)';
     track.append(fill);
-    item.append(el('span','',factor.label),el('strong','',qualityValue(factor.value,factor.key)),track);
+    const heading = el('div','batch-factor-head');
+    heading.append(el('span','',factor.label),el('strong','',qualityValue(factor.value,factor.key)));
+    const figure = el('div','batch-figure');
+    figure.figure = () => qualityMini(factor,report);
+    metricVisibility.observe(figure);
+    item.append(heading,figure,track);
     item.title = factor.points == null ? 'Unscored' : factor.points+' / '+factor.weight+' points';
     area.append(item);
   }
-  const deduction = score.stability.deduction;
-  const stability = el('div','batch-factor');
-  stability.append(el('span','','Stability'),el('strong','',score.stability.spread == null ? '—' : deduction ? '−'+deduction+' pts' : 'Stable'));
-  stability.title = score.stability.spread == null ? 'Needs at least three scored windows' : 'Spread of '+score.stability.spread.toFixed(1)+' points';
-  area.append(stability);
-  if (trend.length > 1) {
-    area.append(miniChart([{x:times, y:trend, color:channel.colors.signal}], 'QC over time', {unit:'m',trend:true,breaks:quality.breaks}));
-  }
+  const {deduction,spread} = score.stability;
   const badge = el('div','batch-score');
   badge.dataset.level = score.label;
-  badge.append(el('strong','',score.value ?? '—'),el('span','',flags ? flags+' flagged' : 'No flags'));
+  const total = el('div','batch-total');
+  total.append(el('strong','',score.value ?? '—'),el('span','',score.value == null ? 'Unscored' : '/ 100'));
+  const label = el('span','batch-flags',flags ? flags+' flagged' : 'No flags');
+  if (flags) label.style.color = 'var(--warn)';
+  total.append(label);
+  badge.append(total);
+  if (trend.length>1 && trend.some(Number.isFinite)) {
+    badge.append(miniChart([{x:times,y:trend,color:channel.colors.signal}], 'QC over time', {unit:'m',trend:true,breaks:quality.breaks}));
+  }
+  const stability = el('span','batch-stability',spread == null ? 'Stability unavailable' :
+    deduction ? 'Stability −'+deduction+' pts' : 'Stable');
+  stability.title = spread == null ? 'Needs at least three scored windows' : 'Spread of '+spread.toFixed(1)+' points';
+  badge.append(stability);
+  badge.title = score.value == null ? score.reason : 'Quality score including stability';
   area.append(badge);
   return area;
 }
@@ -549,7 +582,17 @@ function channelOverview(row, channel, index) {
     const band = filter ? [filter.low && '≥ '+filter.low,filter.high && '≤ '+filter.high].filter(Boolean).join(' · ')+' Hz' : 'Filter off';
     plot(s.traces,band,{legend:true});
   } else if (stage === 'quality' && q) {
-    c.append(batchScore(channel,q));
+    c.classList.add('batch-qc');
+    c.replaceChildren(batchScore(channel,q));
+    if (norm) {
+      const trace = miniChart([{...norm[0],color:channel.colors.signal}],
+        'Corrected Z-score · '+o.percentile+'% baseline', {ranges:q.flagged});
+      trace.querySelector('.batch-caption').prepend(name);
+      c.append(trace);
+    } else {
+      c.prepend(name);
+      note('Corrected trace unavailable.');
+    }
   } else if (stage === 'peaks' && d.peakPlots) {
     const {count} = d.peaks.channels?.[index] ?? d.peaks;
     const [line,markers] = d.peakPlots[index*2].series;
@@ -636,7 +679,7 @@ function renderBatch() {
     slice: 'Open a recording to edit its ranges. Amber marks possible artifacts, red excludes and green keeps.',
     processing: 'Open a recording to adjust the fit or baseline.',
     spectral: 'Open a recording to set a filter for one or all.',
-    quality: 'Open a recording for the corrected trace and flagged intervals.',
+    quality: 'Amber marks possible artifacts. Open a recording to zoom or review flags.',
     peaks: 'Open a recording to adjust peak prominence for one or all.',
     events: 'Define events in one recording, then apply its rules to matching files.',
     perievent: 'Run an alignment in one recording, then apply it to matching files.',

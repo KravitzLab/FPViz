@@ -28,10 +28,21 @@ FPViz remembers the fit parameters for the last eight windows on the current sam
 Choose **Browse folder** for a directory tree, or **CSV or ZIP** for a ZIP or multiple files. You can also drop them on **Load data**. With two or more photometry CSVs, FPViz automatically preprocesses each recording and calculates its spectra, channel QC and peaks. Each file has its own time axis and fit. The compact previews use fewer display points while the analysis uses the original samples.
 
 - For RWD exports, keep each session's `Fluorescence.csv`, `Track.csv` and `Events.csv` together in its own folder. If several recordings share a folder, use matching names such as `Mouse1.csv`, `Mouse1_track.csv` and `Mouse1_events.csv`. Check import notes for unmatched files. Videos are ignored.
+- In **Quality Control**, each channel has four small diagnostic graphs, its score, stability and flag count, and a corrected Z-score trace for the entire retained recording. Amber shading marks possible artifacts. Open a recording to zoom in or review the suggested exclusions.
 - Switch tabs to compare results across recordings. Search by path or sort by the lowest channel QC score or flag count. **Pause** lets the current files finish. Open a completed row for its interactive plots, use the arrows to move between results, or choose **All recordings** to return.
 - Adjust the settings for one recording, then use **Apply … to all** to copy the current tab's settings to compatible recordings. Exclusions stay specific to each recording. Event decoding and perievent alignment require event files and your event definitions.
 - **Summary CSV** has one row per channel. **Download ZIP** includes that summary and a numbered folder for each successful recording, with processed data, peaks, an audit and any decoded events or perievent results. The search box filters the view only. The ZIP lists failed recordings in `skipped.txt`.
 - ZIP import supports ordinary stored and deflated CSVs. For encrypted, split or ZIP64 archives, or more than 512 MiB per CSV or 2 GiB of CSVs in one archive, extract the files first and use **Browse folder**. Opening a different batch replaces the current one.
+
+## Choosing the Y scale
+
+The **Y scale** menu beside the tabs works in both single-recording and batch views.
+
+- **Middle 90%** uses the 5th and 95th percentiles of signal amplitude. This is the default so a large artifact anywhere in the recording has less effect on the scale.
+- **Trim ends** uses the lowest and highest readings after skipping the first and last 5% of samples in time. This keeps large peaks in the middle visible when the extremes are at startup or shutdown.
+- **Full range** shows the entire amplitude range. Use it to inspect unusually tall peaks or deep dips. In Peak Detection, triangles at the edges mark peaks outside the current view.
+
+FPViz calculates limits before reducing the number of points for display. It combines the ranges of the traces on a shared axis and adds 6% padding at each end. A time-window preset uses the samples in that window. Short traces with fewer than 20 finite readings and windows with a flat middle use the full range. Spectra, score graphics, spatial maps and trial numbers keep their own scales. Changing the display leaves all samples, fits, scores, peak detection and exports unchanged.
 
 ## CSVs with named signal and reference columns
 
@@ -114,6 +125,8 @@ For v0.27.3, all 135 recordings matched v0.27.2 on fits, QC reports, corrected t
 For v0.27.4, all 135 recordings (4,126,999 samples) matched v0.27.3 on bleaching fits and plots, corrected traces, QC reports, spectral results, peak outputs and processed CSVs. The comparison also checked changing and restoring fit windows on a subset. Event and trial results matched on all eight bundled recordings.
 
 For v0.28.0, importing a 135-recording ZIP reproduced the individual QC scores across 4,126,999 samples. The exported archive passed integrity checks and contained 135 processed CSVs, 135 peak CSVs, 135 audits and a channel summary. A separate folder test covered nine bundled recordings with 11 channels. Two recordings were also tested with individual exclusions, shared settings, event rules and perievent analysis.
+
+For v0.29.0, the 135 recordings reproduced the previous QC scores across all 4,126,999 samples. Browser checks covered switching scales, preserving zoom, marking off-scale peaks, scrolling the full batch and reviewing separate reports for two fibers.
 
 Run the regression tests with `node --test tests/*.test.js`.
 

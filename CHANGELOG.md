@@ -1,5 +1,11 @@
 # FPViz changelog
 
+## 0.29.0
+
+- Show four diagnostic graphs, the score and stability trend, flags and the full corrected trace for every channel in batch Quality Control. Load the graphics as each recording scrolls into view.
+- Default trace axes to the middle 90% of amplitudes before reducing preview points. Use **Trim ends** to ignore only the first and last 5% in time or **Full range** to see all extremes. Scaling affects only the display.
+- Mark off-scale peaks with triangles in Peak Detection.
+
 ## 0.28.1
 
 - Recognize Time, Fluorescence and Isosbestic in any order, with optional X/Y tracking. Support single files, folders and ZIPs.

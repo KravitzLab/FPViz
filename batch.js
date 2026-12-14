@@ -91,8 +91,10 @@
       } catch (error) { errors.push('Spectrum · ' + error.message); }
     }
     try {
-      out.quality = run('quality_data').map(({id, score, suggestions, windows}) => ({
-        id, score, flags: suggestions.length, flagged: suggestions.map(({start,end}) => ({start,end,mode:'flag'})),
+      // Retain just the diagnostic plots, and reuse the existing unfiltered
+      // norm preview for QC. The worker can release all full-length arrays.
+      out.quality = run('quality_data').map(({id, score, plots, suggestions, windows}) => ({
+        id, score, plots, flags: suggestions.length, flagged: suggestions.map(({start,end}) => ({start,end,mode:'flag'})),
         times: windows.map(w => w.start / 60), trend: windows.map(w => w.score.value),
         breaks: windows.map(w => w.newRun)
       }));
@@ -105,7 +107,9 @@
     }
     if (info.perievent) {
       const peri = run('perievent_result', {summaryOnly: true});
-      out.means = peri.channels.map(c => ({x: peri.relative, y: c.mean, name: c.label, color: c.color}));
+      out.means = peri.channels.map(c => ({
+        x: peri.relative, y: c.mean, name: c.label, color: c.color, limits: root.FPVizEngine.traceLimits(c.mean)
+      }));
     }
     return out;
   }
