@@ -1087,13 +1087,14 @@
       const [first, stop] = windowBounds(time, start, end);
       const windowTime = time.subarray(first, stop), segments = ids.subarray(first, stop);
       return this.channels.map((channel, index) => {
+        const mask = channelArtifacts(this, channel, this.data).mask?.subarray(first, stop);
         const { z, filtered, ...spectra } = this.spectralCache.channels[index];
         const series = [
-          segmentedTrace(windowTime, z.subarray(first, stop), segments, 'Preprocessed Z-score', channel.colors.signal, limit)
+          segmentedTrace(windowTime, z.subarray(first, stop), segments, 'Preprocessed Z-score', channel.colors.signal, limit, mask)
         ];
         if (filtered) {
           series.push(segmentedTrace(windowTime, filtered.subarray(first, stop), segments,
-            filteredTraceName(this.bandpass), channel.colors.reference, limit));
+            filteredTraceName(this.bandpass), channel.colors.reference, limit, mask));
         }
         return {
           ...spectra, id: channel.id, label: channel.label,
@@ -1832,19 +1833,26 @@
 
   // Preview buckets deliberately overrepresent extremes. Compute the limits
   // first, from the actual finite readings in each trace, on a disposable copy.
-  function traceLimits(values) {
+  function traceLimits(values, mask) {
+    let low = Infinity, high = -Infinity;
     const work = new Float64Array(values.length);
     let n = 0, min = Infinity, max = -Infinity;
     for (let i = 0; i < values.length; i++) {
       const v = values[i];
       if (!finite(v)) continue;
       work[n++] = v;
+      if (mask && !mask[i]) {
+        low = Math.min(low, v);
+        high = Math.max(high, v);
+      }
       min = Math.min(min, v);
       max = Math.max(max, v);
     }
     if (!n) return null;
     const full = [min, max], trim = Math.floor(n / 20);
-    if (!trim || max === min) return { full, middle99: full, central: full, time: full };
+    // Fall back to the full extent when the entire window is flagged.
+    const auto = low <= high ? [low, high] : full;
+    if (!trim || max === min) return { full, auto, peaks: [auto[0], max], middle999: full, middle99: full, central: full, time: full };
     let lo = Infinity, hi = -Infinity;
     for (let i = trim; i < n - trim; i++) {
       lo = Math.min(lo, work[i]);
@@ -1856,12 +1864,26 @@
       const high = N.quantileInPlace(copy, 1 - tail);
       return low < high ? [low, high] : full;
     }
-    return { full, middle99: middle(.005), central: middle(.05), time: lo < hi ? [lo, hi] : full };
+    const middle99 = middle(.005);
+    // A dropout can survive raw QC, particularly after motion correction.
+    // Only screen the lower tail. Never apply a percentile ceiling to peaks.
+    const floor = middle99[0] - (middle99[1] - middle99[0]);
+    let bottom = auto[0];
+    if (n >= 200 && bottom < floor && (!mask || low <= high)) {
+      let retained = Infinity;
+      for (let i = 0; i < values.length; i++) {
+        const v = values[i];
+        if (!mask?.[i] && finite(v) && v >= floor && v < retained) retained = v;
+      }
+      if (retained < auto[1]) bottom = retained;
+    }
+    return { full, auto: [bottom, auto[1]], peaks: [bottom, max], middle999: middle(.0005), middle99,
+      central: middle(.05), time: lo < hi ? [lo, hi] : full };
   }
 
   // Take the union of the separate signal and reference ranges. Ignore
   // annotations, marker overlays and traces without a sample axis.
-  function traceRange(series, mode = 'middle99') {
+  function traceRange(series, mode = 'auto') {
     let min = Infinity, max = -Infinity;
     for (const { limits } of series) {
       const bounds = limits?.[mode];
@@ -1874,8 +1896,8 @@
     return [min - pad, max + pad];
   }
 
-  function segmentedTrace(time, y, segments, name, color, limit) {
-    const limits = traceLimits(y);
+  function segmentedTrace(time, y, segments, name, color, limit, mask) {
+    const limits = traceLimits(y, mask);
     const gaps = segments.length ? segments.at(-1) - segments[0] : 0;
     if (!gaps) return { ...trace(time, y, name, color, 'line', limit), limits };
     const xs = new Float64Array(time.length + gaps), ys = new Float64Array(xs.length);
@@ -1896,7 +1918,9 @@
     const [first, stop] = windowBounds(d.TimeStamp_Sec, lo, hi);
     const time = d.TimeStamp_Sec.subarray(first, stop);
     const segments = d.SpliceSegment.subarray(first, stop);
-    const T = (values, name, color) => segmentedTrace(time, values.subarray(first, stop), segments, name, color, limit);
+    const mask = channel => channel && channelArtifacts(session, channel, d).mask?.subarray(first, stop);
+    const T = (channel, values, name, color) =>
+      segmentedTrace(time, values.subarray(first, stop), segments, name, color, limit, mask(channel));
     // Time-axis plots carry eventSpace so the page can overlay decoded events.
     const space = stage === 'slice' || stage === 'load' ? 'raw' : 'data';
     const P = (title, series, y = 'Signal (AU)', x = 'Time (s)') => ({
@@ -1917,8 +1941,8 @@
     const light = channel => channel.wave ? channel.wave + ' nm' : 'Fluorescence';
     const control = channel => channel.wave ? '410 nm' : 'Isosbestic';
     const rawSeries = channel => [
-      T(d[K(channel, channels[0])], named(channel, light(channel)), signalColor(channel)),
-      T(d[K(channel, channels[1])], named(channel, control(channel)), referenceColor(channel))
+      T(channel, d[K(channel, channels[0])], named(channel, light(channel)), signalColor(channel)),
+      T(channel, d[K(channel, channels[1])], named(channel, control(channel)), referenceColor(channel))
     ];
     const titled = (channel, title) => many ? channel.label + ' · ' + title : title;
     if (stage === 'load' || stage === 'slice' || stage === 'artifact') {
@@ -1929,31 +1953,31 @@
       }
       if (stage === 'slice' && session.trackRaw) {
         previews.push(P('Tracking coordinates', [
-          T(session.trackRaw[0], 'X', green), T(session.trackRaw[1], 'Y', blue)
+          T(null, session.trackRaw[0], 'X', green), T(null, session.trackRaw[1], 'Y', blue)
         ], 'Position' + unit));
       }
       return previews;
     }
     if (stage === 'events') {
       return perChannel(channel => session.norm
-        ? P(titled(channel, 'Decoded events on Z-scored trace'), [T(d[K(channel, bandpassColumns[1])] ?? d[K(channel, zColumns[1])], filteredTraceName(session.bandpass), many ? signalColor(channel) : gray)], 'Z-score')
+        ? P(titled(channel, 'Decoded events on Z-scored trace'), [T(channel, d[K(channel, bandpassColumns[1])] ?? d[K(channel, zColumns[1])], filteredTraceName(session.bandpass), many ? signalColor(channel) : gray)], 'Z-score')
         : P(titled(channel, 'Decoded events on photometry trace'), rawSeries(channel)));
     }
     if (stage === 'fit' && session.fit) {
       return perChannel(channel => {
         const [signal, reference] = channels.map(base => K(channel, base));
         return P(titled(channel, 'Bleaching fits'), [
-          T(d[signal], named(channel, (channel.wave || 'Fluorescence') + ' raw'), signalColor(channel)),
-          dashed(T(session.fit[signal], named(channel, (channel.wave || 'Fluorescence') + ' fit'), signalColor(channel))),
-          T(d[reference], named(channel, channel.wave ? '410 raw' : 'Isosbestic raw'), referenceColor(channel)),
-          dashed(T(session.fit[reference], named(channel, channel.wave ? '410 fit' : 'Isosbestic fit'), referenceColor(channel)))
+          T(channel, d[signal], named(channel, (channel.wave || 'Fluorescence') + ' raw'), signalColor(channel)),
+          dashed(T(channel, session.fit[signal], named(channel, (channel.wave || 'Fluorescence') + ' fit'), signalColor(channel))),
+          T(channel, d[reference], named(channel, channel.wave ? '410 raw' : 'Isosbestic raw'), referenceColor(channel)),
+          dashed(T(channel, session.fit[reference], named(channel, channel.wave ? '410 fit' : 'Isosbestic fit'), referenceColor(channel)))
         ]);
       });
     }
     if (stage === 'debleach' && session.fit) {
       return perChannel(channel => P(titled(channel, 'Debleached traces'), [
-        T(d[K(channel, debleached[0])], named(channel, light(channel)), signalColor(channel)),
-        dashed(T(d[K(channel, debleached[1])], named(channel, control(channel)), referenceColor(channel)))
+        T(channel, d[K(channel, debleached[0])], named(channel, light(channel)), signalColor(channel)),
+        dashed(T(channel, d[K(channel, debleached[1])], named(channel, control(channel)), referenceColor(channel)))
       ]));
     }
     if (stage === 'motion' && session.motion) {
@@ -1963,26 +1987,26 @@
         const extent = uv.reduce(([min, max], v) => [Math.min(min, v), Math.max(max, v)], [Infinity, -Infinity]);
         // Only the dots are sampled. The line and signed r use every retained pair.
         const pairs = trace(uv, fl, 'Samples', gray, 'markers', limit);
-        pairs.limits = traceLimits(fl);
+        pairs.limits = traceLimits(fl, mask(channel));
         return [
           { ...P(titled(channel, 'Motion regression'), [
             pairs,
             trace(extent, extent.map(value => intercept + slope * value), 'OLS fit · r = ' + r.toFixed(3), red)
           ], 'Debleached fluorescence', channel.wave ? 'Debleached UV' : 'Debleached isosbestic'), panel: 'regression' },
           P(titled(channel, 'Motion correction'), [
-            T(fl, 'Debleached', green), T(d[K(channel, 'Estimated Motion')], 'Estimated motion', purple),
-            T(d[K(channel, 'CorrectedFluorescence')], 'Corrected', blue)
+            T(channel, fl, 'Debleached', green), T(channel, d[K(channel, 'Estimated Motion')], 'Estimated motion', purple),
+            T(channel, d[K(channel, 'CorrectedFluorescence')], 'Corrected', blue)
           ])
         ];
       });
     }
     if (stage === 'norm' && session.norm) {
       return perChannel(channel => P(titled(channel, 'Normalized fluorescence'),
-        [T(d[K(channel, zColumns[1])], 'Z-score', many ? signalColor(channel) : red)], 'Z-score'));
+        [T(channel, d[K(channel, zColumns[1])], 'Z-score', many ? signalColor(channel) : red)], 'Z-score'));
     }
     if (stage === 'tracking' && session.tracking) {
       return [
-        P('Locomotor speed', [T(session.tracking.raw, 'Raw speed', gray), T(session.tracking.filtered, 'Filtered speed', green)], 'cm/s'),
+        P('Locomotor speed', [T(null, session.tracking.raw, 'Raw speed', gray), T(null, session.tracking.filtered, 'Filtered speed', green)], 'cm/s'),
         P('Position', [trace(d.Tracking_X_cm, d.Tracking_Y_cm, 'Position', blue)], 'Y (cm)', 'X (cm)')
       ];
     }
@@ -2046,7 +2070,7 @@
         const y = d[K(channel, bandpassColumns[1])] ?? d[K(channel, zColumns[1])], { indices, thresholds } = session.peaks.channels[channel.id];
         const shown = indices.slice(bound(indices, first), bound(indices, stop));
         const raw = P(titled(channel, 'Detected peaks'), [
-          T(y, filteredTraceName(session.bandpass), many ? signalColor(channel) : gray),
+          T(channel, y, filteredTraceName(session.bandpass), many ? signalColor(channel) : gray),
           { ...trace(pick(d.TimeStamp_Sec, shown), pick(y, shown), 'Peaks', red, 'markers'), peaks: true }
         ], 'Z-score');
         raw.peakRaw = true;
@@ -2475,7 +2499,44 @@
     return { metrics, score, cutoff: psd.cutoff };
   }
 
-  function qualityStats(values, reference, time, timing, rate, samples, hits, motion) {
+  function artifactMask(time, ranges) {
+    if (!ranges.length) return null;
+    const mask = new Uint8Array(time.length);
+    for (const {start, end} of ranges) mask.fill(1, ...windowBounds(time, start, end));
+    return mask;
+  }
+
+  // QC and plot scales share the same flags, even before a QC report is
+  // opened. Index by original samples so cuts and zooms cannot move a flag.
+  function channelArtifacts(session, channel, data, timing) {
+    const samples = data.OriginalSample;
+    const cached = channel.artifacts?.get(samples);
+    if (cached) return cached;
+    const raw = session.raw, rate = 1 / (data === raw ? session.rawInterval : session.interval);
+    if (!channel.artifactHits) {
+      const rawRate = 1 / session.rawInterval;
+      const ids = qualityTiming(raw.TimeStamp_Sec, raw.SpliceSegment, rawRate).ids;
+      channel.artifactHits = channels.map(base => artifactHits(raw[session.col(channel, base)], ids, rawRate));
+      channel.artifacts = new WeakMap();
+    }
+    const time = data.TimeStamp_Sec_Original, suggestions = [];
+    if (channel.artifactHits.some(source => source.hits.size)) {
+      const [signal, reference] = channels.map(base => data[session.col(channel, base)]);
+      const {ids} = timing ?? qualityTiming(data.TimeStamp_Sec, data.SpliceSegment, rate);
+      for (const [start, end] of segments(ids)) {
+        if (end - start < Math.max(5, Math.ceil(rate * 6))) continue;
+        const ranges = artifactSuggestions(signal.subarray(start,end), reference.subarray(start,end),
+          time.subarray(start,end), rate, samples.subarray(start,end), channel.artifactHits);
+        for (const range of ranges) suggestions.push(range);
+      }
+      suggestions.sort((a,b) => b.strength - a.strength);
+    }
+    const result = { suggestions, mask: artifactMask(time, suggestions) };
+    channel.artifacts.set(samples, result);
+    return result;
+  }
+
+  function qualityStats(values, reference, time, timing, rate, suggestions, motion) {
     const { ids, missing } = timing;
     const n = values.length, work = values.slice();
     const mean = N.mean(values), sd = Math.sqrt(N.ss(values, mean) / n);
@@ -2489,7 +2550,7 @@
     const p50 = N.medianInPlace(work), p01 = N.quantileInPlace(work, .01), p99 = N.quantileInPlace(work, .99);
     const tailRatio = p50 > p01 ? (p99 - p50) / (p50 - p01) : null;
     const radius = Math.max(1, Math.round(rate * 2.5));
-    const bySegment = [], windows = [], suggestions = [];
+    const bySegment = [], windows = [];
     const size = Math.max(2, Math.round(300 * rate));
     const detrended = new Float64Array(n);
     const frozen = new Uint8Array(n);
@@ -2520,13 +2581,7 @@
         const { score } = qualityChecks([local], block, clock, rate, local.signal, reference.subarray(i, stop), r);
         windows.push({ start: time[i], end: time[stop - 1] + 1 / rate, newRun: i === start, skewness: skew, score });
       }
-      const original = samples.subarray(start, end);
-      const segmentReference = reference.subarray(start, end);
-      for (const suggestion of artifactSuggestions(segmentValues, segmentReference, segmentTime, rate, original, hits)) {
-        suggestions.push(suggestion);
-      }
     }
-    suggestions.sort((a, b) => b.strength - a.strength);
     // Retain signed skewness for descriptive comparisons with earlier reports.
     const estimates = windows.map(w => w.skewness).filter(finite);
     const windowSkew = estimates.length ? N.median(estimates) : null;
@@ -2691,17 +2746,10 @@
     if (!session.data || !session.channels.length) throw Error('Load photometry first.');
     const d = session.data, time = d.TimeStamp_Sec, ids = d.SpliceSegment, rate = 1 / session.interval;
     const timing = qualityTiming(time, ids, rate);
-    let originalIds = time === session.raw.TimeStamp_Sec ? timing.ids : null;
     const output = [];
     for (const channel of session.channels) {
       const signal = d[session.col(channel, channels[0])];
       const reference = d[session.col(channel, channels[1])];
-      // Channel objects are replaced on every load, including files with the same name.
-      if (!channel.artifactHits) {
-        const raw = session.raw, rawRate = 1 / session.rawInterval;
-        originalIds ??= qualityTiming(raw.TimeStamp_Sec, raw.SpliceSegment, rawRate).ids;
-        channel.artifactHits = channels.map(base => artifactHits(raw[session.col(channel, base)], originalIds, rawRate));
-      }
       let motion = null;
       if (signal.some(x => x !== signal[0]) && reference.some(x => x !== reference[0])) {
         try {
@@ -2716,7 +2764,7 @@
         output.push({ ...previous[output.length], corrected: qualityTrace(session, channel, motion, timing, percentile) });
         continue;
       }
-      const summary = qualityStats(signal, reference, d.TimeStamp_Sec_Original, timing, rate, d.OriginalSample, channel.artifactHits, motion);
+      const summary = qualityStats(signal, reference, d.TimeStamp_Sec_Original, timing, rate, channelArtifacts(session, channel, d, timing).suggestions, motion);
       output.push({
         id: channel.id, label: channel.label, wave: channel.wave, signal_color: channel.colors.signal,
         metrics: summary.metrics, score: summary.score, cutoff: summary.cutoff,
@@ -2771,7 +2819,7 @@
     return (action, args = {}) => operations[action](args);
   }
 
-  root.FPVizEngine = { createEngine, traceLimits, traceRange };
+  root.FPVizEngine = { createEngine, traceLimits, traceRange, artifactMask };
   if (typeof module !== 'undefined') module.exports = root.FPVizEngine;
 })(globalThis);
 

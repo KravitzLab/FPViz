@@ -2,9 +2,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {createEngine, traceLimits, traceRange} = require('../engine.js');
+const {createEngine, traceLimits, traceRange, artifactMask} = require('../engine.js');
 
-test('default Y scale keeps the middle 99% of amplitudes, independently of time order', () => {
+test('optional Y scale keeps the middle 99% of amplitudes, independently of time order', () => {
   const values = Float64Array.from({length:1001}, (_,i) => i);
   values[0] = -50000;
   values[1000] = 80000;
@@ -14,8 +14,9 @@ test('default Y scale keeps the middle 99% of amplitudes, independently of time 
   assert.deepEqual(limits.middle99,[5,995]);
   assert.deepEqual(limits.central,[50,950]);
   assert.deepEqual(limits.full,[-50000,80000]);
-  assert.deepEqual(traceRange([{limits}]),[5-990*.06,995+990*.06]);
-  assert.deepEqual(traceRange([{limits}], 'middle99'),traceRange([{limits}]));
+  assert.deepEqual(traceRange([{limits}],'middle99'),[5-990*.06,995+990*.06]);
+  assert.deepEqual(limits.auto,[1,80000]);
+  assert.deepEqual(traceRange([{limits}]),traceRange([{limits}], 'auto'));
   assert.deepEqual(values,input);
 });
 
@@ -66,8 +67,28 @@ test('a compact preview uses all readings in its requested time window and keeps
   const compact = preview({});
   assert.ok(compact.y.length <= 24);
   assert.ok(compact.y.includes(1) && compact.y.includes(10000));
-  assert.deepEqual(compact.limits,traceLimits(values));
+  const flags=run('quality_data')[0].suggestions;
+  const mask=artifactMask(values.map((_,i)=>i/10),flags);
+  assert.deepEqual(compact.limits,traceLimits(values,mask));
+  assert.deepEqual(compact.limits.auto,[200,299]);
   assert.deepEqual(compact.limits.middle99,[200,299]);
   assert.deepEqual(compact.limits,preview({limit:5000}).limits);
-  assert.deepEqual(preview({lo:35,hi:40}).limits,traceLimits(values.slice(350,401)));
+  assert.deepEqual(preview({lo:35,hi:40}).limits,traceLimits(values.slice(350,401),mask.slice(350,401)));
+});
+
+test('Auto retains the tallest unflagged sample and falls back to full inside a flag', () => {
+  const y = Float64Array.from({length:2001}, (_,i) => i);
+  y[100] = -9000;
+  y[1300] = 50000;
+  const mask = artifactMask(y.map((_,i)=>i/10), [{start:9.9,end:10}]);
+  const limits = traceLimits(y,mask);
+  assert.deepEqual(limits.auto,[0,50000]);
+  mask[1300]=1;
+  const flagged=traceLimits(y,mask);
+  assert.deepEqual(flagged.auto,[0,2000]);
+  assert.deepEqual(flagged.peaks,[0,50000]);
+  assert.deepEqual(limits.full,[-9000,50000]);
+  assert.deepEqual(limits.middle999,[0,2000]);
+  assert.deepEqual(traceLimits([99,102],[1,1]).auto,[99,102]);
+  assert.equal(y[100],-9000);
 });

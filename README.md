@@ -36,14 +36,17 @@ Choose **Browse folder** for a directory tree, or **CSV or ZIP** for a ZIP or mu
 
 ## Choosing the Y scale
 
-Select **Y 99%** next to a trace title to adjust that plot alone. FPViz remembers the scale for each plot while the recording is loaded. Matching batch and detail plots share the setting. A plot that combines several channels has its own scale.
+Select **Y Auto** next to a trace title to adjust that plot alone. FPViz remembers the scale for each plot while the recording is loaded. Matching batch and detail plots share the setting. A plot that combines several channels has its own scale.
 
-- **Middle 99%** is the default. It uses the 0.5th and 99.5th percentiles of signal amplitude to keep more peaks visible while limiting the effect of extreme artifacts.
+- **Auto** uses the full extent outside suspected QC artifacts on that channel. It keeps the highest unflagged peak. In windows with at least 200 finite samples, the lower limit also ignores dips more than one middle-99% span below the 0.5th percentile. This display heuristic can hide real dips. A fully flagged window shows the full range.
+- **All peaks** keeps the Auto lower limit and shows the highest sample, even inside a flagged interval. Use this if you suspect QC flagged a real transient.
+- **Middle 99.9%** uses the 0.05th and 99.95th percentiles of signal amplitude.
+- **Middle 99%** uses the 0.5th and 99.5th percentiles.
 - **Middle 90%** uses the 5th and 95th percentiles for a closer look at smaller fluctuations.
 - **Trim ends** uses the lowest and highest readings after skipping the first and last 5% of samples in time. This keeps large peaks in the middle visible when the extremes are at startup or shutdown.
 - **Full range** shows the entire amplitude range. Use it to inspect unusually tall peaks or deep dips. In Peak Detection, triangles at the edges mark peaks outside the current view.
 
-FPViz calculates limits before reducing the number of points for display. It combines the ranges of the traces on a shared axis and adds 6% padding at each end. A time-window preset uses the samples in that window. Short traces with fewer than 20 finite readings and windows with a flat middle use the full range. Spectra, score graphics, spatial maps and trial numbers keep their own scales. Changing the display leaves all samples, fits, scores, peak detection and exports unchanged.
+FPViz calculates limits before reducing the number of points for display. It combines the ranges of the traces on a shared axis and adds 6% padding at each end. A time-window preset uses the samples in that window. Percentile modes use the full range for fewer than 20 finite readings or a flat middle. Spectra, score graphics, spatial maps and trial numbers keep their own scales. Changing the display leaves all samples, fits, scores, peak detection and exports unchanged.
 
 ## CSVs with named signal and reference columns
 

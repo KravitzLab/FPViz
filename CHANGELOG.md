@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.29.2
+
+- Default to Auto scaling using channel-specific QC flags and an extra check for very deep dips. Keep every unflagged upward peak in view.
+- Add All peaks to include even flagged peaks while keeping the Auto lower limit. Add a Middle 99.9% option. All changes are display only.
+
 ## 0.29.1
 
 - Default trace axes to the middle 99% of amplitudes so fewer peaks and dips are cut off.
