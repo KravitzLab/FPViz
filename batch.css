@@ -48,6 +48,11 @@ main.batch-mode #loadStatus { margin:6px 0; }
 .batch-error { color:var(--danger); }
 .batch-error, .batch-warning { font-size:12px; overflow-wrap:anywhere; }
 .batch-placeholder { background:var(--panel2); height:4px; border-radius:8px; margin:36px 12px; }
+.batch-preview { display:grid; grid-template-columns:minmax(0,1fr) 23%; align-items:center; gap:14px; }
+.batch-no-tracking {
+  display:grid; place-items:center; height:84px; border:1px dashed var(--border); border-radius:7px;
+  color:var(--muted); font-size:12px;
+}
 .batch-channel { display:flex; align-items:center; min-width:0; gap:14px; }
 .batch-channel + .batch-channel { border-top:1px solid var(--border); margin-top:8px; padding-top:8px; }
 .batch-channel-name { display:flex; gap:6px; align-items:center; flex:0 0 94px; font-size:12px; font-weight:600; overflow-wrap:anywhere; }
@@ -135,6 +140,8 @@ main.batch-mode #loadStatus { margin:6px 0; }
   .batch-score .batch-total, .batch-stability { max-width:70px; }
 }
 @media(max-width:510px) {
+  .batch-preview { grid-template-columns:minmax(0,1fr); gap:5px; }
+  .batch-no-tracking { height:34px; }
   .batch-channel .batch-plot, .batch-channel.with-small .batch-plot:last-child { flex:1 1 100%; }
   .batch-caption { gap:2px 8px; }
   .batch-plot canvas { height:68px; }

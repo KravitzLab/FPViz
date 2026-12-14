@@ -63,7 +63,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.29.2');
+      worker = new Worker('batch-worker.js?v=0.29.3');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -439,7 +439,7 @@ function miniChart(series, title, options = {}) {
       canvas.dataset.ymax = ymax;
     }
     const digits = v => String(Number(v.toPrecision(3)));
-    const left = options.video ? 3 : Math.max(24, ...[ymin,ymax].map(v=>ctx.measureText(digits(v)).width+6));
+    const left = options.video ? 3 : options.alignTime ? 44 : Math.max(24, ...[ymin,ymax].map(v=>ctx.measureText(digits(v)).width+6));
     const right = w-4, top = 7, bottom = options.video ? h-4 : h-17;
     const X = t => left+(right-left)*(xmax === xmin ? .5 : (t-xmin)/(xmax-xmin));
     const Y = v => {
@@ -451,7 +451,7 @@ function miniChart(series, title, options = {}) {
       ctx.lineWidth = .65;
       ctx.textAlign = 'right';
       for (const value of new Set([ymax,ymin])) {
-        ctx.fillText(digits(value),left-5,Y(value)+3);
+        ctx.fillText(digits(value),left-5,Y(value)+3,left-5);
         ctx.beginPath(); ctx.moveTo(left,Y(value)); ctx.lineTo(right,Y(value)); ctx.stroke();
       }
       const tick = n => options.unit ? digits(n)+options.unit : formatPeakTime(n);
@@ -566,12 +566,8 @@ function channelOverview(row, channel, index) {
   const raw = d.raw?.[0]?.series.slice(index*2,index*2+2);
   const q = d.quality?.[index];
   if (stage === 'load' || stage === 'slice') {
-    if (raw) plot(raw,'Raw signal (AU)',{legend:true, ranges:stage === 'slice'
+    if (raw) plot(raw,'Raw signal (AU)',{legend:true, alignTime:stage === 'load', ranges:stage === 'slice'
       ? [...(q?.flagged || []), ...(d.info.slice?.ranges || [])] : []});
-    if (stage === 'load' && d.raw?.[1] && !index) {
-      plot(d.raw[1].series,d.info.tracking_source === 'embedded' ? 'Position' : 'Tracking (px)',{video:true});
-      c.classList.add('with-small');
-    }
     if (stage === 'slice') {
       const saved = d.info.slice?.ranges?.length || 0;
       note((saved ? saved+' ranges' : 'Full recording')+' · '+(q?.flags ? q.flags+' flagged' : 'No flags'));
@@ -663,7 +659,20 @@ function refreshBatchRow(row) {
     meta.append(open);
   } else meta.append(el('span','batch-state',state==='running' ? 'Processing…' : state==='waiting' ? 'Queued' : 'Could not load'));
   const body = el('div','batch-body');
-  if (data.info && (data.raw || state === 'done')) data.info.channels.forEach((channel,i) => body.append(channelOverview(row,channel,i)));
+  if (data.info && (data.raw || state === 'done')) {
+    const channels = data.info.channels.map((channel,i) => channelOverview(row,channel,i));
+    if (stage === 'load' && data.raw) {
+      // Position belongs to the recording, including when it has several fibers.
+      const preview = el('div','batch-preview'), signals = el('div','batch-signals');
+      signals.append(...channels);
+      const position = data.raw[1];
+      const tracking = position
+        ? miniChart(position.series,data.info.tracking_source === 'embedded' ? 'Position' : 'Tracking (px)',{video:true})
+        : el('div','batch-no-tracking','No tracking');
+      preview.append(signals,tracking);
+      body.append(preview);
+    } else body.append(...channels);
+  }
   if (state !== 'done' && !body.children.length) body.append(el('div','batch-placeholder'));
   for (const message of data.errors || []) body.append(el('div','batch-error',message));
   for (const message of data.warnings || []) body.append(el('div','batch-warning',message));

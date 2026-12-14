@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.29.3
+
+- Align raw traces across batch previews. Reserve one tracking panel per recording and show “No tracking” when position data are unavailable.
+
 ## 0.29.2
 
 - Default to Auto scaling using channel-specific QC flags and an extra check for very deep dips. Keep every unflagged upward peak in view.
