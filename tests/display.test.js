@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {createEngine, traceLimits, traceRange, artifactMask} = require('../engine.js');
+const {createEngine, traceLimits, traceRange, artifactMask, amplitudeEnvelope} = require('../engine.js');
 
 test('optional Y scale keeps the middle 99% of amplitudes, independently of time order', () => {
   const values = Float64Array.from({length:1001}, (_,i) => i);
@@ -91,4 +91,10 @@ test('Auto retains the tallest unflagged sample and falls back to full inside a 
   assert.deepEqual(limits.middle999,[0,2000]);
   assert.deepEqual(traceLimits([99,102],[1,1]).auto,[99,102]);
   assert.equal(y[100],-9000);
+});
+
+test('batch envelope preserves both extremes per time bin and leaves pauses empty', () => {
+  const {low,high,start,end} = amplitudeEnvelope([0,.1,.2,.3,5,5.1,10],[1,90,-42,0,4,5,7],11);
+  assert.deepEqual([start,end,low[0],high[0],low[5],high[5],high[10]], [0,10,-42,90,4,5,7]);
+  for (const i of [1,2,3,4,6,7,8,9]) assert.ok(low[i] > high[i]);
 });

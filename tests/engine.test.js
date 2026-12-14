@@ -1391,3 +1391,25 @@ test('multi-channel recordings run every step per channel and export with channe
   assert.ok(curve.channels[1].mean[10] < curve.channels[1].mean[0]);
   assert.match(call('perievent_csv').split('\n')[0], /^Time_Relative_s,NAc_Mean,NAc_SEM,NAc_Trial_1/);
 });
+
+test('artifact review spares a large decaying transient but catches abrupt disruptions', () => {
+  const call = createEngine();
+  call('load', qualityRecording(4000, (row, i) => {
+    if (i === 450) row[1] += 700;
+    if (i === 950) row[1] -= 500;
+    if (i >= 1500 && i < 1650) row[1] += 240;
+    if (i >= 2250 && i < 2270) {
+      row[1] += 300 * Math.exp(-(i-2250)/4);
+      row[2] += 200 * Math.exp(-(i-2250)/4);
+    }
+    if (i === 2799) row[1] -= 600;
+    if (i >= 2800) row[0] += 1000;
+    if (i >= 3280 && i < 3310) row[1] += 300 * Math.exp(-(i-3280)/4);
+  }));
+  const ranges = call('quality_data')[0].suggestions;
+  const at = t => ranges.find(r => r.start <= t && r.end >= t);
+  for (const t of [45,95,150,225,279.9]) assert.ok(at(t)?.fluorescence, String(t));
+  assert.ok(at(225).reference);
+  assert.equal(at(280.5), undefined);
+  assert.ok(ranges.every(r => r.end < 326 || r.start > 333));
+});

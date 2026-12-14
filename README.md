@@ -25,7 +25,7 @@ FPViz remembers the fit parameters for the last eight windows on the current sam
 
 ## Working with multiple recordings
 
-Choose **Browse folder** for a directory tree, or **CSV or ZIP** for a ZIP or multiple files. You can also drop them on **Load data**. With two or more photometry CSVs, FPViz automatically preprocesses each recording and calculates its spectra, channel QC and peaks. Each file has its own time axis and fit. The compact previews use fewer display points while the analysis uses the original samples.
+Choose **Browse folder** for a directory tree, or **CSV or ZIP** for a ZIP or multiple files. You can also drop them on **Load data**. With two or more photometry CSVs, FPViz automatically preprocesses each recording and calculates its spectra, channel QC and peaks. Each file has its own time axis and fit. Dense batch traces show the minimum and maximum in each display column. For long recordings, workers first collect those ranges in 4,096 time bins. The preview leaves gaps blank and does not connect alternating highs and lows. Analysis uses the original samples.
 
 - For RWD exports, keep each session's `Fluorescence.csv`, `Track.csv` and `Events.csv` together in its own folder. If several recordings share a folder, use matching names such as `Mouse1.csv`, `Mouse1_track.csv` and `Mouse1_events.csv`. Check import notes for unmatched files. Videos are ignored.
 - In **Quality Control**, each channel has four small diagnostic graphs, its score, stability and flag count, and a corrected Z-score trace for the entire retained recording. Amber shading marks possible artifacts. Open a recording to zoom in or review the suggested exclusions.
@@ -114,7 +114,9 @@ QC requires three continuous seconds on each side of an event. Peaks and dips ar
 
 In **Quality Control**, select a suggested time to see that channel’s original fluorescence and reference together. Check intervals in one or more reports, then choose **Exclude & rescore**. All channels share a timeline, so this removes the checked intervals from every channel and resets downstream processing. Compare each channel’s previous and new scores, use **Undo**, or adjust the intervals in **Exclude artifacts**. The audit JSON records the selected times and the channel that prompted each cut.
 
-Suggestions use the original detrended traces. A sample is flagged when its distance from the median exceeds 24 times the scaled median absolute deviation (1.4826 × MAD) in either trace. FPViz groups excursions up to five seconds apart, joins edges of sustained shifts up to a minute apart and adds about one second of padding on either side. Suggestions stop at gaps. All intervals remain in the analysis until you approve their removal.
+FPViz screens the original detrended traces for unusually large changes. The threshold is 24 times the scaled median absolute deviation (1.4826 × MAD) for changes in both channels within about 0.25 seconds. A change confined to one channel must reach 36 times that scale. A fluorescence-only change also needs evidence of a sharp single-sample spike, a deep drop or an abrupt sustained shift. Peak height alone cannot trigger a fluorescence-only flag.
+
+FPViz groups hits up to two seconds apart, joins edges of sustained shifts up to a minute apart and adds about one second of padding on either side. Suggestions stop at gaps. The screen can miss artifacts or flag real events. Review each interval before excluding it. All intervals remain in the analysis until you approve their removal.
 
 ## Validation
 

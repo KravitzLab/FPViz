@@ -113,8 +113,13 @@ test('a two-fiber batch reproduces independent full-resolution processing, QC, p
   assert.deepEqual(summary.quality.map(q=>q.score),reports.map(q=>q.score));
   assert.deepEqual(summary.quality.map(q=>q.plots),reports.map(q=>q.plots));
   // QC reuses the corrected preview before spectral filtering, for each fiber.
-  assert.deepEqual(summary.norm,run('plots',{stage:'norm',limit:1000}));
+  assert.deepEqual(summary.norm,run('plots',{stage:'norm',limit:1000,previewBins:4096}));
   for (const plot of summary.norm) assert.ok(plot.series[0].limits.central.length===2);
+  for (const {series} of summary.norm) {
+    const {envelope,limits} = series[0];
+    assert.equal(envelope.low.length,4096);
+    assert.deepEqual([Math.min(...envelope.low), Math.max(...envelope.high)],limits.full);
+  }
   const {files}=await Batch.process({...request,cache:summary.cache,export:true});
   assert.equal(await files['processed.csv'].text(),run('export'));
   assert.equal(files['peaks.csv'],run('peak_csv'));

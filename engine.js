@@ -1063,7 +1063,7 @@
       return { enabled: active, ...(this.settings.bandpass_filter ?? {}) };
     }
 
-    spectralData({ start = null, end = null, limit = 6000 } = {}) {
+    spectralData({ start = null, end = null, limit = 6000, previewBins = 0 } = {}) {
       if (!this.norm) throw Error('Run Preprocessing first.');
       const d = this.data, time = d.TimeStamp_Sec, ids = d.SpliceSegment, rate = 1 / this.interval;
       if (this.spectralCache?.norm !== this.norm) {
@@ -1090,11 +1090,11 @@
         const mask = channelArtifacts(this, channel, this.data).mask?.subarray(first, stop);
         const { z, filtered, ...spectra } = this.spectralCache.channels[index];
         const series = [
-          segmentedTrace(windowTime, z.subarray(first, stop), segments, 'Preprocessed Z-score', channel.colors.signal, limit, mask)
+          segmentedTrace(windowTime, z.subarray(first, stop), segments, 'Preprocessed Z-score', channel.colors.signal, limit, mask, previewBins)
         ];
         if (filtered) {
           series.push(segmentedTrace(windowTime, filtered.subarray(first, stop), segments,
-            filteredTraceName(this.bandpass), channel.colors.reference, limit, mask));
+            filteredTraceName(this.bandpass), channel.colors.reference, limit, mask, previewBins));
         }
         return {
           ...spectra, id: channel.id, label: channel.label,
@@ -1896,8 +1896,28 @@
     return [min - pad, max + pad];
   }
 
-  function segmentedTrace(time, y, segments, name, color, limit, mask) {
+  // Batch workers keep the range of each time bin, never a line between
+  // its extrema. Empty bins preserve pauses on the original time axis.
+  function amplitudeEnvelope(time, y, bins) {
+    const start = time[0], end = time.at(-1);
+    const low = new Float64Array(bins).fill(Infinity);
+    const high = new Float64Array(bins).fill(-Infinity);
+    const scale = (bins - 1) / (end - start || 1);
+    for (let i = 0; i < time.length; i++) {
+      if (!finite(time[i]) || !finite(y[i])) continue;
+      const j = Math.round((time[i] - start) * scale);
+      low[j] = Math.min(low[j], y[i]);
+      high[j] = Math.max(high[j], y[i]);
+    }
+    return {start, end, low, high};
+  }
+
+  function segmentedTrace(time, y, segments, name, color, limit, mask, previewBins = 0) {
     const limits = traceLimits(y, mask);
+    if (previewBins && time.length > previewBins) {
+      return {name, color, limits, envelope: amplitudeEnvelope(time, y, previewBins)};
+    }
+    if (previewBins) limit = Infinity;
     const gaps = segments.length ? segments.at(-1) - segments[0] : 0;
     if (!gaps) return { ...trace(time, y, name, color, 'line', limit), limits };
     const xs = new Float64Array(time.length + gaps), ys = new Float64Array(xs.length);
@@ -1913,14 +1933,14 @@
     return { ...trace(xs, ys, name, color, 'line', limit), limits };
   }
 
-  function plots(session, { stage, lo = null, hi = null, limit = 6000, summaryOnly = false, tracesOnly = false }) {
+  function plots(session, { stage, lo = null, hi = null, limit = 6000, previewBins = 0, summaryOnly = false, tracesOnly = false }) {
     const d = stage === 'slice' || stage === 'load' ? session.raw : session.data;
     const [first, stop] = windowBounds(d.TimeStamp_Sec, lo, hi);
     const time = d.TimeStamp_Sec.subarray(first, stop);
     const segments = d.SpliceSegment.subarray(first, stop);
     const mask = channel => channel && channelArtifacts(session, channel, d).mask?.subarray(first, stop);
     const T = (channel, values, name, color) =>
-      segmentedTrace(time, values.subarray(first, stop), segments, name, color, limit, mask(channel));
+      segmentedTrace(time, values.subarray(first, stop), segments, name, color, limit, mask(channel), previewBins);
     // Time-axis plots carry eventSpace so the page can overlay decoded events.
     const space = stage === 'slice' || stage === 'load' ? 'raw' : 'data';
     const P = (title, series, y = 'Signal (AU)', x = 'Time (s)') => ({
@@ -2315,6 +2335,48 @@
     return { threshold, hits };
   }
 
+  // A large positive signal by itself can be a biological transient.
+  // Retain coincident excursions, but require independent shape evidence
+  // for isolated fluorescence hits. Do this once on the acquisition so
+  // zooming or cutting cannot change a candidate's neighbors.
+  function screenArtifacts(signal, ids, rate, [fl, uv]) {
+    const shared = new Set(), lag = Math.round(.25 * rate);
+    for (const i of fl.hits.keys()) {
+      for (let j = Math.max(0, i - lag); j <= i + lag; j++) {
+        if (uv.hits.has(j) && ids[j] === ids[i]) {
+          shared.add(i);
+          shared.add(j);
+        }
+      }
+    }
+    for (const [i, strength] of uv.hits) {
+      if (strength < 1.5 && !shared.has(i)) uv.hits.delete(i);
+    }
+    const span = Math.max(2, Math.round(rate));
+    for (const [i, strength] of fl.hits) {
+      if (shared.has(i)) continue;
+      if (strength < 1.5) { fl.hits.delete(i); continue; }
+      let left = i, right = i;
+      while (left > 0 && i-left < span && ids[left-1] === ids[i]) left--;
+      while (right+1 < ids.length && right-i < span && ids[right+1] === ids[i]) right++;
+      const v = signal[i], threshold = fl.threshold;
+      const before = left < i ? N.median(signal.subarray(left,i)) : v;
+      const after = right > i ? N.median(signal.subarray(i+1,right+1)) : v;
+      // At a gap, require an abrupt drop relative to the available neighbor.
+      const dropout = v < Math.min(before,after) - threshold ||
+        (left === i && right > i && signal[i+1]-v > threshold) ||
+        (right === i && left < i && signal[i-1]-v > threshold);
+      const impulse = left < i && right > i &&
+        v - Math.max(signal[i-1],signal[i+1]) > Math.max(threshold,.7*(v-Math.min(before,after)));
+      // A step must persist on both sides of an abrupt edge.
+      const jump = Math.abs(before-after);
+      const step = i-left === span && right-i === span && jump > threshold &&
+        Math.max(Math.abs(v-signal[i-1]),Math.abs(v-signal[i+1])) > .65*jump &&
+        Math.abs(signal[left]-before) < .25*jump && Math.abs(signal[right]-after) < .25*jump;
+      if (!dropout && !impulse && !step) fl.hits.delete(i);
+    }
+  }
+
   function artifactSuggestions(raw, rawReference, time, rate, originalSamples, [fl, uv]) {
     if (!fl.hits.size && !uv.hits.size) return [];
     const ranges = [];
@@ -2334,7 +2396,7 @@
       const control = uv.hits.get(originalSamples[i]) ?? 0;
       if (!fluorescence && !control) continue;
       const gap = last < 0 ? Infinity : time[i] - time[last];
-      if (gap > 5 && (gap > 60 || !(onPlateau(raw, fl.threshold, i) || onPlateau(rawReference, uv.threshold, i)))) {
+      if (gap > 2 && (gap > 60 || !(onPlateau(raw, fl.threshold, i) || onPlateau(rawReference, uv.threshold, i)))) {
         ranges.push({ first: Math.max(0, i - pad), fluorescence: false, reference: false, strength: 0 });
       }
       const range = ranges.at(-1);
@@ -2517,6 +2579,7 @@
       const rawRate = 1 / session.rawInterval;
       const ids = qualityTiming(raw.TimeStamp_Sec, raw.SpliceSegment, rawRate).ids;
       channel.artifactHits = channels.map(base => artifactHits(raw[session.col(channel, base)], ids, rawRate));
+      screenArtifacts(raw[session.col(channel, channels[0])], ids, rawRate, channel.artifactHits);
       channel.artifacts = new WeakMap();
     }
     const time = data.TimeStamp_Sec_Original, suggestions = [];
@@ -2819,7 +2882,7 @@
     return (action, args = {}) => operations[action](args);
   }
 
-  root.FPVizEngine = { createEngine, traceLimits, traceRange, artifactMask };
+  root.FPVizEngine = { createEngine, traceLimits, traceRange, artifactMask, amplitudeEnvelope };
   if (typeof module !== 'undefined') module.exports = root.FPVizEngine;
 })(globalThis);
 

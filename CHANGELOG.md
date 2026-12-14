@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.30.0
+
+- Show the amplitude range in each column of dense batch traces to preserve brief extremes and avoid artificial zigzags.
+- Require stronger evidence for isolated artifact flags, protect large fluorescence transients and group nearby flags more narrowly. Preserve abrupt drops at recording gaps.
+
 ## 0.29.3
 
 - Align raw traces across batch previews. Reserve one tracking panel per recording and show “No tracking” when position data are unavailable.

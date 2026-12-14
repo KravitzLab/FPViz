@@ -63,7 +63,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.29.3');
+      worker = new Worker('batch-worker.js?v=0.30.0');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -416,7 +416,12 @@ function miniChart(series, title, options = {}) {
     const styles = getComputedStyle(canvas);
     const color = name => styles.getPropertyValue('--'+name);
     let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
-    for (const {x,y} of series) {
+    for (const {x,y,envelope} of series) {
+      if (envelope) {
+        xmin = Math.min(xmin,envelope.start);
+        xmax = Math.max(xmax,envelope.end);
+        continue;
+      }
       for (let i = 0; i < x.length; i++) {
         if (!Number.isFinite(x[i]) || !Number.isFinite(y[i])) continue;
         xmin = Math.min(xmin,x[i]); xmax = Math.max(xmax,x[i]);
@@ -474,10 +479,30 @@ function miniChart(series, title, options = {}) {
       ctx.globalAlpha = .4;
       for (const t of evt.times) ctx.fillRect(X(t),top,1,bottom-top);
     }
-    for (const {x,y,kind,color:stroke,dash} of series) {
+    // Combine the worker's time bins into actual canvas columns at the
+    // current size. Never connect one column's high to the next one's low.
+    const columns = Math.max(1,Math.round((right-left)*ratio));
+    for (const {x,y,kind,color:stroke,dash,envelope,limits} of series) {
       const points = kind === 'markers';
       ctx.globalAlpha = options.video ? .18 : points && !options.peaks ? .38 : 1;
       ctx.strokeStyle = ctx.fillStyle = stroke || color('accent2');
+      if (envelope || (limits && !points && !options.video && x.length > columns)) {
+        const {low,high} = envelope || FPVizEngine.amplitudeEnvelope(x,y,columns);
+        ctx.globalAlpha = dash ? .55 : .85;
+        for (let j=0; j<columns; j++) {
+          const start = Math.floor(j*low.length/columns);
+          const stop = Math.max(start+1,Math.floor((j+1)*low.length/columns));
+          let a = Infinity, b = -Infinity;
+          for (let i=start; i<stop; i++) {
+            a = Math.min(a,low[i]);
+            b = Math.max(b,high[i]);
+          }
+          if (a > b) continue;
+          const upper = Math.max(top,Y(b)), lower = Math.min(bottom,Y(a));
+          if (lower >= upper) ctx.fillRect(left+j/ratio,upper,1/ratio,Math.max(1,lower-upper));
+        }
+        continue;
+      }
       ctx.lineWidth = options.video ? .6 : dash || options.trend ? 1.8 : 1.15;
       ctx.setLineDash(dash ? [5,3] : []);
       ctx.beginPath();

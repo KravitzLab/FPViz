@@ -1,7 +1,7 @@
 // Shared by the batch workers and the full, interactive recording view.
 (function (root) {
   'use strict';
-  const limit = 1000;
+  const limit = 1000, previewBins = 4096;
   function bounds(info, options) {
     const start = info.first + (options.startStep ?? 0) * 300;
     const end = options.endStep == null ? null : Math.min(info.last, info.first + options.endStep * 300);
@@ -37,7 +37,7 @@
         eventResult = run('define_events', options.events.rules);
       } catch (error) { errors.push('Events · ' + error.message); }
     }
-    if (preview) preview({info: run('info'), raw: run('plots', {stage: 'load', limit})});
+    if (preview) preview({info: run('info'), raw: run('plots', {stage: 'load', limit, previewBins})});
     const results = {};
     let fitCache = null;
     try {
@@ -70,7 +70,7 @@
   // Only lightweight plot series and scalar metrics leave a worker. Full
   // raw, fitted, corrected and trial arrays are released between recordings.
   function summarize({run, results, cache, errors, warnings, eventSummary}, includeRaw = true) {
-    const info = run('info'), plots = stage => run('plots', {stage, limit});
+    const info = run('info'), plots = stage => run('plots', {stage, limit, previewBins});
     const out = {info, errors, warnings, cache, peaks: results.peaks, peri: results.perievent};
     if (includeRaw) out.raw = plots('load');
     out.events = eventSummary?.channels.map(({name, pulses}) => ({name, pulses}));
@@ -80,7 +80,7 @@
     if (info.norm) {
       out.norm = plots('norm');
       try {
-        out.spectra = run('spectral_data', {limit}).map(c => ({
+        out.spectra = run('spectral_data', {limit, previewBins}).map(c => ({
           frequency: c.peaks[0]?.frequency, jitter: c.jitter,
           series: [c.spectrum, c.filtered_spectrum].filter(Boolean).map((s, i) => ({
             x: s.frequency, y: s.power, name: i ? 'Filtered' : 'Preprocessed',
