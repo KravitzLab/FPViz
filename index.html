@@ -52,25 +52,27 @@ html[data-theme="dark"] .repo-link { color: #b7d4ee; }
   .header-right { font-size: 11px; }
   .header-right { grid-column: 1 / -1; }
 }
-.workflow-bar {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  display: flex;
-  align-items:center;
+.trace-scale {
+  position:relative; display:inline-flex; align-items:center; gap:6px; flex:none;
+  margin:0 0 0 6px; padding:2px 5px; border-radius:4px; vertical-align:middle;
+  color:var(--muted); font-size:11px; font-weight:500; line-height:16px;
+  white-space:nowrap; letter-spacing:0; font-variant-numeric:tabular-nums;
+}
+.trace-scale::after {
+  content:""; width:5px; height:5px; border:solid currentColor; border-width:0 1px 1px 0;
+  transform:translateY(-1px) rotate(45deg);
+}
+.trace-scale:hover, .trace-scale:focus-within { background:var(--panel2); color:var(--text); }
+.trace-scale:focus-within { outline:1px solid var(--accent2); }
+.trace-scale[data-changed] { color:var(--accent2); }
+.trace-scale select { position:absolute; inset:0; width:100%; height:100%; padding:0; opacity:0; cursor:pointer; }
+@media(pointer:coarse) { .trace-scale { padding:7px; } }
+.workflow-tabs {
+  position:sticky;
+  top:0;
+  z-index:5;
   border-bottom:1px solid var(--border);
   background:var(--bg);
-}
-.trace-scale:not([hidden]) {
-  margin:0 16px 0 auto; padding-left:10px; flex:none; display:flex;
-  align-items:center; gap:7px; font-size:12px; color:var(--muted);
-}
-.trace-scale select { width:auto; font:inherit; color:var(--text); padding:4px 6px; }
-@media(max-width:760px) {
-  .trace-scale:not([hidden]) { margin-right:6px; padding-left:6px; gap:3px; font-size:11px; }
-  .trace-scale select { max-width:105px; padding:4px 2px; }
-}
-.workflow-tabs {
   min-width:0;
   display: flex;
   flex-wrap: nowrap;
@@ -566,7 +568,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 }
 
 </style>
-<link rel="stylesheet" href="batch.css?v=0.29.0">
+<link rel="stylesheet" href="batch.css?v=0.29.1">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -577,7 +579,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.29.0</span>
+      <span>v0.29.1</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -600,16 +602,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     </div>
   </form>
 </dialog>
-<div class="workflow-bar">
-  <nav class="workflow-tabs" id="tabs" aria-label="Processing workflow"></nav>
-  <label class="trace-scale" id="traceScale" hidden>Y scale
-    <select id="yScale" title="Middle 90% uses the 5th to 95th percentiles of amplitude. Trim ends skips the first and last 5% in time. Full range shows every amplitude. Display only.">
-      <option value="central" title="5th to 95th percentile of the signal in each trace">Middle 90%</option>
-      <option value="time" title="Min and max after skipping the first and last 5% of samples in time">Trim ends</option>
-      <option value="full" title="Show every amplitude, including extreme values">Full range</option>
-    </select>
-  </label>
-</div>
+<nav class="workflow-tabs" id="tabs" aria-label="Processing workflow"></nav>
 <div class="layout">
 <main>
 <div id="batchDetail" class="batch-tools" hidden>
@@ -933,10 +926,10 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div id="batchRows"></div>
 </div>
 </main></div><footer>FPViz · Research preview</footer>
-<script src="numerics.js?v=0.29.0"></script>
-<script src="engine.js?v=0.29.0"></script>
-<script src="batch-files.js?v=0.29.0"></script>
-<script src="batch.js?v=0.29.0"></script>
+<script src="numerics.js?v=0.29.1"></script>
+<script src="engine.js?v=0.29.1"></script>
+<script src="batch-files.js?v=0.29.1"></script>
+<script src="batch.js?v=0.29.1"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -984,7 +977,7 @@ function closeFitWorker(worker) {
 window.addEventListener('pagehide',()=>idleFitWorkers.forEach((_,worker)=>closeFitWorker(worker)));
 async function fitInBackground(time,values,maximum,signal) {
   if(signal.aborted)return null;
-  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.29.0');
+  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.29.1');
   clearTimeout(idleFitWorkers.get(worker));
   idleFitWorkers.delete(worker);
   let cancel,result;
@@ -1015,8 +1008,6 @@ function basename(){return (info?.name||'photometry').replace(/\.csv$/i,'')}
 function download(name,text,type){let a=el('a');a.href=URL.createObjectURL(text instanceof Blob?text:new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function update() {
 const n=info;
-$('traceScale').hidden=(!info && !batch)||stage==='export';
-$('yScale').disabled=busy;
 if (batch) updateBatchControls();
 updatePeakZoomControls();
 updateSpectralZoomControls();
@@ -1419,29 +1410,56 @@ function linkTimeAxis(chart,group) {
     Promise.all(others.map(other=>Plotly.relayout(other,update))).finally(()=>{ syncingZoom=false; });
   });
 }
-// Keep the display setting independent of processing and Plotly's time
-// axis. Updating it must not reset the current window, trial or selection.
-const yScale=$('yScale');
-function traceRange(series) {
-  return FPVizEngine.traceRange(series,yScale.value);
+// Scale preferences belong to the current recording and plot. Matching
+// compact and expanded views share the same setting across redraws.
+const singleScales=new Map();
+const scaleOptions=[
+  ['middle99','Middle 99%','99%','0.5th to 99.5th percentiles of amplitude'],
+  ['central','Middle 90%','90%','5th to 95th percentiles of amplitude'],
+  ['time','Trim ends','Trim ends','Min and max after skipping the first and last 5% of samples in time'],
+  ['full','Full range','Full','All amplitudes, including extreme values']
+];
+function scaleMenu(host,key,caption,redraw,row=batch?.active) {
+  const settings=row?.scales??singleScales;
+  const label=el('label','trace-scale'),select=el('select'),value=el('span');
+  value.setAttribute('aria-hidden','true');
+  select.setAttribute('aria-label','Y scale for '+caption+(row?' · '+row.record.path:''));
+  for(const [mode,text,,hint] of scaleOptions) {
+    const option=new Option(text,mode);
+    option.title=hint;
+    select.append(option);
+  }
+  select.value=settings.get(key)??scaleOptions[0][0];
+  function reflect() {
+    const [,,short,hint]=scaleOptions[select.selectedIndex];
+    value.textContent='Y '+short;
+    select.title='Y scale · '+hint+'. Display only.';
+    label.toggleAttribute('data-changed',select.selectedIndex!==0);
+  }
+  reflect();
+  label.onclick=event=>event.stopPropagation(); // Keep batch cards closed.
+  select.onchange=()=>{
+    settings.set(key,select.value);
+    reflect();
+    redraw();
+  };
+  label.append(value,select);
+  host.append(label);
+  return select;
+}
+function plotScale(chart,host,key,caption=host.textContent) {
+  chart.scaleMenu=scaleMenu(host,key,caption,()=>{
+    if(chart.traceBounds?.length)Plotly.relayout(chart,traceLayout(chart,chart.traceBounds));
+  });
 }
 function bindTraceScale(chart,series) {
   chart.traceBounds=series.filter(s=>s.limits).map(({limits})=>({limits}));
-  return traceRange(chart.traceBounds);
+  return FPVizEngine.traceRange(chart.traceBounds,chart.scaleMenu?.value);
 }
 function traceLayout(chart,series) {
   const range=bindTraceScale(chart,series);
   return range ? {'yaxis.range':range,'yaxis.autorange':false} : {'yaxis.autorange':true};
 }
-yScale.onchange=()=>{
-  for(const chart of document.querySelectorAll('.js-plotly-plot')) {
-    if(chart.traceBounds?.length) Plotly.relayout(chart,traceLayout(chart,chart.traceBounds));
-  }
-  for(const canvas of document.querySelectorAll('#batchRows canvas')) {
-    if(canvas.width && canvas.draw)canvas.draw();
-  }
-  for(const node of document.querySelectorAll('.qc-trace'))node.redrawScale?.();
-};
 
 // One SVG path keeps off-scale peaks visible without changing the samples,
 // peak coordinates, hover values, or the plot's own autoscale calculation.
@@ -1476,12 +1494,14 @@ function markOffscalePeaks(chart) {
   title.append(note);
 }
 
-function plotCard(data,subtitle='',area=$('plotArea')) {
+function plotCard(data,subtitle='',area=$('plotArea'),index=0) {
   const chart=el('div','plot');
   const wrap=el('div','card plotwrap');
   if (data.transient) wrap.classList.add('peak-transient-card');
   else if (data.title.includes('Detected peaks')) wrap.classList.add('peak-raw-card');
-  wrap.append(el('h3','',data.title+(subtitle?' · '+subtitle:'')),chart);
+  const title=el('h3','',data.title+(subtitle?' · '+subtitle:''));
+  if(data.series?.some(s=>s.limits))plotScale(chart,title,stage+':'+index);
+  wrap.append(title,chart);
   area.append(wrap);
   return [chart,data];
 }
@@ -1597,6 +1617,7 @@ async function renderPerievent(area) {
         hovertemplate:`%{x:.2f} s, %{y:.3g}<extra>${(prefix+'mean').replaceAll('%','%%')}</extra>`}
     ];
   });
+  plotScale(meanChart,meanChart.previousElementSibling,'perievent:mean');
   const meanRange=bindTraceScale(meanChart,meanTraces.map(({y})=>({limits:FPVizEngine.traceLimits(y)})));
   if(meanRange)meanLayout.yaxis.range=meanRange;
   const onsetLabels=result.onsets.map(t=>new Array(x.length).fill(t));
@@ -1640,6 +1661,9 @@ function renderTrialViewer(area,result,heatChart,heatShapes,yTitle,options) {
   controls.append(nav,when);
   head.append(title,controls);
   const chart=el('div','plot');
+  const trialTitle=el('span');
+  title.append(trialTitle);
+  plotScale(chart,title,'perievent:trial','Single trial');
   card.append(head,el('p','hint','Click a row in the heatmap or enter a trial number.'),chart);
   area.append(card);
   const ink=getComputedStyle(document.documentElement).getPropertyValue('--text').trim();
@@ -1681,7 +1705,7 @@ function renderTrialViewer(area,result,heatChart,heatShapes,yTitle,options) {
     input.value=k;
     prev.disabled=k===1;
     next.disabled=k===n;
-    title.textContent=`Single trial · ${result.type} · trial ${k}`;
+    trialTitle.textContent=`Single trial · ${result.type} · trial ${k}`;
     const nearby=nearbyEvents(result.onsets[k-1]);
     const others=nearby.reduce((sum,type)=>sum+type.offsets.length,0);
     when.textContent=`Event at ${result.onsets[k-1].toFixed(2)} s · `
@@ -1772,6 +1796,7 @@ async function renderLoadPreviews(photo,tracking) {
     }
     const plot=el('div','plot');
     pane.append(plot);
+    if(!data.videoCoordinates)plotScale(plot,$('photoPreviewTitle'),info.channels.length===1?'load:0':'load:combined');
     await draw(plot,data,filename);
   }));
 }
@@ -1793,6 +1818,8 @@ async function renderQualityControl(area) {
     }
     const chart=el('div','plot');
     pane.append(chart);
+    const key=tracking===data?'tracking':info.channels.length===1?'0':'combined';
+    plotScale(chart,pane.querySelector('h3'),'slice:'+key);
     await draw(chart,data,'slice');
   }));
 }
@@ -1876,6 +1903,7 @@ async function renderSpectral(area) {
       spectrumPlot=el('div','plot');
       tracePlot=el('div','plot');
       tracePlot.dataset.spectralTrace='';
+      plotScale(tracePlot,traceCard.firstElementChild,'spectral:'+i,title+' trace preview');
       spectrumCard.append(spectrumPlot);traceCard.append(tracePlot);layout.append(spectrumCard,traceCard);panel.append(layout);area.append(panel);
     }
     const spectralSeries=[
@@ -1960,11 +1988,14 @@ async function renderPreprocessing() {
       container.append(el('p','hint',!info ? 'Load data to see this plot.' : plots.length ? 'Plot unavailable.' : 'Awaiting results.'));
       continue;
     }
-    for (const data of plots) {
-      const target=step==='motion' && data.panel==='regression'?$('motionFitPlots'):container;
-      // With several channels each processing step has one plot per channel, captioned with its label.
-      if (data.channel) target.append(el('h4','channel-caption',data.channel));
+    for (const [i,data] of plots.entries()) {
+      const regression=data.panel==='regression';
+      const target=regression?$('motionFitPlots'):container;
+      const heading=data.channel?el('h4','channel-caption',data.channel):target.previousElementSibling;
+      if(data.channel)target.append(heading);
       const chart=el('div','plot');
+      const index=step==='motion'?Math.floor(i/2):i;
+      plotScale(chart,heading,(regression?'regression':step)+':'+index,data.title);
       target.append(chart);
       jobs.push(draw(chart,data,step,true));
     }
@@ -2556,7 +2587,7 @@ function qualityViewer(channels) {
     hideQualityHelp();
     show(block.start,300);
   }
-  function card(channel) {
+  function card(channel,index) {
     const panel=el('section','card qc-trace');
     if(!channel.corrected) {
       panel.append(el('div','hint','Corrected trace unavailable. Check the bleaching fit, reference and baseline variation.'));
@@ -2564,7 +2595,6 @@ function qualityViewer(channels) {
     }
     const {time,z,runs,percentile}=channel.corrected;
     const fullLimits=FPVizEngine.traceLimits(z);
-    panel.redrawScale=update;
     const name=channel.id+' corrected trace';
     const head=el('div','qc-trace-head');
     head.append(qualityLabel('h3','Corrected Z-score',
@@ -2586,6 +2616,7 @@ function qualityViewer(channels) {
       return b;
     });
     nav.append(back,output,forward);
+    const scale=scaleMenu(head.firstElementChild,'quality:'+index,name,update);
     bar.append(presets,nav);
     head.append(bar);
     const graph=el('div','qc-graph'),canvas=el('canvas'),cursor=el('div','qc-cursor'),tip=el('span','qc-readout');
@@ -2627,7 +2658,7 @@ function qualityViewer(channels) {
       const ratio=window.devicePixelRatio||1;
       const pixelsX=Math.round(w*ratio),pixelsY=Math.round(h*ratio);
       const last=painted.get(node);
-      const mode=yScale.value;
+      const mode=scale.value;
       if(last&&a===last.a&&b===last.b&&w===last.w&&h===last.h&&ratio===last.ratio&&last.mode===mode)return;
       painted.set(node,{a,b,w,h,ratio,mode});
       if(node.width!==pixelsX)node.width=pixelsX;
@@ -2639,7 +2670,7 @@ function qualityViewer(channels) {
       const left=overview?0:43,right=overview?w:w-15,top=overview?2:8,bottom=overview?h-2:h-24;
       const width=right-left,X=t=>left+(t-a)*width/(b-a);
       const limits=i0===0&&i1===z.length ? fullLimits : FPVizEngine.traceLimits(z.subarray(i0,i1));
-      const [min,max]=traceRange([{limits}])??[-1,1];
+      const [min,max]=FPVizEngine.traceRange([{limits}],mode)??[-1,1];
       const Y=v=>bottom-(bottom-top)*(v-min)/(max-min);
       ctx.fillStyle=css.getPropertyValue('--muted');
       ctx.font='11px system-ui,sans-serif';
@@ -2829,7 +2860,7 @@ async function renderSignalQuality(area) {
       if(channel.frozen)issues.push(channel.frozen.toLocaleString()+' frozen');
       header.append(el('span','qc-continuity',issues.join(' · ')+' readings'));
     } else if(!flagged)header.append(el('span','muted','No flags'));
-    panel.append(header,qualityOverview(channel,viewer.focusBlock),viewer.card(channel));
+    panel.append(header,qualityOverview(channel,viewer.focusBlock),viewer.card(channel,index));
     if(flagged) {
       const review=qualityArtifactReview(channel,index,jobs,exclusions);
       review.id='quality-review-'+index;
@@ -2871,6 +2902,8 @@ function qualityPlotLayout(chart,x,y,top) {
 async function render(){let token=++renderToken;
 const plotArea=$('plotArea'),slicePlot=$('slicePlot'),peakPlot=$('peakPlots'),peakSummaryPlot=$('peakSummaryPlots'),qualityPanels=$('qualityPanels'),area=stage==='slice'?slicePlot:stage==='peaks'?peakPlot:plotArea;
 const photo=$('photoPreview'),tracking=$('trackingPreview');
+// The single-channel processing headings and load preview survive plot teardown.
+document.querySelectorAll('.processing-pane .trace-scale,#photoPreviewTitle .trace-scale').forEach(node=>node.remove());
 for (const container of [plotArea,slicePlot,peakPlot,peakSummaryPlot,qualityPanels,$('spectralPlots'),photo,tracking,$('motionFitPlots'),$('perieventPlots'),...processingPlots.map(step=>$(step+'Plots'))]) clearPlots(container);
 if(batch && !batch.active) { renderBatch(); return; }
 if(stage==='perievent'){
@@ -2901,7 +2934,7 @@ if(stage==='quality'){
   catch(error){ if(token===renderToken) status(String(error.message||error),'error'); }
   return;
 }
-area.className='plots-grid';if(!info){area.append(el('div','empty','Load data first.'));return}if(stage==='peaks'&&!info.peaks){area.append(el('div','empty','Move the prominence slider to view results.'));return}if(stage==='export')return;if(!window.Plotly){area.append(el('div','empty','Plots unavailable. Check internet.'));return}const current=stage;try{const p=await call('plots',{stage:current,...(current==='peaks'?peakWindowArgs():{})});if(token!==renderToken)return;if(!p.length){area.append(el('div','empty',current==='tracking'?'Load and process tracking.':'Complete earlier steps first.'));return}const jobs=[];if(current==='peaks'){for(let i=0;i<p.length;i+=2){const row=el('div','peak-channel-row');area.append(row);jobs.push(...p.slice(i,i+2).map(item=>plotCard(item,'',row)));}const summaries=await call('peak_summary_plots');if(token!==renderToken)return;jobs.push(...summaries.map(item=>plotCard(item,'',peakSummaryPlot)));}else{jobs.push(...p.map(item=>plotCard(item,'',area)));}await Promise.all(jobs.map(([c,d])=>draw(c,d,current)));}catch(e){if(token===renderToken)status(String(e.message||e),'error')}}
+area.className='plots-grid';if(!info){area.append(el('div','empty','Load data first.'));return}if(stage==='peaks'&&!info.peaks){area.append(el('div','empty','Move the prominence slider to view results.'));return}if(stage==='export')return;if(!window.Plotly){area.append(el('div','empty','Plots unavailable. Check internet.'));return}const current=stage;try{const p=await call('plots',{stage:current,...(current==='peaks'?peakWindowArgs():{})});if(token!==renderToken)return;if(!p.length){area.append(el('div','empty',current==='tracking'?'Load and process tracking.':'Complete earlier steps first.'));return}const jobs=[];if(current==='peaks'){for(let i=0;i<p.length;i+=2){const row=el('div','peak-channel-row');area.append(row);jobs.push(...p.slice(i,i+2).map(item=>plotCard(item,'',row,i/2)));}const summaries=await call('peak_summary_plots');if(token!==renderToken)return;jobs.push(...summaries.map(item=>plotCard(item,'',peakSummaryPlot)));}else{jobs.push(...p.map((item,index)=>plotCard(item,'',area,index)));}await Promise.all(jobs.map(([c,d])=>draw(c,d,current)));}catch(e){if(token===renderToken)status(String(e.message||e),'error')}}
 const uploadZone=$('drop');
 const csvInput=$('csvFiles');
 const pendingImports=[];
@@ -2912,6 +2945,7 @@ function updateUploadControls() {
 }
 
 function initializeRecording() {
+  singleScales.clear();
   results={};
   processingView='norm';
   qualityUndo=null;
@@ -3835,7 +3869,7 @@ $('renameChannels').onclick=()=>openChannelDialog();
 update();
 render();
 </script>
-<script src="batch-ui.js?v=0.29.0"></script>
+<script src="batch-ui.js?v=0.29.1"></script>
 </body></html>
 
 

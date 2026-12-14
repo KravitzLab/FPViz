@@ -57,6 +57,7 @@ main.batch-mode #loadStatus { margin:6px 0; }
 .batch-channel.with-small .batch-plot:last-child { flex:0 1 23%; }
 .batch-caption { display:flex; align-items:baseline; flex-wrap:wrap; gap:3px 13px; font-size:11px; color:var(--muted); }
 .batch-caption strong { font-size:11.5px; font-weight:600; }
+.batch-caption .trace-scale { margin-left:-6px; }
 .batch-key { display:inline-flex; align-items:center; gap:5px; }
 .batch-key::before { content:""; width:15px; border-top:2px solid var(--line); }
 .batch-key.dashed::before { border-top-style:dashed; }

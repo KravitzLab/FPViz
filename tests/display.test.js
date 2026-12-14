@@ -4,6 +4,21 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {createEngine, traceLimits, traceRange} = require('../engine.js');
 
+test('default Y scale keeps the middle 99% of amplitudes, independently of time order', () => {
+  const values = Float64Array.from({length:1001}, (_,i) => i);
+  values[0] = -50000;
+  values[1000] = 80000;
+  values.reverse();
+  const input = values.slice();
+  const limits = traceLimits(values);
+  assert.deepEqual(limits.middle99,[5,995]);
+  assert.deepEqual(limits.central,[50,950]);
+  assert.deepEqual(limits.full,[-50000,80000]);
+  assert.deepEqual(traceRange([{limits}]),[5-990*.06,995+990*.06]);
+  assert.deepEqual(traceRange([{limits}], 'middle99'),traceRange([{limits}]));
+  assert.deepEqual(values,input);
+});
+
 test('the middle 90% by amplitude ignores a large dip even halfway through a trace', () => {
   const z = Float64Array.from({length:101}, (_,i) => i);
   z[0] = -200;
@@ -32,7 +47,9 @@ test('scaling combines separate signal and reference bounds and ignores overlays
 test('short, flat and missing data do not produce a collapsed or invalid scale', () => {
   assert.equal(traceLimits([NaN,null,Infinity,-Infinity]), null);
   assert.deepEqual(traceLimits([NaN,null,3,5,Infinity,4]).central, [3,5]);
-  assert.deepEqual(traceRange([{limits:traceLimits(new Array(60).fill(0))}], 'central'), [-.05,.05]);
+  assert.deepEqual(traceRange([{limits:traceLimits(new Array(60).fill(0))}]), [-.05,.05]);
+  assert.deepEqual(traceLimits([NaN,null,3,5,Infinity,4]).middle99,[3,5]);
+  assert.deepEqual(traceLimits([40,...new Array(500).fill(3)]).middle99,[3,40]);
   const sparse = traceLimits([40,...new Array(100).fill(3)]);
   assert.deepEqual(sparse.central,[3,40]);
   assert.deepEqual(sparse.time,[3,40]);
@@ -50,6 +67,7 @@ test('a compact preview uses all readings in its requested time window and keeps
   assert.ok(compact.y.length <= 24);
   assert.ok(compact.y.includes(1) && compact.y.includes(10000));
   assert.deepEqual(compact.limits,traceLimits(values));
+  assert.deepEqual(compact.limits.middle99,[200,299]);
   assert.deepEqual(compact.limits,preview({limit:5000}).limits);
   assert.deepEqual(preview({lo:35,hi:40}).limits,traceLimits(values.slice(350,401)));
 });

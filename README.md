@@ -36,9 +36,10 @@ Choose **Browse folder** for a directory tree, or **CSV or ZIP** for a ZIP or mu
 
 ## Choosing the Y scale
 
-The **Y scale** menu beside the tabs works in both single-recording and batch views.
+Select **Y 99%** next to a trace title to adjust that plot alone. FPViz remembers the scale for each plot while the recording is loaded. Matching batch and detail plots share the setting. A plot that combines several channels has its own scale.
 
-- **Middle 90%** uses the 5th and 95th percentiles of signal amplitude. This is the default so a large artifact anywhere in the recording has less effect on the scale.
+- **Middle 99%** is the default. It uses the 0.5th and 99.5th percentiles of signal amplitude to keep more peaks visible while limiting the effect of extreme artifacts.
+- **Middle 90%** uses the 5th and 95th percentiles for a closer look at smaller fluctuations.
 - **Trim ends** uses the lowest and highest readings after skipping the first and last 5% of samples in time. This keeps large peaks in the middle visible when the extremes are at startup or shutdown.
 - **Full range** shows the entire amplitude range. Use it to inspect unusually tall peaks or deep dips. In Peak Detection, triangles at the edges mark peaks outside the current view.
 

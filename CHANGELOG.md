@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.29.1
+
+- Default trace axes to the middle 99% of amplitudes so fewer peaks and dips are cut off.
+- Move the Y scale menu next to each trace title. Keep each recording’s choices when switching tabs or opening the same plot from batch view. Middle 90%, Trim ends and Full range remain available.
+
 ## 0.29.0
 
 - Show four diagnostic graphs, the score and stability trend, flags and the full corrected trace for every channel in batch Quality Control. Load the graphics as each recording scrolls into view.

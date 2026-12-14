@@ -36,7 +36,7 @@ async function startBatch(recordings, warnings, ignored) {
   const rows = recordings.map((record, index) => ({
     index, record: {...record, id: ++nextRecording}, state: 'waiting',
     options: {percentile: number('percentile'), prominence: number('prominence')},
-    data: {}, card: el('article', 'batch-card')
+    data: {}, scales: new Map(), card: el('article', 'batch-card')
   }));
   batch = {rows, paused: false, workers: 0, active: null, view: 'norm', scroll: 0};
   const notices = $('batchNotices');
@@ -63,7 +63,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.29.0');
+      worker = new Worker('batch-worker.js?v=0.29.1');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -391,6 +391,9 @@ const batchCharts = {
 function miniChart(series, title, options = {}) {
   const box = el('div','batch-plot'), header = el('div','batch-caption');
   header.append(el('strong','',title));
+  const canvas = el('canvas');
+  const scale = !options.video && series.some(s => s.limits)
+    ? scaleMenu(header, options.scaleKey, options.channel+' · '+title, () => canvas.draw(), options.row) : null;
   if (options.legend) for (const line of series) {
     if (!line.name) continue;
     const key = el('span','batch-key',line.name);
@@ -398,19 +401,18 @@ function miniChart(series, title, options = {}) {
     if (line.dash) key.classList.add('dashed');
     header.append(key);
   }
-  const canvas = el('canvas');
   canvas.setAttribute('role','img');
   canvas.setAttribute('aria-label',title+' · '+series.map(s=>s.name).filter(Boolean).join(', '));
   box.append(header, canvas);
   canvas.draw = () => {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (w < 20 || h < 10) return;
-    const scale = Math.min(2, window.devicePixelRatio || 1);
-    canvas.width = w*scale;
-    canvas.height = h*scale;
+    const ratio = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = w*ratio;
+    canvas.height = h*ratio;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    ctx.scale(scale,scale);
+    ctx.scale(ratio,ratio);
     const styles = getComputedStyle(canvas);
     const color = name => styles.getPropertyValue('--'+name);
     let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
@@ -428,11 +430,11 @@ function miniChart(series, title, options = {}) {
       return;
     }
     if (options.trend) { ymin = 0; ymax = 100; }
-    const range = !options.video && traceRange(series);
+    const range = scale && FPVizEngine.traceRange(series,scale.value);
     if (range) {
       [ymin,ymax] = range;
-      canvas.title = yScale.value === 'full' ? 'Full range' :
-        yScale.selectedOptions[0].title + '. Choose Full range to inspect extremes.';
+      canvas.title = scale.value === 'full' ? 'Full range' :
+        scale.selectedOptions[0].title + '. Choose Full range to inspect extremes.';
       canvas.dataset.ymin = ymin;
       canvas.dataset.ymax = ymax;
     }
@@ -552,7 +554,13 @@ function channelOverview(row, channel, index) {
   const c = el('div','batch-channel'), name = el('span','batch-channel-name',channel.wave ? channel.label+' · '+signalLabel(channel) : channel.label);
   name.style.setProperty('--line',channel.colors.signal);
   c.append(name);
-  const plot = (series,title,options) => c.append(miniChart(series,title,options));
+  const view = stage === 'processing' ? (batch.view === 'motion' ? 'regression' : batch.view) : stage;
+  const key = stage === 'perievent' && d.info.channels.length === 1 ? 'perievent:mean' : view+':'+index;
+  const plot = (series,title,options) => {
+    const box = miniChart(series,title,{...options, row, scaleKey:key, channel:channel.label});
+    c.append(box);
+    return box;
+  };
   const note = message => c.append(el('span','batch-note',message));
   const norm = d.norm?.[index]?.series;
   const raw = d.raw?.[0]?.series.slice(index*2,index*2+2);
@@ -585,10 +593,9 @@ function channelOverview(row, channel, index) {
     c.classList.add('batch-qc');
     c.replaceChildren(batchScore(channel,q));
     if (norm) {
-      const trace = miniChart([{...norm[0],color:channel.colors.signal}],
+      const trace = plot([{...norm[0],color:channel.colors.signal}],
         'Corrected Z-score · '+o.percentile+'% baseline', {ranges:q.flagged});
       trace.querySelector('.batch-caption').prepend(name);
-      c.append(trace);
     } else {
       c.prepend(name);
       note('Corrected trace unavailable.');

@@ -1844,20 +1844,24 @@
     }
     if (!n) return null;
     const full = [min, max], trim = Math.floor(n / 20);
-    if (!trim || max === min) return { full, central: full, time: full };
+    if (!trim || max === min) return { full, middle99: full, central: full, time: full };
     let lo = Infinity, hi = -Infinity;
     for (let i = trim; i < n - trim; i++) {
       lo = Math.min(lo, work[i]);
       hi = Math.max(hi, work[i]);
     }
     const copy = work.subarray(0, n);
-    const p05 = N.quantileInPlace(copy, .05), p95 = N.quantileInPlace(copy, .95);
-    return { full, central: p05 < p95 ? [p05, p95] : full, time: lo < hi ? [lo, hi] : full };
+    function middle(tail) {
+      const low = N.quantileInPlace(copy, tail);
+      const high = N.quantileInPlace(copy, 1 - tail);
+      return low < high ? [low, high] : full;
+    }
+    return { full, middle99: middle(.005), central: middle(.05), time: lo < hi ? [lo, hi] : full };
   }
 
   // Take the union of the separate signal and reference ranges. Ignore
   // annotations, marker overlays and traces without a sample axis.
-  function traceRange(series, mode) {
+  function traceRange(series, mode = 'middle99') {
     let min = Infinity, max = -Infinity;
     for (const { limits } of series) {
       const bounds = limits?.[mode];
