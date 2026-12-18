@@ -2719,7 +2719,7 @@
     { key: 'low_fraction', label: 'Power < 2 Hz', weight: 20, weak: .50, strong: .90 },
     { key: 'decay_rise', label: 'Decay / rise', weight: 20, weak: 1, strong: 1.20 },
     { key: 'reference_r', label: 'Reference overlap', weight: 20, weak: .85, strong: .05, magnitude: true },
-    { key: 'transient_z', label: 'Peak prominence (Z)', weight: 20, weak: 4, strong: 12 }
+    { key: 'transient_z', label: 'Peak prominence (Z)', weight: 20, weak: 1, strong: 6 }
   ];
 
   function qualityScore(metrics, { rate, seconds, irregular, flat, flatReference }) {

@@ -82,7 +82,7 @@ Each channel has its own score. The first three checks use the original retained
 | Power below 2 Hz | 20 | ≤ 50% | ≥ 90% |
 | Decay / rise | 20 | ≤ 1.00× | ≥ 1.20× |
 | Reference overlap (absolute r) | 20 | ≥ 0.85 | < 0.05 |
-| Peak prominence (Z) | 20 | ≤ 4 Z | ≥ 12 Z |
+| Peak prominence (Z) | 20 | ≤ 1 Z | ≥ 6 Z |
 
 FPViz interpolates between the limits and rounds each check to the nearest point. An absolute correlation of 0.05 or more can earn at most 19 points. At 0.80 or above it also caps the total at 69. The badge is green at 80 or above, amber at 50–79 and red below 50. Hover over a **?**, focus it with Tab or tap it to see how the values were calculated.
 

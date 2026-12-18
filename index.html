@@ -568,8 +568,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 }
 
 </style>
-<link rel="stylesheet" href="guide.css?v=0.33.0">
-<link rel="stylesheet" href="batch.css?v=0.33.0">
+<link rel="stylesheet" href="guide.css?v=0.33.1">
+<link rel="stylesheet" href="batch.css?v=0.33.1">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -581,7 +581,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.33.0</span>
+      <span>v0.33.1</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -954,10 +954,10 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div id="batchRows"></div>
 </div>
 </main></div><footer>FPViz · Research preview</footer>
-<script src="numerics.js?v=0.33.0"></script>
-<script src="engine.js?v=0.33.0"></script>
-<script src="batch-files.js?v=0.33.0"></script>
-<script src="batch.js?v=0.33.0"></script>
+<script src="numerics.js?v=0.33.1"></script>
+<script src="engine.js?v=0.33.1"></script>
+<script src="batch-files.js?v=0.33.1"></script>
+<script src="batch.js?v=0.33.1"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -1005,7 +1005,7 @@ function closeFitWorker(worker) {
 window.addEventListener('pagehide',()=>idleFitWorkers.forEach((_,worker)=>closeFitWorker(worker)));
 async function fitInBackground(time,values,maximum,signal) {
   if(signal.aborted)return null;
-  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.33.0');
+  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.33.1');
   clearTimeout(idleFitWorkers.get(worker));
   idleFitWorkers.delete(worker);
   let cancel,result;
@@ -2336,16 +2336,16 @@ function qualityMini(factor, channel) {
     }
     description=peaks.length+' peaks and '+dips.length+' dips used in the score. White lines show means in AU. Each dot is one event.';
   } else if(factor.key==='transient_z') {
-    const items=plots.amplitude||[], max=Math.max(12,...items,factor.value);
+    const items=plots.amplitude||[], max=Math.max(factor.strong,...items,factor.value);
     const x=v=>4+192*v/max;
     note('Corrected peaks · Z','Corrected · Z');
     line(4,53,196,53);
-    line(x(12),3,x(12),53,'var(--muted)',1,'3 3');
+    line(x(factor.strong),3,x(factor.strong),53,'var(--muted)',1,'3 3');
     const dots=items.map((v,i)=>'M'+x(v).toFixed(2)+','+(8+(i*.618034%1)*40).toFixed(2)+'h.01').join('');
     if(dots)path(dots,color,3,'none',.7);
     if(plots.amplitudeCount>=5)line(x(factor.value),4,x(factor.value),52,'var(--text)',2);
     label('0');label(plots.amplitudeCount+' peaks');label(qualityValue(max,'transient_z'));
-    description='Positive corrected peak heights in Z units. White line marks the median; dashed line marks full credit at 12 Z.';
+    description='Positive corrected peak heights in Z units. White line marks the median; dashed line marks full credit at '+factor.strong+' Z.';
   } else if(factor.key==='low_fraction') {
     // The spectrum is already in decibels. Keep the scoring calculation in linear power.
     const {frequency,power,cutoff}=plots.spectrum;
@@ -3915,9 +3915,9 @@ $('renameChannels').onclick=()=>openChannelDialog();
 update();
 render();
 </script>
-<script src="qc-report.js?v=0.33.0"></script>
-<script src="batch-ui.js?v=0.33.0"></script>
-<script src="guide.js?v=0.33.0"></script>
+<script src="qc-report.js?v=0.33.1"></script>
+<script src="batch-ui.js?v=0.33.1"></script>
+<script src="guide.js?v=0.33.1"></script>
 </body></html>
 
 

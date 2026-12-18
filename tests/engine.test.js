@@ -269,6 +269,14 @@ test('corrected peak prominence rewards strong rather than weak transients', () 
     const low = simulatedQC({seed, amplitude: .6, noise: .3});
     const part = score => score.factors.find(f => f.key === 'transient_z');
     assert.equal(part(high.score).points, 20);
+    for (const report of [high, low]) {
+      for (const score of [report.score, ...report.windows.map(w => w.score)]) {
+        const factor = part(score);
+        assert.equal(factor.weak, 1);
+        assert.equal(factor.strong, 6);
+        assert.equal(factor.points, Math.round(20 * Math.max(0, Math.min(1, (factor.value - 1) / 5))));
+      }
+    }
     assert.ok(part(low.score).points < part(high.score).points);
     assert.ok(high.metrics.transient_z > low.metrics.transient_z);
     assert.equal(high.plots.amplitudeCount, high.metrics.transient_z_count);

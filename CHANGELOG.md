@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.33.1
+
+- Recalibrate peak prominence to 1–6 Z from QC report reviews; retain all five equal weights and the existing stability adjustment.
+
 ## 0.33.0
 
 - Use five equal 20-point QC checks, adding typical positive peak prominence after motion correction in fixed baseline Z units.
