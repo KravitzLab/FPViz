@@ -63,7 +63,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.31.0');
+      worker = new Worker('batch-worker.js?v=0.32.0');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -160,6 +160,7 @@ function orderBatchRows() {
   $('batchRows').replaceChildren(...rows.map(r => r.card));
   if (!rows.length) $('batchRows').append(el('div','empty','No matching recordings.'));
   batch.visible = rows;
+  updateReportButton();
   $('batchHeading').textContent = (rows.length === batch.rows.length ? '' : rows.length+' of ')+batch.rows.length+' recordings';
 }
 $('batchSearch').oninput = $('batchSort').onchange = orderBatchRows;
@@ -174,6 +175,11 @@ const batchSettings = {
   events: ['event rules','events'],
   perievent: ['event rules and alignment','events','peri']
 };
+function updateReportButton() {
+  const button = $("batchReport");
+  button.hidden = stage !== "quality";
+  button.disabled = busy || !batch.visible?.length || batch.rows.some(row => row.state !== "done");
+}
 function updateBatchControls() {
   const {rows,active,paused} = batch;
   const finished = rows.filter(r => r.state === 'done');
@@ -188,6 +194,7 @@ function updateBatchControls() {
   $('batchPause').hidden = done;
   $('batchPause').textContent = paused ? 'Resume' : 'Pause';
   $('batchCSV').disabled = $('batchZIP').disabled = busy || !done;
+  updateReportButton();
   $('batchZIP').title = 'All recordings, including those outside the search results';
   $('batchOverview').hidden = !!active;
   $('batchDetail').hidden = !active;
@@ -333,6 +340,14 @@ $('batchCopy').onclick = () => task(async () => {
   pumpBatch();
 });
 $('batchCSV').onclick = () => download('FPViz_summary.csv',FPVizBatch.summaryCSV(batch.rows),'text/csv');
+$("batchReport").onclick = () => task(async () => {
+  const rows = batchOrder();
+  if (!rows.length) return;
+  const sort = $("batchSort").selectedOptions[0].textContent;
+  const pdf = await FPVizReport.build(rows, sort, batch.rows.length, (i,n) => status("Preparing QC report… "+i+" / "+n));
+  download("FPViz_QC_report.pdf",pdf,"application/pdf");
+  status("QC report ready for "+rows.length+(rows.length === 1 ? " recording." : " recordings."),"ok");
+});
 $('batchZIP').onclick = () => task(async () => {
   const archive = FPVizFiles.archive(), lane = batchLane(), failed = [];
   const rows = batch.rows;

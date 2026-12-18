@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.32.0
+
+- Download a PDF from batch Quality Control with ten recordings per page, in the current sort and search order. Each channel includes its corrected trace, QC metrics, score and flag count.
+
 ## 0.31.0
 
 - Add a searchable guide with help for each tab, a sample walkthrough, seven illustrated examples and troubleshooting tips. Choose Help or press **?** to open it.
