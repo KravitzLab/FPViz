@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {File} = require('node:buffer');
-const {createEngine} = require('../engine.js');
+const {createEngine, traceLimits} = require('../engine.js');
 const Files = require('../batch-files.js');
 const Batch = require('../batch.js');
 const classify = createEngine();
@@ -202,12 +202,39 @@ test('QC report preview uses only the first 900 seconds on the original clock', 
   assert.deepEqual(clipped.reportWindows[900],[]);
 });
 
-test('shared QC scale combines all matching channels and uses the report window when requested', () => {
-  const plot = (min,max) => ({series:[{limits:{auto:[min,max]}}]});
-  const first = {data:{norm:[plot(-2,100)],reportWindows:{900:[plot(-2,10)]}}};
-  const short = {data:{norm:[plot(-5,4),plot(-1,7)]}};
-  const cut = {data:{norm:[plot(-100,100)],reportWindows:{900:[]}}};
-  assert.deepEqual(Batch.sharedQCScale([first,short]),[-11.3,106.3]);
-  assert.deepEqual(Batch.sharedQCScale([first,short,cut],900),[-5.9,10.9]);
+test('shared QC pools finite samples and uses the selected report window across matching recordings', () => {
+  const plot = values => ({series:[{limits:traceLimits(Float64Array.from(values),null,true)}]});
+  const large=Array.from({length:1000}, (_,i)=>i/100);
+  const first = {data:{norm:[plot([...large,1000])],reportWindows:{900:[plot(large.slice(0,500))]}}};
+  const short = {data:{norm:[plot([-1000,2,2,2,2]),plot([3,3,3])]}};
+  const cut = {data:{norm:[plot([-100,100])],reportWindows:{900:[]}}};
+  const exact = values => {
+    values.sort((a,b)=>a-b);
+    const quantile=p=>{
+      const r=(values.length-1)*p, i=Math.floor(r);
+      return values[i]+(values[Math.ceil(r)]-values[i])*(r-i);
+    };
+    const lo=quantile(.005),hi=quantile(.995),pad=(hi-lo)*.06;
+    return [lo-pad,hi+pad];
+  };
+  const all = Batch.sharedQCScale([first,short]);
+  assert.deepEqual(all,exact([...large,1000,-1000,2,2,2,2,3,3,3]));
+  assert.ok(all[0]>-1 && all[1]<12);
+  assert.deepEqual(Batch.sharedQCScale([first,short,cut],900),exact([...large.slice(0,500),-1000,2,2,2,2,3,3,3]));
   assert.equal(Batch.sharedQCScale([cut],900),null);
+  assert.deepEqual(Batch.sharedQCScale([{data:{norm:[plot([2,2,NaN])]}}]),[1.95,2.05]);
+});
+
+test('bounded shared rank summaries weight long recordings by their sample count', () => {
+  const plot = values => ({series:[{limits:traceLimits(values,null,true)}]});
+  const long=Float64Array.from({length:100000},(_,i)=>i/10000);
+  long[0]=-1000;long[long.length-1]=1000;
+  const row={data:{norm:[plot(long)]}};
+  const sketch=row.data.norm[0].series[0].limits.distribution;
+  assert.equal(sketch.count,100000);
+  assert.equal(sketch.values.length,2048);
+  // A very short, extreme-valued file must not dominate the longer file.
+  const short={data:{norm:[plot(Float64Array.of(100,200,300))]}};
+  const range=Batch.sharedQCScale([row,short]);
+  assert.ok(range[0]>-.6 && range[0]<-.4 && range[1]>10.4 && range[1]<10.6);
 });

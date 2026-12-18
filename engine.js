@@ -1833,7 +1833,7 @@
 
   // Preview buckets deliberately overrepresent extremes. Compute the limits
   // first, from the actual finite readings in each trace, on a disposable copy.
-  function traceLimits(values, mask) {
+  function traceLimits(values, mask, distribution = false) {
     let low = Infinity, high = -Infinity;
     const work = new Float64Array(values.length);
     let n = 0, min = Infinity, max = -Infinity;
@@ -1852,16 +1852,40 @@
     const full = [min, max], trim = Math.floor(n / 20);
     // Fall back to the full extent when the entire window is flagged.
     const auto = low <= high ? [low, high] : full;
-    if (!trim || max === min) return { full, auto, peaks: [auto[0], max], middle999: full, middle99: full, central: full, time: full };
+    // A compact weighted rank summary represents every finite reading, rather
+    // than the extrema-biased trace preview. Each bucket contains a known
+    // number of samples; its midpoint rank represents the bucket.
+    const copy = work.subarray(0, n);
+    const sketch = () => {
+      if (!distribution) return {};
+      if (max === min) return { distribution: {count:n, values:Float64Array.of(min)} };
+      const size = Math.min(n, 2048), values = new Float64Array(size);
+      for (let i = 0; i < size; i++) {
+        const first = Math.floor(i * n / size), stop = Math.floor((i + 1) * n / size);
+        values[i] = copy[Math.floor((first + stop - 1) / 2)];
+      }
+      return { distribution: {count:n, values} };
+    };
+    if (!trim || max === min) {
+      if (distribution && min !== max) copy.sort();
+      return { full, auto, peaks: [auto[0], max], middle999: full, middle99: full, central: full, time: full, ...sketch() };
+    }
     let lo = Infinity, hi = -Infinity;
     for (let i = trim; i < n - trim; i++) {
       lo = Math.min(lo, work[i]);
       hi = Math.max(hi, work[i]);
     }
-    const copy = work.subarray(0, n);
+    // Rank summaries need one sort. Reuse it for the individual percentile
+    // modes instead of repeating selection several times.
+    if (distribution) copy.sort();
+    function quantile(p) {
+      if (!distribution) return N.quantileInPlace(copy, p);
+      const rank = (n - 1) * p, lower = Math.floor(rank);
+      return copy[lower] + (copy[Math.ceil(rank)] - copy[lower]) * (rank - lower);
+    }
     function middle(tail) {
-      const low = N.quantileInPlace(copy, tail);
-      const high = N.quantileInPlace(copy, 1 - tail);
+      const low = quantile(tail);
+      const high = quantile(1 - tail);
       return low < high ? [low, high] : full;
     }
     const middle99 = middle(.005);
@@ -1878,7 +1902,7 @@
       if (retained < auto[1]) bottom = retained;
     }
     return { full, auto: [bottom, auto[1]], peaks: [bottom, max], middle999: middle(.0005), middle99,
-      central: middle(.05), time: lo < hi ? [lo, hi] : full };
+      central: middle(.05), time: lo < hi ? [lo, hi] : full, ...sketch() };
   }
 
   // Take the union of the separate signal and reference ranges. Ignore
@@ -1912,8 +1936,8 @@
     return {start, end, low, high};
   }
 
-  function segmentedTrace(time, y, segments, name, color, limit, mask, previewBins = 0) {
-    const limits = traceLimits(y, mask);
+  function segmentedTrace(time, y, segments, name, color, limit, mask, previewBins = 0, distribution = false) {
+    const limits = traceLimits(y, mask, distribution);
     if (previewBins && time.length > previewBins) {
       return {name, color, limits, envelope: amplitudeEnvelope(time, y, previewBins)};
     }
@@ -1940,7 +1964,7 @@
     const segments = d.SpliceSegment.subarray(first, stop);
     const mask = channel => channel && channelArtifacts(session, channel, d).mask?.subarray(first, stop);
     const T = (channel, values, name, color) =>
-      segmentedTrace(time, values.subarray(first, stop), segments, name, color, limit, mask(channel), previewBins);
+      segmentedTrace(time, values.subarray(first, stop), segments, name, color, limit, mask(channel), previewBins, stage === 'norm' && !!previewBins);
     // Time-axis plots carry eventSpace so the page can overlay decoded events.
     const space = stage === 'slice' || stage === 'load' ? 'raw' : 'data';
     const P = (title, series, y = 'Signal (AU)', x = 'Time (s)') => ({

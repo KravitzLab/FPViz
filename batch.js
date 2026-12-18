@@ -170,15 +170,44 @@
     return lines.join('\r\n') + '\r\n';
   }
 
-  // Shared Auto limits are computed across the matching records, before
-  // drawing any individual card or PDF page.
+  // Shared limits represent the pooled middle 99% of retained finite samples
+  // in matching channels and windows, not the union of their extrema.
   function reportPlots(data, seconds) {
     return data.reportWindows?.[seconds] ?? data.norm ?? [];
   }
   function sharedQCScale(rows, seconds = null) {
     const series = rows.flatMap(({data}) => reportPlots(data, seconds)
       .flatMap(plot => plot.series));
-    return root.FPVizEngine.traceRange(series, 'auto');
+    const buckets = [];
+    let total = 0;
+    for (const {limits} of series) {
+      const summary = limits?.distribution;
+      if (!summary?.values.length) continue;
+      const {count, values} = summary;
+      for (let i = 0; i < values.length; i++) {
+        const weight = Math.floor((i + 1) * count / values.length) - Math.floor(i * count / values.length);
+        buckets.push([values[i], weight]);
+      }
+      total += count;
+    }
+    if (!total) return null;
+    buckets.sort((a,b) => a[0] - b[0]);
+    function at(rank) {
+      let count = 0;
+      for (const [value, weight] of buckets) {
+        count += weight;
+        if (count > rank) return value;
+      }
+      return buckets.at(-1)[0];
+    }
+    function quantile(p) {
+      const rank = (total - 1) * p, lower = Math.floor(rank);
+      const a = at(lower), b = at(Math.ceil(rank));
+      return a + (b - a) * (rank - lower);
+    }
+    const lo = quantile(.005), hi = quantile(.995);
+    const pad = (hi - lo) * .06 || Math.max(.05, Math.abs(lo) * .01);
+    return [lo - pad, hi + pad];
   }
 
   root.FPVizBatch = {open, process, summarize, summaryCSV, bounds, sharedQCScale, reportPlots};

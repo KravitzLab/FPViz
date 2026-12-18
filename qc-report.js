@@ -207,7 +207,7 @@ const FPVizReport = (() => {
       top+=h;
     });
     box(20,bottom-39,572,.6,'#bfd0d8');
-    text('Unfiltered traces · '+(shared?'Shared':'Individual')+' Z scales · Amber marks flags · QC scores cover the full retained recording.',20,bottom-23,8,muted);
+    text('Unfiltered traces · '+(shared?'Shared Z scales (middle 99%)':'Individual Z scales')+' · Amber marks flags · QC scores cover the full retained recording.',20,bottom-23,8,muted);
     text('QC / 100',592,bottom-23,8,ink,true,55,'right');
   }
 

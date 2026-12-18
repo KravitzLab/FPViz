@@ -65,7 +65,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.33.1');
+      worker = new Worker('batch-worker.js?v=0.33.2');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -483,7 +483,7 @@ function miniChart(series, title, options = {}) {
     const range = shared || (scale && FPVizEngine.traceRange(series,scale.value));
     if (range) {
       [ymin,ymax] = range;
-      canvas.title = shared ? 'Shared automatic Z-score range' : scale.value === 'full' ? 'Full range' :
+      canvas.title = shared ? 'Shared Z-score range · pooled middle 99%' : scale.value === 'full' ? 'Full range' :
         scale.selectedOptions[0].title + '. Choose Full range to inspect extremes.';
       canvas.dataset.ymin = ymin;
       canvas.dataset.ymax = ymax;
