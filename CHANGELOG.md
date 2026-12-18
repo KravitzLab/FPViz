@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.32.2
+
+- Choose 1m, 5m, 15m (default), 30m or All for the QC report, with a common time axis across recordings.
+
 ## 0.32.1
 
 - Show the first 15 minutes in QC PDF traces, on a fixed 0–15 minute axis, with a Z-score scale bar on each channel. Add a Shared Y scale checkbox for the batch QC list and PDF. QC measurements remain based on the full retained recording.

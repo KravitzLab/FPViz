@@ -50,8 +50,7 @@ const FPVizReport = (() => {
     const range = series && (shared || FPVizEngine.traceRange([series], mode));
     if (!series?.limits) return false;
     if (!range) return false;
-    const env = series.envelope || FPVizEngine.amplitudeEnvelope(series.x,series.y,Math.round(w*3));
-    const {low,high} = env;
+    const env = series.envelope;
     const timeX = t => x+w*(t-start)/(end-start || 1);
     const Y = v => y+h*(range[1]-v)/(range[1]-range[0]);
     ctx.save();
@@ -63,33 +62,49 @@ const FPVizReport = (() => {
     ctx.fillStyle = '#ffce7d';
     for (const f of flags) ctx.fillRect(timeX(f.start),y,Math.max(1.6,timeX(f.end)-timeX(f.start)),h);
     ctx.fillStyle = green;
-    // Preserve short peaks when several summary bins share a printed pixel.
-    // Use the original recording clock, including any excluded time at
-    // either end. Restrict the envelope to the remaining plotted span.
-    const left = timeX(env.start), right = timeX(env.end);
-    const cols = Math.max(1,Math.round((right-left)*3));
-    let previous;
     ctx.lineWidth=.45;
     ctx.strokeStyle=green;
     ctx.beginPath();
-    for (let j=0;j<cols;j++) {
-      let min=Infinity, max=-Infinity;
-      const first=Math.floor(j*low.length/cols), stop=Math.max(first+1,Math.floor((j+1)*low.length/cols));
-      for (let k=first;k<stop;k++) {
-        min=Math.min(min,low[k]);
-        max=Math.max(max,high[k]);
+    if (!env) {
+      // Short previews retain exact readings and explicit gap markers.
+      let move=true;
+      for (let i=0;i<series.x.length;i++) {
+        if (!Number.isFinite(series.x[i]) || !Number.isFinite(series.y[i])) {
+          move=true;
+          continue;
+        }
+        const px=timeX(series.x[i]), py=Y(series.y[i]);
+        if (move) { ctx.moveTo(px,py);ctx.fillRect(px,py,.45,.45); }
+        else ctx.lineTo(px,py);
+        move=false;
       }
-      if (min>max) { previous=null; continue; }
-      const px=left+j/3, upper=Y(max), lower=Y(min);
-      ctx.fillRect(px,upper,.4,Math.max(.65,lower-upper));
-      // Join only the nearest edges of disjoint adjacent ranges. Never
-      // draw through a pause or alternate between overlapping extremes.
-      if (previous && (previous.lower<upper || previous.upper>lower)) {
-        const down=previous.lower<upper;
-        ctx.moveTo(px-.17,down?previous.lower:previous.upper);
-        ctx.lineTo(px+.17,down?upper:lower);
+    } else {
+      const {low,high}=env;
+      // Preserve short peaks when several summary bins share a printed pixel.
+      // Use the original recording clock, including any excluded time at
+      // either end. Restrict the envelope to the remaining plotted span.
+      const left = timeX(env.start), right = timeX(env.end);
+      const cols = Math.max(1,Math.round((right-left)*3));
+      let previous;
+      for (let j=0;j<cols;j++) {
+        let min=Infinity, max=-Infinity;
+        const first=Math.floor(j*low.length/cols), stop=Math.max(first+1,Math.floor((j+1)*low.length/cols));
+        for (let k=first;k<stop;k++) {
+          min=Math.min(min,low[k]);
+          max=Math.max(max,high[k]);
+        }
+        if (min>max) { previous=null; continue; }
+        const px=left+j/3, upper=Y(max), lower=Y(min);
+        ctx.fillRect(px,upper,.4,Math.max(.65,lower-upper));
+        // Join only the nearest edges of disjoint adjacent ranges. Never
+        // draw through a pause or alternate between overlapping extremes.
+        if (previous && (previous.lower<upper || previous.upper>lower)) {
+          const down=previous.lower<upper;
+          ctx.moveTo(px-.17,down?previous.lower:previous.upper);
+          ctx.lineTo(px+.17,down?upper:lower);
+        }
+        previous={upper,lower};
       }
-      previous={upper,lower};
     }
     ctx.stroke();
     ctx.restore();
@@ -113,7 +128,7 @@ const FPVizReport = (() => {
     return true;
   }
 
-  function draw(ctx, rows, page, total, sort, all, shared) {
+  function draw(ctx, rows, page, total, sort, all, shared, seconds, span) {
     function box(x,y,w,h,color) {
       ctx.fillStyle=color;
       ctx.fillRect(x,y,w,h);
@@ -140,13 +155,15 @@ const FPVizReport = (() => {
     const count = total===all ? total : total+' of '+all;
     text(count+' recording'+(all===1?'':'s')+'    ·    '+sort,32,44,8.5,muted);
     text('Page '+(page+1)+' of '+Math.ceil(total/perPage),592,30,9,ink,true,120,'right');
-    text('0–15 min   /   corrected Z-score',592,44,8,muted,false,240,'right');
+    const endLabel=seconds==null ? formatPeakTime(span) : seconds/60+' min';
+    text('0–'+endLabel+'   /   corrected Z-score',592,44,8,muted,false,240,'right');
     const units = rows.map(rowUnits);
     const step = 69/2;
     let top=55;
     rows.forEach((row,i) => {
       const {data,record,index,options,scales}=row;
-      const {info,quality,norm,reportNorm}=data;
+      const {info,quality}=data;
+      const plots=FPVizBatch.reportPlots(data,seconds);
       const h=units[i]*step;
       box(20,top,572,.55,'#bfd0d8');
       const title=recordingName(record);
@@ -171,13 +188,13 @@ const FPVizReport = (() => {
           text(label+'  '+qualityValue(factor?.value,key),starts[j],y+11,7.5,ink,false,starts[j+1]-starts[j]-3);
         });
         const mode=scales.get('quality:'+k) || 'auto';
-        const series=(reportNorm ?? norm)?.[k]?.series[0];
-        const start=info.raw_first, end=start+900;
+        const series=plots[k]?.series[0];
+        const start=info.raw_first, end=start+span;
         if (!trace(ctx,series,mode,q?.flagged || [],start,end,203,y+15,328,block-20,shared))
-          text(info.norm?'No retained samples in first 15 min':'Corrected trace unavailable',203,y+block-6,7,muted);
+          text(info.norm?'No retained samples in this window':'Corrected trace unavailable',203,y+block-6,7,muted);
         if (i===0 && k===0) {
           text('0',203,y+block-.5,6,muted);
-          text('15 min',531,y+block-.5,6,muted,false,45,'right');
+          text(endLabel,531,y+block-.5,6,muted,false,45,'right');
         }
         const center=y+block/2;
         box(539,y+3,53,block-6,'#f0f5f7');
@@ -193,7 +210,7 @@ const FPVizReport = (() => {
 
   const rowUnits = row => Math.max(2,row.data.info?.channels.length || 0);
 
-  async function build(rows, sort, all, progress, shareY = false) {
+  async function build(rows, sort, all, progress, shareY = false, seconds = 900) {
     if (!rows.length) throw Error('No matching recordings.');
     const canvas=document.createElement('canvas');
     canvas.width=width*3;
@@ -201,7 +218,11 @@ const FPVizReport = (() => {
     const ctx=canvas.getContext('2d');
 
     const images=[];
-    const shared=shareY ? FPVizBatch.sharedQCScale(rows,true) : null;
+    // All uses the longest matching recording so shorter traces retain
+    // the same horizontal time scale.
+    const span=seconds ?? Math.max(1,...rows.map(({data}) =>
+      data.info ? data.info.raw_last-data.info.raw_first : 0));
+    const shared=shareY ? FPVizBatch.sharedQCScale(rows,seconds) : null;
     for (let i=0;i<rows.length;i+=perPage) {
       progress(images.length+1,Math.ceil(rows.length/perPage));
       const group=rows.slice(i,i+perPage);
@@ -209,7 +230,7 @@ const FPVizReport = (() => {
       const extra=Math.max(0,group.reduce((n,r)=>n+rowUnits(r),0)-2*perPage);
       canvas.height=(height+Math.ceil(extra*34.5))*3;
       ctx.scale(3,3);
-      draw(ctx,group,images.length,rows.length,sort,all,shared);
+      draw(ctx,group,images.length,rows.length,sort,all,shared,seconds,span);
       const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.95));
       if (blob?.type!=='image/jpeg') throw Error('Could not render the QC report.');
       images.push({blob,w:canvas.width,h:canvas.height});

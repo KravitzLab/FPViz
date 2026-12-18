@@ -48,6 +48,7 @@ async function startBatch(recordings, warnings, ignored) {
   $('batchSearch').value = '';
   $('batchSort').value = 'input';
   $('batchShareY').checked = false;
+  setReportDuration('900');
   showStage('load');
   await render();
   window.scrollTo(0,0);
@@ -64,7 +65,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.32.1');
+      worker = new Worker('batch-worker.js?v=0.32.2');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -188,11 +189,20 @@ const batchSettings = {
   events: ['event rules','events'],
   perievent: ['event rules and alignment','events','peri']
 };
+function setReportDuration(value) {
+  for (const button of $('batchReportDuration').querySelectorAll('button'))
+    button.setAttribute('aria-pressed', String(button.dataset.reportSeconds === value));
+}
+$('batchReportDuration').addEventListener('click', event => {
+  const button = event.target.closest('[data-report-seconds]');
+  if (button) setReportDuration(button.dataset.reportSeconds);
+});
 function updateReportButton() {
   const button = $("batchReport");
-  button.hidden = stage !== "quality";
-  $("batchShareYLabel").hidden = button.hidden;
+  $("batchReportTools").hidden = stage !== "quality";
+  $("batchShareYLabel").hidden = stage !== "quality";
   button.disabled = busy || !batch.visible?.length || batch.rows.some(row => row.state !== "done");
+  for (const choice of $("batchReportDuration").querySelectorAll("button")) choice.disabled = busy;
 }
 function updateBatchControls() {
   const {rows,active,paused} = batch;
@@ -359,7 +369,9 @@ $("batchReport").onclick = () => task(async () => {
   if (!rows.length) return;
   const sort = $("batchSort").selectedOptions[0].textContent;
   const shared = $("batchShareY").checked;
-  const pdf = await FPVizReport.build(rows, sort, batch.rows.length, (i,n) => status("Preparing QC report… "+i+" / "+n), shared);
+  const choice = $("batchReportDuration").querySelector('[aria-pressed="true"]').dataset.reportSeconds;
+  const seconds = choice === "all" ? null : Number(choice);
+  const pdf = await FPVizReport.build(rows, sort, batch.rows.length, (i,n) => status("Preparing QC report… "+i+" / "+n), shared, seconds);
   download("FPViz_QC_report.pdf",pdf,"application/pdf");
   status("QC report ready for "+rows.length+(rows.length === 1 ? " recording." : " recordings."),"ok");
 });

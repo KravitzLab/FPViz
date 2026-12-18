@@ -114,7 +114,7 @@ test('a two-fiber batch reproduces independent full-resolution processing, QC, p
   assert.deepEqual(summary.quality.map(q=>q.plots),reports.map(q=>q.plots));
   // QC reuses the corrected preview before spectral filtering, for each fiber.
   assert.deepEqual(summary.norm,run('plots',{stage:'norm',limit:1000,previewBins:4096}));
-  assert.equal(summary.reportNorm, undefined); // Short recording needs no extra preview.
+  assert.equal(summary.reportWindows[900], undefined); // Short recording needs no extra preview.
   for (const plot of summary.norm) assert.ok(plot.series[0].limits.central.length===2);
   for (const {series} of summary.norm) {
     const {envelope,limits} = series[0];
@@ -183,25 +183,31 @@ test('QC report preview uses only the first 900 seconds on the original clock', 
   const record = recording('long',11000,true);
   const summary = await Batch.process({record, options});
   assert.deepEqual(summary.errors,[]);
-  assert.equal(summary.reportNorm.length,2);
+  assert.equal(summary.reportWindows[900].length,2);
   for (let k=0;k<2;k++) {
     const full=summary.norm[k].series[0].envelope;
-    const first=summary.reportNorm[k].series[0].envelope;
+    const first=summary.reportWindows[900][k].series[0].envelope;
     assert.equal(full.end,1099.9);
     assert.equal(first.start,0);
     assert.equal(first.end,900);
   }
+  for (const seconds of [60,300,900]) {
+    const series=Batch.reportPlots(summary,seconds)[0].series[0];
+    assert.equal(series.envelope?.end ?? series.x.at(-1),seconds);
+  }
+  assert.equal(Batch.reportPlots(summary,1800),summary.norm);
+  assert.equal(Batch.reportPlots(summary,null),summary.norm);
   const clipped=await Batch.process({record,options:{...options,ranges:[{start:0,end:950,mode:'exclude'}]}});
   assert.ok(clipped.info.first>900);
-  assert.deepEqual(clipped.reportNorm,[]);
+  assert.deepEqual(clipped.reportWindows[900],[]);
 });
 
 test('shared QC scale combines all matching channels and uses the report window when requested', () => {
   const plot = (min,max) => ({series:[{limits:{auto:[min,max]}}]});
-  const first = {data:{norm:[plot(-2,100)],reportNorm:[plot(-2,10)]}};
+  const first = {data:{norm:[plot(-2,100)],reportWindows:{900:[plot(-2,10)]}}};
   const short = {data:{norm:[plot(-5,4),plot(-1,7)]}};
-  const cut = {data:{norm:[plot(-100,100)],reportNorm:[]}};
+  const cut = {data:{norm:[plot(-100,100)],reportWindows:{900:[]}}};
   assert.deepEqual(Batch.sharedQCScale([first,short]),[-11.3,106.3]);
-  assert.deepEqual(Batch.sharedQCScale([first,short,cut],true),[-5.9,10.9]);
-  assert.equal(Batch.sharedQCScale([cut],true),null);
+  assert.deepEqual(Batch.sharedQCScale([first,short,cut],900),[-5.9,10.9]);
+  assert.equal(Batch.sharedQCScale([cut],900),null);
 });

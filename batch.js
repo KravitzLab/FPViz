@@ -79,13 +79,16 @@
     if (info.motion) out.motion = plots('motion').filter(p => p.panel === 'regression');
     if (info.norm) {
       out.norm = plots('norm');
-      // Keep a separate, high-resolution report window. Cropping the full
-      // preview would lose the detail of long recordings and use its Y limits.
-      const reportEnd = info.raw_first + 900;
-      if (info.last > reportEnd) {
-        out.reportNorm = info.first <= reportEnd
-          ? run('plots', {stage:'norm', lo:info.raw_first, hi:reportEnd, limit, previewBins})
-          : [];
+      // Summarize only windows shorter than the retained span. A fixed
+      // bin count keeps the report previews small, even for long recordings.
+      out.reportWindows = {};
+      for (const seconds of [60,300,900,1800]) {
+        const end = info.raw_first + seconds;
+        if (info.last > end) {
+          out.reportWindows[seconds] = info.first <= end
+            ? run('plots', {stage:'norm', lo:info.raw_first, hi:end, limit, previewBins:2048})
+            : [];
+        }
       }
       try {
         out.spectra = run('spectral_data', {limit, previewBins}).map(c => ({
@@ -169,12 +172,15 @@
 
   // Shared Auto limits are computed across the matching records, before
   // drawing any individual card or PDF page.
-  function sharedQCScale(rows, report = false) {
-    const series = rows.flatMap(({data}) => ((report ? data.reportNorm ?? data.norm : data.norm) ?? [])
+  function reportPlots(data, seconds) {
+    return data.reportWindows?.[seconds] ?? data.norm ?? [];
+  }
+  function sharedQCScale(rows, seconds = null) {
+    const series = rows.flatMap(({data}) => reportPlots(data, seconds)
       .flatMap(plot => plot.series));
     return root.FPVizEngine.traceRange(series, 'auto');
   }
 
-  root.FPVizBatch = {open, process, summarize, summaryCSV, bounds, sharedQCScale};
+  root.FPVizBatch = {open, process, summarize, summaryCSV, bounds, sharedQCScale, reportPlots};
   if (typeof module !== 'undefined') module.exports = root.FPVizBatch;
 })(globalThis);
