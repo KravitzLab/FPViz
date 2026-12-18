@@ -93,11 +93,11 @@ test('peak dominance rewards only larger upward events and never spans a cut', (
   assert.ok(up.metrics.skewness > 0 && down.metrics.skewness < 0);
   near(up.metrics.window_skew, -down.metrics.window_skew, 1e-8);
   near(up.metrics.peak_dominance, -down.metrics.peak_dominance, 1e-8);
-  assert.equal(up.score.factors[0].points, 35);
+  assert.equal(up.score.factors[0].points, 20);
   assert.equal(down.score.factors[0].points, 0);
   assert.ok(down.windows.every(w => w.score.factors[0].points === 0));
   assert.deepEqual(up.score.factors.map(f => [f.label,f.weight]),
-    [['Peak dominance',35],['Power < 2 Hz',25],['Decay / rise',25],['Reference overlap',15]]);
+    [['Peak dominance',20],['Power < 2 Hz',20],['Decay / rise',20],['Reference overlap',20],['Peak prominence (Z)',20]]);
   assert.equal(up.score.factors.reduce((sum, f) => sum + f.weight, 0), 100);
   assert.deepEqual(up.suggestions, []);
   call('set_slice', { ranges: [{mode: 'exclude', start: 400, end: 420}] });
@@ -111,7 +111,7 @@ test('peak dominance rewards only larger upward events and never spans a cut', (
   assert.equal(short.window_count, 0);
   assert.equal(short.metrics.window_skew, null);
   assert.deepEqual(short.windows, []);
-  assert.deepEqual(short.score.factors.map(f => f.weight), [35,25,25,15]);
+  assert.deepEqual(short.score.factors.map(f => f.weight), [20,20,20,20,20]);
   assert.equal(short.score.factors.reduce((sum, f) => sum + f.weight, 0), 100);
 });
 
@@ -130,7 +130,7 @@ test('QC retains descriptive skewness and scores changes locally for each channe
   assert.ok(Number.isFinite(blocks[0].score.value));
   assert.ok(blocks[0].score.value < blocks[1].score.value);
   assert.ok(blocks[2].score.value <= 69);
-  assert.equal(blocks[2].score.factors.at(-1).points, 0);
+  assert.equal(blocks[2].score.factors.find(f => f.key === "reference_r").points, 0);
   assert.equal(second.windows[2].score.factors[0].points, 0);
   assert.equal(second.windows[2].score.value, null);
   assert.equal(first.score.capped, false);
@@ -141,7 +141,7 @@ test('QC retains descriptive skewness and scores changes locally for each channe
   }));
   const [gap] = call('quality_data');
   assert.deepEqual(gap.windows.map(w => [w.start, w.newRun, w.score.label]),
-    [[0,true,'Strong'],[310,true,'Unscored'],[610,false,'Review']]);
+    [[0,true,'Strong'],[310,true,'Unscored'],[610,false,'Strong']]);
   assert.match(gap.windows[1].score.reason, /reference is flat/);
 });
 
@@ -160,7 +160,7 @@ test('a return from a dip does not count as an upward peak for the badge or time
   assert.equal(up.transients.filtered[0].positive_total, 75);
   // A symmetric peak can earn height points but no decay advantage.
   near(up.metrics.decay_rise, 1, 1e-8);
-  assert.equal(up.score.value, 75);
+  assert.equal(up.score.value, 80);
   assert.equal(down.transients.filtered[0].negative_total, 75);
   assert.equal(down.metrics.scored_peaks, 0);
   assert.equal(down.metrics.peak_dominance, -1);
@@ -253,13 +253,26 @@ test('QC distinguishes slower decay from equal or reversed kinetics at different
     assert.equal(clean.metrics.scored_dips, 0);
     assert.equal(clean.score.value, 100);
     near(symmetric.metrics.decay_rise, 1, .05);
-    assert.ok(symmetric.score.value < 80);
+    assert.ok(symmetric.score.value <= 85 && symmetric.score.factors[2].points <= 5);
     assert.ok(clean.metrics.decay_rise > 3 && reverse.metrics.decay_rise < .4);
     assert.equal(reverse.score.factors[2].points, 0);
     near(clean.metrics.low_fraction, reverse.metrics.low_fraction, .005);
     const scaled = simulatedQC({ rate, scale: 5 });
     // Nonlinear bleaching fits can converge at slightly different tolerances.
-    for (const f of clean.score.factors) near(scaled.metrics[f.key], f.value, f.key === 'reference_r' ? 2e-6 : 1e-8);
+    for (const f of clean.score.factors) near(scaled.metrics[f.key], f.value, f.key === 'reference_r' ? 2e-6 : f.key === 'transient_z' ? .03 : 1e-8);
+  }
+});
+
+test('corrected peak prominence rewards strong rather than weak transients', () => {
+  for (const seed of [1, 2, 3]) {
+    const high = simulatedQC({seed, amplitude: 8, noise: .3});
+    const low = simulatedQC({seed, amplitude: .6, noise: .3});
+    const part = score => score.factors.find(f => f.key === 'transient_z');
+    assert.equal(part(high.score).points, 20);
+    assert.ok(part(low.score).points < part(high.score).points);
+    assert.ok(high.metrics.transient_z > low.metrics.transient_z);
+    assert.equal(high.plots.amplitudeCount, high.metrics.transient_z_count);
+    assert.equal(part(high.windows[0].score).value, part(high.score).value);
   }
 });
 
@@ -294,7 +307,7 @@ test('adding fast noise reduces low-frequency power and an isolated artifact can
 });
 
 test('reference overlap needs less than 0.05 for full points in the badge and the trend', () => {
-  for (const [share, expected, points] of [[.030, .0484, 15], [.0313, .0504, 14], [.1262, .21, 12], [1, 1, 0], [-1, -1, 0]]) {
+  for (const [share, expected, points] of [[.030, .0484, 20], [.0313, .0504, 19], [.1262, .21, 16], [1, 1, 0], [-1, -1, 0]]) {
     const channel = simulatedQC({ share });
     near(channel.metrics.reference_r, expected, .001);
     for (const score of [channel.score, channel.windows[0].score]) {
@@ -302,8 +315,8 @@ test('reference overlap needs less than 0.05 for full points in the badge and th
       assert.equal(part.points, points);
       assert.equal(part.points === part.weight, Math.abs(part.value) < .05);
       if (Math.abs(share) === 1) {
-        assert.equal(score.capped, true);
-        assert.equal(score.value, 69);
+        assert.ok(score.value <= 69);
+        assert.equal(score.factors.find(f => f.key === "transient_z").points, 0);
       }
     }
   }
@@ -359,7 +372,7 @@ test('reference preview follows each channel, custom fit bounds and new exclusio
     const { series } = call('plots', { stage: 'debleach', limit: 6400 })[i];
     for (const [j, window] of channel.windows.entries()) {
       const [fl, uv] = series.map(s => s.y.slice(j * 3000, (j + 1) * 3000));
-      near(window.score.factors.at(-1).value, regression(uv, fl).r, 1e-12);
+      near(window.score.factors.find(f => f.key === "reference_r").value, regression(uv, fl).r, 1e-12);
     }
   }
   assert.ok(result.CH1.r > 0 && result.CH2.r < 0);

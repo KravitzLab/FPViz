@@ -2544,12 +2544,57 @@
     };
   }
 
-  function qualityChecks(bySegment, detrended, timing, rate, values, reference, r, preview) {
+  // Measure typical positive peak prominence after motion correction, without
+  // spectral filtering or user-selected normalization. A fixed quiet-baseline
+  // denominator keeps comparisons across recordings and time blocks meaningful.
+  function qualityAmplitude(motion, time, ids, rate, radius) {
+    if (!motion || !finite(motion.fit.r) || time.length < 2) return null;
+    const corrected = motion.fl.map((v, i) => v - (motion.fit.intercept + motion.fit.slope * motion.uv[i]));
+    let scale = 0, extent = 0;
+    for (let i = 0; i < corrected.length; i++) {
+      scale = Math.max(scale, Math.abs(motion.fl[i]));
+      extent = Math.max(extent, Math.abs(corrected[i]));
+    }
+    if (extent <= Math.max(1e-12, scale * 1e-10)) return [];
+    const {sd} = baselineStats(corrected, time, null, null, 25);
+    if (!(sd > 0 && finite(sd))) return null;
+    const events = [];
+    for (const [start, end] of segments(ids)) {
+      const signal = corrected.subarray(start, end), clock = time.subarray(start, end);
+      if (signal.length < Math.max(5, Math.ceil(rate * 6))) continue;
+      const residual = qualityResidual(signal, radius), deltas = differences(residual);
+      const noise = 1.4826 * medianDeviation(deltas, N.medianInPlace(deltas)) / Math.sqrt(2);
+      const center = N.mean(residual), threshold = N.sampleSD(residual, center);
+      for (const [i, prominence] of qualityPeaks(residual, Math.max(noise, extent * 1e-12), rate)) {
+        const t = clock[i];
+        if (t - 3 < clock[0] || t + 3 > clock.at(-1)) continue;
+        if (Math.min(prominence, residual[i] - center) < threshold) continue;
+        const before = N.median(signal.subarray(bound(clock, t - 3), i));
+        const after = N.median(signal.subarray(i + 1, bound(clock, t + 3, true)));
+        const height = Math.min(prominence, residual[i] - center, signal[i] - before, signal[i] - after);
+        if (height > 0 && height >= threshold) events.push({index: start + i, z: height / sd});
+      }
+    }
+    return events;
+  }
+
+  function amplitudeSummary(events, start, end, preview) {
+    if (!events) return {transient_z: null, transient_z_count: 0};
+    const heights = events.filter(event => event.index >= start && event.index < end).map(event => event.z);
+    if (preview) {
+      const step = Math.max(1, Math.ceil(heights.length / 512));
+      preview.amplitude = heights.filter((_, i) => i % step === 0);
+    }
+    return {transient_z: heights.length >= 5 ? N.median(heights) : 0, transient_z_count: heights.length};
+  }
+
+  function qualityChecks(bySegment, detrended, timing, rate, values, reference, r, amplitude, preview) {
     const usable = bySegment.reduce((n, part) => n + part.residual.length, 0);
     const psd = qualityPSD(detrended, timing.ids, rate, !!preview);
     if (preview) preview.spectrum = psd;
     const metrics = {
       ...qualityEvents(bySegment, detrended, rate, usable / rate, preview),
+      ...amplitude,
       hf_fraction: psd.fraction,
       low_fraction: rate >= 5 && finite(psd.fraction) ? 1 - psd.fraction : null,
       reference_r: finite(r) ? r : null
@@ -2614,6 +2659,7 @@
     const tailRatio = p50 > p01 ? (p99 - p50) / (p50 - p01) : null;
     const radius = Math.max(1, Math.round(rate * 2.5));
     const bySegment = [], windows = [];
+    const amplitude = qualityAmplitude(motion, time, ids, rate, radius);
     const size = Math.max(2, Math.round(300 * rate));
     const detrended = new Float64Array(n);
     const frozen = new Uint8Array(n);
@@ -2641,7 +2687,7 @@
         // Each block uses its own pairs from the same bleaching-corrected traces.
         const uv = motion?.uv.subarray(i, stop), fl = motion?.fl.subarray(i, stop);
         const r = uv && uv.some(value => value !== uv[0]) ? N.regression(uv, fl).r : null;
-        const { score } = qualityChecks([local], block, clock, rate, local.signal, reference.subarray(i, stop), r);
+        const { score } = qualityChecks([local], block, clock, rate, local.signal, reference.subarray(i, stop), r, amplitudeSummary(amplitude, i, stop));
         windows.push({ start: time[i], end: time[stop - 1] + 1 / rate, newRun: i === start, skewness: skew, score });
       }
     }
@@ -2649,10 +2695,10 @@
     const estimates = windows.map(w => w.skewness).filter(finite);
     const windowSkew = estimates.length ? N.median(estimates) : null;
     const preview = {};
-    const checks = qualityChecks(bySegment, detrended, timing, rate, values, reference, motion?.fit.r, preview);
+    const checks = qualityChecks(bySegment, detrended, timing, rate, values, reference, motion?.fit.r, amplitudeSummary(amplitude, 0, n, preview), preview);
     const { transients, meanPeak, sizes, spectrum } = preview;
     const scatter = motion ? trace(motion.uv, motion.fl, 'Samples', '', 'markers', 1500) : null;
-    const plots = { sizes, meanPeak, spectrum, reference: scatter && {
+    const plots = { sizes, meanPeak, spectrum, amplitude: preview.amplitude ?? [], amplitudeCount: checks.metrics.transient_z_count, reference: scatter && {
       x: scatter.x, y: scatter.y, slope: motion.fit.slope, intercept: motion.fit.intercept
     }};
     const frozenCount = frozen.reduce((total, value) => total + value, 0);
@@ -2667,12 +2713,13 @@
     };
   }
 
-  // Use the same four checks and weights for short recordings and full blocks.
+  // Use the same five checks and weights for short recordings and full blocks.
   const qualityFactors = [
-    { key: 'peak_dominance', label: 'Peak dominance', weight: 35, weak: 0, strong: .15 },
-    { key: 'low_fraction', label: 'Power < 2 Hz', weight: 25, weak: .50, strong: .90 },
-    { key: 'decay_rise', label: 'Decay / rise', weight: 25, weak: 1, strong: 1.20 },
-    { key: 'reference_r', label: 'Reference overlap', weight: 15, weak: .85, strong: .05, magnitude: true }
+    { key: 'peak_dominance', label: 'Peak dominance', weight: 20, weak: 0, strong: .15 },
+    { key: 'low_fraction', label: 'Power < 2 Hz', weight: 20, weak: .50, strong: .90 },
+    { key: 'decay_rise', label: 'Decay / rise', weight: 20, weak: 1, strong: 1.20 },
+    { key: 'reference_r', label: 'Reference overlap', weight: 20, weak: .85, strong: .05, magnitude: true },
+    { key: 'transient_z', label: 'Peak prominence (Z)', weight: 20, weak: 4, strong: 12 }
   ];
 
   function qualityScore(metrics, { rate, seconds, irregular, flat, flatReference }) {
@@ -2695,6 +2742,7 @@
     if (irregular > .05) return unscored('Uneven timestamps make the noise estimate unreliable.');
     if (metrics.scored_peaks < 5) return unscored('Fewer than five upward peaks stood out from the background.');
     if (metrics.shape_peaks < 5) return unscored('Need five peaks of at least 1.5 SD with a measurable rise and fall at half height.');
+    if (!finite(metrics.transient_z)) return unscored('Corrected baseline variation is unavailable.');
     if (factors.some(factor => factor.points === null)) return unscored('Too little variation to estimate all measures.');
 
     let value = factors.reduce((sum, factor) => sum + factor.points, 0);

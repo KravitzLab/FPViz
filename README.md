@@ -6,7 +6,7 @@ Free, open-source, browser-based preprocessing and visualization for fiber photo
 
 - Open a recording, a whole folder of recordings, multiple CSVs or a ZIP. FPViz pairs tracking and events with the corresponding photometry files. You can also explore the workflow with the included RWD sample recording.
 - Preview the original photometry traces in **Exclude artifacts**. Drag to keep or remove time ranges, or enter their bounds manually.
-- Compare **Quality Control** reports side by side. Each channel has its own score, four illustrated checks, a stability adjustment, a corrected trace and artifact suggestions.
+- Compare **Quality Control** reports side by side. Each channel has its own score, five illustrated checks, a stability adjustment, a corrected trace and artifact suggestions.
 - Fit double-exponential bleaching curves to the signal and reference channels, then use the debleached reference to estimate and subtract motion artifacts.
 - Process recordings with several fibers or sensors. FPViz detects each channel, asks you to name it (for example by brain region) and choose its colors, and processes and plots each channel separately. Plots of simultaneous channels zoom and pan together.
 - Calculate Z-scores using either the lowest percentile of a selected baseline window (25% by default) or the full corrected trace. Inspect full and zoomed traces at each step.
@@ -28,7 +28,7 @@ FPViz remembers the fit parameters for the last eight windows on the current sam
 Choose **Browse folder** for a directory tree, or **CSV or ZIP** for a ZIP or multiple files. You can also drop them on **Load data**. With two or more photometry CSVs, FPViz automatically preprocesses each recording and calculates its spectra, channel QC and peaks. Each file has its own time axis and fit. Dense batch traces show the minimum and maximum in each display column. For long recordings, workers first collect those ranges in 4,096 time bins. The preview leaves gaps blank and does not connect alternating highs and lows. Analysis uses the original samples.
 
 - For RWD exports, keep each session's `Fluorescence.csv`, `Track.csv` and `Events.csv` together in its own folder. If several recordings share a folder, use matching names such as `Mouse1.csv`, `Mouse1_track.csv` and `Mouse1_events.csv`. Check import notes for unmatched files. Videos are ignored.
-- In **Quality Control**, each channel has four small diagnostic graphs, its score, stability and flag count, and a corrected Z-score trace for the entire retained recording. Amber shading marks possible artifacts. Open a recording to zoom in or review the suggested exclusions.
+- In **Quality Control**, each channel has five small diagnostic graphs, its score, stability and flag count, and a corrected Z-score trace for the entire retained recording. Amber shading marks possible artifacts. Open a recording to zoom in or review the suggested exclusions.
 - Switch tabs to compare results across recordings. Search by path or sort by the lowest channel QC score or flag count. **Pause** lets the current files finish. Open a completed row for its interactive plots, use the arrows to move between results, or choose **All recordings** to return.
 - Adjust the settings for one recording, then use **Apply … to all** to copy the current tab's settings to compatible recordings. Exclusions stay specific to each recording. Event decoding and perievent alignment require event files and your event definitions.
 - In batch **Quality Control**, choose **Download Report** for a PDF of the current search results in the selected order. Each page holds ten recordings, with all channels together. Choose 1m, 5m, 15m (default), 30m or All for a common time axis starting at the original recording start (All uses the longest matching recording), with a Z-score scale bar per channel. Use Shared Y scale to compare amplitudes across matching recordings in the QC list and report. QC metrics cover the entire retained recording. The PDF contains images, so use the CSV for editable values.
@@ -74,16 +74,17 @@ Choose **Help** or press **?** for the current tab. Search across topics or sele
 
 The score favors recordings with large upward peaks that rise quickly and fade slowly. This is an experimental assumption for signals such as GCaMP and GRABDA. Genuine dips, sustained activity or a quiet session can score low. Movement can score high. Inspect the traces before excluding data.
 
-Each channel has its own score. The first three checks use the original retained signal with a five-second moving average subtracted to reduce slow drift. Reference overlap uses the bleaching-corrected signal and reference. Motion subtraction, Z-scoring and optional filtering in FPViz leave the score unchanged. Smoothing before import can change the result.
+Each channel has its own score. The first three checks use the original retained signal with a five-second moving average subtracted to reduce slow drift. Reference overlap uses the bleaching-corrected signal and reference. Peak prominence uses the motion-corrected signal and a fixed 25% baseline. Changing Z-scoring or filtering in FPViz leaves the score unchanged. Smoothing before import can change the result.
 
 | Check | Points | Zero points | Full credit |
 | --- | ---: | ---: | ---: |
-| Peak dominance | 35 | ≤ 0 | ≥ 0.15 |
-| Power below 2 Hz | 25 | ≤ 50% | ≥ 90% |
-| Decay / rise | 25 | ≤ 1.00× | ≥ 1.20× |
-| Reference overlap (absolute r) | 15 | ≥ 0.85 | < 0.05 |
+| Peak dominance | 20 | ≤ 0 | ≥ 0.15 |
+| Power below 2 Hz | 20 | ≤ 50% | ≥ 90% |
+| Decay / rise | 20 | ≤ 1.00× | ≥ 1.20× |
+| Reference overlap (absolute r) | 20 | ≥ 0.85 | < 0.05 |
+| Peak prominence (Z) | 20 | ≤ 4 Z | ≥ 12 Z |
 
-FPViz interpolates between the limits and rounds each check to the nearest point. An absolute correlation of 0.05 or more can earn at most 14 points. At 0.80 or above it also caps the total at 69. The badge is green at 80 or above, amber at 50–79 and red below 50. Hover over a **?**, focus it with Tab or tap it to see how the values were calculated.
+FPViz interpolates between the limits and rounds each check to the nearest point. An absolute correlation of 0.05 or more can earn at most 19 points. At 0.80 or above it also caps the total at 69. The badge is green at 80 or above, amber at 50–79 and red below 50. Hover over a **?**, focus it with Tab or tap it to see how the values were calculated.
 
 **Peak dominance** compares typical large peak heights and dip depths. FPViz ranks events at least one standard deviation (SD) in size separately in each direction. It uses up to five per minute of retained data, rounded to the nearest event with a minimum allowance of five, selected across the full interval. It takes the median of each set, P for peaks and D for dips, and calculates (P − D) / (P + D). A missing direction has size zero. A score of 0.15 means large peaks are about 35% taller than large dips are deep. A negative result earns no points.
 
@@ -95,9 +96,11 @@ FPViz interpolates between the limits and rounds each check to the nearest point
 
 Opening Quality Control first previews the same bleaching fit. Changing the bleaching fit window in Preprocessing can change the correlation. If the fit is unavailable the channel stays unscored and the other diagnostics remain available.
 
+**Peak prominence (Z)** is the median local height of upward events in the unfiltered, bleaching- and motion-corrected trace, divided by the SD of its lowest 25% of samples. Events must exceed one SD of the locally detrended run and stand above both flanking three-second medians. Fewer than five qualifying peaks earn zero points. The same baseline SD is used for all five-minute blocks; changing the user Z-score baseline or bandpass does not change this metric. The limits are provisional.
+
 **QC stability** checks how much the scores vary between complete five-minute blocks. It uses the 90th percentile minus the 10th percentile of the scored blocks. Both improvement and decline count. The first 10 points of spread cost nothing. For every additional 5 points, deduct one point, rounding the deduction to the nearest integer and limiting it to 10. For example, a 30-point spread costs four points. Subtract this once from the whole-recording score after any reference cap, with a floor of zero. Stable recordings earn no bonus. Missing, incomplete and unscored blocks never count as zero. Fewer than three scored blocks leave the score unchanged. These settings are experimental. Changes in activity or behavior can also affect the score.
 
-**The badge** scores the entire retained recording. Its line shows the same checks independently in each complete five-minute block. Start and End refer to the first and last blocks. Hover or use the arrow keys to inspect each block. Click a point, press Enter or use the lowest score link to inspect that window on the corrected trace. The line uses the original four checks, before the stability deduction. Gaps, exclusions and unscored blocks break the line. A score needs five measurable upward peaks at least 1.5 SD high, a changing reference and 30 seconds of regular data in stretches of at least six seconds at 5 Hz or faster. A flat signal scores zero. Missing and frozen readings have separate warnings.
+**The badge** scores the entire retained recording. Its line shows the same checks independently in each complete five-minute block. Start and End refer to the first and last blocks. Hover or use the arrow keys to inspect each block. Click a point, press Enter or use the lowest score link to inspect that window on the corrected trace. The line uses the five checks, before the stability deduction. Gaps, exclusions and unscored blocks break the line. A score needs five measurable upward peaks at least 1.5 SD high, a changing reference and 30 seconds of regular data in stretches of at least six seconds at 5 Hz or faster. The PDF labels the reason for N/A; the summary CSV includes the full reason. A flat signal scores zero. Missing and frozen readings have separate warnings.
 
 ### Inspecting the corrected trace
 
@@ -123,7 +126,7 @@ FPViz groups hits up to two seconds apart, joins edges of sustained shifts up to
 
 ## Validation
 
-The JavaScript port was compared against FPViz v0.2.0 using its original Pyodide environment. Six synthetic workflows covered full and sliced recordings, artifact cuts, custom fit and baseline windows, irregular timestamps, tracking, and exports. All peak sample IDs and complete peak windows matched. The largest observed differences were 0.00141 signal units in the corrected trace and 0.00966 in percentile Z-scores. Individual fit parameters can differ when multiple parameter combinations produce nearly the same fitted curve.
+The JavaScript port was compared against FPViz v0.2.0 using its original Pyodide environment. Six simulated workflows covered full and sliced recordings, artifact cuts, custom fit and baseline windows, irregular timestamps, tracking, and exports. All peak sample IDs and complete peak windows matched. The largest observed differences were 0.00141 signal units in the corrected trace and 0.00966 in percentile Z-scores. Individual fit parameters can differ when multiple parameter combinations produce nearly the same fitted curve.
 
 For the v0.27.1 speed update, the engine was compared with v0.27.0 on 135 recordings. Corrected traces, QC reports, peak CSVs and spectral results matched across 4,126,999 samples.
 

@@ -4,8 +4,8 @@ const FPVizReport = (() => {
   'use strict';
   const width = 612, height = 792, perPage = 10;
   const ink = '#182e44', muted = '#496274', green = '#087568', amber = '#995008';
-  const metrics = [['peak_dominance','Dominance'],['low_fraction','<2 Hz'],
-    ['decay_rise','Decay/rise'],['reference_r','Ref. r']];
+  const metrics = [['peak_dominance','Domin.'],['low_fraction','<2 Hz'],
+    ['decay_rise','D/R'],['reference_r','Ref. r'],['transient_z','Peak Z']];
 
   // Small image-only PDF container. Byte offsets include the binary JPEG streams.
   function pdf(images) {
@@ -182,10 +182,10 @@ const FPVizReport = (() => {
         const color=!good?muted:value>=80?green:value>=50?amber:'#ac3844';
         const channelName=channel.label+(channel.wave && !channel.label.endsWith('-'+channel.wave)?' · '+channel.wave+' nm':'');
         text(channelName,169,y+11,7.5,ink,true,76);
-        const starts=[248,333,393,467,535];
+        const starts=[248,309,364,418,477,535];
         metrics.forEach(([key,label],j) => {
           const factor=score?.factors?.find(f=>f.key===key);
-          text(label+'  '+qualityValue(factor?.value,key),starts[j],y+11,7.5,ink,false,starts[j+1]-starts[j]-3);
+          text(label+'  '+qualityValue(factor?.value,key).replace(/ Z$/,''),starts[j],y+11,7.5,ink,false,starts[j+1]-starts[j]-3);
         });
         const mode=scales.get('quality:'+k) || 'auto';
         const series=plots[k]?.series[0];
@@ -198,8 +198,11 @@ const FPVizReport = (() => {
         }
         const center=y+block/2;
         box(539,y+3,53,block-6,'#f0f5f7');
-        text(good?value:'N/A',565,center+1,13,color,true,50,'center');
-        text(q ? q.flags+' flag'+(q.flags===1?'':'s') : 'No QC',565,center+10,7,q?.flags?amber:muted,false,50,'center');
+        const reason=score?.reason || '';
+        const short=reason.includes('five upward')?'Few peaks':reason.includes('five peaks')?'Few timed peaks':reason.includes('30 s')?'Short trace':reason.includes('5 Hz')?'Low rate':reason.includes('Uneven')?'Uneven time':reason.includes('reference is flat')?'Flat reference':reason.includes('Reference fit')?'No ref. fit':reason.includes('baseline')?'No baseline':q?'Low variation':'No QC';
+        text(good?value:'N/A',565,center+(good?1:-4),good?13:11,color,true,50,'center');
+        if(!good)text(short,565,center+4,6,muted,false,50,'center');
+        text(q ? q.flags+' flag'+(q.flags===1?'':'s') : 'No QC',565,center+(good?10:11),good?7:6,q?.flags?amber:muted,false,50,'center');
       });
       top+=h;
     });

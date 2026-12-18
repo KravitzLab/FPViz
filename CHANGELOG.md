@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.33.0
+
+- Use five equal 20-point QC checks, adding typical positive peak prominence after motion correction in fixed baseline Z units.
+- Include peak prominence and the reason a channel is unscored in batch PDF and CSV reports.
+
 ## 0.32.2
 
 - Choose 1m, 5m, 15m (default), 30m or All for the QC report, with a common time axis across recordings.
