@@ -47,6 +47,7 @@ async function startBatch(recordings, warnings, ignored) {
   notices.querySelector('div').replaceChildren(...warnings.map(w => el('p','',w)));
   $('batchSearch').value = '';
   $('batchSort').value = 'input';
+  $('batchShareY').checked = false;
   showStage('load');
   await render();
   window.scrollTo(0,0);
@@ -63,7 +64,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.32.0');
+      worker = new Worker('batch-worker.js?v=0.32.1');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -116,7 +117,7 @@ async function processLane(owner) {
       if (batch !== owner) return;
       refreshBatchRow(row);
       updateBatchControls();
-      if ($('batchSort').value !== 'input' && !batch.active) orderBatchRows();
+      if (!batch.active && ($('batchSort').value !== 'input' || (stage === 'quality' && $('batchShareY').checked))) orderBatchRows();
       await new Promise(resolve => setTimeout(resolve, 0));
     }
   } finally {
@@ -160,10 +161,22 @@ function orderBatchRows() {
   $('batchRows').replaceChildren(...rows.map(r => r.card));
   if (!rows.length) $('batchRows').append(el('div','empty','No matching recordings.'));
   batch.visible = rows;
+  updateSharedQCScale();
   updateReportButton();
   $('batchHeading').textContent = (rows.length === batch.rows.length ? '' : rows.length+' of ')+batch.rows.length+' recordings';
 }
 $('batchSearch').oninput = $('batchSort').onchange = orderBatchRows;
+function updateSharedQCScale() {
+  const shared = stage === 'quality' && $('batchShareY').checked;
+  batch.qcRange = shared ? FPVizBatch.sharedQCScale(batch.visible ?? []) : null;
+  $('batchRows').classList.toggle('shared-qc-scale', shared);
+  // Cards outside the viewport redraw when they scroll into view.
+  for (const canvas of $('batchRows').querySelectorAll('.batch-qc canvas[data-qc-trace]')) {
+    const bounds = canvas.getBoundingClientRect();
+    if (bounds.bottom > 0 && bounds.top < innerHeight) canvas.draw();
+  }
+}
+$('batchShareY').onchange = updateSharedQCScale;
 function navigable() {
   return batch.visible.filter(r => r.state === 'done' && r.data.info);
 }
@@ -178,6 +191,7 @@ const batchSettings = {
 function updateReportButton() {
   const button = $("batchReport");
   button.hidden = stage !== "quality";
+  $("batchShareYLabel").hidden = button.hidden;
   button.disabled = busy || !batch.visible?.length || batch.rows.some(row => row.state !== "done");
 }
 function updateBatchControls() {
@@ -344,7 +358,8 @@ $("batchReport").onclick = () => task(async () => {
   const rows = batchOrder();
   if (!rows.length) return;
   const sort = $("batchSort").selectedOptions[0].textContent;
-  const pdf = await FPVizReport.build(rows, sort, batch.rows.length, (i,n) => status("Preparing QC report… "+i+" / "+n));
+  const shared = $("batchShareY").checked;
+  const pdf = await FPVizReport.build(rows, sort, batch.rows.length, (i,n) => status("Preparing QC report… "+i+" / "+n), shared);
   download("FPViz_QC_report.pdf",pdf,"application/pdf");
   status("QC report ready for "+rows.length+(rows.length === 1 ? " recording." : " recordings."),"ok");
 });
@@ -407,6 +422,8 @@ function miniChart(series, title, options = {}) {
   const box = el('div','batch-plot'), header = el('div','batch-caption');
   header.append(el('strong','',title));
   const canvas = el('canvas');
+  const qcTrace = stage === 'quality' && options.scaleKey?.startsWith('quality:');
+  if (qcTrace) canvas.dataset.qcTrace = '';
   const scale = !options.video && series.some(s => s.limits)
     ? scaleMenu(header, options.scaleKey, options.channel+' · '+title, () => canvas.draw(), options.row) : null;
   if (options.legend) for (const line of series) {
@@ -450,10 +467,11 @@ function miniChart(series, title, options = {}) {
       return;
     }
     if (options.trend) { ymin = 0; ymax = 100; }
-    const range = scale && FPVizEngine.traceRange(series,scale.value);
+    const shared = qcTrace && batch?.qcRange;
+    const range = shared || (scale && FPVizEngine.traceRange(series,scale.value));
     if (range) {
       [ymin,ymax] = range;
-      canvas.title = scale.value === 'full' ? 'Full range' :
+      canvas.title = shared ? 'Shared automatic Z-score range' : scale.value === 'full' ? 'Full range' :
         scale.selectedOptions[0].title + '. Choose Full range to inspect extremes.';
       canvas.dataset.ymin = ymin;
       canvas.dataset.ymax = ymax;

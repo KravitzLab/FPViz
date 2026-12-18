@@ -79,6 +79,14 @@
     if (info.motion) out.motion = plots('motion').filter(p => p.panel === 'regression');
     if (info.norm) {
       out.norm = plots('norm');
+      // Keep a separate, high-resolution report window. Cropping the full
+      // preview would lose the detail of long recordings and use its Y limits.
+      const reportEnd = info.raw_first + 900;
+      if (info.last > reportEnd) {
+        out.reportNorm = info.first <= reportEnd
+          ? run('plots', {stage:'norm', lo:info.raw_first, hi:reportEnd, limit, previewBins})
+          : [];
+      }
       try {
         out.spectra = run('spectral_data', {limit, previewBins}).map(c => ({
           frequency: c.peaks[0]?.frequency, jitter: c.jitter,
@@ -159,6 +167,14 @@
     return lines.join('\r\n') + '\r\n';
   }
 
-  root.FPVizBatch = {open, process, summarize, summaryCSV, bounds};
+  // Shared Auto limits are computed across the matching records, before
+  // drawing any individual card or PDF page.
+  function sharedQCScale(rows, report = false) {
+    const series = rows.flatMap(({data}) => ((report ? data.reportNorm ?? data.norm : data.norm) ?? [])
+      .flatMap(plot => plot.series));
+    return root.FPVizEngine.traceRange(series, 'auto');
+  }
+
+  root.FPVizBatch = {open, process, summarize, summaryCSV, bounds, sharedQCScale};
   if (typeof module !== 'undefined') module.exports = root.FPVizBatch;
 })(globalThis);

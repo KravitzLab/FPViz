@@ -41,7 +41,7 @@
       ['Load together','Choose Browse folder or CSV or ZIP. FPViz processes each recording separately. Keep each session’s fluorescence, tracking and events files in its own folder.'],
       ['Find a recording','Sort by QC score to review the lowest first. Choose Open for a closer look, then All recordings to go back.'],
       ['Reuse settings','Adjust one recording, then use Apply … to all for that tab. Each recording keeps its own exclusions.'],
-      ['Save results','In Quality Control, Download Report saves a PDF in the order shown, ten recordings per page. Summary CSV gives one row per channel.'],
+      ['Save results','In Quality Control, Download Report saves a PDF in the order shown, ten recordings per page. Traces use a fixed 0–15 minute axis with Z-score scale bars. Shared Y scale applies to the list and PDF. Scores cover the full retained recording. Summary CSV gives one row per channel.'],
       'The PDF follows your search. The ZIP and Summary CSV include all recordings.',
       ['plots','quality','export']],
     plots: ['Where did that peak go?',

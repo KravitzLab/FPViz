@@ -148,3 +148,7 @@ main.batch-mode #loadStatus { margin:6px 0; }
   #batchStage button { font-size:11px; padding:4px; }
   #batchStage button + span { margin:0; }
 }
+
+#batchShareYLabel { display:inline-flex; align-items:center; gap:5px; font-size:12px; white-space:nowrap; cursor:pointer; }
+#batchShareY { margin:0; }
+#batchRows.shared-qc-scale .batch-qc .trace-scale { display:none; }

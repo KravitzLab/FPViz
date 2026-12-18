@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.32.1
+
+- Show the first 15 minutes in QC PDF traces, on a fixed 0–15 minute axis, with a Z-score scale bar on each channel. Add a Shared Y scale checkbox for the batch QC list and PDF. QC measurements remain based on the full retained recording.
+
 ## 0.32.0
 
 - Download a PDF from batch Quality Control with ten recordings per page, in the current sort and search order. Each channel includes its corrected trace, QC metrics, score and flag count.
