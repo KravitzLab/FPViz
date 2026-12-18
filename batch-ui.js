@@ -65,7 +65,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.33.2');
+      worker = new Worker('batch-worker.js?v=0.33.3');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -582,7 +582,7 @@ function batchScore(channel, quality) {
   const area = el('div','batch-score-row');
   const {score,trend,flags,times,plots} = quality;
   const report = {plots,wave:channel.wave,signal_color:channel.colors.signal};
-  for (const factor of score.factors) {
+  for (const factor of orderedQualityFactors(score)) {
     const item = el('div','batch-factor');
     const track = el('div','batch-factor-track'), fill = el('div');
     const fraction = !score.value ? 0 : factor.points / factor.weight;

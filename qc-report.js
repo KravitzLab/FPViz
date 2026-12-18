@@ -4,8 +4,8 @@ const FPVizReport = (() => {
   'use strict';
   const width = 612, height = 792, perPage = 10;
   const ink = '#182e44', muted = '#496274', green = '#087568', amber = '#995008';
-  const metrics = [['peak_dominance','Domin.'],['low_fraction','<2 Hz'],
-    ['decay_rise','D/R'],['reference_r','Ref. r'],['transient_z','Peak Z']];
+  const metrics = [['transient_z','Peak Z'],['decay_rise','D/R'],['peak_dominance','Domin.'],
+    ['low_fraction','<2 Hz'],['reference_r','Ref. r']];
 
   // Small image-only PDF container. Byte offsets include the binary JPEG streams.
   function pdf(images) {
@@ -182,7 +182,7 @@ const FPVizReport = (() => {
         const color=!good?muted:value>=80?green:value>=50?amber:'#ac3844';
         const channelName=channel.label+(channel.wave && !channel.label.endsWith('-'+channel.wave)?' · '+channel.wave+' nm':'');
         text(channelName,169,y+11,7.5,ink,true,76);
-        const starts=[248,309,364,418,477,535];
+        const starts=[248,309,363,424,479,535];
         metrics.forEach(([key,label],j) => {
           const factor=score?.factors?.find(f=>f.key===key);
           text(label+'  '+qualityValue(factor?.value,key).replace(/ Z$/,''),starts[j],y+11,7.5,ink,false,starts[j+1]-starts[j]-3);

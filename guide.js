@@ -80,7 +80,7 @@
       ['peaks','quality','perievent']],
     quality: ['Can I trust this recording?',
       ['Start with the trace','Each channel gets its own score. Select a low point on the score line to inspect that part of the recording. The badge covers the full recording, while the line shows five-minute blocks.'],
-      ['What earns points?','Five equal checks (20 points each): peaks larger than dips, mostly slow variation below 2 Hz, a quick rise with a slower fall, little reference overlap before motion correction, and tall peaks above the corrected baseline.'],
+      ['What earns points?','Five equal checks (20 points each): tall peaks above the corrected baseline, a quick rise with a slower fall, peaks larger than dips, mostly slow variation below 2 Hz, and little reference overlap before motion correction.'],
       ['Stability','Large swings between blocks can cost up to 10 points, even if the score improves. Strong reference overlap can also cap the score. Tap a ? for the calculation.'],
       'This experimental score favors upward signals like GCaMP and GRABDA. A quiet session or genuine dips can score low. Movement can score high.',
       ['slice','processing','plots']],

@@ -568,8 +568,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 }
 
 </style>
-<link rel="stylesheet" href="guide.css?v=0.33.2">
-<link rel="stylesheet" href="batch.css?v=0.33.2">
+<link rel="stylesheet" href="guide.css?v=0.33.3">
+<link rel="stylesheet" href="batch.css?v=0.33.3">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -581,7 +581,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.33.2</span>
+      <span>v0.33.3</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -954,10 +954,10 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div id="batchRows"></div>
 </div>
 </main></div><footer>FPViz · Research preview</footer>
-<script src="numerics.js?v=0.33.2"></script>
-<script src="engine.js?v=0.33.2"></script>
-<script src="batch-files.js?v=0.33.2"></script>
-<script src="batch.js?v=0.33.2"></script>
+<script src="numerics.js?v=0.33.3"></script>
+<script src="engine.js?v=0.33.3"></script>
+<script src="batch-files.js?v=0.33.3"></script>
+<script src="batch.js?v=0.33.3"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -1005,7 +1005,7 @@ function closeFitWorker(worker) {
 window.addEventListener('pagehide',()=>idleFitWorkers.forEach((_,worker)=>closeFitWorker(worker)));
 async function fitInBackground(time,values,maximum,signal) {
   if(signal.aborted)return null;
-  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.33.2');
+  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.33.3');
   clearTimeout(idleFitWorkers.get(worker));
   idleFitWorkers.delete(worker);
   let cancel,result;
@@ -2132,6 +2132,12 @@ function qualityLabel(tag,title,...paragraphs) {
   return label;
 }
 
+// Display signal strength and shape before noise and reference fit.
+const qualityDisplayOrder=['transient_z','decay_rise','peak_dominance','low_fraction','reference_r'];
+function orderedQualityFactors(score) {
+  return qualityDisplayOrder.map(key=>score.factors.find(f=>f.key===key)).filter(Boolean);
+}
+
 function qualityValue(value,key) {
   if(!Number.isFinite(value))return '—';
   if(key==='low_fraction')return (value*100).toFixed(1)+'%';
@@ -2145,7 +2151,7 @@ function qualityValue(value,key) {
 function qualityScoreHelp(score) {
   const levels='This experimental score favors upward peaks that fade slowly. It can’t tell whether an event is biological.';
   if(score.value===null)return qualityHelp('Quality score',score.reason,'The dash means FPViz can’t give this recording a reliable score.');
-  const parts=score.factors.map(f=>f.points);
+  const parts=orderedQualityFactors(score).map(f=>f.points);
   const total=parts.reduce((sum,n)=>sum+n,0);
   const {deduction,base}=score.stability;
   const sum=parts.join(' + ')+' = '+total+(score.capped?' (capped at 69)':'')+(deduction?'. After the stability deduction, '+base+' − '+deduction+' = '+score.value:'');
@@ -2182,12 +2188,12 @@ function qualityGuide(channel) {
     el('p','','This experimental score favors GCaMP- or GRABDA-like upward peaks. Quiet recordings and real dips can score low. Movement can score high. Inspect the traces before excluding data.'),
     el('p','','The five bars add up to 100 points. Each check earns partial credit between the limits below, rounded to the nearest point.'));
   const list=el('ul');
-  for(const {key,label,weight,weak,strong,magnitude} of channel.score.factors) {
+  for(const {key,label,weight,weak,strong,magnitude} of orderedQualityFactors(channel.score)) {
     const full=(magnitude?'below ':'')+qualityValue(strong,key);
     list.append(el('li','',label+(magnitude?' |r|':'')+' · '+qualityValue(weak,key)+' earns 0 points, '+full+' earns '+weight+'.'));
   }
   guide.append(list,
-    el('p','','The first three checks use the original signal with slow drift removed. Peak dominance compares events at least one standard deviation (SD) high or deep. It takes the median of the largest events on each side, allowing about five per minute across the recording. It divides the difference in their sizes by their sum.'),
+    el('p','','Peak dominance, decay / rise and power use the original signal with slow drift removed. Peak dominance compares events at least one standard deviation (SD) high or deep. It takes the median of the largest events on each side, allowing about five per minute across the recording. It divides the difference in their sizes by their sum.'),
     el('p','','Decay / rise takes the median of individual fall-to-rise ratios for peaks of at least 1.5 SD. The plot averages their shapes and times separately. A score needs five measurable peaks, a changing reference and at least 30 seconds of regular data sampled at 5 Hz or faster. A flat signal scores zero.'),
     el('p','','Peak prominence uses the middle height of positive corrected peaks, in Z units relative to the quietest 25% of the corrected trace. Peaks must stand out from both surrounding baselines and be at least one SD above local drift. Fewer than five qualifying corrected peaks earn zero points.'),
     el('p','','Reference overlap uses both signals after bleaching correction and before subtracting movement. Changing the bleaching fit can change this check. If r is 0.80 or farther from zero in either direction, the score stops at 69.'),
@@ -2247,7 +2253,7 @@ function qualityTrend(windows,focusBlock) {
     const title=formatPeakTime(w.start)+'–'+formatPeakTime(w.end)+' · '+(valid(w)?score.value+'/100':'Unscored');
     tip.firstChild.textContent=title;
     detail.textContent=!valid(w)||score.factors.some(f=>f.points===null)?score.reason:
-      score.factors.map(f=>f.label+' '+f.points+'/'+f.weight).join(' · ')+(score.capped?' · Capped at 69':'');
+      orderedQualityFactors(score).map(f=>f.label+' '+f.points+'/'+f.weight).join(' · ')+(score.capped?' · Capped at 69':'');
     trend.setAttribute('aria-valuenow',index+1);
     trend.setAttribute('aria-valuetext',title);
     marker.setAttribute('cx',x(w));
@@ -2449,7 +2455,7 @@ function qualityOverview(channel,focusBlock) {
   total.append(number);
   if(channel.windows.length>1&&channel.windows.some(w=>w.score.value!==null))total.append(qualityTrend(channel.windows,focusBlock));
   const breakdown=el('div','quality-breakdown');
-  for(const factor of score.factors) {
+  for(const factor of orderedQualityFactors(score)) {
     const {weight,points}=factor;
     const component=el('div','quality-component');
     const meter=el('div','quality-meter'), fill=el('div');
@@ -3915,9 +3921,9 @@ $('renameChannels').onclick=()=>openChannelDialog();
 update();
 render();
 </script>
-<script src="qc-report.js?v=0.33.2"></script>
-<script src="batch-ui.js?v=0.33.2"></script>
-<script src="guide.js?v=0.33.2"></script>
+<script src="qc-report.js?v=0.33.3"></script>
+<script src="batch-ui.js?v=0.33.3"></script>
+<script src="guide.js?v=0.33.3"></script>
 </body></html>
 
 

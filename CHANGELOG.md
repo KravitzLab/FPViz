@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.33.3
+
+- Order the QC checks by peak prominence, decay/rise, peak dominance, low-frequency power and reference overlap in both views and PDF reports. Scores are unchanged.
+
 ## 0.33.2
 
 - Use the pooled middle 99% of retained readings for shared QC axes in the list and PDF, with compact sample-weighted rank summaries. Extreme peaks no longer dominate shared scales.

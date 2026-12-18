@@ -74,15 +74,15 @@ Choose **Help** or press **?** for the current tab. Search across topics or sele
 
 The score favors recordings with large upward peaks that rise quickly and fade slowly. This is an experimental assumption for signals such as GCaMP and GRABDA. Genuine dips, sustained activity or a quiet session can score low. Movement can score high. Inspect the traces before excluding data.
 
-Each channel has its own score. The first three checks use the original retained signal with a five-second moving average subtracted to reduce slow drift. Reference overlap uses the bleaching-corrected signal and reference. Peak prominence uses the motion-corrected signal and a fixed 25% baseline. Changing Z-scoring or filtering in FPViz leaves the score unchanged. Smoothing before import can change the result.
+Each channel has its own score. Peak dominance, decay / rise and power use the original retained signal with a five-second moving average subtracted to reduce slow drift. Reference overlap uses the bleaching-corrected signal and reference. Peak prominence uses the motion-corrected signal and a fixed 25% baseline. Changing Z-scoring or filtering in FPViz leaves the score unchanged. Smoothing before import can change the result.
 
 | Check | Points | Zero points | Full credit |
 | --- | ---: | ---: | ---: |
+| Peak prominence (Z) | 20 | ≤ 1 Z | ≥ 6 Z |
+| Decay / rise | 20 | ≤ 1.00× | ≥ 1.20× |
 | Peak dominance | 20 | ≤ 0 | ≥ 0.15 |
 | Power below 2 Hz | 20 | ≤ 50% | ≥ 90% |
-| Decay / rise | 20 | ≤ 1.00× | ≥ 1.20× |
 | Reference overlap (absolute r) | 20 | ≥ 0.85 | < 0.05 |
-| Peak prominence (Z) | 20 | ≤ 1 Z | ≥ 6 Z |
 
 FPViz interpolates between the limits and rounds each check to the nearest point. An absolute correlation of 0.05 or more can earn at most 19 points. At 0.80 or above it also caps the total at 69. The badge is green at 80 or above, amber at 50–79 and red below 50. Hover over a **?**, focus it with Tab or tap it to see how the values were calculated.
 
