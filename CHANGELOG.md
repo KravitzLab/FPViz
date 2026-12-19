@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.34.1
+
+- Move usage tracking into a footer link with a privacy disclosure and opt-out dialog.
+
 ## 0.34.0
 
 - Add optional FEDViz-style usage reporting for visits, successful imports and analyses, with privacy settings and a separate FPViz app identifier. No experimental data are transmitted.

@@ -70,6 +70,10 @@ const fpAnalytics = (() => {
   }
   function init() {
     const cb = document.getElementById('analyticsConsent');
+    document.getElementById('openUsage').onclick = () => {
+      refresh();
+      document.getElementById('usageDialog').showModal();
+    };
     if (privacySignal()) remove(visitorKey);
     cb.onchange = () => {
       if (cb.checked && !privacySignal() && hosted()) {

@@ -25,7 +25,7 @@ FPViz remembers the fit parameters for the last eight windows on the current sam
 
 ## Optional usage tracking
 
-Like FEDViz, hosted FPViz reports optional usage statistics to the Kravitz Lab Cloudflare analytics service: visits, app version, random browser/session IDs, successful recording imports and analyses, and hours represented by their retained samples. The same recording is counted at most once per event type per page session (using local file metadata). Sample data are excluded. No recording contents, filenames, paths, coordinates, experimental metadata or analysis results are transmitted. Turn reporting off in Settings → Usage tracking; Global Privacy Control and Do Not Track are honored. Local copies do not report. The analytics dashboard is restricted to authorized users.
+Like FEDViz, hosted FPViz reports optional usage statistics to the Kravitz Lab Cloudflare analytics service: visits, app version, random browser/session IDs, successful recording imports and analyses, and hours represented by their retained samples. The same recording is counted at most once per event type per page session (using local file metadata). Sample data are excluded. No recording contents, filenames, paths, coordinates, experimental metadata or analysis results are transmitted. Turn reporting off in the Usage tracking link at the bottom of the page; Global Privacy Control and Do Not Track are honored. Local copies do not report. The analytics dashboard is restricted to authorized users.
 
 ## Working with multiple recordings
 
