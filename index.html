@@ -568,8 +568,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 }
 
 </style>
-<link rel="stylesheet" href="guide.css?v=0.33.3">
-<link rel="stylesheet" href="batch.css?v=0.33.3">
+<link rel="stylesheet" href="guide.css?v=0.34.0">
+<link rel="stylesheet" href="batch.css?v=0.34.0">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -581,7 +581,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span>v0.33.3</span>
+      <span id="appVersion">v0.34.0</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -605,6 +605,12 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="splithead"><h2 id="settingsTitle">Settings</h2><button id="closeSettings" type="button">Close</button></div>
   <label for="theme">Appearance</label>
   <select id="theme"><option value="light">Light mode</option><option value="dark">Dark mode</option></select>
+  <div style="margin-top:20px;border-top:1px solid var(--border);padding-top:12px">
+    <label style="display:flex;align-items:center;justify-content:space-between;gap:12px"><strong>Usage tracking</strong><input id="analyticsConsent" type="checkbox" role="switch" aria-label="Enable usage tracking"></label>
+    <p id="analyticsStatus" class="hint" role="status"></p>
+    <p class="hint">Optional usage statistics: random browser/session IDs, visits, app version, recording counts and hours processed. No recordings, filenames, tracking positions or results are sent.</p>
+    <p class="hint"><a href="https://analytics-dashboard.lex-kravitz.workers.dev/" target="_blank" rel="noopener noreferrer">Analytics dashboard</a> (authorized users only)</p>
+  </div>
 </dialog>
 <dialog id="channelDialog" class="channel-dialog" aria-labelledby="channelDialogTitle">
   <form id="channelForm">
@@ -954,10 +960,11 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div id="batchRows"></div>
 </div>
 </main></div><footer>FPViz · Research preview</footer>
-<script src="numerics.js?v=0.33.3"></script>
-<script src="engine.js?v=0.33.3"></script>
-<script src="batch-files.js?v=0.33.3"></script>
-<script src="batch.js?v=0.33.3"></script>
+<script src="numerics.js?v=0.34.0"></script>
+<script src="engine.js?v=0.34.0"></script>
+<script src="batch-files.js?v=0.34.0"></script>
+<script src="batch.js?v=0.34.0"></script>
+<script src="analytics.js?v=0.34.0"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -983,6 +990,8 @@ const processingPlots=['fit','debleach','motion','norm'];
 let processingView='norm';
 let sliceRanges=[];
 let stage='load',info=null,busy=false,results={},renderToken=0,pendingTracking=null;
+let analyticsPhoto=null;
+function recordAnalysis() { fpAnalytics.record('analysis',batch?.active?.record.photo ?? analyticsPhoto,info); }
 let peakRunTimer=null,peakRunPending=false;
 let peakZoomSpan=300,peakZoomStart=null,peakZoomEnd=null,peakZoomUpdating=false;
 let spectralSpan=60,spectralStart=null;
@@ -1005,7 +1014,7 @@ function closeFitWorker(worker) {
 window.addEventListener('pagehide',()=>idleFitWorkers.forEach((_,worker)=>closeFitWorker(worker)));
 async function fitInBackground(time,values,maximum,signal) {
   if(signal.aborted)return null;
-  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.33.3');
+  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.34.0');
   clearTimeout(idleFitWorkers.get(worker));
   idleFitWorkers.delete(worker);
   let cancel,result;
@@ -2884,6 +2893,7 @@ async function renderSignalQuality(area) {
   if(!progress.isConnected)return;
   progress.remove();
   const channels=call('quality_data',options);
+  if(channels.length)recordAnalysis();
   const viewer=qualityViewer(channels);
   const multi=channels.length>1;
   const reports=el('div',multi?'quality-reports multi':'quality-reports');
@@ -3008,7 +3018,7 @@ function initializeRecording() {
 }
 
 // files holds File objects or {file,path} pairs. skipped counts non-CSV files already left out while walking a folder.
-function importCSVs(files,folder=false,skipped=0) {
+function importCSVs(files,folder=false,skipped=0,demo=false) {
   const entries=files.map(item=>item instanceof File ? {file:item,path:item.webkitRelativePath||item.name} : item);
   const csvs=entries.filter(entry=>FPVizFiles.input(entry.file.name) &&
     (!folder || !entry.path.includes('/') || !/\.zip$/i.test(entry.file.name)));
@@ -3017,7 +3027,7 @@ function importCSVs(files,folder=false,skipped=0) {
     if (entries.length || skipped) status(`No supported files found. Skipped ${skipped} other ${skipped===1?'file':'files'}.`,'error');
     return;
   }
-  pendingImports.push({entries:csvs,skipped});
+  pendingImports.push({entries:csvs,skipped,demo});
   loadNextImport();
 }
 
@@ -3044,7 +3054,7 @@ async function collectEntries(roots) {
 
 function loadNextImport() {
   if (busy || !pendingImports.length) return;
-  const {entries,skipped}=pendingImports.shift();
+  const {entries,skipped,demo}=pendingImports.shift();
   return task(async()=>{
     status('Reading CSVs…');
     const found=await FPVizFiles.discover(entries,call,(done,total)=>{
@@ -3083,6 +3093,8 @@ function loadNextImport() {
         throw Error(photo.name+' · '+error.message);
       }
       initializeRecording();
+      analyticsPhoto=demo?null:photo;
+      fpAnalytics.record('import',analyticsPhoto,info);
       // Fit while the raw preview and any event/tracking files are loading.
       // Processing still publishes its results only when requested.
       if (stage==='load' && !pendingImports.length) {
@@ -3195,7 +3207,7 @@ $('demoBtn').onclick=()=>task(async()=>{
   const response=await fetch('Sampledata/example/Fluorescence.csv');
   if (!response.ok) throw Error('Could not fetch the sample recording (HTTP '+response.status+').');
   const blob=await response.blob();
-  importCSVs([new File([blob],'Fluorescence.csv',{type:'text/csv'})]);
+  importCSVs([new File([blob],'Fluorescence.csv',{type:'text/csv'})],false,0,true);
 });
 const fitInputs=['fitStart','fitEnd'], normInputs=['percentile'];
 
@@ -3254,6 +3266,7 @@ function processRecording(changedStage) {
       try {
         await showProcessingStep('Drawing plots…',3);
         await refreshInfo();
+        if(info?.norm)recordAnalysis();
         if (stage!=='processing') status('');
         await render();
       } finally {
@@ -3921,9 +3934,9 @@ $('renameChannels').onclick=()=>openChannelDialog();
 update();
 render();
 </script>
-<script src="qc-report.js?v=0.33.3"></script>
-<script src="batch-ui.js?v=0.33.3"></script>
-<script src="guide.js?v=0.33.3"></script>
+<script src="qc-report.js?v=0.34.0"></script>
+<script src="batch-ui.js?v=0.34.0"></script>
+<script src="guide.js?v=0.34.0"></script>
 </body></html>
 
 

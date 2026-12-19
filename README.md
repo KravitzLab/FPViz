@@ -23,6 +23,10 @@ For fit windows with at least 8,000 samples, FPViz can start fitting each fiberâ
 
 FPViz remembers the fit parameters for the last eight windows on the current samples. Returning to a window reuses its parameters only when the exact sample range matches. A new recording or a change to retained samples starts a new fit history. Undoing a QC exclusion restores the matching history.
 
+## Optional usage tracking
+
+Like FEDViz, hosted FPViz reports optional usage statistics to the Kravitz Lab Cloudflare analytics service: visits, app version, random browser/session IDs, successful recording imports and analyses, and hours represented by their retained samples. The same recording is counted at most once per event type per page session (using local file metadata). Sample data are excluded. No recording contents, filenames, paths, coordinates, experimental metadata or analysis results are transmitted. Turn reporting off in Settings â†’ Usage tracking; Global Privacy Control and Do Not Track are honored. Local copies do not report. The analytics dashboard is restricted to authorized users.
+
 ## Working with multiple recordings
 
 Choose **Browse folder** for a directory tree, or **CSV or ZIP** for a ZIP or multiple files. You can also drop them on **Load data**. With two or more photometry CSVs, FPViz automatically preprocesses each recording and calculates its spectra, channel QC and peaks. Each file has its own time axis and fit. Dense batch traces show the minimum and maximum in each display column. For long recordings, workers first collect those ranges in 4,096 time bins. The preview leaves gaps blank and does not connect alternating highs and lows. Analysis uses the original samples.

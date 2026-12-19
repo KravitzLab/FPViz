@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.34.0
+
+- Add optional FEDViz-style usage reporting for visits, successful imports and analyses, with privacy settings and a separate FPViz app identifier. No experimental data are transmitted.
+
 ## 0.33.3
 
 - Order the QC checks by peak prominence, decay/rise, peak dominance, low-frequency power and reference overlap in both views and PDF reports. Scores are unchanged.

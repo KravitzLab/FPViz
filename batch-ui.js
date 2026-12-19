@@ -15,6 +15,7 @@ function closeBatch() {
   $('batchOverview').hidden = $('batchDetail').hidden = true;
   document.querySelector('main').classList.remove('batch-mode');
   batch = null;
+  analyticsPhoto = null;
   clearTimeout(peakRunTimer);
   peakRunPending = false;
   results = {};
@@ -65,7 +66,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.33.3');
+      worker = new Worker('batch-worker.js?v=0.34.0');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -107,10 +108,13 @@ async function processLane(owner) {
         const data = await lane.run(batchRequest(row), preview => {
           if (batch !== owner) return;
           Object.assign(row.data, preview);
+          fpAnalytics.record('import',row.record.photo,preview.info);
           refreshBatchRow(row);
         });
         if (batch !== owner) return;
         row.data = {...data, raw: row.data.raw};
+        fpAnalytics.record('import',row.record.photo,data.info);
+        if(data.info?.norm || data.quality?.length)fpAnalytics.record('analysis',row.record.photo,data.info);
       } catch (error) {
         row.data = {errors: [error.message], warnings: []};
       }
