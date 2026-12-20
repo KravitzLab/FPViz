@@ -176,16 +176,28 @@
       async add(path, value) {
         const blob = value instanceof Blob ? value : new Blob([value]);
         const name = encoder.encode(path);
-        let crc = -1;
-        const reader = blob.stream().getReader();
-        for (;;) {
-          const {done, value} = await reader.read();
-          if (done) break;
-          crc = updateCRC(crc, value);
-        }
-        let compressor;
+        let crc = -1, compressor;
         try { compressor = new CompressionStream('deflate-raw'); } catch { /* store uncompressed */ }
-        const packed = compressor ? await new Response(blob.stream().pipeThrough(compressor)).blob() : blob;
+        let packed = blob;
+        if (compressor && typeof TransformStream === 'function') {
+          // Checksum the source in the same stream that feeds compression.
+          // No second pass over the original CSV or extra full-size buffer.
+          const checksummed = blob.stream().pipeThrough(new TransformStream({
+            transform(chunk, controller) {
+              crc = updateCRC(crc, chunk);
+              controller.enqueue(chunk);
+            }
+          }));
+          packed = await new Response(checksummed.pipeThrough(compressor)).blob();
+        } else {
+          const reader = blob.stream().getReader();
+          for (;;) {
+            const {done, value} = await reader.read();
+            if (done) break;
+            crc = updateCRC(crc, value);
+          }
+          if (compressor) packed = await new Response(blob.stream().pipeThrough(compressor)).blob();
+        }
         if (offset + packed.size + 30 + name.length >= 0xffffffff || name.length > 65535 || blob.size >= 0xffffffff || count >= 65534) throw Error(tooBig);
         const local = new DataView(new ArrayBuffer(30)), central = new DataView(new ArrayBuffer(46));
         local.setUint32(0, 0x04034b50, true);
@@ -220,6 +232,29 @@
     };
   }
 
-  root.FPVizFiles = {input, discover, pair, unzip, archive};
+  // Run a small number of independent export jobs concurrently, while
+  // consuming results in input order. At most one recording per lane is
+  // retained, so a large ZIP never needs all its uncompressed CSVs in RAM.
+  async function orderedPipeline(items, lanes, produce, consume) {
+    if (!lanes.length) throw Error('At least one export lane is required.');
+    const pending = new Map();
+    const start = i => {
+      if (i >= items.length) return;
+      const lane = lanes[i % lanes.length];
+      // Attach the rejection handler immediately: a later recording can
+      // fail before the current one has finished compressing.
+      pending.set(i, Promise.resolve().then(() => produce(items[i], lane, i))
+        .then(value => ({value}), error => ({error})));
+    };
+    for (let i = 0; i < lanes.length; i++) start(i);
+    for (let i = 0; i < items.length; i++) {
+      const result = await pending.get(i);
+      pending.delete(i);
+      await consume(items[i], result, i);
+      start(i + lanes.length);
+    }
+  }
+
+  root.FPVizFiles = {input, discover, pair, unzip, archive, orderedPipeline};
   if (typeof module !== 'undefined') module.exports = root.FPVizFiles;
 })(globalThis);

@@ -81,7 +81,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.34.5');
+      worker = new Worker('batch-worker.js?v=0.34.6');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -406,25 +406,33 @@ $("batchReport").onclick = () => task(async () => {
   status("QC report ready for "+rows.length+(rows.length === 1 ? " recording." : " recordings."),"ok");
 });
 $('batchZIP').onclick = () => task(async () => {
-  const archive = FPVizFiles.archive(), lane = batchLane(), failed = [];
+  const archive = FPVizFiles.archive(), failed = [];
   const rows = batch.rows;
+  // Two lanes overlap the next recording's preprocessing with ZIP compression.
+  // Use one on a small machine or when workers are unavailable.
+  const count = window.Worker && location.protocol !== 'file:' && (navigator.hardwareConcurrency || 2) >= 4 ? 2 : 1;
+  const lanes = Array.from({length:count},batchLane);
+  status('Preparing ZIP… 0 / ' + rows.length);
   try {
-    for (const row of rows) {
-      const {index,record,data} = row;
+    await FPVizFiles.orderedPipeline(rows, lanes, async (row,lane) => {
+      if (row.data.errors.length) throw Error(row.data.errors.join(' · '));
+      return lane.run(batchRequest(row,true));
+    }, async (row,result) => {
+      const {index,record} = row;
       status('Preparing ZIP… ' + (index + 1) + ' / ' + rows.length);
-      if (data.errors.length) { failed.push(record.path + ' · ' + data.errors.join(' · ')); continue; }
-      let files;
-      try { ({files} = await lane.run(batchRequest(row,true))); }
-      catch (error) { failed.push(record.path + ' · ' + error.message); continue; }
+      if ('error' in result) {
+        failed.push(record.path + ' · ' + (result.error?.message || String(result.error)));
+        return;
+      }
       const stem = recordingName(record).replace(/\.csv$/i,'').replace(/[^\p{L}\p{N}_-]+/gu,'_').slice(0,90);
       const directory = String(index+1).padStart(3,'0') + '_' + stem;
-      for (const [file, value] of Object.entries(files)) await archive.add(directory+'/'+file,value);
-    }
+      for (const [file, value] of Object.entries(result.value.files)) await archive.add(directory+'/'+file,value);
+    });
     await archive.add('summary.csv',FPVizBatch.summaryCSV(rows));
     if (failed.length) await archive.add('skipped.txt',failed.join('\n'));
     download('FPViz_results.zip', archive.finish(),'application/zip');
     status((rows.length-failed.length)+' recordings exported.'+(failed.length?' See skipped.txt for '+failed.length+' skipped recordings.':''),failed.length?'warn':'ok');
-  } finally { lane.close(); }
+  } finally { for (const lane of lanes) lane.close(); }
 });
 
 // Resize only charts near the viewport. No Plotly instances or WebGL

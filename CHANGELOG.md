@@ -1,5 +1,11 @@
 # FPViz changelog
 
+## 0.34.6
+
+- Pipeline batch ZIP export across up to two workers, preserving recording order, skip reporting and bounded memory while preprocessing overlaps compression.
+- Compute ZIP CRC in the same streaming pass as compression. Keep the uncompressed fallback and integrity checks.
+- Refresh asset version queries so browsers load the updated processing and export code.
+
 ## 0.34.5
 
 - Reuse batch QC summaries when the immutable acquisition, retained samples and exact bleaching coefficients match. Changes to baseline, filtering, peak settings and events no longer repeat these checks.
