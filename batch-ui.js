@@ -36,7 +36,7 @@ async function startBatch(recordings, warnings, ignored) {
   call = newEngine();
   const rows = recordings.map((record, index) => ({
     index, record: {...record, id: ++nextRecording}, state: 'waiting',
-    options: {percentile: number('percentile'), prominence: number('prominence')},
+    options: {percentile: number('percentile'), prominence: number('prominence'), fitMethod: preferredFitMethod},
     data: {}, scales: new Map(), card: el('article', 'batch-card')
   }));
   batch = {rows, paused: false, workers: 0, active: null, view: 'norm', scroll: 0};
@@ -68,7 +68,7 @@ function rawPreviewKey(row) {
   }));
 }
 function batchRequest(row, exporting = false) {
-  const cache = exporting && row.data.cache ? {key:row.data.cache.key, parameters:row.data.cache.parameters} : row.data.cache;
+  const cache = exporting && row.data.cache ? {key:row.data.cache.key, parameters:row.data.cache.parameters, solvers:row.data.cache.solvers} : row.data.cache;
   const key = rawPreviewKey(row);
   const reuseRaw = !exporting && !!row.data.raw && key !== null && row.rawPreviewKey === key &&
     row.rawTracking === row.record.tracking?.file && row.rawPhoto === row.record.photo.file;
@@ -81,7 +81,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.34.9');
+      worker = new Worker('batch-worker.js?v=0.35.0');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -213,7 +213,7 @@ function navigable() {
 }
 const batchSettings = {
   load: ['channel names and colors', 'channels'],
-  processing: ['fit and baseline','startStep','endStep','percentile'],
+  processing: ['fit and baseline','startStep','endStep','fitMethod','percentile'],
   spectral: ['filter','filter'],
   peaks: ['prominence','prominence'],
   events: ['event rules','events'],
@@ -276,6 +276,7 @@ function detailOptions() {
     channels: Object.fromEntries(info.channels.map(c => [c.id, {label:c.label, colors:c.colors}])),
     ranges: info.slice?.ranges ?? [],
     startStep: number('fitStart'),
+    fitMethod: $('fitMethod').value,
     endStep: $('fitEnd').value === $('fitEnd').max ? null : number('fitEnd'),
     percentile: number('percentile'), prominence: number('prominence'),
     filter: info.bandpass_filter ? {low:info.bandpass_filter.low, high:info.bandpass_filter.high} : null,
@@ -329,6 +330,7 @@ async function inspectRecording(row) {
     periTypesKey = '';
     sliceRanges = [];
     $('percentile').value = opt.percentile;
+    $('fitMethod').value = opt.fitMethod ?? 'legacy';
     $('prominence').value = $('prominenceValue').textContent = opt.prominence;
     batch.appliedEvents = data.eventResult ? opt.events : null;
     eventDefs = structuredClone(opt.events?.eventDefs ?? []);

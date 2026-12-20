@@ -63,7 +63,7 @@
       ['quality','plots']],
     processing: ['What changes in the trace?',
       flow(['Raw signal','Drift removed','Corrected'],[raw,wave,'M0 54 l12 -3 8 3 6 -33 Q32 56 57 52 l10 2 7 -3 25 2'],'Example of a fading baseline and a small bump shared with the reference.'),
-      ['Bleaching correction','Fluorescence often fades with time. The fit should follow the slow drift and leave brief peaks alone. Check Fit start and Fit end if it misses the trend.'],
+      ['Bleaching correction','Fluorescence often fades with time. The fit should follow the slow drift and leave brief peaks alone. Check Fit start and Fit end if it misses the trend. Fast refines each fit on every selected sample; short or sensitive windows may use Legacy automatically. Choose Legacy to reproduce the original solver.'],
       ['Motion correction','FPViz estimates how much the signal moves with the reference and subtracts that part. Check for real peaks that shrink along with it.'],
       ['Z-score','This expresses height in units of baseline variation. At 25%, the lowest quarter of values sets the baseline. A very quiet baseline can give huge Z-scores.'],
       'Use the same baseline setting when you compare sessions.',

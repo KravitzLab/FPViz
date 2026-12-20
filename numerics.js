@@ -237,8 +237,12 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   // Coleman–Li bounded trust-region reflective least squares, with the same
   // starting point, bounds and stopping criteria as FPViz's original fit.
   function fitExponential(t, y, maximum) {
+    return solveExponential(t, y, maximum);
+  }
+
+  function solveExponential(t, y, maximum, initial = null, analytic = false, limit = 1000) {
     const upper = [maximum, maximum, maximum, 36000, 1];
-    let point = [maximum / 2, maximum / 4, maximum / 4, 7500, .1];
+    let point = initial ? initial.slice() : [maximum / 2, maximum / 4, maximum / 4, 7500, .1];
     const n = point.length, rows = t.length;
     // Each iteration consumes the exponentials before overwriting their
     // columns with derivatives. The QR pass and trial steps can then use
@@ -264,37 +268,61 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
     let cost = residualAt(point);
     let radius, alpha = 0, evaluations = 1;
 
-    while (evaluations < 1000) {
-      // Build all five finite-difference columns in one pass. Keep the
-      // original expression and accumulation order for each parameter.
-      const nearby = point.map((value, j) => {
-        const step = Math.sqrt(Number.EPSILON) * Math.max(1, Math.abs(value));
-        return value + (value + step > upper[j] ? -step : step);
-      });
-      const [dc, df, ds, dt, dm] = nearby.map((value, j) => value - point[j]);
-      const [c, fast, slow, tau, multiplier] = point;
-      const [c1, fast1, slow1, tau1, multiplier1] = nearby;
-      const [constantCol, fastCol, slowCol, tauCol, multiplierCol] = columns;
-      const shiftedTau = tau1 * multiplier, shiftedMultiplier = tau * multiplier1;
+    while (evaluations < limit) {
       let gc = 0, gf = 0, gs = 0, gt = 0, gm = 0;
-      for (let i = 0; i < rows; i++) {
-        const time = -t[i], value = y[i], error = residual[i];
-        const slowPart = slow * slowExp[i], fastPart = fast * fastExp[i];
-        const dConstant = (c1 + slowPart + fastPart - value - error) / dc;
-        const dFast = (c + slowPart + fast1 * fastExp[i] - value - error) / df;
-        const dSlow = (c + slow1 * slowExp[i] + fastPart - value - error) / ds;
-        const dTau = (c + slow * Math.exp(time / tau1) + fast * Math.exp(time / shiftedTau) - value - error) / dt;
-        const dMultiplier = (c + slowPart + fast * Math.exp(time / shiftedMultiplier) - value - error) / dm;
-        constantCol[i] = dConstant;
-        fastCol[i] = dFast;
-        slowCol[i] = dSlow;
-        tauCol[i] = dTau;
-        multiplierCol[i] = dMultiplier;
-        gc += dConstant * error;
-        gf += dFast * error;
-        gs += dSlow * error;
-        gt += dTau * error;
-        gm += dMultiplier * error;
+      if (analytic) {
+        // Exact derivatives reuse the two exponentials from residualAt.
+        const [, fast, slow, tau, multiplier] = point;
+        const [constantCol,,, tauCol, multiplierCol] = columns;
+        const fastTau = tau * multiplier;
+        for (let i = 0; i < rows; i++) {
+          const time = t[i], error = residual[i];
+          const dFast = fastExp[i], dSlow = slowExp[i];
+          const slowTerm = dSlow === 0 ? 0 : slow * dSlow * (time / tau);
+          const fastTerm = dFast === 0 ? 0 : fast * dFast * (time / fastTau);
+          const dTau = (slowTerm + fastTerm) / tau;
+          const dMultiplier = fastTerm / multiplier;
+          constantCol[i] = 1;
+          tauCol[i] = dTau;
+          multiplierCol[i] = dMultiplier;
+          gc += error;
+          gf += dFast * error;
+          gs += dSlow * error;
+          gt += dTau * error;
+          gm += dMultiplier * error;
+        }
+        if (![gc, gf, gs, gt, gm].every(Number.isFinite)) throw Error('Non-finite fast-fit Jacobian.');
+      } else {
+        // Build all five finite-difference columns in one pass. Keep the
+        // original expression and accumulation order for each parameter.
+        const nearby = point.map((value, j) => {
+          const step = Math.sqrt(Number.EPSILON) * Math.max(1, Math.abs(value));
+          return value + (value + step > upper[j] ? -step : step);
+        });
+        const [dc, df, ds, dt, dm] = nearby.map((value, j) => value - point[j]);
+        const [c, fast, slow, tau, multiplier] = point;
+        const [c1, fast1, slow1, tau1, multiplier1] = nearby;
+        const [constantCol, fastCol, slowCol, tauCol, multiplierCol] = columns;
+        const shiftedTau = tau1 * multiplier, shiftedMultiplier = tau * multiplier1;
+        for (let i = 0; i < rows; i++) {
+          const time = -t[i], value = y[i], error = residual[i];
+          const slowPart = slow * slowExp[i], fastPart = fast * fastExp[i];
+          const dConstant = (c1 + slowPart + fastPart - value - error) / dc;
+          const dFast = (c + slowPart + fast1 * fastExp[i] - value - error) / df;
+          const dSlow = (c + slow1 * slowExp[i] + fastPart - value - error) / ds;
+          const dTau = (c + slow * Math.exp(time / tau1) + fast * Math.exp(time / shiftedTau) - value - error) / dt;
+          const dMultiplier = (c + slowPart + fast * Math.exp(time / shiftedMultiplier) - value - error) / dm;
+          constantCol[i] = dConstant;
+          fastCol[i] = dFast;
+          slowCol[i] = dSlow;
+          tauCol[i] = dTau;
+          multiplierCol[i] = dMultiplier;
+          gc += dConstant * error;
+          gf += dFast * error;
+          gs += dSlow * error;
+          gt += dTau * error;
+          gm += dMultiplier * error;
+        }
       }
       const gradient = [gc, gf, gs, gt, gm];
       const distance = point.map((value, i) => gradient[i] < 0 ? upper[i] - value : gradient[i] > 0 ? value : 1);
@@ -311,7 +339,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
       }
       const components = spectrum(columns, residual, scaling);
 
-      while (evaluations < 1000) {
+      while (evaluations < limit) {
         const candidate = trustStep(components, radius, alpha, rows);
         alpha = candidate.alpha;
         const step = modelStep(point, upper, scaling, scaledGradient, components,
@@ -348,6 +376,41 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
       }
     }
     throw Error('Optimal parameters not found: The maximum number of function evaluations is exceeded.');
+  }
+
+  // Coarse means are used only to initialize the original bounded model.
+  // The second solve minimizes unweighted squared residuals on EVERY sample
+  // of the selected fit window. Preserve the old path for short/failed fits.
+  function fitExponentialResult(t, y, maximum, strategy = 'legacy') {
+    const legacy = () => ({ parameters: fitExponential(t, y, maximum), solver: 'legacy' });
+    if ((strategy !== 'fast' && strategy !== 'fast-prefix') || t.length < 8192) return legacy();
+    const bins = 2048, bt = new Float64Array(bins), by = new Float64Array(bins);
+    for (let j = 0; j < bins; j++) {
+      const lo = Math.floor(j * t.length / bins), hi = Math.floor((j + 1) * t.length / bins);
+      let x = 0, v = 0;
+      for (let i = lo; i < hi; i++) { x += t[i]; v += y[i]; }
+      bt[j] = x / (hi - lo);
+      by[j] = v / (hi - lo);
+    }
+    let parameters;
+    try {
+      const initial = solveExponential(bt, by, maximum, null, true, 250);
+      parameters = solveExponential(t, y, maximum, initial, true, 80);
+      if (!parameters.every(Number.isFinite)) throw Error('Non-finite fast fit.');
+    } catch {
+      return legacy();
+    }
+    // Extrapolation beyond an early fit end is more sensitive to a poorly
+    // identified slow component. Use the original starting point/solver
+    // when the slow time constant exceeds the observed span, components
+    // nearly coincide, or the fast component is shorter than a bin.
+    if (strategy === 'fast-prefix') {
+      const [, fast, slow, tau, multiplier] = parameters;
+      const span = t[t.length - 1] - t[0], binSpan = span / bins;
+      if (tau > span || multiplier > .95 || tau * multiplier < binSpan * 2 ||
+          fast < maximum * 1e-5 || slow < maximum * 1e-5) return legacy();
+    }
+    return { parameters, solver: 'fast-v1' };
   }
 
   function quantile(sorted, fraction) {
@@ -595,7 +658,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   }
 
   root.FPVizNumerics = {
-    doubleExponential, fitExponential, quantile, selectInPlace, quantileInPlace, median, medianInPlace, mean, ss, sampleSD, regression,
+    doubleExponential, fitExponential, fitExponentialResult, quantile, selectInPlace, quantileInPlace, median, medianInPlace, mean, ss, sampleSD, regression,
     interpolate, butterworth, zeroPhase, findPeaks
   };
   if (typeof module !== 'undefined') module.exports = root.FPVizNumerics;

@@ -292,6 +292,20 @@
     return [start == null ? 0 : bound(time, start), end == null ? time.length : bound(time, end, true)];
   }
 
+  const fitMethod = method => method === 'fast' ? 'fast' : 'legacy';
+  function fitStrategy(method, lo, hi, length) {
+    if (method !== 'fast' || lo > 0 || hi - lo < 8192) return 'legacy';
+    return hi < length ? 'fast-prefix' : 'fast';
+  }
+
+  function fitSolution(result, strategy) {
+    // Older or externally supplied background fit callbacks return an array.
+    const solution = Array.isArray(result) ? { parameters: result, solver: 'legacy' } : result;
+    if (!solution || solution.parameters?.length !== 5 || !solution.parameters.every(finite)) return null;
+    if (solution.solver === 'legacy' || (strategy !== 'legacy' && solution.solver === 'fast-v1')) return solution;
+    return null;
+  }
+
   function maximumValue(values) {
     let largest = -Infinity;
     for (let i = 0; i < values.length; i++) largest = Math.max(largest, values[i]);
@@ -1187,8 +1201,8 @@
     // Window keys use the exact sample bounds for this retained trace.
     // Keep only the five fitted parameters per input for older windows.
     // Never keep historical full-length fitted or residual arrays.
-    fitParameters(lo, hi) {
-      const key = lo + ':' + hi;
+    fitParameters(lo, hi, method) {
+      const key = lo + ':' + hi + ':' + method;
       const params = this.fitHistory.get(key) ?? new Map();
       this.fitHistory.delete(key);
       this.fitHistory.set(key, params);
@@ -1210,16 +1224,18 @@
       if (!fitInBackground || this.fit || !this.data) return;
       if (args.forQuality && hasQuality(this.qualityCache, qualityKey(this, args))) return;
       const { start = 0, end = null } = args;
+      const method = fitMethod(args.fitMethod);
       const data = this.data, time = data.TimeStamp_Sec, cache = this.bleachCache;
       const [lo, hi] = windowBounds(time, start, end);
+      const strategy = fitStrategy(method, lo, hi, time.length);
       const previous = this.preparing;
-      if (previous?.cache === cache && previous.lo === lo && previous.hi === hi) return previous.done;
+      if (previous?.cache === cache && previous.lo === lo && previous.hi === hi && previous.method === method) return previous.done;
       if (previous) {
         previous.controller.abort();
         this.preparing = null;
       }
       if (hi - lo < 8000) return;
-      const known = this.fitParameters(lo, hi);
+      const known = this.fitParameters(lo, hi, method);
       const inputs = new Map();
       for (const channel of this.channels) {
         for (const base of channels) {
@@ -1229,7 +1245,7 @@
       }
       const queue = [...inputs.values()];
       if (!queue.length) return;
-      const job = this.preparing = { cache, lo, hi, controller: new AbortController() };
+      const job = this.preparing = { cache, lo, hi, method, controller: new AbortController() };
       const current = () => this.preparing === job && this.bleachCache === cache;
       const run = async () => {
         while (queue.length && current()) {
@@ -1238,12 +1254,12 @@
           if (maximum <= 0) continue;
           let parameters;
           try {
-            parameters = await fitInBackground(this.fitTime().slice(lo, hi), values.slice(), maximum, job.controller.signal, key);
+            parameters = fitSolution(await fitInBackground(this.fitTime().slice(lo, hi), values.slice(), maximum, job.controller.signal, key, strategy), strategy);
           } catch {
             // If workers are unavailable, the normal synchronous fit still runs.
             continue;
           }
-          if (current() && parameters) this.bleachingTrace(key, lo, hi, parameters);
+          if (current() && parameters) this.bleachingTrace(key, lo, hi, method, parameters);
         }
       };
       const workers = Math.min(queue.length, 4, root.navigator?.hardwareConcurrency || 2);
@@ -1255,31 +1271,39 @@
     // Batch imports already proved the input identity and fit window.
     // Seed the existing parameter cache directly, including short trials
     // that deliberately skip background fitting.
-    restoreFitParameters({ start = 0, end = null, parameters }) {
+    restoreFitParameters({ start = 0, end = null, parameters, solvers, fitMethod: requested }) {
+      const method = fitMethod(requested);
       const [lo, hi] = windowBounds(this.data.TimeStamp_Sec, start, end);
-      const known = this.fitParameters(lo, hi);
+      const known = this.fitParameters(lo, hi, method);
       for (const channel of this.channels) for (const base of channels) {
         const key = this.col(channel, base), values = parameters?.[key];
         if (values?.length === 5 && typeof values.every === 'function' && values.every(finite)) {
-          known.set(this.raw[key], values.slice());
+          const solver = solvers?.[key] ?? (method === 'legacy' ? 'legacy' : null);
+          if (solver === 'legacy' || (method === 'fast' && solver === 'fast-v1')) {
+            known.set(this.raw[key], { parameters: values.slice(), solver });
+          }
         }
       }
     }
 
     // QC can run before preprocessing. Share the exact fit without publishing
     // processed columns, changing the audit log or fitting the same data twice.
-    bleachingTrace(key, lo, hi, parameters) {
+    bleachingTrace(key, lo, hi, method, solution) {
       const source = this.raw[key], cached = this.bleachCache.get(source);
-      if (cached && cached.lo === lo && cached.hi === hi) return cached;
+      if (cached && cached.lo === lo && cached.hi === hi && cached.method === method) return cached;
       if (hi - lo < 6) throw Error('Fit window needs at least six samples.');
       const time = this.fitTime(), values = this.data[key], y = values.subarray(lo, hi);
-      const known = this.fitParameters(lo, hi);
-      parameters ??= known.get(source);
-      if (!parameters) {
+      const known = this.fitParameters(lo, hi, method);
+      solution ??= known.get(source);
+      if (!solution) {
         const maximum = maximumValue(y);
         if (maximum <= 0) throw Error(key + ' fit requires positive maximum signal.');
-        parameters = N.fitExponential(time.subarray(lo, hi), y, maximum);
+        const strategy = fitStrategy(method, lo, hi, time.length), fitTime = time.subarray(lo, hi);
+        solution = strategy === 'legacy'
+          ? { parameters: N.fitExponential(fitTime, y, maximum), solver: 'legacy' }
+          : N.fitExponentialResult(fitTime, y, maximum, strategy);
       }
+      const { parameters, solver } = solution;
       const fitted = new Float64Array(time.length), residual = new Float64Array(time.length);
       for (let i = 0; i < time.length; i++) {
         fitted[i] = N.doubleExponential(time[i], parameters);
@@ -1288,22 +1312,24 @@
       const total = N.ss(y, N.mean(y));
       const errors = N.ss(residual.subarray(lo, hi), 0);
       const quality = { r2: total > 0 ? 1 - errors / total : null, rmse: Math.sqrt(errors / y.length), warnings: [] };
-      const result = { lo, hi, fitted, residual, parameters, quality };
-      known.set(source, parameters);
+      const result = { lo, hi, method, fitted, residual, parameters, solver, quality };
+      known.set(source, solution);
       this.bleachCache.set(source, result);
       return result;
     }
 
-    debleach({ start = 0, end = null }) {
+    debleach({ start = 0, end = null, fitMethod: requested }) {
+      const method = fitMethod(requested);
       const d = this.data, time = d.TimeStamp_Sec;
       const [lo, hi] = windowBounds(time, start, end);
-      const fit = {}, parameters = {}, quality = {}, residuals = {};
+      const fit = {}, parameters = {}, solvers = {}, quality = {}, residuals = {};
       for (const channel of this.channels) {
         channels.forEach((base, j) => {
           const key = this.col(channel, base);
-          const result = this.bleachingTrace(key, lo, hi);
+          const result = this.bleachingTrace(key, lo, hi, method);
           fit[key] = result.fitted;
           parameters[key] = result.parameters.slice();
+          solvers[key] = result.solver;
           quality[key] = { ...result.quality, warnings: result.quality.warnings.slice() };
           residuals[this.col(channel, debleached[j])] = result.residual;
         });
@@ -1311,14 +1337,15 @@
       this.clearProcessing();
       this.fit = fit;
       Object.assign(d, residuals);
-      return this.settings.fit = { start, end, parameters, quality, ...(this.settings.input ? { origin_s: time[0] } : {}) };
+      return this.settings.fit = { start, end, fitMethod: method, solvers, parameters, quality, ...(this.settings.input ? { origin_s: time[0] } : {}) };
     }
 
-    referenceFit(channel, { start = 0, end = null } = {}) {
+    referenceFit(channel, { start = 0, end = null, fitMethod: requested } = {}) {
+      const method = fitMethod(requested);
       const [lo, hi] = windowBounds(this.data.TimeStamp_Sec, start, end);
       const [fl, uv] = channels.map((base, j) => this.fit
         ? this.data[this.col(channel, debleached[j])]
-        : this.bleachingTrace(this.col(channel, base), lo, hi).residual);
+        : this.bleachingTrace(this.col(channel, base), lo, hi, method).residual);
       return { fl, uv, fit: this.motion?.[channel.id] ?? N.regression(uv, fl) };
     }
 
@@ -3032,11 +3059,11 @@
     const [lo, hi] = windowBounds(time, fit.start === undefined ? 0 : fit.start, fit.end);
     const [first, stop] = windowBounds(time, norm?.start, norm?.end);
     const percentile = norm?.percentile ?? (args.percentile === undefined ? 25 : args.percentile);
-    return { lo, hi, first, stop, percentile, includeTrace: !!args.includeTrace };
+    return { lo, hi, method: fitMethod(fit.fitMethod), first, stop, percentile, includeTrace: !!args.includeTrace };
   }
 
-  function hasQuality(cached, { lo, hi, first, stop, percentile, includeTrace }) {
-    return cached && cached.lo === lo && cached.hi === hi && (!includeTrace ||
+  function hasQuality(cached, { lo, hi, method, first, stop, percentile, includeTrace }) {
+    return cached && cached.lo === lo && cached.hi === hi && cached.method === method && (!includeTrace ||
       (cached.includeTrace && cached.first === first && cached.stop === stop && cached.percentile === percentile));
   }
 
@@ -3060,7 +3087,7 @@
       // bleaching fit, reuse the checks, plots and five-minute scores.
       const cached = session.qualityCache;
       const reports = computeQuality(session, args,
-        cached?.lo === key.lo && cached.hi === key.hi ? cached.reports : null);
+        cached?.lo === key.lo && cached.hi === key.hi && cached.method === key.method ? cached.reports : null);
       if (typeof structuredClone !== 'function') return reports;
       session.qualityCache = { reports, ...key };
     }

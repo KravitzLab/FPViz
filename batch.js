@@ -6,7 +6,7 @@
     const start = info.first + (options.startStep ?? 0) * 300;
     const end = options.endStep == null ? null : Math.min(info.last, info.first + options.endStep * 300);
     if (start >= (end ?? info.last)) throw Error('Fit starts outside this recording. Choose an earlier start.');
-    return {start, end};
+    return {start, end, fitMethod: options.fitMethod === 'fast' ? 'fast' : 'legacy'};
   }
 
   // The source ID and retained samples/fit window must match, as must
@@ -26,7 +26,7 @@
     const errors = [], warnings = [...record.warnings];
     // Each import gives each immutable source File a unique ID. Neither the
     // filename nor a shared settings template can identify a recording.
-    const key = JSON.stringify([record.id, options.ranges ?? [], options.startStep ?? 0, options.endStep ?? null]);
+    const key = JSON.stringify([record.id, options.ranges ?? [], options.startStep ?? 0, options.endStep ?? null, ...(options.fitMethod === 'fast' ? ['fast-v1'] : [])]);
     const reuse = record.id != null && cache?.key === key ? cache.parameters : null;
     const run = root.FPVizEngine.createEngine({fitInBackground});
     run('load', {name: photo.name, text: await photo.file.text(), unit: photo.type === 'processed-photometry' ? 's' : 'ms'});
@@ -54,13 +54,13 @@
     }
     if (preview) preview({info: run('info'), ...(!reuseRaw ? {raw: run('plots', {stage: 'load', limit, previewBins})} : {})});
     const results = {};
-    let fitCache = null;
+    let fitCache = null, fitWindow;
     try {
-      const current = run('info'), window = bounds(current, options);
-      if (reuse) run('restore_fit_parameters', {...window, parameters:reuse});
+      const current = run('info'), window = fitWindow = bounds(current, options);
+      if (reuse) run('restore_fit_parameters', {...window, parameters:reuse, solvers:cache.solvers});
       if (fitInBackground) await run('prepare_fits', window);
       results.fit = run('fit', window);
-      fitCache = {key, parameters: results.fit.parameters, artifactSource: record.id};
+      fitCache = {key, parameters: results.fit.parameters, solvers: results.fit.solvers, artifactSource: record.id};
       if (reuse && cache.quality && sameParameters(reuse, fitCache.parameters) &&
           run('restore_quality_reports', {reports: cache.quality})) fitCache.quality = cache.quality;
       run('motion');
@@ -82,12 +82,12 @@
         }
       }
     }
-    return {run, results, cache: fitCache, errors, warnings, eventSummary, eventResult};
+    return {run, results, cache: fitCache, errors, warnings, eventSummary, eventResult, fitWindow};
   }
 
   // Only lightweight plot series and scalar metrics leave a worker. Full
   // raw, fitted, corrected and trial arrays are released between recordings.
-  function summarize({run, results, cache, errors, warnings, eventSummary}, includeRaw = true) {
+  function summarize({run, results, cache, errors, warnings, eventSummary, fitWindow}, includeRaw = true) {
     const info = run('info'), plots = stage => run('plots', {stage, limit, previewBins});
     const out = {info, errors, warnings, cache, peaks: results.peaks, peri: results.perievent};
     if (includeRaw) out.raw = plots('load');
@@ -123,7 +123,7 @@
       // Keep the full diagnostics (but not the corrected sample arrays) so
       // both batch reruns and interactive inspection can restore them.
       // The compact overview still uses its existing unfiltered norm preview.
-      const reports = cache?.quality ?? run('quality_data');
+      const reports = cache?.quality ?? run('quality_data', fitWindow ?? {});
       const quality = reports.map(({id, score, plots, suggestions, windows}) => ({
         id, score, plots, flags: suggestions.length, flagged: suggestions.map(({start,end}) => ({start,end,mode:'flag'})),
         times: windows.map(w => w.start / 60), trend: windows.map(w => w.score.value),

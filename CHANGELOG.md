@@ -1,5 +1,11 @@
 # FPViz changelog
 
+## 0.35.0
+
+- Add Fast and Legacy double-exponential fitting to Preprocessing. Fast initializes each signal/reference fit independently from 2,048 sample-bin means and refines the same bounded model on every sample of the selected window using analytic derivatives.
+- Fast is the default in the browser. Short or late-start windows, poorly constrained prefix fits and failed accelerated solves use the original solver. Legacy preserves the previous calculation. The audit records the requested method and actual solver for every fitted channel.
+- Preserve fit-window controls, batch apply-to-all, QC previews and export; cache keys separate solver choices and workers use the selected method. Numerical optimization paths can produce small differences in scientific metrics.
+
 ## 0.34.9
 
 - Cache sparse raw artifact candidates per immutable batch acquisition, preserving them across changes to exclusion ranges and bleaching windows. Rebuild flagged intervals and masks on the retained samples, without repeating raw screening.
