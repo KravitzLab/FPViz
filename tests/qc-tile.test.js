@@ -20,9 +20,11 @@ test('tile lists every check in fixed order, including zero deductions',()=>{
   assert.equal(list.children[1].dataset.severity,'none');
   assert.ok(ctx.qualityLossRows({value:null,losses:[]}).every(x=>x.points===null));
 });
-test('trend has a QC axis even without a full window and finite coordinates with one window',()=>{
+test('trend retains the numeric scale without a redundant axis label and handles short recordings',()=>{
   const empty=ctx.qualityTrend([]);
-  assert.ok(empty.children[0].children.some(x=>x.textContent==='QC'));
+  assert.ok(!empty.children[0].children.some(x=>x.textContent==='QC'));
+  assert.ok(empty.children[0].children.some(x=>x.textContent===100));
+  assert.ok(empty.children[0].children.some(x=>x.textContent===0));
   assert.ok(empty.children[0].children.some(x=>x.textContent==='No 5-min window'));
   const single=ctx.qualityTrend([{start:0,end:300,score:{value:78}}]);
   const circle=single.children[0].children.find(x=>x.tag==='circle');

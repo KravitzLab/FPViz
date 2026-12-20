@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.35.4
+
+- Make QC tiles shorter with the score and trend side by side, no repeated Y-axis title, and two columns of deductions. Artifact explanations use the full tile width.
+
 ## 0.35.3
 
 - Flag rare excursions that survive motion correction, comparing their size with the usual large excursions in five-second blocks. A brief extreme excursion can now deduct 2–10 points even if total flagged duration is tiny. The largest of the burden, UV overlap and excursion deductions is used; no double charging.
