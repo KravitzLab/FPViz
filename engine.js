@@ -72,6 +72,24 @@
   function csvRecords(input, limit = Infinity, consume = null) {
     const text = input.replace(/^\uFEFF/, '');
     const rows = [];
+    // Plain CSV recordings need no character-by-character quote state.
+    // Stream one row at a time using native string scanning; retain the
+    // general parser for quoted fields, embedded newlines and bare CRs.
+    if (consume && !text.includes('"') && !/\r(?!\n)/.test(text)) {
+      let count = 0;
+      for (let first = 0; first < text.length;) {
+        let end = text.indexOf('\n', first);
+        if (end < 0) end = text.length;
+        const stop = end > first && text[end - 1] === '\r' ? end - 1 : end;
+        const row = text.slice(first, stop).split(',');
+        if (row.length > 1 || row[0].trim()) {
+          consume(row, count++);
+          if (count === limit) break;
+        }
+        first = end + 1;
+      }
+      return rows;
+    }
     let row = [], field = '', quoted = false, lineHasContent = false, count = 0;
     function finishRow() {
       row.push(field);
@@ -205,8 +223,19 @@
   }
 
   function number(value) {
-    const trimmed = String(value ?? '').trim();
-    return /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(trimmed) ? Number(trimmed) : NaN;
+    const trimmed = typeof value === 'string' ? value.trim() : String(value ?? '').trim();
+    if (!trimmed) return NaN;
+    // Number already recognizes the decimal grammar (including signed
+    // exponent notation). Disallow its extra Infinity and radix literals,
+    // exactly like the previous decimal-only validation.
+    const first = trimmed.charCodeAt(0);
+    const signed = first === 43 || first === 45;
+    if (trimmed.charCodeAt(signed ? 1 : 0) === 73) return NaN;
+    if (first === 48) {
+      const prefix = trimmed.charCodeAt(1) | 32;
+      if (prefix === 120 || prefix === 111 || prefix === 98) return NaN;
+    }
+    return Number(trimmed);
   }
 
   function* csvChunks(columns, headers) {

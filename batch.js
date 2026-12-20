@@ -175,31 +175,60 @@
   function sharedQCScale(rows, seconds = null) {
     const series = rows.flatMap(({data}) => reportPlots(data, seconds)
       .flatMap(plot => plot.series));
-    const buckets = [];
-    let total = 0;
-    for (const {limits} of series) {
-      const summary = limits?.distribution;
-      if (!summary?.values.length) continue;
-      const {count, values} = summary;
-      for (let i = 0; i < values.length; i++) {
-        const weight = Math.floor((i + 1) * count / values.length) - Math.floor(i * count / values.length);
-        buckets.push([values[i], weight]);
-      }
-      total += count;
-    }
+    const summaries = series.map(s => s.limits?.distribution).filter(s => s?.values.length && s.count > 0);
+    const total = summaries.reduce((sum, s) => sum + s.count, 0);
     if (!total) return null;
-    buckets.sort((a,b) => a[0] - b[0]);
-    function at(rank) {
-      let count = 0;
-      for (const [value, weight] of buckets) {
-        count += weight;
-        if (count > rank) return value;
+    // Each sketch is already sorted. Merge only the outer 0.5% from
+    // either end, using one heap entry per recording/channel instead of
+    // allocating and sorting every weighted bucket in the batch.
+    function tailRanks(first, last, descending) {
+      const direction = descending ? -1 : 1;
+      const heap = [];
+      const before = (a, b) => {
+        const x = a.values[a.index], y = b.values[b.index];
+        return x === y ? direction * (a.order - b.order) < 0 : direction * (x - y) < 0;
+      };
+      for (const [order, {count, values}] of summaries.entries()) {
+        const node = {order, count, values, index: descending ? values.length - 1 : 0};
+        let i = heap.length;
+        heap.push(node);
+        while (i > 0) {
+          const parent = (i - 1) >> 1;
+          if (!before(node, heap[parent])) break;
+          heap[i] = heap[parent];
+          i = parent;
+        }
+        heap[i] = node;
       }
-      return buckets.at(-1)[0];
+      let seen = 0, a;
+      while (heap.length) {
+        const node = heap[0], {count, values, index} = node;
+        seen += Math.floor((index + 1) * count / values.length) - Math.floor(index * count / values.length);
+        if (first < seen && a === undefined) a = values[index];
+        if (last < seen) return [a, values[index]];
+        node.index += direction;
+        if (node.index < 0 || node.index >= values.length) {
+          const final = heap.pop();
+          if (!heap.length) break;
+          heap[0] = final;
+        }
+        let i = 0;
+        const top = heap[0];
+        while (2 * i + 1 < heap.length) {
+          let child = 2 * i + 1;
+          if (child + 1 < heap.length && before(heap[child + 1], heap[child])) child++;
+          if (!before(heap[child], top)) break;
+          heap[i] = heap[child];
+          i = child;
+        }
+        heap[i] = top;
+      }
+      return [a, a];
     }
     function quantile(p) {
-      const rank = (total - 1) * p, lower = Math.floor(rank);
-      const a = at(lower), b = at(Math.ceil(rank));
+      const rank = (total - 1) * p, lower = Math.floor(rank), upper = Math.ceil(rank);
+      const [a, b] = p < .5 ? tailRanks(lower, upper, false) :
+        tailRanks(total - 1 - upper, total - 1 - lower, true).reverse();
       return a + (b - a) * (rank - lower);
     }
     const lo = quantile(.005), hi = quantile(.995);

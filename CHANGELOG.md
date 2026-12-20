@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.34.4
+
+- Accelerate shared QC and report axes by merging only the required weighted tail ranks of the already-sorted recording summaries. Shared 99% limits remain identical.
+- Stream ordinary unquoted CSV files through native string scanning and reduce redundant numeric validation, keeping quoted/multiline CSV support and decimal-only parsing.
+
 ## 0.34.3
 
 - Speed up exact percentile range calculations by selecting ranks in disjoint partitions instead of repeatedly scanning entire traces. Reuse compact full-length previews and skip batch motion/transient plots that are never displayed.
