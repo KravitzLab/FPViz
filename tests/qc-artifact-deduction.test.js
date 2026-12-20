@@ -76,3 +76,15 @@ test('batch reports preserve artifact deduction and recompute after exclusion',a
   assert.match(csv,/Artifact_deduction,Flagged_sample_fraction/);
   assert.match(csv,/QC_points_lost/);
 });
+
+test('artifact attribution identifies the largest burden intervals and UV intervals containing peaks',()=>{
+  const a=applyArtifactDeduction(score(),time,[flags(0,3,true),flags(30,44),flags(50,85)],null).artifact;
+  assert.equal(a.contributingCount,3);
+  assert.deepEqual(a.contributors.map(x=>x.start),[50,30]);
+  const b=applyArtifactDeduction(score(),time,[flags(0,4,true),flags(30,34,true),flags(50,54)],
+    events([0,1,2,3,100,200,300,400,600,700])).artifact;
+  assert.ok(b.coincidencePoints>b.burdenPoints);
+  assert.equal(b.contributingCount,1);
+  assert.equal(b.contributors[0].start,0);
+  assert.equal(b.contributors[0].peaks,4);
+});

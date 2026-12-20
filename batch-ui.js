@@ -81,7 +81,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.35.1');
+      worker = new Worker('batch-worker.js?v=0.35.2');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -618,7 +618,7 @@ function miniChart(series, title, options = {}) {
   return box;
 }
 
-function batchScore(channel, quality) {
+function batchScore(channel, quality, reviewArtifacts) {
   const area = el('div','batch-score-row');
   const {score,trend,flags,times,plots} = quality;
   const report = {plots,wave:channel.wave,signal_color:channel.colors.signal};
@@ -641,21 +641,14 @@ function batchScore(channel, quality) {
   const badge = el('div','batch-score');
   badge.dataset.level = score.label;
   const total = el('div','batch-total');
-  total.append(el('strong','',score.value ?? '—'),el('span','',score.value == null ? 'Unscored' : '/ 100'));
-  const label = el('span','batch-flags',flags ? flags+' flagged' : 'No flags');
-  if (flags) label.style.color = 'var(--warn)';
-  total.append(label);
-  badge.append(total);
-  if (trend.length>1 && trend.some(Number.isFinite)) {
-    badge.append(miniChart([{x:times,y:trend,color:channel.colors.signal}], 'QC over time', {unit:'m',trend:true,breaks:quality.breaks}));
+  total.append(el('strong','',score.value ?? '—'));
+  if(flags) {
+    const label=el('span','batch-flags',flags+' flagged');
+    label.style.color='var(--warn)';
+    total.append(label);
   }
-  badge.append(qualityLosses(score));
-  const a=score.artifact;
-  if(a?.flaggedFraction) {
-    const detail=el('span','batch-artifact-detail',(a.flaggedFraction*100).toFixed(1)+'% flagged');
-    detail.title=a.coincidence===null?'Too few corrected peaks for UV overlap': (a.coincidence*100).toFixed(1)+'% of corrected peaks in UV flags';
-    badge.append(detail);
-  }
+  badge.append(total,qualityTrend(times.map((time,i)=>({start:time*60,end:time*60+300,
+    score:{value:trend[i]},newRun:quality.breaks?.[i]}))),qualityLosses(score,reviewArtifacts,true));
   badge.title = score.value == null ? score.reason : 'Final QC score after stability and artifact deductions';
   area.append(badge);
   return area;
@@ -699,7 +692,12 @@ function channelOverview(row, channel, index) {
     plot(s.traces,band,{legend:true});
   } else if (stage === 'quality' && q) {
     c.classList.add('batch-qc');
-    c.replaceChildren(batchScore(channel,q));
+    c.replaceChildren(batchScore(channel,q,async()=>{
+      await inspectRecording(row);
+      if(batch.active!==row)return;
+      const review=$('quality-review-'+index);
+      if(review){review.open=true;review.scrollIntoView({block:'start'});}
+    }));
     if (norm) {
       const trace = plot([{...norm[0],color:channel.colors.signal}],
         'Corrected Z-score · '+o.percentile+'% baseline', {ranges:q.flagged});

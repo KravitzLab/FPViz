@@ -432,13 +432,13 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .quality-guide summary { color:var(--accent2); cursor:pointer; width:fit-content; margin-left:auto; }
 .quality-guide p { margin:6px 0; }
 .quality-guide ul { margin:6px 0; padding-left:18px; }
-.quality-overview { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:16px 22px; align-items:center; padding:16px 20px; }
+.quality-overview { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:16px 22px; align-items:stretch; padding:16px 20px; }
 .quality-overview [data-level="Strong"] { --grade:var(--accent2); }
 .quality-overview [data-level="Review"] { --grade:var(--warn); }
 .quality-overview [data-level="Poor"] { --grade:var(--danger); }
 .quality-overview [data-level="Unscored"] { --grade:var(--muted); }
 .quality-score {
-  display:grid; align-content:center; gap:8px; padding:12px; width:194px; min-height:166px; flex:none;
+  display:grid; align-content:start; gap:8px; padding:12px; width:194px; min-height:166px; flex:none;
   border-radius:10px; border:1px solid color-mix(in srgb,var(--grade) 55%,var(--panel));
   background:color-mix(in srgb,var(--grade) 6%,var(--panel));
 }
@@ -446,17 +446,22 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .quality-score .qc-help { align-self:center; }
 .qc-losses { display:grid; gap:3px; margin:0; padding:7px 0 0; border-top:1px solid var(--border); list-style:none; color:var(--muted); font-size:11px; line-height:1.3; }
 .qc-losses li { display:flex; justify-content:space-between; align-items:baseline; gap:5px; }
-.qc-losses li b { color:var(--warn); white-space:nowrap; font-size:inherit; font-weight:600; }
-.qc-losses .qc-loss-note { display:block; overflow-wrap:anywhere; }
-.quality-score strong { font-size:38px; line-height:1.1; letter-spacing:-1px; }
+.qc-losses li b { color:var(--muted); white-space:nowrap; font-size:inherit; font-weight:600; }
+.qc-losses li[data-severity="none"] b { color:var(--accent2); }
+.qc-losses li[data-severity="medium"] b { color:var(--warn); }
+.qc-losses li[data-severity="high"] b { color:var(--danger); }
+.qc-losses .qc-artifact-loss { display:grid; gap:2px; margin:0 0 3px; padding:3px 0 3px 7px; border-left:2px solid var(--warn); font-size:10px; }
+.qc-artifact-range { font-variant-numeric:tabular-nums; }
+.qc-artifact-link { padding:0; border:0; background:none; text-align:left; color:var(--accent2); cursor:pointer; font:inherit; text-decoration:underline; text-underline-offset:2px; }
+.qc-losses .qc-loss-note { grid-column:1/-1; display:block; overflow-wrap:anywhere; }
+.quality-score strong { color:var(--grade); font-size:38px; line-height:1.1; letter-spacing:-1px; }
 .quality-score small,.quality-component small { color:var(--muted); font-size:11px; }
-.qc-trend { cursor:crosshair; border-radius:4px; touch-action:pan-y; }
+.qc-trend { cursor:default; border-radius:4px; touch-action:pan-y; }
+.qc-trend[role="slider"] { cursor:crosshair; }
 .qc-trend:focus-visible { outline:2px solid var(--grade); outline-offset:3px; }
-.qc-trend svg { display:block; width:100%; height:40px; color:var(--grade); overflow:visible; }
+.qc-trend svg { display:block; width:100%; height:60px; color:var(--grade); overflow:visible; }
 .qc-trend .marker { display:none; stroke:var(--panel); stroke-width:1.5; }
 .qc-trend.active .marker { display:block; }
-.qc-ends { display:flex; justify-content:space-between; align-items:center; color:var(--muted); font-size:10px; margin-top:4px; }
-.qc-ends b { color:var(--text); font-size:11px; }
 .quality-breakdown { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); align-items:end; gap:15px; }
 .quality-component { min-width:0; display:grid; align-content:start; gap:3px; }
 .quality-component > span { font-size:12px; color:var(--muted); }
@@ -573,8 +578,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 }
 
 .usage-footer{padding:18px 12px;text-align:center;color:var(--muted);font-size:12px}.usage-footer button{font:inherit;color:inherit;background:none;border:0;padding:2px 5px;cursor:pointer;text-decoration:underline;text-underline-offset:2px}.usage-footer button:hover,.usage-footer button:focus-visible{color:var(--text)}.usage-dialog{width:min(440px,calc(100vw - 48px));box-sizing:border-box}.usage-dialog p{line-height:1.5;margin:10px 0;font-size:13px}.usage-dialog .usage-toggle{display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid var(--border);padding:12px 0 4px;font-size:13px}.usage-dialog .usage-toggle .usage-switch{display:inline-flex;align-items:center;gap:8px;flex:none;position:relative;cursor:pointer}.usage-dialog .usage-toggle .usage-switch input{position:absolute;opacity:0;width:1px;height:1px;padding:0;margin:0;accent-color:#38ad86}.usage-switch-track{position:relative;width:42px;height:24px;border-radius:999px;background:#657284;transition:background .15s ease;box-shadow:inset 0 0 0 1px #0002}.usage-switch-track::before{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:white;box-shadow:0 1px 3px #0004;transition:transform .15s ease}.usage-switch input:checked+.usage-switch-track{background:#38ad86}.usage-switch input:checked+.usage-switch-track::before{transform:translateX(18px)}.usage-switch input:focus-visible+.usage-switch-track{outline:2px solid #82d5b6;outline-offset:3px}.usage-switch input:disabled+.usage-switch-track,.usage-switch input:disabled~.usage-switch-state{opacity:.55;cursor:not-allowed}.usage-switch-state{font-size:12px;min-width:20px}.usage-switch-state::before{content:"Off"}.usage-switch input:checked~.usage-switch-state::before{content:"On"}@media(prefers-reduced-motion:reduce){.usage-switch-track,.usage-switch-track::before{transition:none}}.usage-dialog .usage-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px}.usage-dialog .usage-actions form{margin:0 0 0 auto}.usage-dialog .usage-actions small{font-size:11px;color:var(--muted)}</style>
-<link rel="stylesheet" href="guide.css?v=0.35.1">
-<link rel="stylesheet" href="batch.css?v=0.35.1">
+<link rel="stylesheet" href="guide.css?v=0.35.2">
+<link rel="stylesheet" href="batch.css?v=0.35.2">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -586,7 +591,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.35.1</span>
+      <span id="appVersion">v0.35.2</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -966,11 +971,11 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div id="batchRows"></div>
 </div>
 </main></div><footer class="usage-footer">FPViz · Research preview · <button type="button" id="openUsage" aria-haspopup="dialog">Usage tracking</button></footer><dialog id="usageDialog" class="usage-dialog" aria-labelledby="usageTitle"><h2 id="usageTitle">Usage tracking</h2><p>FPViz reports visits, app version, random browser and session IDs, recording counts and hours processed to the lab’s restricted Cloudflare analytics service, which also records country.</p><p><strong>No experimental data, filenames, tracking positions or analysis results are uploaded.</strong></p><label class="usage-toggle"><span>Reporting is optional. Feel free to turn it off.</span><span class="usage-switch"><input id="analyticsConsent" type="checkbox" role="switch" aria-label="Enable usage reporting"><span class="usage-switch-track" aria-hidden="true"></span><span class="usage-switch-state" aria-hidden="true"></span></span></label><p id="analyticsStatus" class="hint" role="status"></p><div class="usage-actions"><small><a href="https://analytics-dashboard.lex-kravitz.workers.dev/" target="_blank" rel="noopener noreferrer">Analytics dashboard</a> (authorized users only)</small><form method="dialog"><button type="submit">OK</button></form></div></dialog>
-<script src="numerics.js?v=0.35.1"></script>
-<script src="engine.js?v=0.35.1"></script>
-<script src="batch-files.js?v=0.35.1"></script>
-<script src="batch.js?v=0.35.1"></script>
-<script src="analytics.js?v=0.35.1"></script>
+<script src="numerics.js?v=0.35.2"></script>
+<script src="engine.js?v=0.35.2"></script>
+<script src="batch-files.js?v=0.35.2"></script>
+<script src="batch.js?v=0.35.2"></script>
+<script src="analytics.js?v=0.35.2"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -1020,7 +1025,7 @@ function closeFitWorker(worker) {
 window.addEventListener('pagehide',()=>idleFitWorkers.forEach((_,worker)=>closeFitWorker(worker)));
 async function fitInBackground(time,values,maximum,signal,key,strategy) {
   if(signal.aborted)return null;
-  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.35.1');
+  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.35.2');
   clearTimeout(idleFitWorkers.get(worker));
   idleFitWorkers.delete(worker);
   let cancel,result;
@@ -2166,15 +2171,50 @@ function qualityValue(value,key) {
   return Number(value.toPrecision(3)).toString();
 }
 
-function qualityLosses(score) {
+function qualityLossRows(score,compact=false) {
+  const labels=[['Small peaks','Peaks'],['Rise/decay shape','Shape'],['Peak dominance','Dominance'],
+    ['Fast noise','Noise'],['Reference overlap','Ref. overlap']];
+  const losses=new Map((score.losses??[]).map(l=>[l.reason,l.points]));
+  const unscored=score.value===null||losses.has('Flat signal');
+  const rows=labels.map(([reason,short])=>({reason,label:compact?short:reason,points:unscored?null:losses.get(reason)??0}));
+  if(losses.has('Flat signal'))rows.push({reason:'Flat signal',label:'Flat signal',points:100});
+  if(losses.has('Reference cap'))rows.push({reason:'Reference cap',label:'Reference cap',points:losses.get('Reference cap')});
+  rows.push({reason:'Instability',label:'Instability',points:unscored?null:losses.get('Instability')??0});
+  const artifactReason=losses.has('UV peak overlap')?'UV peak overlap':'Flagged artifacts';
+  rows.push({reason:artifactReason,label:artifactReason==='UV peak overlap'?'UV overlap':'Artifacts',
+    points:unscored?null:losses.get(artifactReason)??0});
+  return rows;
+}
+
+function qualityLosses(score,reviewArtifacts,compact=false) {
   const list=el('ul','qc-losses');
   list.setAttribute('aria-label','Points lost');
   if(score.value===null) list.append(el('li','qc-loss-note',score.reason||'Unscored'));
-  else if(!score.losses?.length) list.append(el('li','qc-loss-note','No points lost'));
-  else for(const {reason,points} of score.losses) {
+  for(const {reason,label,points} of qualityLossRows(score,compact)) {
     const row=el('li');
-    row.append(el('span','',reason),el('b','','−'+points));
+    row.dataset.severity=points===null?'unscored':points===0?'none':points>=8?'high':points>=4?'medium':'low';
+    row.title=reason+' · '+(points===null?'Not scored':points===0?'No deduction':points>=8?'Large deduction':points>=4?'Moderate deduction':'Small deduction');
+    row.append(el('span','',label),el('b','',points===null?'—':'−'+points));
     list.append(row);
+    if(points>0&&(reason==='Flagged artifacts'||reason==='UV peak overlap')&&score.artifact) {
+      const a=score.artifact, uv=reason==='UV peak overlap';
+      const detail=el('li','qc-artifact-loss');
+      const summary=uv?a.coincident+' of '+a.peaks+' peaks in UV flags':(a.flaggedFraction*100).toFixed(1)+'% of samples flagged';
+      detail.append(el('span','',summary));
+      for(const range of (a.contributors??[]).slice(0,compact?1:2)) {
+        const source=range.reference?(range.fluorescence?'Both':'UV'):'Signal';
+        detail.append(el('span','qc-artifact-range',formatPeakTime(range.start)+'–'+formatPeakTime(range.end)+' · '+source+(uv?' · '+range.peaks+' peak'+(range.peaks===1?'':'s'):'')));
+      }
+      const more=(a.contributingCount??0)-Math.min(a.contributors?.length??0,compact?1:2);
+      if(more>0)detail.append(el('span','','+'+more+' more'));
+      if(reviewArtifacts) {
+        const link=el('button','qc-artifact-link','Review artifacts ›');
+        link.type='button';
+        link.onclick=reviewArtifacts;
+        detail.append(link);
+      }
+      list.append(detail);
+    }
   }
   return list;
 }
@@ -2188,7 +2228,7 @@ function qualityScoreHelp(score) {
   const losses=score.losses?.map(({reason,points})=>reason+' −'+points).join(' · ');
   return qualityHelp('Quality score',parts.join(' + ')+' = '+total+' before deductions. Final score: '+score.value+'/100.',
     losses||'No points lost.',levels,
-    'Longer bars mean more points. Green starts at 80% of the points for that check, amber at 50%, and red is below 50%.');
+    'Longer bars mean more points. Deductions: green = zero, gray = 1–3, amber = 4–7, red = 8 or more.');
 }
 
 function qualityFactorLabel(factor,channel) {
@@ -2237,13 +2277,16 @@ function qualityGuide(channel) {
 // in each complete block on a fixed 0–100 scale and the original clock.
 function qualityTrend(windows,focusBlock) {
   const trend=el('div','qc-trend');
-  trend.tabIndex=0;
-  trend.setAttribute('role','slider');
-  trend.setAttribute('aria-label','Explore scores over time');
-  trend.setAttribute('aria-valuemin','1');
-  trend.setAttribute('aria-valuemax',windows.length);
+  const interactive=typeof focusBlock==='function'&&windows.length>0;
+  trend.setAttribute('role',interactive?'slider':'img');
+  trend.setAttribute('aria-label','QC scores by five-minute block, scale 0 to 100');
+  if(interactive) {
+    trend.tabIndex=0;
+    trend.setAttribute('aria-valuemin','1');
+    trend.setAttribute('aria-valuemax',windows.length);
+  }
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-  svg.setAttribute('viewBox','0 0 100 40');
+  svg.setAttribute('viewBox','0 0 180 62');
   svg.setAttribute('preserveAspectRatio','none');
   svg.setAttribute('aria-hidden','true');
   function shape(tag,attrs) {
@@ -2252,10 +2295,26 @@ function qualityTrend(windows,focusBlock) {
     svg.append(node);
     return node;
   }
+  function label(text,x,y,extra={}) {
+    shape('text',{x,y,fill:'var(--muted)','font-size':9,...extra}).textContent=text;
+  }
   const first=windows[0], last=windows.at(-1);
-  const x=w=>3+94*(w.start-first.start)/(last.start-first.start);
-  const y=w=>36-32*w.score.value/100;
-  const valid=w=>Number.isFinite(w?.score.value);
+  const extent=last&&first?last.start-first.start:0;
+  const x=w=>extent>0?38+137*(w.start-first.start)/extent:106.5;
+  const y=w=>46-40*(w.score.value??0)/100;
+  const valid=w=>Number.isFinite(w?.score?.value);
+  label('QC',8,26,{'text-anchor':'middle',transform:'rotate(-90 8 26)'});
+  for(const [value,at] of [[100,6],[0,46]]) {
+    label(value,31,at+3,{'text-anchor':'end'});
+    shape('line',{x1:36,x2:178,y1:at,y2:at,stroke:'var(--border)'});
+  }
+  if(first) {
+    label(formatPeakTime(first.start),36,59);
+    label(formatPeakTime(extent>0?last.start:first.end),178,59,{'text-anchor':'end'});
+  }
+  if(!windows.some(valid)) {
+    label(windows.length?'No scored windows':'No 5-min window',107,29,{'text-anchor':'middle'});
+  }
   let path='';
   for(const [i,w] of windows.entries()) {
     if(!valid(w))continue;
@@ -2266,24 +2325,19 @@ function qualityTrend(windows,focusBlock) {
     }
   }
   shape('path',{d:path,fill:'none',stroke:'currentColor','stroke-width':1.8,'stroke-linejoin':'round'});
+  trend.append(svg);
+  if(!interactive)return trend;
   const marker=shape('circle',{class:'marker',r:3.6,fill:'currentColor'});
-  const ends=el('div','qc-ends');
-  for(const [name,w] of [['Start',first],['End',last]]) {
-    const label=el('span','',name+' ');
-    label.append(el('b','',w.score.value??'—'));
-    ends.append(label);
-  }
-  trend.append(svg,ends);
   const {tip,show}=qualityTooltip(trend,'',[],visible=>trend.classList.toggle('active',visible));
   const detail=el('p');
-  tip.append(detail,el('p','','Each point combines the checks for five minutes. Start and End are the first and last complete blocks. Click or press Enter to inspect this stretch. The large score also accounts for stability and artifacts.'));
+  tip.append(detail,el('p','','Each point combines the checks for five minutes. Click or press Enter to inspect this stretch. The large score also accounts for stability and artifacts.'));
   let current=0;
   function select(index) {
     current=index;
     const w=windows[index],score=w.score;
-    const title=formatPeakTime(w.start)+'–'+formatPeakTime(w.end)+' · '+(valid(w)?score.value+'/100':'Unscored');
+    const title=formatPeakTime(w.start)+'–'+formatPeakTime(w.end)+' · '+(valid(w)?score.value:'Unscored');
     tip.firstChild.textContent=title;
-    detail.textContent=!valid(w)||score.factors.some(f=>f.points===null)?score.reason:
+    detail.textContent=!valid(w)||score.factors?.some(f=>f.points===null)?score.reason:
       orderedQualityFactors(score).map(f=>f.label+' '+f.points+'/'+f.weight).join(' · ')+(score.capped?' · Capped at 69':'');
     trend.setAttribute('aria-valuenow',index+1);
     trend.setAttribute('aria-valuetext',title);
@@ -2296,7 +2350,7 @@ function qualityTrend(windows,focusBlock) {
   trend.onclick=()=>focusBlock(windows[current]);
   trend.onpointerdown=trend.onpointermove=event=>{
     const rect=svg.getBoundingClientRect();
-    const at=100*(event.clientX-rect.left)/rect.width;
+    const at=180*(event.clientX-rect.left)/rect.width;
     const nearest=windows.reduce((best,w,i)=>Math.abs(x(w)-at)<Math.abs(x(windows[best])-at)?i:best,0);
     if(nearest!==current)select(nearest);
     if(event.pointerType==='touch')show(true);
@@ -2489,16 +2543,15 @@ function qualityArtifacts(channel) {
   return row;
 }
 
-function qualityOverview(channel,focusBlock) {
+function qualityOverview(channel,focusBlock,reviewArtifacts) {
   const {score}=channel;
   const overview=el('section','card quality-overview');
   const total=el('div','quality-score');
   total.dataset.level=score.label;
   const number=el('div');
-  number.append(el('strong','',score.value??'—'),el('small','',score.value===null?'No score':'/ 100'),qualityScoreHelp(score));
+  number.append(el('strong','',score.value??'—'),qualityScoreHelp(score));
   total.append(number);
-  if(channel.windows.length>1&&channel.windows.some(w=>w.score.value!==null))total.append(qualityTrend(channel.windows,focusBlock));
-  total.append(qualityLosses(score));
+  total.append(qualityTrend(channel.windows,focusBlock),qualityLosses(score,reviewArtifacts));
   const breakdown=el('div','quality-breakdown');
   for(const factor of orderedQualityFactors(score)) {
     const {weight,points}=factor;
@@ -2957,8 +3010,11 @@ async function renderSignalQuality(area) {
       if(channel.missing)issues.push(channel.missing.toLocaleString()+' estimated missing');
       if(channel.frozen)issues.push(channel.frozen.toLocaleString()+' frozen');
       header.append(el('span','qc-continuity',issues.join(' · ')+' readings'));
-    } else if(!flagged)header.append(el('span','muted','No flags'));
-    panel.append(header,qualityOverview(channel,viewer.focusBlock),viewer.card(channel,index));
+    }
+    panel.append(header,qualityOverview(channel,viewer.focusBlock,flagged?()=>{
+      const review=$('quality-review-'+index);
+      if(review){review.open=true;review.scrollIntoView({block:'start'});}
+    }:null),viewer.card(channel,index));
     if(flagged) {
       const review=qualityArtifactReview(channel,index,jobs,exclusions);
       review.id='quality-review-'+index;
@@ -3982,9 +4038,9 @@ $('renameChannels').onclick=()=>openChannelDialog();
 update();
 render();
 </script>
-<script src="qc-report.js?v=0.35.1"></script>
-<script src="batch-ui.js?v=0.35.1"></script>
-<script src="guide.js?v=0.35.1"></script>
+<script src="qc-report.js?v=0.35.2"></script>
+<script src="batch-ui.js?v=0.35.2"></script>
+<script src="guide.js?v=0.35.2"></script>
 </body></html>
 
 

@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.35.2
+
+- Simplify the QC tile to a bare score and a consistently visible, labeled QC trend, including single-window and too-short recordings. Remove empty flag labels.
+- Show all five checks, stability and artifact deductions in a consistent order including zero losses, color by severity, and identify the largest contributing artifact intervals with a quick link to review them. The score itself is unchanged.
+
 ## 0.35.1
 
 - Deduct up to 10 additional QC points for flagged retained-sample burden or excess corrected-peak overlap with UV artifact intervals, taking the larger penalty rather than adding both. Five existing checks and stability calculations are unchanged.

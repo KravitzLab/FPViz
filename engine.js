@@ -3048,8 +3048,21 @@
     const base = score.value;
     const deduction = base === null ? 0 : Math.min(base,Math.max(burdenPoints,coincidencePoints));
     const value = base === null ? null : base-deduction;
+    // Identify the intervals that contributed to the winning deduction.
+    // Overlapping intervals still count only once in the actual score.
+    const uvPenalty = coincidencePoints > burdenPoints;
+    const contributing = deduction ? suggestions.flatMap(range => {
+      if (uvPenalty && !range.reference) return [];
+      const [first,stop] = windowBounds(time,range.start,range.end);
+      if (stop <= first) return [];
+      const count = uvPenalty ? bound(events,stop,false,'index')-bound(events,first,false,'index') : 0;
+      if (uvPenalty && !count) return [];
+      return [{start:range.start,end:range.end,reference:!!range.reference,
+        fluorescence:!!range.fluorescence,peaks:count,samples:stop-first}];
+    }).sort((a,b)=> (uvPenalty?b.peaks-a.peaks:b.samples-a.samples)||a.start-b.start) : [];
     const artifact = { base, deduction, flaggedFraction, referenceFraction, peaks, coincident,
-      coincidence, excess, burdenPoints, coincidencePoints };
+      coincidence, excess, burdenPoints, coincidencePoints,
+      contributingCount:contributing.length, contributors:contributing.slice(0,2) };
     const labels = {transient_z:'Small peaks',decay_rise:'Rise/decay shape',peak_dominance:'Peak dominance',
       low_fraction:'Fast noise',reference_r:'Reference overlap'};
     const losses = [];

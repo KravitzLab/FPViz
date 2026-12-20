@@ -86,17 +86,25 @@ main.batch-mode #loadStatus { margin:6px 0; }
 .batch-factor-track { height:3px; border-radius:3px; overflow:hidden; background:var(--border); }
 .batch-factor-track div { height:100%; }
 .batch-score {
-  min-width:0; display:grid; align-content:start; gap:5px; padding:8px 10px; border:1px solid var(--border);
+  min-width:0; display:grid; align-content:start; gap:3px; padding:7px 9px; border:1px solid var(--border);
   background:var(--panel2); border-radius:8px;
 }
+.batch-score[data-level="Strong"] { --grade:var(--accent2); }
+.batch-score[data-level="Review"] { --grade:var(--warn); }
+.batch-score[data-level="Poor"] { --grade:var(--danger); }
+.batch-score[data-level="Unscored"] { --grade:var(--muted); }
 .batch-score .batch-flags { margin-left:auto; }
 .batch-total strong { font-size:29px; line-height:1.1; }
 .batch-score[data-level="Strong"] .batch-total strong { color:var(--accent2); }
 .batch-score[data-level="Poor"] .batch-total strong { color:var(--danger); }
+.batch-score[data-level="Review"] .batch-total strong { color:var(--warn); }
 .batch-score .batch-caption strong { font-size:10px; font-weight:500; color:var(--muted); }
 .batch-score .batch-plot canvas { height:38px; }
-.batch-score .qc-losses { gap:2px; padding-top:5px; }
-.batch-score .qc-losses span { font-size:11px; }
+.batch-score .qc-losses { gap:0; padding-top:4px; font-size:10.5px; line-height:1.25; }
+.batch-score .qc-losses span { font-size:10.5px; }
+.batch-score .qc-trend svg { height:48px; }
+.batch-score .qc-artifact-loss span { font-size:10px; }
+.batch-score .qc-artifact-loss { grid-column:1/-1; }
 .batch-artifact-detail { justify-self:end; }
 @media(max-width:1210px) {
   .batch-factor-head { display:grid; gap:1px; align-content:end; }
