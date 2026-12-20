@@ -1251,6 +1251,20 @@
       finally { if (this.preparing === job) this.preparing = null; }
     }
 
+    // Batch imports already proved the input identity and fit window.
+    // Seed the existing parameter cache directly, including short trials
+    // that deliberately skip background fitting.
+    restoreFitParameters({ start = 0, end = null, parameters }) {
+      const [lo, hi] = windowBounds(this.data.TimeStamp_Sec, start, end);
+      const known = this.fitParameters(lo, hi);
+      for (const channel of this.channels) for (const base of channels) {
+        const key = this.col(channel, base), values = parameters?.[key];
+        if (values?.length === 5 && typeof values.every === 'function' && values.every(finite)) {
+          known.set(this.raw[key], values.slice());
+        }
+      }
+    }
+
     // QC can run before preprocessing. Share the exact fit without publishing
     // processed columns, changing the audit log or fitting the same data twice.
     bleachingTrace(key, lo, hi, parameters) {
@@ -3027,6 +3041,7 @@
       reset: () => session.reset(),
       clear_processing: ({ stage }) => session.clearProcessing(stage),
       prepare_fits: args => session.prepareFits(args, fitInBackground),
+      restore_fit_parameters: args => session.restoreFitParameters(args),
       fit: args => session.debleach(args),
       motion: () => session.correct(),
       norm: args => session.normalize(args),

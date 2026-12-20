@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.34.5
+
+- Reuse batch QC summaries when the immutable acquisition, retained samples and exact bleaching coefficients match. Changes to baseline, filtering, peak settings and events no longer repeat these checks.
+- Restore cached bleaching parameters directly, even for recordings too short for background fitting. Skip unchanged raw previews and unnecessary batch card reordering.
+
 ## 0.34.4
 
 - Accelerate shared QC and report axes by merging only the required weighted tail ranks of the already-sorted recording summaries. Shared 99% limits remain identical.

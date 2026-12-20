@@ -56,8 +56,23 @@ async function startBatch(recordings, warnings, ignored) {
   pumpBatch();
 }
 
+function rawPreviewKey(row) {
+  // Raw plots depend on acquisition, tracking attachment and display
+  // labels/colors, not on fit, filter, peak, baseline or exclusions.
+  const channels = row.data.info?.channels;
+  if (!channels) return null;
+  return JSON.stringify(channels.map(c => {
+    const edit = row.options.channels?.[c.id];
+    return [c.id, edit?.label ?? c.id, edit?.colors?.signal ?? c.default_colors.signal,
+      edit?.colors?.reference ?? c.default_colors.reference];
+  }));
+}
 function batchRequest(row, exporting = false) {
-  return {record: row.record, options: row.options, cache: row.data.cache, export: exporting};
+  const cache = exporting && row.data.cache ? {key:row.data.cache.key, parameters:row.data.cache.parameters} : row.data.cache;
+  const key = rawPreviewKey(row);
+  const reuseRaw = !exporting && !!row.data.raw && key !== null && row.rawPreviewKey === key &&
+    row.rawTracking === row.record.tracking?.file && row.rawPhoto === row.record.photo.file;
+  return {record: row.record, options: row.options, cache, export: exporting, reuseRaw};
 }
 
 // Reuse one worker per lane. Browsers without worker support use the same
@@ -66,7 +81,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.34.4');
+      worker = new Worker('batch-worker.js?v=0.34.5');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -108,6 +123,11 @@ async function processLane(owner) {
         const data = await lane.run(batchRequest(row), preview => {
           if (batch !== owner) return;
           Object.assign(row.data, preview);
+          if (preview.raw) {
+            row.rawPreviewKey = rawPreviewKey(row);
+            row.rawTracking = row.record.tracking?.file;
+            row.rawPhoto = row.record.photo.file;
+          }
           fpAnalytics.record('import',row.record.photo,preview.info);
           refreshBatchRow(row);
         });
@@ -163,8 +183,14 @@ function flagCount(row) {
 }
 function orderBatchRows() {
   const rows = batchOrder();
-  $('batchRows').replaceChildren(...rows.map(r => r.card));
-  if (!rows.length) $('batchRows').append(el('div','empty','No matching recordings.'));
+  const container = $('batchRows');
+  // Workers finish out of order. Do not detach every visible card when
+  // another recording completed but neither the search nor sort changed.
+  if (!rows.length || container.children.length !== rows.length ||
+      rows.some((row,i) => container.children[i] !== row.card)) {
+    container.replaceChildren(...rows.map(r => r.card));
+    if (!rows.length) container.append(el('div','empty','No matching recordings.'));
+  }
   batch.visible = rows;
   updateSharedQCScale();
   updateReportButton();

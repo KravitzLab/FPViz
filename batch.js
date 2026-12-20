@@ -9,16 +9,26 @@
     return {start, end};
   }
 
-  async function open({record, options, cache}, preview, fitInBackground) {
+  // The source ID and retained samples/fit window must match, as must
+  // all actual fitted coefficients. Downstream baseline, filter, peak and
+  // event settings do not enter the QC calculation.
+  function sameParameters(a, b) {
+    if (!a || !b) return false;
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length && keys.every(key => {
+      const x = a[key], y = b[key];
+      return x && y && x.length === y.length && x.every((v,i) => Object.is(v,y[i]));
+    });
+  }
+
+  async function open({record, options, cache, reuseRaw = false}, preview, fitInBackground) {
     const {photo, tracking, events} = record;
     const errors = [], warnings = [...record.warnings];
     // Each import gives each immutable source File a unique ID. Neither the
     // filename nor a shared settings template can identify a recording.
     const key = JSON.stringify([record.id, options.ranges ?? [], options.startStep ?? 0, options.endStep ?? null]);
     const reuse = record.id != null && cache?.key === key ? cache.parameters : null;
-    const run = root.FPVizEngine.createEngine({
-      fitInBackground: reuse ? (t, y, max, signal, column) => reuse[column] : fitInBackground
-    });
+    const run = root.FPVizEngine.createEngine({fitInBackground});
     run('load', {name: photo.name, text: await photo.file.text(), unit: photo.type === 'processed-photometry' ? 's' : 'ms'});
     if (options.channels) run('set_channels', {channels: options.channels});
     if (tracking) {
@@ -37,14 +47,16 @@
         eventResult = run('define_events', options.events.rules);
       } catch (error) { errors.push('Events · ' + error.message); }
     }
-    if (preview) preview({info: run('info'), raw: run('plots', {stage: 'load', limit, previewBins})});
+    if (preview) preview({info: run('info'), ...(!reuseRaw ? {raw: run('plots', {stage: 'load', limit, previewBins})} : {})});
     const results = {};
     let fitCache = null;
     try {
       const current = run('info'), window = bounds(current, options);
-      if (reuse || fitInBackground) await run('prepare_fits', window);
+      if (reuse) run('restore_fit_parameters', {...window, parameters:reuse});
+      if (fitInBackground) await run('prepare_fits', window);
       results.fit = run('fit', window);
       fitCache = {key, parameters: results.fit.parameters};
+      if (reuse && cache.quality && sameParameters(reuse, fitCache.parameters)) fitCache.quality = cache.quality;
       run('motion');
       results.norm = run('norm', {start: current.first, end: null, percentile: options.percentile});
     } catch (error) { errors.push('Preprocessing · ' + error.message); }
@@ -104,11 +116,15 @@
     try {
       // Retain just the diagnostic plots, and reuse the existing unfiltered
       // norm preview for QC. The worker can release all full-length arrays.
-      out.quality = run('quality_data').map(({id, score, plots, suggestions, windows}) => ({
+      // A batch re-run with identical source, exclusions and bleaching
+      // coefficients must not repeat the expensive per-window QC analysis.
+      const quality = cache?.quality ?? run('quality_data').map(({id, score, plots, suggestions, windows}) => ({
         id, score, plots, flags: suggestions.length, flagged: suggestions.map(({start,end}) => ({start,end,mode:'flag'})),
         times: windows.map(w => w.start / 60), trend: windows.map(w => w.score.value),
         breaks: windows.map(w => w.newRun)
       }));
+      out.quality = typeof structuredClone === 'function' ? structuredClone(quality) : quality;
+      if (cache) cache.quality = quality;
     } catch (error) { errors.push('QC · ' + error.message); }
     if (info.peaks) {
       out.peakPlots = run('plots', {stage:'peaks', limit, previewBins, selectedTransientOnly:true});
