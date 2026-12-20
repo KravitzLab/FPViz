@@ -2117,7 +2117,19 @@
     const [first, stop] = windowBounds(d.TimeStamp_Sec, lo, hi);
     const time = d.TimeStamp_Sec.subarray(first, stop);
     const segments = d.SpliceSegment.subarray(first, stop);
-    const fullMask = channel => channel ? channelArtifacts(session, channel, d).mask ?? undefined : undefined;
+    const fullMask = channel => {
+      if (!channel) return undefined;
+      // Corrected flags are fit-dependent, so use them only when the exact
+      // current QC diagnostics exist, and only on the corrected norm plot.
+      const report = stage === 'norm' && hasQuality(session.qualityCache,qualityKey(session,{}))
+        ? session.qualityCache.reports.find(r=>r.id===channel.id) : null;
+      if(report?.suggestions.some(r=>r.corrected)) {
+        const masks=session.correctedArtifactMasks??=new WeakMap();
+        if(!masks.has(report))masks.set(report,artifactMask(d.TimeStamp_Sec_Original,report.suggestions));
+        return masks.get(report)??undefined;
+      }
+      return channelArtifacts(session, channel, d).mask ?? undefined;
+    };
     const mask = channel => fullMask(channel)?.subarray(first, stop);
     const T = (channel, values, name, color) =>
       sessionTrace(session, time, values, segments, name, color, limit, fullMask(channel), previewBins, stage === 'norm' && !!previewBins, first, stop);
@@ -2751,10 +2763,70 @@
     };
   }
 
+  // Rare excursions can survive motion correction even if neither original
+  // channel crosses the raw spike detector. Compare a 30 s detrended trace
+  // against the 90th percentile of 5 s block maxima (not individual samples,
+  // so a multi-second excursion does not dominate the reference).
+  // A fourfold outlier is a review candidate, not proof of an artifact.
+  function correctedArtifactSuggestions(signal, time, ids, rate) {
+    const block = Math.max(1, Math.round(5 * rate));
+    const radius = Math.max(1, Math.round(15 * rate));
+    const runs = [...segments(ids)], residual = new Float64Array(signal.length), maxima = [];
+    if (signal.length < 12 * block) return [];
+    let scale = 0;
+    for (const [start,end] of runs) {
+      if (end-start < block) continue;
+      const local = qualityResidual(signal.subarray(start,end),radius);
+      residual.set(local,start);
+      for (let i=start;i<end;i++) scale=Math.max(scale,Math.abs(signal[i]));
+      for (let i=start;i+block<=end;i+=block) {
+        let max=0;
+        for(let j=i;j<i+block;j++) max=Math.max(max,Math.abs(residual[j]));
+        maxima.push(max);
+      }
+    }
+    if(maxima.length<12)return [];
+    const typical=N.quantileInPlace(Float64Array.from(maxima),.90);
+    if(!(typical>Math.max(1e-12,scale*1e-10)))return [];
+    const threshold=4*typical, shoulder=1.25*typical, pad=Math.max(1,Math.round(rate));
+    const ranges=[], localMedian=localMedianWorkspace();
+    for (const [start,end] of runs) {
+      if(end-start<block)continue;
+      for(let i=start;i<end;) {
+        if(Math.abs(residual[i])<shoulder){i++;continue;}
+        let j=i+1, peak=i;
+        while(j<end&&Math.abs(residual[j])>=shoulder){
+          if(Math.abs(residual[j])>Math.abs(residual[peak]))peak=j;
+          j++;
+        }
+        if(Math.abs(residual[peak])>=threshold) {
+          // Verify the excursion on the corrected samples themselves. This
+          // avoids flagging artificial opposite lobes of the moving mean.
+          const left=Math.max(start,peak-radius), right=Math.min(end,peak+radius+1);
+          const baseline=localMedian(signal,left,right);
+          const ratio=Math.min(Math.abs(residual[peak]),Math.abs(signal[peak]-baseline))/typical;
+          if(ratio>=4) {
+            const first=Math.max(start,i-pad), last=Math.min(end-1,j-1+pad);
+            const prior=ranges.at(-1);
+            if(prior&&prior.run===start&&time[first]<=prior.end+2) {
+              prior.end=time[last];prior.extremeRatio=Math.max(prior.extremeRatio,ratio);
+              prior.strength=Math.max(prior.strength,ratio/4);
+              prior.viewEnd=Math.min(time[end-1],prior.end+10);
+            } else ranges.push({start:time[first],end:time[last],viewStart:Math.max(time[start],time[first]-10),
+              viewEnd:Math.min(time[end-1],time[last]+10),corrected:true,fluorescence:false,reference:false,
+              extremeRatio:ratio,strength:ratio/4,run:start});
+          }
+        }
+        i=j;
+      }
+    }
+    return ranges.map(({run,...range})=>range);
+  }
+
   // Measure typical positive peak prominence after motion correction, without
   // spectral filtering or user-selected normalization. A fixed quiet-baseline
   // denominator keeps comparisons across recordings and time blocks meaningful.
-  function qualityAmplitude(motion, time, ids, rate, radius) {
+  function qualityAmplitude(motion, time, ids, rate, radius, extreme) {
     if (!motion || !finite(motion.fit.r) || time.length < 2) return null;
     const corrected = motion.fl.map((v, i) => v - (motion.fit.intercept + motion.fit.slope * motion.uv[i]));
     let scale = 0, extent = 0;
@@ -2763,6 +2835,7 @@
       extent = Math.max(extent, Math.abs(corrected[i]));
     }
     if (extent <= Math.max(1e-12, scale * 1e-10)) return [];
+    if(extreme)extreme.push(...correctedArtifactSuggestions(corrected,time,ids,rate));
     const {sd} = baselineStats(corrected, time, null, null, 25);
     if (!(sd > 0 && finite(sd))) return null;
     const events = [], localMedian = localMedianWorkspace();
@@ -2896,7 +2969,19 @@
     const tailRatio = p50 > p01 ? (p99 - p50) / (p50 - p01) : null;
     const radius = Math.max(1, Math.round(rate * 2.5));
     const bySegment = [], windows = [];
-    const amplitude = qualityAmplitude(motion, time, ids, rate, radius);
+    const extreme=[];
+    const amplitude = qualityAmplitude(motion, time, ids, rate, radius, extreme);
+    // Keep UV coverage precise: a corrected-only interval must not expand
+    // the UV-flagged duration. Attach contained candidates to existing flags.
+    suggestions=suggestions.map(range=>({...range}));
+    for(const range of extreme) {
+      const containing=suggestions.find(raw=>raw.start<=range.start&&raw.end>=range.end);
+      if(containing) {
+        containing.corrected=true;
+        containing.extremeRatio=Math.max(containing.extremeRatio??0,range.extremeRatio);
+      } else suggestions.push(range);
+    }
+    suggestions.sort((a,b)=>b.strength-a.strength);
     const size = Math.max(2, Math.round(300 * rate));
     const detrended = new Float64Array(n);
     const frozen = new Uint8Array(n);
@@ -3045,23 +3130,29 @@
       Math.round(10*Math.max(0,Math.min(1,(value-free)/(full-free))));
     const burdenPoints = points(flaggedFraction,.005,.05);
     const coincidencePoints = points(excess,.05,.40);
+    // Even one extreme excursion should cost points in a long recording.
+    // Use the worst corrected outlier; do not add it to burden/UV penalties.
+    const extremeRatio=suggestions.reduce((max,r)=>Math.max(max,r.extremeRatio??0),0);
+    const extremePoints=extremeRatio>=4?Math.min(10,Math.round(2+.75*(extremeRatio-4))):0;
     const base = score.value;
-    const deduction = base === null ? 0 : Math.min(base,Math.max(burdenPoints,coincidencePoints));
+    const deduction = base === null ? 0 : Math.min(base,Math.max(burdenPoints,coincidencePoints,extremePoints));
     const value = base === null ? null : base-deduction;
     // Identify the intervals that contributed to the winning deduction.
     // Overlapping intervals still count only once in the actual score.
-    const uvPenalty = coincidencePoints > burdenPoints;
+    const extremePenalty=extremePoints>0&&extremePoints>=Math.max(burdenPoints,coincidencePoints);
+    const uvPenalty = !extremePenalty&&coincidencePoints > burdenPoints;
     const contributing = deduction ? suggestions.flatMap(range => {
       if (uvPenalty && !range.reference) return [];
+      if (extremePenalty && !range.corrected) return [];
       const [first,stop] = windowBounds(time,range.start,range.end);
       if (stop <= first) return [];
       const count = uvPenalty ? bound(events,stop,false,'index')-bound(events,first,false,'index') : 0;
       if (uvPenalty && !count) return [];
       return [{start:range.start,end:range.end,reference:!!range.reference,
-        fluorescence:!!range.fluorescence,peaks:count,samples:stop-first}];
-    }).sort((a,b)=> (uvPenalty?b.peaks-a.peaks:b.samples-a.samples)||a.start-b.start) : [];
+        fluorescence:!!range.fluorescence,corrected:!!range.corrected,extremeRatio:range.extremeRatio,peaks:count,samples:stop-first}];
+    }).sort((a,b)=> (extremePenalty?b.extremeRatio-a.extremeRatio:uvPenalty?b.peaks-a.peaks:b.samples-a.samples)||a.start-b.start) : [];
     const artifact = { base, deduction, flaggedFraction, referenceFraction, peaks, coincident,
-      coincidence, excess, burdenPoints, coincidencePoints,
+      coincidence, excess, burdenPoints, coincidencePoints, extremePoints, extremeRatio,
       contributingCount:contributing.length, contributors:contributing.slice(0,2) };
     const labels = {transient_z:'Small peaks',decay_rise:'Rise/decay shape',peak_dominance:'Peak dominance',
       low_fraction:'Fast noise',reference_r:'Reference overlap'};
@@ -3075,7 +3166,7 @@
         const cap = score.factors.reduce((sum,f) => sum+f.points,0)-score.stability.base;
         if (cap > 0) losses.push({reason:'Reference cap',points:cap});
         if (score.stability.deduction) losses.push({reason:'Instability',points:score.stability.deduction});
-        if (deduction) losses.push({reason:coincidencePoints>burdenPoints?'UV peak overlap':'Flagged artifacts',points:deduction});
+        if (deduction) losses.push({reason:extremePenalty?'Extreme excursion':uvPenalty?'UV peak overlap':'Flagged artifacts',points:deduction});
       }
       losses.sort((a,b)=>b.points-a.points);
     }
@@ -3257,7 +3348,7 @@
     return (action, args = {}) => operations[action](args);
   }
 
-  root.FPVizEngine = { createEngine, traceLimits, traceRange, artifactMask, amplitudeEnvelope, applyArtifactDeduction };
+  root.FPVizEngine = { createEngine, traceLimits, traceRange, artifactMask, amplitudeEnvelope, applyArtifactDeduction, correctedArtifactSuggestions };
   if (typeof module !== 'undefined') module.exports = root.FPVizEngine;
 })(globalThis);
 

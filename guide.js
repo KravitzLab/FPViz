@@ -57,7 +57,7 @@
         line('M13 79l33 -2 17 3 35 -2 32 2 35 -2 M210 79h49v-20h32v20h76',muted)+
         '<rect x="251" y="20" width="49" height="68" fill="var(--warn)" opacity=".14"/>',
         'Signal above, reference below. A jump in both at once is worth checking.'),
-      ['Review a flag','In Quality Control, select a suggested time. Look for a sudden step, a dropout or a disturbance in both traces. A large peak with a quiet reference may be real.'],
+      ['Review a flag','In Quality Control, select a suggested time. Look for a sudden step, a dropout or a disturbance in both traces. Very unusual peaks or dips in the corrected trace also get flagged. A large peak with a quiet reference may be real, so review before cutting.'],
       ['Skip a bad interval','Uncheck anything you want to keep before choosing Exclude & rescore. Cuts apply to all channels in the recording. For a manual cut, drag across the raw trace in Exclude artifacts and choose Apply slice.'],
       'Keep reverses the selection. Only the periods you mark will remain.',
       ['quality','plots']],

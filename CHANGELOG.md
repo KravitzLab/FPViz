@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.35.3
+
+- Flag rare excursions that survive motion correction, comparing their size with the usual large excursions in five-second blocks. A brief extreme excursion can now deduct 2–10 points even if total flagged duration is tiny. The largest of the burden, UV overlap and excursion deductions is used; no double charging.
+- Identify corrected excursions and their size in the score tile and review list.
+
 ## 0.35.2
 
 - Simplify the QC tile to a bare score and a consistently visible, labeled QC trend, including single-window and too-short recordings. Remove empty flag labels.

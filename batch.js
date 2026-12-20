@@ -95,6 +95,19 @@
     if (info.event_types.length) out.overlay = run('event_overlay');
     if (info.fit) out.fit = plots('fit');
     if (info.motion) out.motion = run('plots', {stage:'motion', limit, previewBins, regressionOnly:true});
+    try {
+      // Keep the full diagnostics (but not the corrected sample arrays) so
+      // both batch reruns and interactive inspection can restore them.
+      // The compact overview still uses its existing unfiltered norm preview.
+      const reports = cache?.quality ?? run('quality_data', fitWindow ?? {});
+      const quality = reports.map(({id, score, plots, suggestions, windows}) => ({
+        id, score, plots, flags: suggestions.length, flagged: suggestions.map(({start,end}) => ({start,end,mode:'flag'})),
+        times: windows.map(w => w.start / 60), trend: windows.map(w => w.score.value),
+        breaks: windows.map(w => w.newRun)
+      }));
+      out.quality = typeof structuredClone === 'function' ? structuredClone(quality) : quality;
+      if (cache) cache.quality = reports;
+    } catch (error) { errors.push('QC · ' + error.message); }
     if (info.norm) {
       out.norm = plots('norm');
       // Summarize only windows shorter than the retained span. A fixed
@@ -119,19 +132,6 @@
         }));
       } catch (error) { errors.push('Spectrum · ' + error.message); }
     }
-    try {
-      // Keep the full diagnostics (but not the corrected sample arrays) so
-      // both batch reruns and interactive inspection can restore them.
-      // The compact overview still uses its existing unfiltered norm preview.
-      const reports = cache?.quality ?? run('quality_data', fitWindow ?? {});
-      const quality = reports.map(({id, score, plots, suggestions, windows}) => ({
-        id, score, plots, flags: suggestions.length, flagged: suggestions.map(({start,end}) => ({start,end,mode:'flag'})),
-        times: windows.map(w => w.start / 60), trend: windows.map(w => w.score.value),
-        breaks: windows.map(w => w.newRun)
-      }));
-      out.quality = typeof structuredClone === 'function' ? structuredClone(quality) : quality;
-      if (cache) cache.quality = reports;
-    } catch (error) { errors.push('QC · ' + error.message); }
     if (cache && info.fit) {
       // Run after all QC/preview requests so artifact screening has finished.
       cache.artifacts = run('raw_artifact_cache');
@@ -169,7 +169,7 @@
     'Tracking', 'Events', 'Perievent_type', 'Complete_trials', 'Notes',
     'Source_rows', 'Alternating', 'Source_recorded_s', 'Longest_pause_s', 'Unpaired_rows',
     'Artifact_deduction', 'Flagged_sample_fraction', 'UV_flagged_sample_fraction', 'Peaks_in_UV_flags',
-    'UV_peak_coincidence_fraction', 'UV_peak_excess_fraction', 'QC_points_lost'];
+    'UV_peak_coincidence_fraction', 'UV_peak_excess_fraction', 'QC_points_lost', 'Extreme_excursion_ratio', 'Extreme_excursion_points'];
   function summaryCSV(rows) {
     function escape(value) {
       let s = String(value ?? '');
@@ -192,7 +192,7 @@
           info?.input?.longest_gap_s, info?.input?.unmatched_rows,
           score?.artifact?.deduction, score?.artifact?.flaggedFraction, score?.artifact?.referenceFraction,
           score?.artifact?.coincident, score?.artifact?.coincidence, score?.artifact?.excess,
-          score?.losses?.map(l=>l.reason+': '+l.points).join(' · ')].map(escape).join(','));
+          score?.losses?.map(l=>l.reason+': '+l.points).join(' · '), score?.artifact?.extremeRatio, score?.artifact?.extremePoints].map(escape).join(','));
       }
     }
     return lines.join('\r\n') + '\r\n';

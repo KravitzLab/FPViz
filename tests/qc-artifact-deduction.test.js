@@ -88,3 +88,49 @@ test('artifact attribution identifies the largest burden intervals and UV interv
   assert.equal(b.contributors[0].start,0);
   assert.equal(b.contributors[0].peaks,4);
 });
+
+test('rare corrected excursions in long recordings are flagged and lose points even with tiny coverage',()=>{
+  const {correctedArtifactSuggestions}=require('../engine.js');
+  for(const duration of [1560,4800]){
+    const rate=15, t=Float64Array.from({length:duration*rate},(_,i)=>i/rate), ids=new Uint32Array(t.length);
+    const y=t.map(x=>{const p=x%4.31;return (1-Math.exp(-p/.08))*Math.exp(-p/.6)*(1+.3*Math.sin(x*.23))+.12*Math.sin(x*31)+.2*Math.sin(x*.19);});
+    assert.deepEqual(correctedArtifactSuggestions(y,t,ids,rate),[]);
+    const onset=duration*.4;
+    for(const [amp,tau] of [[8,3],[30,1.2],[-30,1.2]]){
+      const z=y.map((v,i)=>{const p=t[i]-onset;return v+(p>0?amp*(1-Math.exp(-p/.2))*Math.exp(-p/tau):0);});
+      const ranges=correctedArtifactSuggestions(z,t,ids,rate);
+      assert.ok(ranges.some(r=>r.start<=onset+1&&r.end>=onset+1&&r.corrected));
+      const q=applyArtifactDeduction(score(),t,ranges,[]);
+      assert.ok(q.artifact.extremePoints>=2);
+      assert.ok(q.artifact.deduction>=2);
+      assert.equal(q.losses[0].reason,'Extreme excursion');
+      assert.ok(q.artifact.contributors[0].corrected);
+      assert.equal(lost(q),100-q.value);
+      assert.equal(q.artifact.referenceFraction,0);
+      // Removing the offending segment and respecting the cut clears the penalty.
+      const kept=Array.from(t.keys()).filter(i=>!ranges.some(r=>t[i]>=r.start&&t[i]<=r.end));
+      const t2=Float64Array.from(kept,i=>t[i]), y2=Float64Array.from(kept,i=>z[i]);
+      let run=0;
+      const ids2=Uint32Array.from(kept,(i,j)=>{if(j&&i!==kept[j-1]+1)run++;return run;});
+      assert.deepEqual(correctedArtifactSuggestions(y2,t2,ids2,rate),[]);
+    }
+  }
+});
+
+test('batch QC identifies an isolated corrected excursion and auto scales below it',async()=>{
+  const batch=require('../batch.js'), rows=['Time,Fluorescence,Isosbestic'];
+  const rate=15;
+  for(let i=0;i<1560*rate;i++){
+    const t=i/rate,p=t%4.31,dt=t-620,burst=dt>0?240*(1-Math.exp(-dt/.2))*Math.exp(-dt/3):0;
+    rows.push([t,800+80*Math.exp(-t/200)+24*(1-Math.exp(-p/.08))*Math.exp(-p/.6)+Math.sin(t*7)+burst,
+      1000+60*Math.exp(-t/200)+Math.sin(t)].join(','));
+  }
+  const record={id:93,path:'test.csv',photo:{name:'test.csv',type:'processed-photometry',file:{text:async()=>rows.join('\n')}},warnings:[]};
+  const fit=(t,y,max,signal,key)=>key.includes('UV')?[1000,0,60,200,1]:[800,0,80,200,1];
+  const out=await batch.process({record,options:{percentile:25,prominence:2}},null,fit);
+  assert.deepEqual(out.errors,[]);
+  assert.ok(out.quality[0].score.artifact.extremePoints>=2);
+  assert.ok(out.quality[0].flagged.some(r=>r.start<=621&&r.end>=621));
+  const limits=out.norm[0].series[0].limits;
+  assert.ok(limits.auto[1]<limits.full[1]*.6);
+});

@@ -542,6 +542,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .qc-review summary span { color:var(--muted); font-size:12px; font-weight:400; margin-left:8px; }
 .qc-review-body { display:grid; grid-template-columns:minmax(270px,26%) minmax(0,1fr); gap:14px; align-items:center; margin-top:6px; }
 .qc-review-body .plot { height:173px; }
+.qc-review-body .plot.corrected-artifact-preview { height:255px; }
 .qc-choices { display:grid; gap:3px; max-height:116px; overflow:auto; padding:2px; }
 .qc-choice { display:flex; gap:6px; align-items:center; padding:0 5px; border:1px solid transparent; border-radius:6px; }
 .qc-choice:has([aria-pressed=true]) { background:var(--panel2); border-color:var(--border); }
@@ -578,8 +579,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 }
 
 .usage-footer{padding:18px 12px;text-align:center;color:var(--muted);font-size:12px}.usage-footer button{font:inherit;color:inherit;background:none;border:0;padding:2px 5px;cursor:pointer;text-decoration:underline;text-underline-offset:2px}.usage-footer button:hover,.usage-footer button:focus-visible{color:var(--text)}.usage-dialog{width:min(440px,calc(100vw - 48px));box-sizing:border-box}.usage-dialog p{line-height:1.5;margin:10px 0;font-size:13px}.usage-dialog .usage-toggle{display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid var(--border);padding:12px 0 4px;font-size:13px}.usage-dialog .usage-toggle .usage-switch{display:inline-flex;align-items:center;gap:8px;flex:none;position:relative;cursor:pointer}.usage-dialog .usage-toggle .usage-switch input{position:absolute;opacity:0;width:1px;height:1px;padding:0;margin:0;accent-color:#38ad86}.usage-switch-track{position:relative;width:42px;height:24px;border-radius:999px;background:#657284;transition:background .15s ease;box-shadow:inset 0 0 0 1px #0002}.usage-switch-track::before{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:white;box-shadow:0 1px 3px #0004;transition:transform .15s ease}.usage-switch input:checked+.usage-switch-track{background:#38ad86}.usage-switch input:checked+.usage-switch-track::before{transform:translateX(18px)}.usage-switch input:focus-visible+.usage-switch-track{outline:2px solid #82d5b6;outline-offset:3px}.usage-switch input:disabled+.usage-switch-track,.usage-switch input:disabled~.usage-switch-state{opacity:.55;cursor:not-allowed}.usage-switch-state{font-size:12px;min-width:20px}.usage-switch-state::before{content:"Off"}.usage-switch input:checked~.usage-switch-state::before{content:"On"}@media(prefers-reduced-motion:reduce){.usage-switch-track,.usage-switch-track::before{transition:none}}.usage-dialog .usage-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px}.usage-dialog .usage-actions form{margin:0 0 0 auto}.usage-dialog .usage-actions small{font-size:11px;color:var(--muted)}</style>
-<link rel="stylesheet" href="guide.css?v=0.35.2">
-<link rel="stylesheet" href="batch.css?v=0.35.2">
+<link rel="stylesheet" href="guide.css?v=0.35.3">
+<link rel="stylesheet" href="batch.css?v=0.35.3">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -591,7 +592,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.35.2</span>
+      <span id="appVersion">v0.35.3</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -971,11 +972,11 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div id="batchRows"></div>
 </div>
 </main></div><footer class="usage-footer">FPViz · Research preview · <button type="button" id="openUsage" aria-haspopup="dialog">Usage tracking</button></footer><dialog id="usageDialog" class="usage-dialog" aria-labelledby="usageTitle"><h2 id="usageTitle">Usage tracking</h2><p>FPViz reports visits, app version, random browser and session IDs, recording counts and hours processed to the lab’s restricted Cloudflare analytics service, which also records country.</p><p><strong>No experimental data, filenames, tracking positions or analysis results are uploaded.</strong></p><label class="usage-toggle"><span>Reporting is optional. Feel free to turn it off.</span><span class="usage-switch"><input id="analyticsConsent" type="checkbox" role="switch" aria-label="Enable usage reporting"><span class="usage-switch-track" aria-hidden="true"></span><span class="usage-switch-state" aria-hidden="true"></span></span></label><p id="analyticsStatus" class="hint" role="status"></p><div class="usage-actions"><small><a href="https://analytics-dashboard.lex-kravitz.workers.dev/" target="_blank" rel="noopener noreferrer">Analytics dashboard</a> (authorized users only)</small><form method="dialog"><button type="submit">OK</button></form></div></dialog>
-<script src="numerics.js?v=0.35.2"></script>
-<script src="engine.js?v=0.35.2"></script>
-<script src="batch-files.js?v=0.35.2"></script>
-<script src="batch.js?v=0.35.2"></script>
-<script src="analytics.js?v=0.35.2"></script>
+<script src="numerics.js?v=0.35.3"></script>
+<script src="engine.js?v=0.35.3"></script>
+<script src="batch-files.js?v=0.35.3"></script>
+<script src="batch.js?v=0.35.3"></script>
+<script src="analytics.js?v=0.35.3"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -1025,7 +1026,7 @@ function closeFitWorker(worker) {
 window.addEventListener('pagehide',()=>idleFitWorkers.forEach((_,worker)=>closeFitWorker(worker)));
 async function fitInBackground(time,values,maximum,signal,key,strategy) {
   if(signal.aborted)return null;
-  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.35.2');
+  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.35.3');
   clearTimeout(idleFitWorkers.get(worker));
   idleFitWorkers.delete(worker);
   let cancel,result;
@@ -2180,8 +2181,8 @@ function qualityLossRows(score,compact=false) {
   if(losses.has('Flat signal'))rows.push({reason:'Flat signal',label:'Flat signal',points:100});
   if(losses.has('Reference cap'))rows.push({reason:'Reference cap',label:'Reference cap',points:losses.get('Reference cap')});
   rows.push({reason:'Instability',label:'Instability',points:unscored?null:losses.get('Instability')??0});
-  const artifactReason=losses.has('UV peak overlap')?'UV peak overlap':'Flagged artifacts';
-  rows.push({reason:artifactReason,label:artifactReason==='UV peak overlap'?'UV overlap':'Artifacts',
+  const artifactReason=losses.has('Extreme excursion')?'Extreme excursion':losses.has('UV peak overlap')?'UV peak overlap':'Flagged artifacts';
+  rows.push({reason:artifactReason,label:artifactReason==='UV peak overlap'?'UV overlap':artifactReason==='Extreme excursion'?'Extreme signal':'Artifacts',
     points:unscored?null:losses.get(artifactReason)??0});
   return rows;
 }
@@ -2196,13 +2197,13 @@ function qualityLosses(score,reviewArtifacts,compact=false) {
     row.title=reason+' · '+(points===null?'Not scored':points===0?'No deduction':points>=8?'Large deduction':points>=4?'Moderate deduction':'Small deduction');
     row.append(el('span','',label),el('b','',points===null?'—':'−'+points));
     list.append(row);
-    if(points>0&&(reason==='Flagged artifacts'||reason==='UV peak overlap')&&score.artifact) {
+    if(points>0&&(reason==='Flagged artifacts'||reason==='UV peak overlap'||reason==='Extreme excursion')&&score.artifact) {
       const a=score.artifact, uv=reason==='UV peak overlap';
       const detail=el('li','qc-artifact-loss');
-      const summary=uv?a.coincident+' of '+a.peaks+' peaks in UV flags':(a.flaggedFraction*100).toFixed(1)+'% of samples flagged';
+      const summary=reason==='Extreme excursion'?a.extremeRatio.toFixed(1)+'× usual large excursions':uv?a.coincident+' of '+a.peaks+' peaks in UV flags':(a.flaggedFraction*100).toFixed(1)+'% of samples flagged';
       detail.append(el('span','',summary));
       for(const range of (a.contributors??[]).slice(0,compact?1:2)) {
-        const source=range.reference?(range.fluorescence?'Both':'UV'):'Signal';
+        const source=range.corrected?'Corrected':range.reference?(range.fluorescence?'Both':'UV'):'Signal';
         detail.append(el('span','qc-artifact-range',formatPeakTime(range.start)+'–'+formatPeakTime(range.end)+' · '+source+(uv?' · '+range.peaks+' peak'+(range.peaks===1?'':'s'):'')));
       }
       const more=(a.contributingCount??0)-Math.min(a.contributors?.length??0,compact?1:2);
@@ -2536,9 +2537,9 @@ function qualityArtifacts(channel) {
   const pct=x=>(x*100).toFixed(1)+'%';
   row.append(qualityLabel('span','Artifact burden',
     'How much of the retained trace is affected by possible artifacts? Amber intervals count once, even if both channels are flagged.',
-    'We also count corrected peaks in UV-flagged intervals. The excess over approximate chance overlap can reveal artifacts that survive correction. The two checks share a maximum 10-point deduction.',
+    'We also count corrected peaks in UV-flagged intervals. The excess over approximate chance overlap can reveal artifacts that survive correction. Rare corrected excursions at least four times the usual large excursions are also flagged and cost points, even if brief. Only the largest of the three penalties is applied (up to 10).',
     pct(a.flaggedFraction)+' flagged samples. '+(a.coincidence===null?'Too few corrected peaks to assess coincidence.':a.coincident+' of '+a.peaks+' corrected peaks in UV flags ('+pct(a.coincidence)+'); '+pct(a.referenceFraction)+' of samples in UV flags.')+' '+(a.deduction?'−'+a.deduction+' points.':'No points deducted.')));
-  row.append(el('span','',pct(a.flaggedFraction)+' flagged'+(a.coincidence===null?'':' · '+pct(a.coincidence)+' peaks in UV flags')));
+  row.append(el('span','',pct(a.flaggedFraction)+' flagged'+(a.extremePoints?' · '+a.extremeRatio.toFixed(1)+'× extreme excursion':'')+(a.coincidence===null?'':' · '+pct(a.coincidence)+' peaks in UV flags')));
   row.append(el('span',a.deduction?'qc-deduction':'qc-no-loss',a.base===null?'Unscored':a.deduction?'−'+a.deduction+' pts':'No deduction'));
   return row;
 }
@@ -2588,9 +2589,11 @@ function qualityChangeNotice(channels) {
   return notice;
 }
 
-function drawArtifactPreview(chart,range,channelIndex) {
+function drawArtifactPreview(chart,range,channelIndex,corrected) {
   const {start,end,viewStart:lo,viewEnd:hi}=range;
   const series=call('plots',{stage:'artifact',lo,hi})[0].series.slice(channelIndex*2,channelIndex*2+2);
+  const showCorrected=range.corrected&&corrected;
+  chart.classList.toggle('corrected-artifact-preview',!!showCorrected);
   const layout=qualityPlotLayout(chart,'Time (s)','',4);
   const channel=info.channels[channelIndex];
   layout.showlegend=false;
@@ -2603,6 +2606,17 @@ function drawArtifactPreview(chart,range,channelIndex) {
     fillcolor:'rgba(239,118,111,.2)',line:{width:0},layer:'below'}];
   const data=plotSeries({series},'scatter');
   data[1].yaxis='y2';
+  if(showCorrected) {
+    layout.yaxis.domain=[.72,1];
+    layout.yaxis2.domain=[.37,.65];
+    layout.yaxis3={...layout.yaxis,domain:[0,.30],title:'Corrected Z'};
+    layout.xaxis.anchor='y3';
+    const {time,z}=corrected;
+    const boundTime=target=>{let a=0,b=time.length;while(a<b){const m=(a+b)>>>1;if(time[m]<target)a=m+1;else b=m;}return a;};
+    const first=boundTime(lo), stop=Math.min(time.length,boundTime(hi)+1);
+    data.push({x:time.slice(first,stop),y:z.slice(first,stop),yaxis:'y3',type:'scatter',mode:'lines',
+      name:'Corrected Z',line:{color:channel.colors.signal,width:1.4},showlegend:false});
+  }
   return Plotly.react(chart,data,layout,{displaylogo:false,displayModeBar:false});
 }
 
@@ -2659,7 +2673,7 @@ function qualityArtifactReview(channel,channelIndex,jobs,exclusions) {
     list.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
     if(window.Plotly) {
       const draw=()=>{
-        if(chart.isConnected&&active===index)return drawArtifactPreview(chart,ranges[index],channelIndex);
+        if(chart.isConnected&&active===index)return drawArtifactPreview(chart,ranges[index],channelIndex,channel.corrected);
       };
       const pending=previewDraws.get(chart);
       const next=pending?pending.then(draw,draw):draw();
@@ -2671,7 +2685,7 @@ function qualityArtifactReview(channel,channelIndex,jobs,exclusions) {
   const boxes=ranges.map((range,index)=>{
     const row=el('div','qc-choice'),box=el('input');
     const span=formatPeakTime(range.start)+'–'+formatPeakTime(range.end);
-    const source=range.fluorescence?(range.reference?'Both':signalLabel(channel)):referenceLabel(channel);
+    const source=range.corrected?'Extreme corrected signal':range.fluorescence?(range.reference?'Both':signalLabel(channel)):referenceLabel(channel);
     const preview=el('button','',span);
     preview.title='Preview '+sliceTime(range.start)+'–'+sliceTime(range.end)+' s';
     preview.append(el('small','',source));
@@ -2700,7 +2714,7 @@ function qualityArtifactReview(channel,channelIndex,jobs,exclusions) {
   body.append(controls,chart);
   review.append(qualityHelp('Artifact preview',
     'Pick a time to see the signal on top and the reference below. The shaded band shows what you would skip.',
-    'A tall signal peak can be real. Look for a matching jump in the reference, a one-sample spike, a deep drop or a sudden lasting shift. A large reference change can also trigger a flag.'),body);
+    'A tall signal peak can be real. Look for a matching jump in the reference, a one-sample spike, a deep drop or a sudden lasting shift. A large reference change can also trigger a flag. For an extreme corrected signal flag, the corrected trace appears below the raw traces.'),body);
   jobs.push(()=>inspect(0));
   return review;
 }
@@ -4038,9 +4052,9 @@ $('renameChannels').onclick=()=>openChannelDialog();
 update();
 render();
 </script>
-<script src="qc-report.js?v=0.35.2"></script>
-<script src="batch-ui.js?v=0.35.2"></script>
-<script src="guide.js?v=0.35.2"></script>
+<script src="qc-report.js?v=0.35.3"></script>
+<script src="batch-ui.js?v=0.35.3"></script>
+<script src="guide.js?v=0.35.3"></script>
 </body></html>
 
 
