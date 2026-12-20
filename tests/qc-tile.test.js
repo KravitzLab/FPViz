@@ -32,3 +32,14 @@ test('trend retains the numeric scale without a redundant axis label and handles
   assert.ok(Number.isFinite(Number(circle.attrs.cy)));
   assert.ok(single.children[0].children.some(x=>x.textContent==='300'));
 });
+
+test('all artifact deductions use one concise, clickable Artifacts row',()=>{
+  for(const reason of ['Flagged artifacts','UV peak overlap','Extreme excursion']){
+    const score={value:94,losses:[{reason,points:6}],artifact:{extremeRatio:9.7,coincident:5,peaks:20,flaggedFraction:.03}};
+    const list=ctx.qualityLosses(score,()=>{},true);
+    assert.equal(list.children.length,7);
+    assert.equal(list.children[6].children[0].textContent,'Artifacts');
+    assert.equal(list.children[6].children[0].tag,'button');
+    assert.equal(list.children[6].children[1].textContent,'−6');
+  }
+});

@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.35.5
+
+- Keep the QC badge to one Artifacts deduction, with the label opening artifact review when flags exist. Move excursion severity and interval details out of the badge.
+
 ## 0.35.4
 
 - Make QC tiles shorter with the score and trend side by side, no repeated Y-axis title, and two columns of deductions. Artifact explanations use the full tile width.

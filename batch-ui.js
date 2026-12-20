@@ -81,7 +81,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.35.4');
+      worker = new Worker('batch-worker.js?v=0.35.5');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -642,15 +642,10 @@ function batchScore(channel, quality, reviewArtifacts) {
   badge.dataset.level = score.label;
   const total = el('div','batch-total');
   total.append(el('strong','',score.value ?? '—'));
-  if(flags) {
-    const label=el('span','batch-flags',flags+' flagged');
-    label.style.color='var(--warn)';
-    total.append(label);
-  }
   const head=el('div','qc-score-head');
   head.append(total,qualityTrend(times.map((time,i)=>({start:time*60,end:time*60+300,
     score:{value:trend[i]},newRun:quality.breaks?.[i]}))));
-  badge.append(head,qualityLosses(score,reviewArtifacts,true));
+  badge.append(head,qualityLosses(score,flags?reviewArtifacts:null,true));
   badge.title = score.value == null ? score.reason : 'Final QC score after stability and artifact deductions';
   area.append(badge);
   return area;
