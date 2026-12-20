@@ -988,6 +988,7 @@
       this.qualityCache = this.previousQuality = this.jitterCache = null;
       this.eventCount = null;
       this.eventMappings = new WeakMap();
+      this.compactTraceCache = new WeakMap();
     }
 
     reset() {
@@ -1087,14 +1088,14 @@
       const [first, stop] = windowBounds(time, start, end);
       const windowTime = time.subarray(first, stop), segments = ids.subarray(first, stop);
       return this.channels.map((channel, index) => {
-        const mask = channelArtifacts(this, channel, this.data).mask?.subarray(first, stop);
+        const mask = channelArtifacts(this, channel, this.data).mask ?? undefined;
         const { z, filtered, ...spectra } = this.spectralCache.channels[index];
         const series = [
-          segmentedTrace(windowTime, z.subarray(first, stop), segments, 'Preprocessed Z-score', channel.colors.signal, limit, mask, previewBins)
+          sessionTrace(this, windowTime, z, segments, 'Preprocessed Z-score', channel.colors.signal, limit, mask, previewBins, false, first, stop)
         ];
         if (filtered) {
-          series.push(segmentedTrace(windowTime, filtered.subarray(first, stop), segments,
-            filteredTraceName(this.bandpass), channel.colors.reference, limit, mask, previewBins));
+          series.push(sessionTrace(this, windowTime, filtered, segments,
+            filteredTraceName(this.bandpass), channel.colors.reference, limit, mask, previewBins, false, first, stop));
         }
         return {
           ...spectra, id: channel.id, label: channel.label,
@@ -1831,16 +1832,38 @@
     return { x: clean(x), y: clean(y), name, color, kind };
   }
 
+  // Select only the ranks needed for the plot's three percentile ranges.
+  // Partition around the middle requested rank, then recurse into disjoint
+  // slices instead of scanning the entire recording for each percentile.
+  function selectedQuantiles(values, fractions) {
+    const positions = fractions.map(p => (values.length - 1) * p);
+    const ranks = [...new Set(positions.flatMap(p => [Math.floor(p), Math.ceil(p)]))].sort((a,b) => a-b);
+    const selected = new Map();
+    function select(first, stop, lo, hi) {
+      if (lo >= hi) return;
+      const mid = (lo + hi) >> 1, rank = ranks[mid];
+      selected.set(rank, N.selectInPlace(values.subarray(first, stop), rank - first));
+      select(first, rank, lo, mid);
+      select(rank + 1, stop, mid + 1, hi);
+    }
+    select(0, values.length, 0, ranks.length);
+    return positions.map(p => {
+      const lower = Math.floor(p), upper = Math.ceil(p), a = selected.get(lower);
+      return lower === upper ? a : a + (selected.get(upper) - a) * (p - lower);
+    });
+  }
+
   // Preview buckets deliberately overrepresent extremes. Compute the limits
   // first, from the actual finite readings in each trace, on a disposable copy.
   function traceLimits(values, mask, distribution = false) {
     let low = Infinity, high = -Infinity;
     const work = new Float64Array(values.length);
-    let n = 0, min = Infinity, max = -Infinity;
+    let n = 0, min = Infinity, max = -Infinity, negativeZero = false;
     for (let i = 0; i < values.length; i++) {
       const v = values[i];
       if (!finite(v)) continue;
       work[n++] = v;
+      if (v === 0 && Object.is(v, -0)) negativeZero = true;
       if (mask && !mask[i]) {
         low = Math.min(low, v);
         high = Math.max(high, v);
@@ -1878,7 +1901,11 @@
     // Rank summaries need one sort. Reuse it for the individual percentile
     // modes instead of repeating selection several times.
     if (distribution) copy.sort();
+    const fractions = [.005, 1 - .005, .0005, 1 - .0005, .05, 1 - .05];
+    // Preserve the original tie behavior for the unusual signed-zero case.
+    const selected = !distribution && !negativeZero ? selectedQuantiles(copy, fractions) : null;
     function quantile(p) {
+      if (selected) return selected[fractions.indexOf(p)];
       if (!distribution) return N.quantileInPlace(copy, p);
       const rank = (n - 1) * p, lower = Math.floor(rank);
       return copy[lower] + (copy[Math.ceil(rank)] - copy[lower]) * (rank - lower);
@@ -1957,14 +1984,34 @@
     return { ...trace(xs, ys, name, color, 'line', limit), limits };
   }
 
-  function plots(session, { stage, lo = null, hi = null, limit = 6000, previewBins = 0, summaryOnly = false, tracesOnly = false }) {
+  // Batch tabs often request the identical full trace with different labels.
+  // Cache only compact full-length previews; zooms and ordinary interactive
+  // plots remain uncached. Weak keys release data after a cut or reprocessing.
+  function sessionTrace(session, time, values, segments, name, color, limit, mask, bins, distribution, first, stop) {
+    if (!bins || time.length <= bins || first !== 0 || stop !== values.length || typeof structuredClone !== 'function') {
+      return segmentedTrace(time, values.subarray(first, stop), segments, name, color, limit,
+        mask?.subarray(first, stop), bins, distribution);
+    }
+    const cache = session.compactTraceCache ??= new WeakMap();
+    const cached = cache.get(values);
+    if (cached?.time === time.buffer && cached.offset === time.byteOffset && cached.mask === mask && cached.bins === bins
+        && cached.distribution === distribution) {
+      return {...structuredClone(cached.plot), name, color};
+    }
+    const plot = segmentedTrace(time, values, segments, name, color, limit, mask, bins, distribution);
+    cache.set(values, {time:time.buffer, offset:time.byteOffset, mask, bins, distribution, plot:structuredClone(plot)});
+    return plot;
+  }
+
+  function plots(session, { stage, lo = null, hi = null, limit = 6000, previewBins = 0, summaryOnly = false, tracesOnly = false, regressionOnly = false, selectedTransientOnly = false }) {
     const d = stage === 'slice' || stage === 'load' ? session.raw : session.data;
     const [first, stop] = windowBounds(d.TimeStamp_Sec, lo, hi);
     const time = d.TimeStamp_Sec.subarray(first, stop);
     const segments = d.SpliceSegment.subarray(first, stop);
-    const mask = channel => channel && channelArtifacts(session, channel, d).mask?.subarray(first, stop);
+    const fullMask = channel => channel ? channelArtifacts(session, channel, d).mask ?? undefined : undefined;
+    const mask = channel => fullMask(channel)?.subarray(first, stop);
     const T = (channel, values, name, color) =>
-      segmentedTrace(time, values.subarray(first, stop), segments, name, color, limit, mask(channel), previewBins, stage === 'norm' && !!previewBins);
+      sessionTrace(session, time, values, segments, name, color, limit, fullMask(channel), previewBins, stage === 'norm' && !!previewBins, first, stop);
     // Time-axis plots carry eventSpace so the page can overlay decoded events.
     const space = stage === 'slice' || stage === 'load' ? 'raw' : 'data';
     const P = (title, series, y = 'Signal (AU)', x = 'Time (s)') => ({
@@ -2028,15 +2075,21 @@
       return perChannel(channel => {
         const uv = d[K(channel, debleached[1])], fl = d[K(channel, debleached[0])];
         const { intercept, slope, r } = session.motion[channel.id];
-        const extent = uv.reduce(([min, max], v) => [Math.min(min, v), Math.max(max, v)], [Infinity, -Infinity]);
+        let min = Infinity, max = -Infinity;
+        for (let i = 0; i < uv.length; i++) {
+          min = Math.min(min, uv[i]);
+          max = Math.max(max, uv[i]);
+        }
+        const extent = [min, max];
         // Only the dots are sampled. The line and signed r use every retained pair.
         const pairs = trace(uv, fl, 'Samples', gray, 'markers', limit);
         pairs.limits = traceLimits(fl, mask(channel));
-        return [
-          { ...P(titled(channel, 'Motion regression'), [
+        const regression = { ...P(titled(channel, 'Motion regression'), [
             pairs,
             trace(extent, extent.map(value => intercept + slope * value), 'OLS fit · r = ' + r.toFixed(3), red)
-          ], 'Debleached fluorescence', channel.wave ? 'Debleached UV' : 'Debleached isosbestic'), panel: 'regression' },
+          ], 'Debleached fluorescence', channel.wave ? 'Debleached UV' : 'Debleached isosbestic'), panel: 'regression' };
+        if (regressionOnly) return [regression];
+        return [regression,
           P(titled(channel, 'Motion correction'), [
             T(channel, fl, 'Debleached', green), T(channel, d[K(channel, 'Estimated Motion')], 'Estimated motion', purple),
             T(channel, d[K(channel, 'CorrectedFluorescence')], 'Corrected', blue)
@@ -2124,6 +2177,7 @@
           const { mean, n } = thresholds[level];
           if (!n) continue;
           const selected = level === prominence;
+          if (selectedTransientOnly && !selected) continue;
           transientSeries.push({
             ...trace(relative, mean, 'P' + level + (selected ? ' selected' : ''), selected ? (many ? signalColor(channel) : green) : gray),
             width: selected ? 2.8 : 1.2,
@@ -2505,6 +2559,19 @@
     return { add, finish };
   }
 
+  // Peak windows overlap heavily. Keep a reusable buffer without changing
+  // the exact median or the acquisition order of the source readings.
+  function localMedianWorkspace() {
+    let scratch = new Float64Array(0);
+    return (signal, start, end) => {
+      const n = end - start;
+      if (!n) return NaN;
+      if (scratch.length < n) scratch = new Float64Array(n);
+      for (let i = 0; i < n; i++) scratch[i] = signal[start + i];
+      return N.medianInPlace(n === scratch.length ? scratch : scratch.subarray(0, n));
+    };
+  }
+
   // Use one detector for the preview, the badge and each timeline block.
   function qualityEvents(bySegment, detrended, rate, seconds, preview) {
     const deltas = new Float64Array(bySegment.reduce((n, part) => n + part.residual.length - 1, 0));
@@ -2517,14 +2584,7 @@
     const waves = preview && waveformAccumulator(rate);
     // The two three-second baseline windows are short but evaluated for
     // thousands of peaks. Reuse storage and select only their middle ranks.
-    let scratch = new Float64Array(0);
-    function localMedian(signal, start, end) {
-      const n = end - start;
-      if (!n) return NaN;
-      if (scratch.length < n) scratch = new Float64Array(n);
-      for (let i = 0; i < n; i++) scratch[i] = signal[start + i];
-      return N.medianInPlace(n === scratch.length ? scratch : scratch.subarray(0, n));
-    }
+    const localMedian = localMedianWorkspace();
     const peaks = [], dips = [], ratios = [];
     for (const { signal, residual, segmentTime: time } of bySegment) {
       if (!(sd > 0 && noise > 0)) continue;
@@ -2582,7 +2642,7 @@
     if (extent <= Math.max(1e-12, scale * 1e-10)) return [];
     const {sd} = baselineStats(corrected, time, null, null, 25);
     if (!(sd > 0 && finite(sd))) return null;
-    const events = [];
+    const events = [], localMedian = localMedianWorkspace();
     for (const [start, end] of segments(ids)) {
       const signal = corrected.subarray(start, end), clock = time.subarray(start, end);
       if (signal.length < Math.max(5, Math.ceil(rate * 6))) continue;
@@ -2593,8 +2653,8 @@
         const t = clock[i];
         if (t - 3 < clock[0] || t + 3 > clock.at(-1)) continue;
         if (Math.min(prominence, residual[i] - center) < threshold) continue;
-        const before = N.median(signal.subarray(bound(clock, t - 3), i));
-        const after = N.median(signal.subarray(i + 1, bound(clock, t + 3, true)));
+        const before = localMedian(signal, bound(clock, t - 3), i);
+        const after = localMedian(signal, i + 1, bound(clock, t + 3, true));
         const height = Math.min(prominence, residual[i] - center, signal[i] - before, signal[i] - after);
         if (height > 0 && height >= threshold) events.push({index: start + i, z: height / sd});
       }
@@ -2604,7 +2664,10 @@
 
   function amplitudeSummary(events, start, end, preview) {
     if (!events) return {transient_z: null, transient_z_count: 0};
-    const heights = events.filter(event => event.index >= start && event.index < end).map(event => event.z);
+    // Events are emitted in sample order. Visit only the requested time block.
+    const first = bound(events, start, false, 'index'), stop = bound(events, end, false, 'index');
+    const heights = new Array(stop - first);
+    for (let i = first; i < stop; i++) heights[i - first] = events[i].z;
     if (preview) {
       const step = Math.max(1, Math.ceil(heights.length / 512));
       preview.amplitude = heights.filter((_, i) => i % step === 0);

@@ -76,7 +76,7 @@
     out.events = eventSummary?.channels.map(({name, pulses}) => ({name, pulses}));
     if (info.event_types.length) out.overlay = run('event_overlay');
     if (info.fit) out.fit = plots('fit');
-    if (info.motion) out.motion = plots('motion').filter(p => p.panel === 'regression');
+    if (info.motion) out.motion = run('plots', {stage:'motion', limit, previewBins, regressionOnly:true});
     if (info.norm) {
       out.norm = plots('norm');
       // Summarize only windows shorter than the retained span. A fixed
@@ -111,10 +111,7 @@
       }));
     } catch (error) { errors.push('QC · ' + error.message); }
     if (info.peaks) {
-      out.peakPlots = plots('peaks').map(p => {
-        if (p.transient) p.series = p.series.filter(s => s.name.endsWith(' selected'));
-        return p;
-      });
+      out.peakPlots = run('plots', {stage:'peaks', limit, previewBins, selectedTransientOnly:true});
     }
     if (info.perievent) {
       const peri = run('perievent_result', {summaryOnly: true});

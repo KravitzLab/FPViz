@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.34.3
+
+- Speed up exact percentile range calculations by selecting ranks in disjoint partitions instead of repeatedly scanning entire traces. Reuse compact full-length previews and skip batch motion/transient plots that are never displayed.
+- Reuse QC median workspaces and limit per-window prominence summaries to the relevant events. QC thresholds, scores, corrected signals and plot ranges are unchanged.
+
 ## 0.34.1
 
 - Move usage tracking into a footer link with a privacy disclosure and opt-out dialog.
