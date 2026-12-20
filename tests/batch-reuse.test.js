@@ -96,3 +96,55 @@ test('opening batch detail restores full QC diagnostics and rebuilds the current
   const independent=await batch.open({record,options:cut},null,fit);
   assert.deepEqual(changed.run('quality_data',{includeTrace:true}),independent.run('quality_data',{includeTrace:true}));
 });
+
+test('sparse raw artifact screening survives cuts and fitting changes, never another source', async()=>{
+  const record=fixture(19,24000);
+  const text=await record.photo.file.text();
+  const rows=text.split('\n');
+  for(const i of [300,1800,9000,17000]){
+    const parts=rows[i+1].split(',');
+    parts[1]=String(Number(parts[1])+2000);
+    parts[2]=String(Number(parts[2])+1000);
+    rows[i+1]=parts.join(',');
+  }
+  record.photo.file.text=async()=>rows.join('\n');
+  const initial=await batch.process({record,options},null,fit);
+  assert.ok(initial.cache.artifacts[0].sources.some(s=>s.hits.size>0));
+  assert.ok(initial.cache.quality[0].suggestions.length>0);
+  const opts={...options,ranges:[{start:100,end:140,mode:'exclude'}],startStep:1};
+  const fresh=await batch.process({record,options:opts},null,fit);
+  const reopened=await batch.open({record,options:opts,cache:initial.cache},null,fit);
+  // Inspect the raw artifact cache BEFORE requesting any plots or QC.
+  assert.deepEqual(reopened.run('raw_artifact_cache'),initial.cache.artifacts);
+  assert.equal(reopened.cache.quality,undefined);
+  assert.deepEqual(withoutCache(batch.summarize(reopened)),withoutCache(fresh));
+  assert.notDeepEqual(fresh.cache.quality[0].suggestions,initial.cache.quality[0].suggestions);
+  const other=await batch.open({record:fixture(20),options,cache:initial.cache},null,fit);
+  assert.deepEqual(other.run('raw_artifact_cache'),[]);
+  // Caller changes cannot mutate cached hits in the session.
+  const copied=reopened.run('raw_artifact_cache');
+  copied[0].sources[0].hits.clear();
+  assert.deepEqual(reopened.run('raw_artifact_cache'),initial.cache.artifacts);
+});
+
+test('raw artifact caches keep two channels separate across recording gaps', async()=>{
+  const rows=['TimeStamp,CH1-470,CH1-410,CH2-470,CH2-410'];
+  for(let i=0;i<14000;i++){
+    const t=i/15+(i>=7000?90:0);
+    const a=i===2300?2500:0,b=i===10200?3000:0;
+    rows.push([1000*t,800+80*Math.exp(-t/200)+Math.sin(t*7)+a,
+      1000+60*Math.exp(-t/200)+Math.sin(t)+a,
+      800+80*Math.exp(-t/200)+Math.cos(t*9)+b,
+      1000+60*Math.exp(-t/200)+Math.cos(t*2)+b].join(','));
+  }
+  const record={id:21,photo:{name:'two.csv',type:'photometry',file:{text:async()=>rows.join('\n')}},warnings:[]};
+  const first=await batch.process({record,options},null,fit);
+  assert.deepEqual(first.errors,[]);
+  assert.equal(first.cache.artifacts.length,2);
+  assert.ok(first.cache.artifacts.every(c=>c.sources.some(s=>s.hits.size>0)));
+  const update={...options,ranges:[{start:145,end:165,mode:'exclude'}]};
+  const expected=await batch.process({record,options:update},null,fit);
+  const actual=await batch.process({record,options:update,cache:first.cache},null,fit);
+  assert.deepEqual(withoutCache(actual),withoutCache(expected));
+  assert.deepEqual(actual.cache.artifacts,first.cache.artifacts);
+});

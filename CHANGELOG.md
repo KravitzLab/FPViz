@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.34.9
+
+- Cache sparse raw artifact candidates per immutable batch acquisition, preserving them across changes to exclusion ranges and bleaching windows. Rebuild flagged intervals and masks on the retained samples, without repeating raw screening.
+- Visit sparse artifact hits in acquisition order rather than scanning the whole recording for their indices. Keep the full scan for dense candidates and cap the saved cache at 4,096 hits per channel. Artifact thresholds, flags, trace scales and QC metrics remain unchanged.
+
 ## 0.34.8
 
 - Restore full QC diagnostics from a processed batch recording when opening its interactive detail view. Rebuild only the corrected trace for the current baseline; never retain full corrected sample arrays in the batch QC cache.

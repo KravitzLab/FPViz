@@ -2551,7 +2551,21 @@
       }
       return true;
     }
-    for (let i = 0; i < time.length; i++) {
+    // Candidate maps are usually sparse. Visit only hits in this retained
+    // run, in acquisition order, rather than looking up both maps for every
+    // sample. Dense flags use the original scan to bound worst-case work.
+    let indices = null;
+    if ((fl.hits.size + uv.hits.size) * 50 < time.length) {
+      indices = [];
+      const hits = [...new Set([...fl.hits.keys(), ...uv.hits.keys()])].sort((a,b) => a-b);
+      for (const sample of hits) {
+        if (sample < originalSamples[0] || sample > originalSamples.at(-1)) continue;
+        const i = bound(originalSamples, sample);
+        if (originalSamples[i] === sample) indices.push(i);
+      }
+    }
+    for (let j = 0, n = indices?.length ?? time.length; j < n; j++) {
+      const i = indices ? indices[j] : j;
       const fluorescence = fl.hits.get(originalSamples[i]) ?? 0;
       const control = uv.hits.get(originalSamples[i]) ?? 0;
       if (!fluorescence && !control) continue;
@@ -2773,6 +2787,33 @@
       flat: values.every(value => value === values[0]), flatReference: reference.every(value => value === reference[0])
     });
     return { metrics, score, cutoff: psd.cutoff };
+  }
+
+  // Raw acquisition screening is independent of cuts and preprocessing.
+  // Export only sparse hits, not the sample-length residuals or masks.
+  // Bound the cache size even for exceptionally noisy acquisitions.
+  function rawArtifactCache(session) {
+    const maxHits = 4096;
+    return session.channels.flatMap(channel => {
+      const sources = channel.artifactHits;
+      if (!sources || sources.reduce((n, source) => n + source.hits.size, 0) > maxHits) return [];
+      return [{ id: channel.id, sources: sources.map(({threshold, hits}) => ({threshold, hits: new Map(hits)})) }];
+    });
+  }
+
+  function restoreRawArtifacts(session, { reports }) {
+    if (!session.raw || !Array.isArray(reports)) return;
+    const n = session.raw.TimeStamp_Sec.length;
+    for (const channel of session.channels) {
+      const sources = reports.find(report => report?.id === channel.id)?.sources;
+      if (!Array.isArray(sources) || sources.length !== channels.length ||
+          !sources.every(source => finite(source?.threshold) && source.threshold > 0 &&
+            source.hits instanceof Map && source.hits.size <= 4096 &&
+            [...source.hits].every(([i, strength]) => Number.isInteger(i) && i >= 0 && i < n &&
+              finite(strength) && strength > 1))) continue;
+      channel.artifactHits = sources.map(({threshold, hits}) => ({threshold, hits: new Map(hits)}));
+      channel.artifacts = new WeakMap();
+    }
   }
 
   function artifactMask(time, ranges) {
@@ -3097,6 +3138,8 @@
       motion: () => session.correct(),
       norm: args => session.normalize(args),
       tracking: args => session.speed(args),
+      raw_artifact_cache: () => rawArtifactCache(session),
+      restore_raw_artifacts: args => restoreRawArtifacts(session, args),
       restore_quality_reports: args => restoreQualityReports(session, args),
       quality_data: args => qualityData(session, args),
       spectral_data: args => spectralData(session,args),

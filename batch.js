@@ -30,6 +30,11 @@
     const reuse = record.id != null && cache?.key === key ? cache.parameters : null;
     const run = root.FPVizEngine.createEngine({fitInBackground});
     run('load', {name: photo.name, text: await photo.file.text(), unit: photo.type === 'processed-photometry' ? 's' : 'ms'});
+    // Acquisition IDs are immutable for the lifetime of the batch. Raw
+    // artifact candidates survive changes to exclusions or fitting windows.
+    if (record.id != null && cache?.artifactSource === record.id) {
+      run('restore_raw_artifacts', {reports: cache.artifacts});
+    }
     if (options.channels) run('set_channels', {channels: options.channels});
     if (tracking) {
       try { run('load_tracking', {text: await tracking.file.text(), unit: 'ms'}); }
@@ -55,7 +60,7 @@
       if (reuse) run('restore_fit_parameters', {...window, parameters:reuse});
       if (fitInBackground) await run('prepare_fits', window);
       results.fit = run('fit', window);
-      fitCache = {key, parameters: results.fit.parameters};
+      fitCache = {key, parameters: results.fit.parameters, artifactSource: record.id};
       if (reuse && cache.quality && sameParameters(reuse, fitCache.parameters) &&
           run('restore_quality_reports', {reports: cache.quality})) fitCache.quality = cache.quality;
       run('motion');
@@ -127,6 +132,10 @@
       out.quality = typeof structuredClone === 'function' ? structuredClone(quality) : quality;
       if (cache) cache.quality = reports;
     } catch (error) { errors.push('QC · ' + error.message); }
+    if (cache && info.fit) {
+      // Run after all QC/preview requests so artifact screening has finished.
+      cache.artifacts = run('raw_artifact_cache');
+    }
     if (info.peaks) {
       out.peakPlots = run('plots', {stage:'peaks', limit, previewBins, selectedTransientOnly:true});
     }
