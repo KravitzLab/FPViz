@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.34.8
+
+- Restore full QC diagnostics from a processed batch recording when opening its interactive detail view. Rebuild only the corrected trace for the current baseline; never retain full corrected sample arrays in the batch QC cache.
+- Require identical acquisition, exclusions, fit window and bleaching coefficients for reuse. QC metrics, artifact suggestions and scores are unchanged.
+
 ## 0.34.7
 
 - Reuse exact downsampled interactive plot coordinates and ranges for up to three recently viewed windows per immutable signal. Keep cache keys sensitive to time bounds, cuts, masks, sampling and plot limits.

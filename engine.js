@@ -2999,6 +2999,18 @@
       (cached.includeTrace && cached.first === first && cached.stop === stop && cached.percentile === percentile));
   }
 
+  // Batch.open has already checked the immutable recording, cuts, fit window
+  // and exact fitted coefficients. Seed diagnostics only: the interactive
+  // corrected trace is reconstructed for the current baseline on demand.
+  function restoreQualityReports(session, { reports }) {
+    if (typeof structuredClone !== 'function' || !session.fit || !Array.isArray(reports) ||
+        reports.length !== session.channels.length ||
+        !reports.every((r, i) => r?.id === session.channels[i].id &&
+          r.metrics && r.score && r.plots && Array.isArray(r.windows) && !r.corrected)) return false;
+    session.qualityCache = { reports: structuredClone(reports), ...qualityKey(session, {}) };
+    return true;
+  }
+
   function qualityData(session, args) {
     if (!session.data) throw Error('Load photometry first.');
     const key = qualityKey(session, args);
@@ -3085,6 +3097,7 @@
       motion: () => session.correct(),
       norm: args => session.normalize(args),
       tracking: args => session.speed(args),
+      restore_quality_reports: args => restoreQualityReports(session, args),
       quality_data: args => qualityData(session, args),
       spectral_data: args => spectralData(session,args),
       set_bandpass_filter: args => session.setBandpassFilter(args),

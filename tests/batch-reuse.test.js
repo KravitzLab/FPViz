@@ -33,7 +33,8 @@ test('QC cache is reused only for matching acquisition, cuts, fit and coefficien
   const reused=batch.summarize(data);
   assert.deepEqual(withoutCache(reused),withoutCache(fresh));
   reused.quality[0].score.value=-1;
-  assert.deepEqual(reused.cache.quality,initial.quality);
+  assert.deepEqual(reused.cache.quality,initial.cache.quality);
+  assert.equal(reused.cache.quality[0].score.value,initial.quality[0].score.value);
   const changed=await batch.open({record,options:{...updated,ranges:[{start:20,end:30,mode:'exclude'}]},cache:initial.cache},null,fit);
   assert.equal(changed.cache?.quality,undefined);
   const other=await batch.open({record:fixture(2),options:updated,cache:initial.cache},null,fit);
@@ -68,4 +69,30 @@ test('reused raw preview sends only metadata while normal import still sends plo
   assert.deepEqual(repeated.quality,original.quality);
   await batch.process({record,options},value=>{preview=value;},fit);
   assert.ok(preview.raw.length);
+});
+
+test('opening batch detail restores full QC diagnostics and rebuilds the current trace',async()=>{
+  const record=fixture();
+  const initial=await batch.process({record,options},null,fit);
+  const updated={...options,percentile:40,channels:{CH1:{label:'NAc',colors:{signal:'#123456'}}}};
+  const fresh=await batch.open({record,options:updated},null,fit);
+  const expected=fresh.run('quality_data',{includeTrace:true});
+  const reused=await batch.open({record,options:updated,cache:initial.cache},null,fit);
+  assert.ok(reused.cache.quality.every(r=>!r.corrected));
+  // Full QC recomputation requires peak finding; restoring the diagnostics
+  // must not call it when opening the QC detail.
+  const original=N.findPeaks;
+  try {
+    N.findPeaks=()=>{throw Error('Unexpected QC recalculation');};
+    const actual=reused.run('quality_data',{includeTrace:true});
+    assert.deepEqual(actual,expected);
+    actual[0].score.value=-1;
+    assert.deepEqual(reused.run('quality_data',{includeTrace:true}),expected);
+  } finally { N.findPeaks=original; }
+  // Changing the retained samples must invalidate the restored diagnostics.
+  const cut={...updated,ranges:[{start:20,end:30,mode:'exclude'}]};
+  const changed=await batch.open({record,options:cut,cache:initial.cache},null,fit);
+  assert.equal(changed.cache.quality,undefined);
+  const independent=await batch.open({record,options:cut},null,fit);
+  assert.deepEqual(changed.run('quality_data',{includeTrace:true}),independent.run('quality_data',{includeTrace:true}));
 });

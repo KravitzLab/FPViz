@@ -56,7 +56,8 @@
       if (fitInBackground) await run('prepare_fits', window);
       results.fit = run('fit', window);
       fitCache = {key, parameters: results.fit.parameters};
-      if (reuse && cache.quality && sameParameters(reuse, fitCache.parameters)) fitCache.quality = cache.quality;
+      if (reuse && cache.quality && sameParameters(reuse, fitCache.parameters) &&
+          run('restore_quality_reports', {reports: cache.quality})) fitCache.quality = cache.quality;
       run('motion');
       results.norm = run('norm', {start: current.first, end: null, percentile: options.percentile});
     } catch (error) { errors.push('Preprocessing · ' + error.message); }
@@ -114,17 +115,17 @@
       } catch (error) { errors.push('Spectrum · ' + error.message); }
     }
     try {
-      // Retain just the diagnostic plots, and reuse the existing unfiltered
-      // norm preview for QC. The worker can release all full-length arrays.
-      // A batch re-run with identical source, exclusions and bleaching
-      // coefficients must not repeat the expensive per-window QC analysis.
-      const quality = cache?.quality ?? run('quality_data').map(({id, score, plots, suggestions, windows}) => ({
+      // Keep the full diagnostics (but not the corrected sample arrays) so
+      // both batch reruns and interactive inspection can restore them.
+      // The compact overview still uses its existing unfiltered norm preview.
+      const reports = cache?.quality ?? run('quality_data');
+      const quality = reports.map(({id, score, plots, suggestions, windows}) => ({
         id, score, plots, flags: suggestions.length, flagged: suggestions.map(({start,end}) => ({start,end,mode:'flag'})),
         times: windows.map(w => w.start / 60), trend: windows.map(w => w.score.value),
         breaks: windows.map(w => w.newRun)
       }));
       out.quality = typeof structuredClone === 'function' ? structuredClone(quality) : quality;
-      if (cache) cache.quality = quality;
+      if (cache) cache.quality = reports;
     } catch (error) { errors.push('QC · ' + error.message); }
     if (info.peaks) {
       out.peakPlots = run('plots', {stage:'peaks', limit, previewBins, selectedTransientOnly:true});
