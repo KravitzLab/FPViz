@@ -167,7 +167,9 @@
     'QC', 'Flags', 'Peak_dominance', 'Power_below_2Hz_fraction', 'Decay_rise', 'Reference_r', 'Peak_prominence_Z',
     'Stability_deduction', 'Baseline_percentile', 'Low_Hz', 'High_Hz', 'Prominence', 'Peaks',
     'Tracking', 'Events', 'Perievent_type', 'Complete_trials', 'Notes',
-    'Source_rows', 'Alternating', 'Source_recorded_s', 'Longest_pause_s', 'Unpaired_rows'];
+    'Source_rows', 'Alternating', 'Source_recorded_s', 'Longest_pause_s', 'Unpaired_rows',
+    'Artifact_deduction', 'Flagged_sample_fraction', 'UV_flagged_sample_fraction', 'Peaks_in_UV_flags',
+    'UV_peak_coincidence_fraction', 'UV_peak_excess_fraction', 'QC_points_lost'];
   function summaryCSV(rows) {
     function escape(value) {
       let s = String(value ?? '');
@@ -187,7 +189,10 @@
           info?.tracking_source === 'embedded' ? 'Embedded X/Y' : info?.tracking ? record.tracking?.name : '',
           info?.event_file, peri?.type, peri?.complete, [...errors, ...warnings, ...(score?.value === null && score.reason ? [score.reason] : [])].join(' · '),
           info?.input?.source_rows, info?.input?.alternating, info?.input?.recorded_s,
-          info?.input?.longest_gap_s, info?.input?.unmatched_rows].map(escape).join(','));
+          info?.input?.longest_gap_s, info?.input?.unmatched_rows,
+          score?.artifact?.deduction, score?.artifact?.flaggedFraction, score?.artifact?.referenceFraction,
+          score?.artifact?.coincident, score?.artifact?.coincidence, score?.artifact?.excess,
+          score?.losses?.map(l=>l.reason+': '+l.points).join(' · ')].map(escape).join(','));
       }
     }
     return lines.join('\r\n') + '\r\n';

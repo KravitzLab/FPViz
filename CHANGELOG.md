@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.35.1
+
+- Deduct up to 10 additional QC points for flagged retained-sample burden or excess corrected-peak overlap with UV artifact intervals, taking the larger penalty rather than adding both. Five existing checks and stability calculations are unchanged.
+- Enlarge single-recording and batch QC score tiles and list exactly where points were lost, including the reference cap, stability and artifact deductions. Add artifact diagnostics to the summary CSV and describe provisional thresholds in the guide.
+
 ## 0.35.0
 
 - Add Fast and Legacy double-exponential fitting to Preprocessing. Fast initializes each signal/reference fit independently from 2,048 sample-bin means and refines the same bounded model on every sample of the selected window using analytic derivatives.

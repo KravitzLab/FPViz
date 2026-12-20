@@ -2945,7 +2945,7 @@
       transient_asymmetry: transients.filtered[0].asymmetry
     };
     return {
-      metrics, score: applyStability(checks.score, windows), suggestions, windows, windowCount: estimates.length, missing, frozenCount, transients, plots,
+      metrics, score: applyArtifactDeduction(applyStability(checks.score, windows), time, suggestions, amplitude), suggestions, windows, windowCount: estimates.length, missing, frozenCount, transients, plots,
       cutoff: checks.cutoff, percentiles: { p01, p50, p99 }
     };
   }
@@ -3007,6 +3007,67 @@
     return { ...score, value, label: value === null ? score.label : qualityLevel(value), stability };
   }
 
+
+  // Measure the union of flagged retained samples, never wall-clock gaps
+  // or excluded samples. Corrected peaks are the same events used for peak Z.
+  // Reference flags are conservative, padded artifact intervals, not all UV peaks.
+  function artifactCoverage(time, suggestions) {
+    const merge = ranges => {
+      const sorted = ranges.map(({start,end}) => windowBounds(time,start,end))
+        .filter(([first,stop]) => stop > first).sort((a,b) => a[0]-b[0]);
+      const union = [];
+      for (const [first,stop] of sorted) {
+        const last = union.at(-1);
+        if (last && first <= last[1]) last[1] = Math.max(last[1],stop);
+        else union.push([first,stop]);
+      }
+      return union;
+    };
+    const all = merge(suggestions), reference = merge(suggestions.filter(s => s.reference));
+    const fraction = ranges => ranges.reduce((n,[first,stop]) => n+stop-first,0)/time.length;
+    return { flaggedFraction: fraction(all), referenceFraction: fraction(reference), reference };
+  }
+
+  function applyArtifactDeduction(score, time, suggestions, events) {
+    const { flaggedFraction, referenceFraction, reference } = artifactCoverage(time,suggestions);
+    let coincident = 0, next = 0;
+    for (const {index} of events ?? []) {
+      while (next < reference.length && reference[next][1] <= index) next++;
+      if (next < reference.length && reference[next][0] <= index) coincident++;
+    }
+    const peaks = events?.length ?? 0;
+    const coincidence = peaks >= 5 ? coincident / peaks : null;
+    // Approximate uniform-time chance overlap. Do not double-charge events
+    // and their flagged duration; use the larger of the two deductions.
+    const excess = coincidence === null || referenceFraction >= 1 ? null :
+      Math.max(0,(coincidence-referenceFraction)/(1-referenceFraction));
+    const points = (value,free,full) => value === null ? 0 :
+      Math.round(10*Math.max(0,Math.min(1,(value-free)/(full-free))));
+    const burdenPoints = points(flaggedFraction,.005,.05);
+    const coincidencePoints = points(excess,.05,.40);
+    const base = score.value;
+    const deduction = base === null ? 0 : Math.min(base,Math.max(burdenPoints,coincidencePoints));
+    const value = base === null ? null : base-deduction;
+    const artifact = { base, deduction, flaggedFraction, referenceFraction, peaks, coincident,
+      coincidence, excess, burdenPoints, coincidencePoints };
+    const labels = {transient_z:'Small peaks',decay_rise:'Rise/decay shape',peak_dominance:'Peak dominance',
+      low_fraction:'Fast noise',reference_r:'Reference overlap'};
+    const losses = [];
+    if (value !== null) {
+      if (score.reason && score.value === 0) losses.push({ reason:'Flat signal', points:100 });
+      else {
+        for (const f of score.factors) if (f.points < f.weight) {
+          losses.push({ reason:labels[f.key], points:f.weight-f.points });
+        }
+        const cap = score.factors.reduce((sum,f) => sum+f.points,0)-score.stability.base;
+        if (cap > 0) losses.push({reason:'Reference cap',points:cap});
+        if (score.stability.deduction) losses.push({reason:'Instability',points:score.stability.deduction});
+        if (deduction) losses.push({reason:coincidencePoints>burdenPoints?'UV peak overlap':'Flagged artifacts',points:deduction});
+      }
+      losses.sort((a,b)=>b.points-a.points);
+    }
+    return {...score, value, label:value===null?score.label:qualityLevel(value), artifact, losses};
+  }
 
   function qualityHistogram(signal, { p01, p50, p99 }, bins = 60) {
     let extent = 0;
@@ -3074,7 +3135,7 @@
     if (typeof structuredClone !== 'function' || !session.fit || !Array.isArray(reports) ||
         reports.length !== session.channels.length ||
         !reports.every((r, i) => r?.id === session.channels[i].id &&
-          r.metrics && r.score && r.plots && Array.isArray(r.windows) && !r.corrected)) return false;
+          r.metrics && r.score?.artifact && Array.isArray(r.score.losses) && r.plots && Array.isArray(r.windows) && !r.corrected)) return false;
     session.qualityCache = { reports: structuredClone(reports), ...qualityKey(session, {}) };
     return true;
   }
@@ -3183,7 +3244,7 @@
     return (action, args = {}) => operations[action](args);
   }
 
-  root.FPVizEngine = { createEngine, traceLimits, traceRange, artifactMask, amplitudeEnvelope };
+  root.FPVizEngine = { createEngine, traceLimits, traceRange, artifactMask, amplitudeEnvelope, applyArtifactDeduction };
   if (typeof module !== 'undefined') module.exports = root.FPVizEngine;
 })(globalThis);
 

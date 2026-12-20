@@ -81,7 +81,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.35.0');
+      worker = new Worker('batch-worker.js?v=0.35.1');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -625,7 +625,7 @@ function batchScore(channel, quality) {
   for (const factor of orderedQualityFactors(score)) {
     const item = el('div','batch-factor');
     const track = el('div','batch-factor-track'), fill = el('div');
-    const fraction = !score.value ? 0 : factor.points / factor.weight;
+    const fraction = score.value == null || score.reason ? 0 : factor.points / factor.weight;
     fill.style.width = 100*fraction+'%';
     fill.style.background = fraction>=.8 ? 'var(--accent)' : fraction>=.5 ? 'var(--warn)' : 'var(--danger)';
     track.append(fill);
@@ -638,7 +638,6 @@ function batchScore(channel, quality) {
     item.title = factor.points == null ? 'Unscored' : factor.points+' / '+factor.weight+' points';
     area.append(item);
   }
-  const {deduction,spread} = score.stability;
   const badge = el('div','batch-score');
   badge.dataset.level = score.label;
   const total = el('div','batch-total');
@@ -650,11 +649,14 @@ function batchScore(channel, quality) {
   if (trend.length>1 && trend.some(Number.isFinite)) {
     badge.append(miniChart([{x:times,y:trend,color:channel.colors.signal}], 'QC over time', {unit:'m',trend:true,breaks:quality.breaks}));
   }
-  const stability = el('span','batch-stability',spread == null ? 'Stability unavailable' :
-    deduction ? 'Stability −'+deduction+' pts' : 'Stable');
-  stability.title = spread == null ? 'Needs at least three scored windows' : 'Spread of '+spread.toFixed(1)+' points';
-  badge.append(stability);
-  badge.title = score.value == null ? score.reason : 'Quality score including stability';
+  badge.append(qualityLosses(score));
+  const a=score.artifact;
+  if(a?.flaggedFraction) {
+    const detail=el('span','batch-artifact-detail',(a.flaggedFraction*100).toFixed(1)+'% flagged');
+    detail.title=a.coincidence===null?'Too few corrected peaks for UV overlap': (a.coincidence*100).toFixed(1)+'% of corrected peaks in UV flags';
+    badge.append(detail);
+  }
+  badge.title = score.value == null ? score.reason : 'Final QC score after stability and artifact deductions';
   area.append(badge);
   return area;
 }
