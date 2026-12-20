@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.34.7
+
+- Reuse exact downsampled interactive plot coordinates and ranges for up to three recently viewed windows per immutable signal. Keep cache keys sensitive to time bounds, cuts, masks, sampling and plot limits.
+- Copy compact preview buffers directly rather than serializing them through structured cloning. Full-resolution data and scientific results are unchanged.
+
 ## 0.34.6
 
 - Pipeline batch ZIP export across up to two workers, preserving recording order, skip reporting and bounded memory while preprocessing overlaps compression.

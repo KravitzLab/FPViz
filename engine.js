@@ -1018,6 +1018,7 @@
       this.eventCount = null;
       this.eventMappings = new WeakMap();
       this.compactTraceCache = new WeakMap();
+      this.interactiveTraceCache = new WeakMap();
     }
 
     reset() {
@@ -2027,22 +2028,60 @@
     return { ...trace(xs, ys, name, color, 'line', limit), limits };
   }
 
-  // Batch tabs often request the identical full trace with different labels.
-  // Cache only compact full-length previews; zooms and ordinary interactive
-  // plots remain uncached. Weak keys release data after a cut or reprocessing.
+  // A trace preview contains only numeric arrays, scalar labels and
+  // known range/envelope structures. Copy just those buffers instead of
+  // serializing thousands of plot coordinates through structuredClone.
+  function cloneTracePreview(plot) {
+    const copy = {...plot};
+    if (plot.x) copy.x = plot.x.slice();
+    if (plot.y) copy.y = plot.y.slice();
+    if (plot.envelope) {
+      const {low,high,...bounds} = plot.envelope;
+      copy.envelope = {...bounds,low:low.slice(),high:high.slice()};
+    }
+    if (plot.limits) {
+      copy.limits = {};
+      for (const [key,value] of Object.entries(plot.limits)) {
+        copy.limits[key] = key === 'distribution' ? {count:value.count,values:value.values.slice()} : value.slice();
+      }
+    }
+    return copy;
+  }
+
+  // Keep a small cache of already downsampled trace geometry. Weak keys
+  // release obsolete signal arrays after normalization or artifact edits.
+  // Interactive plots revisit the same full trace and zoom windows when
+  // tabs, plot colors or other display controls change.
   function sessionTrace(session, time, values, segments, name, color, limit, mask, bins, distribution, first, stop) {
-    if (!bins || time.length <= bins || first !== 0 || stop !== values.length || typeof structuredClone !== 'function') {
-      return segmentedTrace(time, values.subarray(first, stop), segments, name, color, limit,
-        mask?.subarray(first, stop), bins, distribution);
+    const build = () => segmentedTrace(time, values.subarray(first, stop), segments, name, color, limit,
+      mask?.subarray(first, stop), bins, distribution);
+    const compact = bins && time.length > bins && first === 0 && stop === values.length;
+    // Limit both the number of windows and the size of the cached plot.
+    // Small windows cost less to build than to keep a second copy.
+    const interactive = !bins && time.length >= 8192 && limit <= 10000;
+    if (!compact && !interactive) return build();
+    const cache = compact
+      ? (session.compactTraceCache ??= new WeakMap())
+      : (session.interactiveTraceCache ??= new WeakMap());
+    const entries = cache.get(values) ?? [];
+    const index = entries.findIndex(c => c.time === time.buffer && c.offset === time.byteOffset &&
+      c.length === time.length && c.segments === segments.buffer && c.segmentOffset === segments.byteOffset &&
+      c.mask === mask && c.bins === bins && c.distribution === distribution && c.limit === limit &&
+      c.first === first && c.stop === stop);
+    if (index >= 0) {
+      const [cached] = entries.splice(index, 1);
+      entries.push(cached);
+      return {...cloneTracePreview(cached.plot), name, color};
     }
-    const cache = session.compactTraceCache ??= new WeakMap();
-    const cached = cache.get(values);
-    if (cached?.time === time.buffer && cached.offset === time.byteOffset && cached.mask === mask && cached.bins === bins
-        && cached.distribution === distribution) {
-      return {...structuredClone(cached.plot), name, color};
+    const plot = build();
+    // Exceptionally fragmented acquisitions may have more explicit gaps
+    // than the plot limit; avoid retaining those oversized arrays.
+    if (!interactive || plot.x.length <= 24000) {
+      entries.push({time:time.buffer, offset:time.byteOffset, length:time.length, segments:segments.buffer,
+        segmentOffset:segments.byteOffset, mask, bins, distribution, limit, first, stop, plot:cloneTracePreview(plot)});
+      if (entries.length > (compact ? 1 : 3)) entries.shift();
+      cache.set(values, entries);
     }
-    const plot = segmentedTrace(time, values, segments, name, color, limit, mask, bins, distribution);
-    cache.set(values, {time:time.buffer, offset:time.byteOffset, mask, bins, distribution, plot:structuredClone(plot)});
     return plot;
   }
 
