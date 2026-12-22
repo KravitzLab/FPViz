@@ -81,7 +81,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.35.5');
+      worker = new Worker('batch-worker.js?v=0.35.6');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -232,6 +232,7 @@ function updateReportButton() {
   $("batchReportTools").hidden = stage !== "quality";
   $("batchShareYLabel").hidden = stage !== "quality";
   button.disabled = busy || !batch.visible?.length || batch.rows.some(row => row.state !== "done");
+  $("batchPCA").disabled = busy || !batch.visible?.length;
   for (const choice of $("batchReportDuration").querySelectorAll("button")) choice.disabled = busy;
 }
 function updateBatchControls() {
@@ -396,6 +397,24 @@ $('batchCopy').onclick = () => task(async () => {
   pumpBatch();
 });
 $('batchCSV').onclick = () => download('FPViz_summary.csv',FPVizBatch.summaryCSV(batch.rows),'text/csv');
+function openBatchPCA(currentChannels) {
+  const rows=batchOrder(), entries=[];
+  let pending=0;
+  for(const row of rows) {
+    if(row.state!=='done'){pending++;continue;}
+    const quality=row===batch.active&&currentChannels?currentChannels:row.data.quality??[];
+    if(!quality.length) {
+      for(const channel of row.data.info?.channels??[{id:""}])entries.push({name:row.record.path+" · "+(channel.label??channel.id),score:null});
+      continue;
+    }
+    for(const channel of quality) {
+      const label=channel.label??row.data.info?.channels?.find(c=>c.id===channel.id)?.label??channel.id;
+      entries.push({name:row.record.path+' · '+label,score:channel.score});
+    }
+  }
+  FPVizQCPCA.open(entries,rows.length===batch.rows.length?'All loaded recordings':'Matching recordings',pending);
+}
+$('batchPCA').onclick=()=>openBatchPCA();
 $("batchReport").onclick = () => task(async () => {
   const rows = batchOrder();
   if (!rows.length) return;

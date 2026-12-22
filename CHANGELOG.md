@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.35.6
+
+- Add a QC PCA biplot for loaded recording channels, colored by total QC, with standardized measured QC factors and applied penalty factors, correlation loading arrows, explained variance, and a numeric loading table. Omit incomplete channels and constant factors.
+
 ## 0.35.5
 
 - Keep the QC badge to one Artifacts deduction, with the label opening artifact review when flags exist. Move excursion severity and interval details out of the badge.
