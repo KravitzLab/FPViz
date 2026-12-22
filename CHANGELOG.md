@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.35.9
+
+- Wait for the entire batch to finish QC before computing PCA. Show live processing progress and a resume control when paused; closing the dialog cancels the PCA request.
+
 ## 0.35.8
 
 - Show the first 15 minutes in the QC PCA preview using the pooled middle-99% corrected Z-score scale across plotted channels. Connect trace samples and envelope bins while retaining genuine gaps.

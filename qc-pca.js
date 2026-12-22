@@ -215,15 +215,51 @@
   const esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
   const pct=x=>(100*x).toFixed(1)+'%';
   const fmt=x=>(x>=0?'+':'')+x.toFixed(2);
-  function open(entries,scope,pending=0) {
+  // The batch queue calls update after progress or pause changes. Keep
+  // the plot hidden until every recording is terminal, including failures.
+  function waitForBatch(owner,onReady,onResume) {
+    const doc=root.document,dialog=doc.getElementById('qcPCADialog');
+    const note=doc.getElementById('qcPCANote'),wait=doc.getElementById('qcPCAWait');
+    const progress=doc.getElementById('qcPCAWaitProgress'),count=doc.getElementById('qcPCAWaitCount');
+    const resume=doc.getElementById('qcPCAResume');
+    for(const id of ['qcPCAPlot','qcPCALoadings','qcPCAPreview','qcPCAEmpty','qcPCAMethod'])
+      doc.getElementById(id).hidden=true;
+    note.textContent='Waiting for all recordings to finish QC. The PCA plot will open automatically.';
+    wait.hidden=false;
+    resume.onclick=onResume;
+    let waiting=true;
+    function update() {
+      if(!waiting||!dialog.open){waiting=false;return false;}
+      const total=owner.rows.length,done=owner.rows.filter(r=>r.state==='done').length;
+      if(done===total){
+        waiting=false;wait.hidden=true;resume.onclick=null;
+        onReady();return false;
+      }
+      progress.max=total;progress.value=done;
+      count.textContent=(owner.paused?'Paused · ':'')+done+' / '+total+' recordings processed';
+      resume.hidden=!owner.paused;
+      return true;
+    }
+    if(!dialog.open)dialog.showModal();
+    update();
+    return {update,cancel(){
+      if(!waiting)return;
+      waiting=false;resume.onclick=null;
+      if(dialog.open)dialog.close();
+    }};
+  }
+
+  function open(entries,scope) {
     const doc=root.document, dialog=doc.getElementById('qcPCADialog');
     const chart=doc.getElementById('qcPCAPlot'), note=doc.getElementById('qcPCANote');
     const table=doc.getElementById('qcPCALoadings'), message=doc.getElementById('qcPCAEmpty');
     const preview=doc.getElementById('qcPCAPreview'),canvas=doc.getElementById('qcPCATrace');
     const filename=doc.getElementById('qcPCAFilename'),previewQC=doc.getElementById('qcPCAPreviewQC');
     const pca=compute(entries);
-    note.textContent=scope+' · '+pca.n+' scored channels'+(pca.skipped?' · '+pca.skipped+' unscored/incomplete omitted':'')+(pending?' · '+pending+' recordings still processing':'');
+    note.textContent=scope+' · '+pca.n+' scored channels'+(pca.skipped?' · '+pca.skipped+' unscored/incomplete omitted':'');
+    doc.getElementById('qcPCAWait').hidden=true;
     const details=doc.getElementById('qcPCAMethod');
+    details.hidden=false;
     details.textContent='Each dot is one channel. Five measured QC factors (absolute reference r), plus the applied instability and artifact deductions, are standardized. Overall QC only colors the dots. A zero penalty includes cases where no deduction was assessed. Arrows are correlation loadings, scaled together to fit the plot.'+(pca.dropped.length?' Constant factors omitted: '+pca.dropped.join(', ')+'.':'');
     const plotly=root.Plotly;
     if(plotly)plotly.purge(chart);
@@ -231,7 +267,7 @@
     chart.hidden=table.hidden=preview.hidden=!!pca.error||!plotly;
     message.hidden=!pca.error&&!!plotly;
     message.textContent=pca.error||(!plotly?'Plot unavailable. Check your internet connection.':'');
-    dialog.showModal();
+    if(!dialog.open)dialog.showModal();
     if(pca.error||!plotly)return;
     const sharedRange=sharedPreviewRange(pca.points.map(p=>entries[p.entryIndex]?.preview));
     let selected=-1,currentPreview;
@@ -296,6 +332,6 @@
       })
       .catch(()=>{chart.hidden=preview.hidden=true;message.hidden=false;message.textContent='Unable to draw the PCA plot.';});
   }
-  root.FPVizQCPCA={compute,values,eigen,open,batchPreview,correctedPreview,previewColumns,visitPreview,sharedPreviewRange};
+  root.FPVizQCPCA={compute,values,eigen,open,waitForBatch,batchPreview,correctedPreview,previewColumns,visitPreview,sharedPreviewRange};
   if(typeof module!=='undefined'&&module.exports)module.exports=root.FPVizQCPCA;
 })(typeof window==='undefined'?globalThis:window);

@@ -128,3 +128,85 @@ test('PCA hover and click update a fixed preview, even after unscored rows were 
     assert.equal(node('qcPCAFilename').textContent,'fourth');
   } finally { Object.assign(globalThis,old); }
 });
+
+test('batch PCA waits for all recordings, including a paused queue and failed files',()=>{
+  const {waitForBatch}=require('../qc-pca.js');
+  const nodes=new Map(),node=id=>{
+    if(!nodes.has(id))nodes.set(id,{hidden:false,open:false,showModal(){this.open=true;},close(){this.open=false;}});
+    return nodes.get(id);
+  };
+  const old=globalThis.document;
+  globalThis.document={getElementById:node};
+  try {
+    const owner={paused:false,rows:[{state:'done'},{state:'running'},{state:'waiting'}]};
+    let opened=0;
+    const waiting=waitForBatch(owner,()=>opened++,()=>{owner.paused=false;waiting.update();});
+    assert.equal(node('qcPCAPlot').hidden,true);
+    assert.equal(node('qcPCAWait').hidden,false);
+    assert.match(node('qcPCANote').textContent,/all recordings/);
+    assert.equal(node('qcPCAWaitProgress').value,1);
+    assert.equal(opened,0);
+    owner.rows[1].state='done';owner.paused=true;
+    assert.equal(waiting.update(),true);
+    assert.equal(node('qcPCAWaitCount').textContent,'Paused · 2 / 3 recordings processed');
+    assert.equal(node('qcPCAResume').hidden,false);
+    node('qcPCAResume').onclick();
+    assert.equal(node('qcPCAResume').hidden,true);
+    assert.equal(opened,0);
+    owner.rows[2]={state:'done',data:{errors:['Invalid CSV']}};
+    assert.equal(waiting.update(),false);
+    assert.equal(node('qcPCAWait').hidden,true);
+    assert.equal(opened,1);
+    assert.equal(waiting.update(),false);
+    assert.equal(opened,1);
+  } finally {globalThis.document=old;}
+});
+
+test('closing the waiting PCA dialog or replacing a batch cancels its pending plot',()=>{
+  const {waitForBatch}=require('../qc-pca.js');
+  const nodes=new Map(),node=id=>{
+    if(!nodes.has(id))nodes.set(id,{open:false,showModal(){this.open=true;},close(){this.open=false;}});
+    return nodes.get(id);
+  };
+  const old=globalThis.document;
+  globalThis.document={getElementById:node};
+  try {
+    const owner={rows:[{state:'running'}]};
+    let opened=0;
+    const first=waitForBatch(owner,()=>opened++,()=>{});
+    node('qcPCADialog').close();
+    owner.rows[0].state='done';
+    assert.equal(first.update(),false);
+    assert.equal(opened,0);
+    owner.rows[0].state='waiting';
+    const second=waitForBatch(owner,()=>opened++,()=>{});
+    second.cancel();
+    owner.rows[0].state='done';
+    assert.equal(second.update(),false);
+    assert.equal(node('qcPCADialog').open,false);
+    assert.equal(opened,0);
+  } finally {globalThis.document=old;}
+});
+
+test('batch PCA waits for a recording outside the search filter and then uses current results',()=>{
+  const fs=require('node:fs'),vm=require('node:vm');
+  const source=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
+  const start=source.indexOf('function openBatchPCA('),end=source.indexOf("$('batchPCA').onclick",start);
+  const row=(path,state)=>({record:{path},state,data:{quality:[]}});
+  const matching=row('match.csv','done'),hidden=row('hidden.csv','running');
+  const owner={rows:[matching,hidden]};
+  let pending,opened=null,orderCalls=0;
+  const ctx=vm.createContext({batch:owner,batchOrder:()=>{orderCalls++;return [matching];},
+    FPVizQCPCA:{waitForBatch:(batch,ready)=>{assert.equal(batch,owner);pending=ready;return {};},
+      open:(entries,scope)=>{opened={entries,scope};},batchPreview:()=>null}
+  });
+  vm.runInContext(source.slice(start,end)+'\nopenBatchPCA();',ctx);
+  assert.equal(orderCalls,0);assert.equal(opened,null);
+  matching.data.quality=[{id:'CH1',score:{value:90}}];
+  hidden.state='done';
+  pending();
+  assert.equal(orderCalls,1);
+  assert.equal(opened.entries.length,1);
+  assert.equal(opened.entries[0].score.value,90);
+  assert.equal(opened.scope,'Matching recordings');
+});

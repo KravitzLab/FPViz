@@ -9,6 +9,7 @@ function stopBatchWorkers() {
   batchWorkers.clear();
 }
 function closeBatch() {
+  batch?.pcaWait?.cancel();
   stopBatchWorkers();
   batchCharts.disconnect();
   $('batchRows').replaceChildren();
@@ -81,7 +82,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.35.8');
+      worker = new Worker('batch-worker.js?v=0.35.9');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -250,6 +251,8 @@ function updateBatchControls() {
   $('batchPause').textContent = paused ? 'Resume' : 'Pause';
   $('batchCSV').disabled = $('batchZIP').disabled = busy || !done;
   updateReportButton();
+  const pcaWait=batch.pcaWait;
+  if(pcaWait&&!pcaWait.update()&&batch.pcaWait===pcaWait)batch.pcaWait=null;
   $('batchZIP').title = 'All recordings, including those outside the search results';
   $('batchOverview').hidden = !!active;
   $('batchDetail').hidden = !active;
@@ -398,10 +401,23 @@ $('batchCopy').onclick = () => task(async () => {
 });
 $('batchCSV').onclick = () => download('FPViz_summary.csv',FPVizBatch.summaryCSV(batch.rows),'text/csv');
 function openBatchPCA(currentChannels) {
+  const owner=batch;
+  if(!owner)return;
+  // Even with a search filter, wait for the entire loaded batch.
+  if(owner.rows.some(row=>row.state!=='done')){
+    owner.pcaWait=FPVizQCPCA.waitForBatch(owner,()=>{
+      owner.pcaWait=null;
+      if(batch===owner)openBatchPCA(currentChannels);
+    },()=>{
+      if(batch!==owner)return;
+      owner.paused=false;
+      updateBatchControls();
+      pumpBatch();
+    });
+    return;
+  }
   const rows=batchOrder(), entries=[];
-  let pending=0;
   for(const row of rows) {
-    if(row.state!=='done'){pending++;continue;}
     const quality=row===batch.active&&currentChannels?currentChannels:row.data.quality??[];
     if(!quality.length) {
       for(const channel of row.data.info?.channels??[{id:""}])entries.push({name:row.record.path+" · "+(channel.label??channel.id),score:null});
@@ -413,7 +429,7 @@ function openBatchPCA(currentChannels) {
         preview:row===batch.active&&currentChannels?FPVizQCPCA.correctedPreview(channel,info.raw_first):FPVizQCPCA.batchPreview(row.data,channel.id)});
     }
   }
-  FPVizQCPCA.open(entries,rows.length===batch.rows.length?'All loaded recordings':'Matching recordings',pending);
+  FPVizQCPCA.open(entries,rows.length===batch.rows.length?'All loaded recordings':'Matching recordings');
 }
 $('batchPCA').onclick=()=>openBatchPCA();
 $("batchReport").onclick = () => task(async () => {
