@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.35.8
+
+- Show the first 15 minutes in the QC PCA preview using the pooled middle-99% corrected Z-score scale across plotted channels. Connect trace samples and envelope bins while retaining genuine gaps.
+
 ## 0.35.7
 
 - Replace obstructive QC PCA hover labels with a fixed filename, QC score and first five minutes of corrected signal above the plot. Hover or click a channel dot; the preview persists on mouseout. Use cached batch windows and preserve artifacts and gaps.

@@ -54,25 +54,48 @@ test('batch preview selects the corresponding channel and never substitutes a lo
   const series=(y)=>({x:[10,11],y:[y,y]});
   const data={info:{raw_first:10,last:1000,channels:[{id:'CH1'},{id:'CH2'}]},
     norm:[{series:[series(100)]},{series:[series(200)]}],
-    reportWindows:{300:[{series:[series(1)]},{series:[series(2)]}]},
+    reportWindows:{900:[{series:[series(1)]},{series:[series(2)]}]},
     quality:[{id:'CH2',flagged:[{start:20,end:21}]}]};
   assert.equal(batchPreview(data,'CH2').series.y[0],2);
   assert.equal(batchPreview(data,'CH2').flags.length,1);
-  delete data.reportWindows[300];
+  delete data.reportWindows[900];
   assert.equal(batchPreview(data,'CH2').series,undefined);
   data.info.last=200;
   assert.equal(batchPreview(data,'CH2').series.y[0],200);
 });
 
-test('trace columns preserve positive and negative extrema, gaps, and the fixed 0–5 minute span',()=>{
+test('trace columns preserve positive and negative extrema, gaps, and the fixed 0–15 minute span',()=>{
   const {previewColumns}=require('../qc-pca.js');
-  const p=previewColumns({start:100,series:{x:[100,100.1,101,NaN,250,400,401],y:[2,20,-8,NaN,9,4,1e6]}},300);
+  const p=previewColumns({start:100,series:{x:[100,100.1,101,NaN,250,1000,1001],y:[2,20,-8,NaN,9,4,1e6]}},900);
   assert.equal(p.high[0],20);assert.equal(p.low[0],2);assert.equal(p.low[1],-8);
   assert.equal(p.low[2],Infinity);assert.equal(p.high[150],9);
-  assert.equal(p.high[299],4);assert.equal(p.max,20);
-  const q=previewColumns({start:100,series:{envelope:{start:100,end:250,low:[-2,Infinity,5],high:[10,-Infinity,12]}}},300);
+  assert.equal(p.high[899],4);assert.equal(p.max,20);
+  const q=previewColumns({start:100,series:{envelope:{start:100,end:250,low:[-2,Infinity,5],high:[10,-Infinity,12]}}},900);
   assert.equal(q.high[0],10);assert.equal(q.low[75],Infinity);assert.equal(q.high[150],12);
-  assert.equal(q.high[299],-Infinity);
+  assert.equal(q.high[899],-Infinity);
+});
+
+test('source samples connect even across empty display pixels, but gaps and run changes do not',()=>{
+  const {visitPreview}=require('../qc-pca.js');
+  const collect=series=>{const out=[];visitPreview({start:100,series},(t,a,b,join)=>out.push([t,a,b,join]));return out;};
+  assert.deepEqual(collect({x:[100,105,NaN,120,125,130,1001],y:[1,2,NaN,3,4,5,99],runs:[0,0,0,1,1,2,2]}),
+    [[100,1,1,false],[105,2,2,true],[120,3,3,false],[125,4,4,true],[130,5,5,false]]);
+  assert.deepEqual(collect({envelope:{start:100,end:500,low:[0,1,Infinity,3,4],high:[2,3,-Infinity,5,6]}}),
+    [[100,0,2,false],[200,1,3,true],[400,3,5,false],[500,4,6,true]]);
+});
+
+test('PCA shares the pooled first-15-minute Z range and ignores later samples',()=>{
+  const engine=require('../engine.js'),batch=require('../batch.js');
+  const {correctedPreview,sharedPreviewRange}=require('../qc-pca.js');
+  const time=Float64Array.from({length:1001},(_,i)=>i);
+  const a=correctedPreview({corrected:{time,z:Float64Array.from(time,t=>t>900?1e6:Math.sin(t)),runs:new Uint32Array(1001)}},0);
+  const b=correctedPreview({corrected:{time,z:Float64Array.from(time,t=>t>900?-1e6:5*Math.cos(t)),runs:new Uint32Array(1001)}},0);
+  assert.equal(a.series.y.length,901);
+  assert.equal(a.series.limits.distribution.count,901);
+  const range=sharedPreviewRange([a,b]);
+  assert.deepEqual(range,batch.sharedSeriesScale([a.series,b.series]));
+  assert.ok(range[0]<-4&&range[1]>4&&range[0]>-6&&range[1]<6);
+  assert.notDeepEqual(range,sharedPreviewRange([a]));
 });
 
 test('PCA hover and click update a fixed preview, even after unscored rows were omitted',async()=>{

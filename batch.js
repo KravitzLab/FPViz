@@ -206,6 +206,9 @@
   function sharedQCScale(rows, seconds = null) {
     const series = rows.flatMap(({data}) => reportPlots(data, seconds)
       .flatMap(plot => plot.series));
+    return sharedSeriesScale(series);
+  }
+  function sharedSeriesScale(series) {
     const summaries = series.map(s => s.limits?.distribution).filter(s => s?.values.length && s.count > 0);
     const total = summaries.reduce((sum, s) => sum + s.count, 0);
     if (!total) return null;
@@ -267,6 +270,6 @@
     return [lo - pad, hi + pad];
   }
 
-  root.FPVizBatch = {open, process, summarize, summaryCSV, bounds, sharedQCScale, reportPlots};
+  root.FPVizBatch = {open, process, summarize, summaryCSV, bounds, sharedQCScale, sharedSeriesScale, reportPlots};
   if (typeof module !== 'undefined') module.exports = root.FPVizBatch;
 })(globalThis);

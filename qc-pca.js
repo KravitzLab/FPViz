@@ -11,6 +11,7 @@
     ['artifacts','Artifacts penalty']
   ];
   const finite = Number.isFinite;
+  const PREVIEW_SECONDS = 900;
 
   function values(score) {
     if (!finite(score?.value) || score.reason) return null;
@@ -88,52 +89,75 @@
     return {...meta,points,loadings,variance:[pc1.value/total,pc2.value/total]};
   }
 
-  // Use the exact same five-minute window as the PDF report. Never
-  // substitute a full-recording envelope for a missing five-minute window.
+  // Reuse the report's 15-minute window, not a full recording envelope.
   function batchPreview(data,id) {
     const info=data?.info;
     const index=info?.channels?.findIndex(c=>c.id===id)??-1;
     if(index<0||!finite(info.raw_first))return null;
-    const start=info.raw_first, end=start+300;
-    const plots=info.last>end?data.reportWindows?.[300]:data.norm;
+    const start=info.raw_first, end=start+PREVIEW_SECONDS;
+    const plots=info.last>end?data.reportWindows?.[PREVIEW_SECONDS]:data.norm;
     const series=plots?.[index]?.series?.[0];
     return {start,series,flags:data.quality?.find(c=>c.id===id)?.flagged??[],color:info.channels[index].colors?.signal};
   }
 
   function correctedPreview(channel,start) {
     if(!finite(start)||!channel.corrected)return null;
-    return {start,series:{x:channel.corrected.time,y:channel.corrected.z},
+    const {time,z,runs}=channel.corrected;
+    let stop=0;
+    while(stop<time.length&&time[stop]<=start+PREVIEW_SECONDS)stop++;
+    const slice=a=>a?.subarray?a.subarray(0,stop):a?.slice(0,stop);
+    const y=slice(z);
+    return {start,series:{x:slice(time),y,runs:slice(runs),
+      limits:root.FPVizEngine?.traceLimits(y,null,true)},
       flags:channel.suggestions??[],color:channel.signal_color};
   }
 
-  // Each screen column gets the actual min/max, including narrow peaks.
-  // Empty bins stay empty: do not connect samples across excluded periods.
-  function previewColumns(preview,columns) {
-    const low=new Float64Array(columns).fill(Infinity),high=new Float64Array(columns).fill(-Infinity);
+  // Connect adjacent source samples/bins, not adjacent screen pixels.
+  // A missing bin, non-finite sample, or retained-run boundary breaks the line.
+  function visitPreview(preview,visit) {
     const start=preview?.start,series=preview?.series;
-    const add=(t,a,b)=>{
-      if(!finite(t)||!finite(a)||!finite(b)||t<start||t>start+300||a>b)return;
-      const k=Math.min(columns-1,Math.floor((t-start)/300*columns));
-      low[k]=Math.min(low[k],a);high[k]=Math.max(high[k],b);
+    if(!finite(start)||!series)return;
+    let prior=false;
+    const add=(t,a,b,sameRun=true)=>{
+      if(!finite(t)||!finite(a)||!finite(b)||t<start||t>start+PREVIEW_SECONDS||a>b){prior=false;return;}
+      visit(t,a,b,prior&&sameRun);prior=true;
     };
-    if(finite(start)&&series) {
-      if(series.envelope) {
-        const e=series.envelope;
-        for(let j=0;j<e.low.length;j++)add(e.start+(e.end-e.start)*j/Math.max(1,e.low.length-1),e.low[j],e.high[j]);
-      } else {
-        const {x=[],y=[]}=series;
-        for(let i=0;i<x.length;i++){
-          if(finite(x[i])&&x[i]>start+300)break;
-          add(x[i],y[i],y[i]);
-        }
+    if(series.envelope) {
+      const e=series.envelope;
+      for(let j=0;j<e.low.length;j++)add(e.start+(e.end-e.start)*j/Math.max(1,e.low.length-1),e.low[j],e.high[j]);
+    } else {
+      const {x=[],y=[],runs}=series;
+      for(let i=0;i<x.length;i++){
+        if(finite(x[i])&&x[i]>start+PREVIEW_SECONDS)break;
+        add(x[i],y[i],y[i],!runs||!i||runs[i]===runs[i-1]);
       }
     }
+  }
+
+  function previewColumns(preview,columns) {
+    const low=new Float64Array(columns).fill(Infinity),high=new Float64Array(columns).fill(-Infinity);
+    visitPreview(preview,(t,a,b)=>{
+      const k=Math.min(columns-1,Math.floor((t-preview.start)/PREVIEW_SECONDS*columns));
+      low[k]=Math.min(low[k],a);high[k]=Math.max(high[k],b);
+    });
     let min=Infinity,max=-Infinity;
     for(let i=0;i<columns;i++){min=Math.min(min,low[i]);max=Math.max(max,high[i]);}
     return {low,high,min,max};
   }
 
-  function drawPreview(canvas,preview) {
+  // Match the report's pooled middle-99% Z scale, weighted by sample count.
+  function sharedPreviewRange(previews) {
+    const series=previews.map(p=>p?.series).filter(Boolean);
+    const range=root.FPVizBatch?.sharedSeriesScale(series);
+    if(range)return range;
+    let min=Infinity,max=-Infinity;
+    for(const p of previews)visitPreview(p,(_t,a,b)=>{min=Math.min(min,a);max=Math.max(max,b);});
+    if(!finite(min)||!finite(max))return null;
+    const pad=(max-min)*.06||Math.max(.05,Math.abs(min)*.01);
+    return [min-pad,max+pad];
+  }
+
+  function drawPreview(canvas,preview,sharedRange) {
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(w<30||h<30)return;
     const ratio=Math.min(2,root.devicePixelRatio||1);
@@ -142,34 +166,50 @@
     if(!ctx)return;
     const css=root.getComputedStyle(canvas),color=key=>css.getPropertyValue(key).trim();
     ctx.scale(ratio,ratio);ctx.font='10px system-ui';ctx.fillStyle=color('--muted');
-    const left=38,right=w-10,top=7,bottom=h-18;
-    const columns=Math.max(1,Math.round((right-left)*ratio));
-    const {low,high,min,max}=previewColumns(preview,columns);
-    if(!finite(min)||!finite(max)){
-      ctx.fillText('No retained corrected samples in the first 5 min',8,h/2);
+    const left=45,right=w-10,top=7,bottom=h-18;
+    const range=sharedRange??sharedPreviewRange([preview]);
+    if(!range||!finite(preview?.start)){
+      ctx.fillText('No retained corrected samples in the first 15 min',8,h/2);
       return;
     }
-    const pad=(max-min)*.06||Math.max(.1,Math.abs(min)*.05),lo=min-pad,hi=max+pad;
+    const [lo,hi]=range;
     const Y=v=>bottom-(bottom-top)*(v-lo)/(hi-lo);
-    const X=t=>left+(right-left)*(t-preview.start)/300;
+    const X=t=>left+(right-left)*(t-preview.start)/PREVIEW_SECONDS;
     ctx.strokeStyle=color('--border');ctx.lineWidth=.75;
     ctx.textAlign='right';
-    for(const v of [max,min]) {
+    for(const v of [hi,lo]) {
       ctx.fillText(Number(v.toPrecision(3))+' Z',left-5,Y(v)+3,left-5);
       ctx.beginPath();ctx.moveTo(left,Y(v));ctx.lineTo(right,Y(v));ctx.stroke();
     }
     ctx.textAlign='left';ctx.fillText('0',left,h-3);
-    ctx.textAlign='right';ctx.fillText('5 min',right,h-3);
+    ctx.textAlign='right';ctx.fillText('15 min',right,h-3);
     ctx.save();ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
     ctx.fillStyle=color('--warn');ctx.globalAlpha=.22;
     for(const f of preview.flags??[])ctx.fillRect(X(f.start),top,Math.max(1,X(f.end)-X(f.start)),bottom-top);
     ctx.globalAlpha=.92;ctx.fillStyle=ctx.strokeStyle=preview.color||color('--accent2');
-    for(let j=0;j<columns;j++) {
-      if(low[j]>high[j])continue;
-      const upper=Y(high[j]),lower=Y(low[j]);
-      ctx.fillRect(left+j/ratio,upper,1/ratio,Math.max(1/ratio,lower-upper));
+    ctx.lineWidth=.85;ctx.beginPath();
+    let prev=null;
+    visitPreview(preview,(t,a,b,join)=>{
+      const x=X(t);
+      // Preserve extrema of each envelope bin, including isolated samples.
+      if(a===b)ctx.fillRect(x,Y(a),1/ratio,1/ratio);
+      else {ctx.moveTo(x,Y(a));ctx.lineTo(x,Y(b));}
+      if(join&&prev){
+        // Connect the closest edges, or the overlapping region, so each
+        // min/max stroke belongs to a continuous trace rather than bars.
+        let from,to;
+        if(prev.b<a){from=prev.b;to=a;}
+        else if(prev.a>b){from=prev.a;to=b;}
+        else from=to=(Math.max(prev.a,a)+Math.min(prev.b,b))/2;
+        ctx.moveTo(X(prev.t),Y(from));ctx.lineTo(x,Y(to));
+      }
+      prev={t,a,b};
+    });
+    ctx.stroke();ctx.restore();
+    if(!prev){
+      ctx.fillStyle=color('--muted');ctx.textAlign='center';
+      ctx.fillText('No retained corrected samples in the first 15 min',(left+right)/2,(top+bottom)/2);
     }
-    ctx.restore();
   }
 
   const esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
@@ -193,6 +233,7 @@
     message.textContent=pca.error||(!plotly?'Plot unavailable. Check your internet connection.':'');
     dialog.showModal();
     if(pca.error||!plotly)return;
+    const sharedRange=sharedPreviewRange(pca.points.map(p=>entries[p.entryIndex]?.preview));
     let selected=-1,currentPreview;
     function select(index) {
       if(index===selected||!pca.points[index])return;
@@ -202,10 +243,10 @@
       previewQC.textContent='QC '+point.score;
       previewQC.dataset.level=point.score>=80?'Strong':point.score>=50?'Review':'Poor';
       currentPreview=entries[point.entryIndex]?.preview;
-      drawPreview(canvas,currentPreview);
+      drawPreview(canvas,currentPreview,sharedRange);
     }
     select(0);
-    const observer=typeof root.ResizeObserver==='function'?new root.ResizeObserver(()=>drawPreview(canvas,currentPreview)):null;
+    const observer=typeof root.ResizeObserver==='function'?new root.ResizeObserver(()=>drawPreview(canvas,currentPreview,sharedRange)):null;
     observer?.observe(canvas);
     dialog.addEventListener('close',()=>observer?.disconnect(),{once:true});
     const css=root.getComputedStyle(doc.documentElement), color=key=>css.getPropertyValue(key).trim();
@@ -255,6 +296,6 @@
       })
       .catch(()=>{chart.hidden=preview.hidden=true;message.hidden=false;message.textContent='Unable to draw the PCA plot.';});
   }
-  root.FPVizQCPCA={compute,values,eigen,open,batchPreview,correctedPreview,previewColumns};
+  root.FPVizQCPCA={compute,values,eigen,open,batchPreview,correctedPreview,previewColumns,visitPreview,sharedPreviewRange};
   if(typeof module!=='undefined'&&module.exports)module.exports=root.FPVizQCPCA;
 })(typeof window==='undefined'?globalThis:window);
