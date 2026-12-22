@@ -55,9 +55,9 @@
   }
 
   function compute(entries) {
-    const rows=entries.flatMap(entry=>{
+    const rows=entries.flatMap((entry,index)=>{
       const x=values(entry.score);
-      return x?.every(finite)?[{...entry,x}]:[];
+      return x?.every(finite)?[{...entry,index,x}]:[];
     });
     const skipped=entries.length-rows.length, n=rows.length;
     const meta={n,skipped,dropped:[]};
@@ -80,12 +80,96 @@
     if(pc2.value<1e-10*Math.max(1,pc1.value))return {...meta,error:'These QC factors vary along only one independent direction; a second PC is not defined.'};
     const total=eig.reduce((sum,e)=>sum+e.value,0);
     const project=(row,vector)=>row.reduce((sum,x,j)=>sum+x*vector[j],0);
-    const points=rows.map((r,i)=>({name:r.name,score:r.score.value,pc1:project(z[i],pc1.vector),pc2:project(z[i],pc2.vector)}));
+    const points=rows.map((r,i)=>({name:r.name,score:r.score.value,entryIndex:r.index,pc1:project(z[i],pc1.vector),pc2:project(z[i],pc2.vector)}));
     // Correlation loadings: correlations of each standardized factor with
     // PC scores. Multiply by sqrt(eigenvalue), not arbitrary arrow scaling.
     const loadings=active.map((c,j)=>({key:c.key,label:c.label,
       pc1:pc1.vector[j]*Math.sqrt(pc1.value),pc2:pc2.vector[j]*Math.sqrt(pc2.value)}));
     return {...meta,points,loadings,variance:[pc1.value/total,pc2.value/total]};
+  }
+
+  // Use the exact same five-minute window as the PDF report. Never
+  // substitute a full-recording envelope for a missing five-minute window.
+  function batchPreview(data,id) {
+    const info=data?.info;
+    const index=info?.channels?.findIndex(c=>c.id===id)??-1;
+    if(index<0||!finite(info.raw_first))return null;
+    const start=info.raw_first, end=start+300;
+    const plots=info.last>end?data.reportWindows?.[300]:data.norm;
+    const series=plots?.[index]?.series?.[0];
+    return {start,series,flags:data.quality?.find(c=>c.id===id)?.flagged??[],color:info.channels[index].colors?.signal};
+  }
+
+  function correctedPreview(channel,start) {
+    if(!finite(start)||!channel.corrected)return null;
+    return {start,series:{x:channel.corrected.time,y:channel.corrected.z},
+      flags:channel.suggestions??[],color:channel.signal_color};
+  }
+
+  // Each screen column gets the actual min/max, including narrow peaks.
+  // Empty bins stay empty: do not connect samples across excluded periods.
+  function previewColumns(preview,columns) {
+    const low=new Float64Array(columns).fill(Infinity),high=new Float64Array(columns).fill(-Infinity);
+    const start=preview?.start,series=preview?.series;
+    const add=(t,a,b)=>{
+      if(!finite(t)||!finite(a)||!finite(b)||t<start||t>start+300||a>b)return;
+      const k=Math.min(columns-1,Math.floor((t-start)/300*columns));
+      low[k]=Math.min(low[k],a);high[k]=Math.max(high[k],b);
+    };
+    if(finite(start)&&series) {
+      if(series.envelope) {
+        const e=series.envelope;
+        for(let j=0;j<e.low.length;j++)add(e.start+(e.end-e.start)*j/Math.max(1,e.low.length-1),e.low[j],e.high[j]);
+      } else {
+        const {x=[],y=[]}=series;
+        for(let i=0;i<x.length;i++){
+          if(finite(x[i])&&x[i]>start+300)break;
+          add(x[i],y[i],y[i]);
+        }
+      }
+    }
+    let min=Infinity,max=-Infinity;
+    for(let i=0;i<columns;i++){min=Math.min(min,low[i]);max=Math.max(max,high[i]);}
+    return {low,high,min,max};
+  }
+
+  function drawPreview(canvas,preview) {
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    if(w<30||h<30)return;
+    const ratio=Math.min(2,root.devicePixelRatio||1);
+    canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
+    const ctx=canvas.getContext('2d');
+    if(!ctx)return;
+    const css=root.getComputedStyle(canvas),color=key=>css.getPropertyValue(key).trim();
+    ctx.scale(ratio,ratio);ctx.font='10px system-ui';ctx.fillStyle=color('--muted');
+    const left=38,right=w-10,top=7,bottom=h-18;
+    const columns=Math.max(1,Math.round((right-left)*ratio));
+    const {low,high,min,max}=previewColumns(preview,columns);
+    if(!finite(min)||!finite(max)){
+      ctx.fillText('No retained corrected samples in the first 5 min',8,h/2);
+      return;
+    }
+    const pad=(max-min)*.06||Math.max(.1,Math.abs(min)*.05),lo=min-pad,hi=max+pad;
+    const Y=v=>bottom-(bottom-top)*(v-lo)/(hi-lo);
+    const X=t=>left+(right-left)*(t-preview.start)/300;
+    ctx.strokeStyle=color('--border');ctx.lineWidth=.75;
+    ctx.textAlign='right';
+    for(const v of [max,min]) {
+      ctx.fillText(Number(v.toPrecision(3))+' Z',left-5,Y(v)+3,left-5);
+      ctx.beginPath();ctx.moveTo(left,Y(v));ctx.lineTo(right,Y(v));ctx.stroke();
+    }
+    ctx.textAlign='left';ctx.fillText('0',left,h-3);
+    ctx.textAlign='right';ctx.fillText('5 min',right,h-3);
+    ctx.save();ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
+    ctx.fillStyle=color('--warn');ctx.globalAlpha=.22;
+    for(const f of preview.flags??[])ctx.fillRect(X(f.start),top,Math.max(1,X(f.end)-X(f.start)),bottom-top);
+    ctx.globalAlpha=.92;ctx.fillStyle=ctx.strokeStyle=preview.color||color('--accent2');
+    for(let j=0;j<columns;j++) {
+      if(low[j]>high[j])continue;
+      const upper=Y(high[j]),lower=Y(low[j]);
+      ctx.fillRect(left+j/ratio,upper,1/ratio,Math.max(1/ratio,lower-upper));
+    }
+    ctx.restore();
   }
 
   const esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
@@ -95,6 +179,8 @@
     const doc=root.document, dialog=doc.getElementById('qcPCADialog');
     const chart=doc.getElementById('qcPCAPlot'), note=doc.getElementById('qcPCANote');
     const table=doc.getElementById('qcPCALoadings'), message=doc.getElementById('qcPCAEmpty');
+    const preview=doc.getElementById('qcPCAPreview'),canvas=doc.getElementById('qcPCATrace');
+    const filename=doc.getElementById('qcPCAFilename'),previewQC=doc.getElementById('qcPCAPreviewQC');
     const pca=compute(entries);
     note.textContent=scope+' · '+pca.n+' scored channels'+(pca.skipped?' · '+pca.skipped+' unscored/incomplete omitted':'')+(pending?' · '+pending+' recordings still processing':'');
     const details=doc.getElementById('qcPCAMethod');
@@ -102,11 +188,26 @@
     const plotly=root.Plotly;
     if(plotly)plotly.purge(chart);
     table.replaceChildren();
-    chart.hidden=table.hidden=!!pca.error||!plotly;
+    chart.hidden=table.hidden=preview.hidden=!!pca.error||!plotly;
     message.hidden=!pca.error&&!!plotly;
     message.textContent=pca.error||(!plotly?'Plot unavailable. Check your internet connection.':'');
     dialog.showModal();
     if(pca.error||!plotly)return;
+    let selected=-1,currentPreview;
+    function select(index) {
+      if(index===selected||!pca.points[index])return;
+      selected=index;
+      const point=pca.points[index];
+      filename.textContent=filename.title=point.name;
+      previewQC.textContent='QC '+point.score;
+      previewQC.dataset.level=point.score>=80?'Strong':point.score>=50?'Review':'Poor';
+      currentPreview=entries[point.entryIndex]?.preview;
+      drawPreview(canvas,currentPreview);
+    }
+    select(0);
+    const observer=typeof root.ResizeObserver==='function'?new root.ResizeObserver(()=>drawPreview(canvas,currentPreview)):null;
+    observer?.observe(canvas);
+    dialog.addEventListener('close',()=>observer?.disconnect(),{once:true});
     const css=root.getComputedStyle(doc.documentElement), color=key=>css.getPropertyValue(key).trim();
     const ink=color('--text'),bg=color('--panel'),grid=color('--border'),muted=color('--muted');
     const radius=pca.points.reduce((max,p)=>Math.max(max,Math.hypot(p.pc1,p.pc2)),1);
@@ -117,16 +218,16 @@
       xref:'x',yref:'y',text:'',showarrow:true,arrowcolor:muted,arrowwidth:1.4,arrowhead:3,arrowsize:1}));
     const traces=[
       {type:'scatter',mode:'markers',name:'Channels',x:pca.points.map(p=>p.pc1),y:pca.points.map(p=>p.pc2),
-        text:pca.points.map(p=>esc(p.name)),customdata:pca.points.map(p=>p.score),
+        hoverinfo:'none',
         marker:{size:9,opacity:.88,color:pca.points.map(p=>p.score),cmin:0,cmax:100,
           colorscale:[[0,color('--danger')],[.5,color('--warn')],[1,color('--accent2')]],
           colorbar:{title:'QC',thickness:12,len:.65},line:{width:.5,color:bg}},
-        hovertemplate:'%{text}<br>QC %{customdata}<br>PC1 %{x:.2f} · PC2 %{y:.2f}<extra></extra>'},
+        },
       {type:'scatter',mode:'markers+text',name:'Loadings',x,y,
         text:pca.loadings.map(l=>esc(l.label)),textposition:pca.loadings.map(l=>l.pc2>=0?'top center':'bottom center'),
         textfont:{color:ink,size:11},marker:{size:5,color:muted},cliponaxis:false,
         customdata:pca.loadings.map(l=>[l.pc1,l.pc2]),
-        hovertemplate:'%{text}<br>PC1 loading %{customdata[0]:.2f}<br>PC2 loading %{customdata[1]:.2f}<extra></extra>'}
+        hoverinfo:'skip'}
     ];
     const axis=(title)=>({title,gridcolor:grid,zeroline:true,zerolinecolor:muted,zerolinewidth:1});
     const layout={autosize:true,paper_bgcolor:bg,plot_bgcolor:bg,font:{color:ink,size:12},showlegend:false,
@@ -144,8 +245,16 @@
       table.append(tr);
     }
     plotly.newPlot(chart,traces,layout,{responsive:true,displaylogo:false,toImageButtonOptions:{filename:'FPViz_QC_PCA'}})
-      .catch(()=>{chart.hidden=true;message.hidden=false;message.textContent='Unable to draw the PCA plot.';});
+      .then(()=>{
+        const pick=event=>{
+          const point=event.points?.find(p=>p.curveNumber===0);
+          if(point)select(point.pointNumber);
+        };
+        chart.on('plotly_hover',pick);
+        chart.on('plotly_click',pick);
+      })
+      .catch(()=>{chart.hidden=preview.hidden=true;message.hidden=false;message.textContent='Unable to draw the PCA plot.';});
   }
-  root.FPVizQCPCA={compute,values,eigen,open};
+  root.FPVizQCPCA={compute,values,eigen,open,batchPreview,correctedPreview,previewColumns};
   if(typeof module!=='undefined'&&module.exports)module.exports=root.FPVizQCPCA;
 })(typeof window==='undefined'?globalThis:window);

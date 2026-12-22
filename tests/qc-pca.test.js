@@ -48,3 +48,60 @@ test('missing and flat channels are omitted, and low rank does not fabricate PC2
   assert.match(compute(rows.slice(0,2)).error,/three scored/);
   assert.match(compute(Array(3).fill(rows[0])).error,/two varying/);
 });
+
+test('batch preview selects the corresponding channel and never substitutes a long recording envelope',()=>{
+  const {batchPreview}=require('../qc-pca.js');
+  const series=(y)=>({x:[10,11],y:[y,y]});
+  const data={info:{raw_first:10,last:1000,channels:[{id:'CH1'},{id:'CH2'}]},
+    norm:[{series:[series(100)]},{series:[series(200)]}],
+    reportWindows:{300:[{series:[series(1)]},{series:[series(2)]}]},
+    quality:[{id:'CH2',flagged:[{start:20,end:21}]}]};
+  assert.equal(batchPreview(data,'CH2').series.y[0],2);
+  assert.equal(batchPreview(data,'CH2').flags.length,1);
+  delete data.reportWindows[300];
+  assert.equal(batchPreview(data,'CH2').series,undefined);
+  data.info.last=200;
+  assert.equal(batchPreview(data,'CH2').series.y[0],200);
+});
+
+test('trace columns preserve positive and negative extrema, gaps, and the fixed 0–5 minute span',()=>{
+  const {previewColumns}=require('../qc-pca.js');
+  const p=previewColumns({start:100,series:{x:[100,100.1,101,NaN,250,400,401],y:[2,20,-8,NaN,9,4,1e6]}},300);
+  assert.equal(p.high[0],20);assert.equal(p.low[0],2);assert.equal(p.low[1],-8);
+  assert.equal(p.low[2],Infinity);assert.equal(p.high[150],9);
+  assert.equal(p.high[299],4);assert.equal(p.max,20);
+  const q=previewColumns({start:100,series:{envelope:{start:100,end:250,low:[-2,Infinity,5],high:[10,-Infinity,12]}}},300);
+  assert.equal(q.high[0],10);assert.equal(q.low[75],Infinity);assert.equal(q.high[150],12);
+  assert.equal(q.high[299],-Infinity);
+});
+
+test('PCA hover and click update a fixed preview, even after unscored rows were omitted',async()=>{
+  const {open}=require('../qc-pca.js');
+  class Node {
+    constructor(){this.children=[];this.dataset={};this.listeners={};this.clientWidth=0;this.clientHeight=0;}
+    append(...nodes){this.children.push(...nodes);}
+    replaceChildren(){this.children=[];}
+    addEventListener(key,fn){this.listeners[key]=fn;}
+    showModal(){this.open=true;}
+    on(key,fn){this.listeners[key]=fn;}
+  }
+  const nodes=new Map(), node=id=>{if(!nodes.has(id))nodes.set(id,new Node());return nodes.get(id);};
+  const old={document:globalThis.document,Plotly:globalThis.Plotly,getComputedStyle:globalThis.getComputedStyle};
+  let plotted;
+  globalThis.document={getElementById:node,createElement:()=>new Node(),documentElement:{}};
+  globalThis.getComputedStyle=()=>({getPropertyValue:()=> '#aaa'});
+  globalThis.Plotly={purge:()=>{},newPlot:(_chart,traces)=>{plotted=traces;return Promise.resolve();}};
+  try {
+    const rows=[entry('first',[1,10,0,.8,.1]),{name:'omitted',score:null},
+      entry('second',[2,10,0,.8,.1]),entry('third',[3,40,0,.8,.1]),entry('fourth',[4,30,0,.8,.1])];
+    open(rows,'Test');
+    await Promise.resolve();
+    assert.equal(plotted[0].hoverinfo,'none');
+    assert.equal(plotted[0].hovertemplate,undefined);
+    assert.equal(node('qcPCAFilename').textContent,'first');
+    node('qcPCAPlot').listeners.plotly_hover({points:[{curveNumber:0,pointNumber:1}]});
+    assert.equal(node('qcPCAFilename').textContent,'second');
+    node('qcPCAPlot').listeners.plotly_click({points:[{curveNumber:0,pointNumber:3}]});
+    assert.equal(node('qcPCAFilename').textContent,'fourth');
+  } finally { Object.assign(globalThis,old); }
+});

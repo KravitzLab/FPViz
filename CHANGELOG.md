@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.35.7
+
+- Replace obstructive QC PCA hover labels with a fixed filename, QC score and first five minutes of corrected signal above the plot. Hover or click a channel dot; the preview persists on mouseout. Use cached batch windows and preserve artifacts and gaps.
+
 ## 0.35.6
 
 - Add a QC PCA biplot for loaded recording channels, colored by total QC, with standardized measured QC factors and applied penalty factors, correlation loading arrows, explained variance, and a numeric loading table. Omit incomplete channels and constant factors.
