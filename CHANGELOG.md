@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.35.10
+
+- Add approximate QC score contours in 10-point steps to the PCA biplot, and overlay channel-weighted corrected positive transient waveforms by score band on a common Z scale. Report fit R²; no change to QC scoring.
+
 ## 0.35.9
 
 - Wait for the entire batch to finish QC before computing PCA. Show live processing progress and a resume control when paused; closing the dialog cancels the PCA request.

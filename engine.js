@@ -2826,7 +2826,7 @@
   // Measure typical positive peak prominence after motion correction, without
   // spectral filtering or user-selected normalization. A fixed quiet-baseline
   // denominator keeps comparisons across recordings and time blocks meaningful.
-  function qualityAmplitude(motion, time, ids, rate, radius, extreme) {
+  function qualityAmplitude(motion, time, ids, rate, radius, extreme, waveform) {
     if (!motion || !finite(motion.fit.r) || time.length < 2) return null;
     const corrected = motion.fl.map((v, i) => v - (motion.fit.intercept + motion.fit.slope * motion.uv[i]));
     let scale = 0, extent = 0;
@@ -2839,6 +2839,10 @@
     const {sd} = baselineStats(corrected, time, null, null, 25);
     if (!(sd > 0 && finite(sd))) return null;
     const events = [], localMedian = localMedianWorkspace();
+    // Reuse the exact positive peaks scored for prominence; compare their
+    // corrected waveforms in the same fixed quiet-baseline Z units.
+    const x = waveform && Array.from({length:121}, (_,i)=>(i-60)/20);
+    const sum = x && new Float64Array(x.length), wave = x && new Float64Array(x.length);
     for (const [start, end] of segments(ids)) {
       const signal = corrected.subarray(start, end), clock = time.subarray(start, end);
       if (signal.length < Math.max(5, Math.ceil(rate * 6))) continue;
@@ -2852,9 +2856,19 @@
         const before = localMedian(signal, bound(clock, t - 3), i);
         const after = localMedian(signal, i + 1, bound(clock, t + 3, true));
         const height = Math.min(prominence, residual[i] - center, signal[i] - before, signal[i] - after);
-        if (height > 0 && height >= threshold) events.push({index: start + i, z: height / sd});
+        if (height > 0 && height >= threshold) {
+          events.push({index: start + i, z: height / sd});
+          if (waveform) {
+            N.interpolate(x, clock, signal, false, t, wave);
+            const baseline = (before + after) / 2;
+            for (let j=0;j<x.length;j++) sum[j] += (wave[j]-baseline)/sd;
+          }
+        }
       }
     }
+    if (waveform && events.length) waveform.meanCorrectedPeak = {
+      x, y:Array.from(sum,v=>v/events.length), n:events.length
+    };
     return events;
   }
 
@@ -2970,7 +2984,8 @@
     const radius = Math.max(1, Math.round(rate * 2.5));
     const bySegment = [], windows = [];
     const extreme=[];
-    const amplitude = qualityAmplitude(motion, time, ids, rate, radius, extreme);
+    const waveform = {};
+    const amplitude = qualityAmplitude(motion, time, ids, rate, radius, extreme, waveform);
     // Keep UV coverage precise: a corrected-only interval must not expand
     // the UV-flagged duration. Attach contained candidates to existing flags.
     suggestions=suggestions.map(range=>({...range}));
@@ -3020,7 +3035,7 @@
     const checks = qualityChecks(bySegment, detrended, timing, rate, values, reference, motion?.fit.r, amplitudeSummary(amplitude, 0, n, preview), preview);
     const { transients, meanPeak, sizes, spectrum } = preview;
     const scatter = motion ? trace(motion.uv, motion.fl, 'Samples', '', 'markers', 1500) : null;
-    const plots = { sizes, meanPeak, spectrum, amplitude: preview.amplitude ?? [], amplitudeCount: checks.metrics.transient_z_count, reference: scatter && {
+    const plots = { sizes, meanPeak, meanCorrectedPeak: waveform.meanCorrectedPeak ?? null, spectrum, amplitude: preview.amplitude ?? [], amplitudeCount: checks.metrics.transient_z_count, reference: scatter && {
       x: scatter.x, y: scatter.y, slope: motion.fit.slope, intercept: motion.fit.intercept
     }};
     const frozenCount = frozen.reduce((total, value) => total + value, 0);

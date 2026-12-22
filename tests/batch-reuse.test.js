@@ -23,6 +23,13 @@ test('QC cache is reused only for matching acquisition, cuts, fit and coefficien
   const initial=await batch.process({record,options},null,fit);
   assert.deepEqual(initial.errors,[]);
   assert.ok(initial.cache.quality.length);
+  const wave=initial.quality[0].plots.meanCorrectedPeak;
+  assert.ok(wave.n>0);
+  assert.equal(wave.n,initial.quality[0].plots.amplitudeCount);
+  assert.equal(wave.x.length,121);
+  assert.equal(wave.x[60],0);
+  assert.ok(wave.y.every(Number.isFinite));
+  assert.ok(wave.y[60]>wave.y[0]);
   // Re-run with a different baseline, filter and peak threshold. A cache hit
   // must bypass quality_data, with no changes to the new corrected traces.
   const updated={...options,percentile:50,prominence:3,filter:{enabled:true,low:.1,high:4}};

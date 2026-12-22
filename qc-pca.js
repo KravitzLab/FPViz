@@ -89,6 +89,74 @@
     return {...meta,points,loadings,variance:[pc1.value/total,pc2.value/total]};
   }
 
+  // Regress measured QC on PC1/PC2. These are descriptive contours,
+  // not exact classification boundaries: discarded PCs can affect QC.
+  function scorePlane(points) {
+    const n=points.length;
+    if(n<3)return null;
+    const mean=key=>points.reduce((s,p)=>s+p[key],0)/n;
+    const mx=mean('pc1'),my=mean('pc2'),ms=mean('score');
+    let xx=0,yy=0,xy=0,xs=0,ys=0,ss=0;
+    for(const p of points){
+      const x=p.pc1-mx,y=p.pc2-my,s=p.score-ms;
+      xx+=x*x;yy+=y*y;xy+=x*y;xs+=x*s;ys+=y*s;ss+=s*s;
+    }
+    const det=xx*yy-xy*xy;
+    if(!(ss>0&&det>1e-12*xx*yy))return null;
+    const a=(xs*yy-ys*xy)/det,b=(ys*xx-xs*xy)/det,c=ms-a*mx-b*my;
+    const r2=Math.max(0,Math.min(1,(a*xs+b*ys)/ss));
+    return Math.hypot(a,b)>1e-9?{a,b,c,r2}:null;
+  }
+
+  function scoreContours(points,xRange,yRange) {
+    const fit=scorePlane(points);
+    if(!fit)return {fit:null,lines:[]};
+    const {a,b,c}=fit,[left,right]=xRange,[bottom,top]=yRange;
+    let min=Infinity,max=-Infinity;
+    for(const p of points){min=Math.min(min,p.score);max=Math.max(max,p.score);}
+    const lines=[];
+    for(let level=10;level<100;level+=10){
+      if(level<min||level>max)continue; // no unobserved score bands
+      const hits=[],eps=1e-8;
+      const add=(x,y)=>{
+        if(x<left-eps||x>right+eps||y<bottom-eps||y>top+eps)return;
+        if(!hits.some(p=>Math.hypot(p.x-x,p.y-y)<eps))hits.push({x,y});
+      };
+      if(Math.abs(b)>1e-12){add(left,(level-c-a*left)/b);add(right,(level-c-a*right)/b);}
+      if(Math.abs(a)>1e-12){add((level-c-b*bottom)/a,bottom);add((level-c-b*top)/a,top);}
+      if(hits.length>=2)lines.push({level,from:hits[0],to:hits[1]});
+    }
+    return {fit,lines};
+  }
+
+  // Average already aligned, baseline-normalized waveforms per recording
+  // channel, not per event (long recordings should not dominate a score bin).
+  function groupWaveforms(points,entries) {
+    const groups=new Map();let missing=0;
+    for(const point of points){
+      const w=entries[point.entryIndex]?.waveform;
+      if(!(w?.n>0&&w.y?.length===121&&w.x?.length===121&&w.y.every(finite)&&
+        w.x.every((t,i)=>Math.abs(t-(i-60)/20)<1e-8))){missing++;continue;}
+      const bin=Math.max(0,Math.min(9,Math.floor(point.score/10)));
+      if(!groups.has(bin))groups.set(bin,{bin,channels:0,peaks:0,sum:new Float64Array(121)});
+      const g=groups.get(bin);g.channels++;g.peaks+=w.n;
+      for(let i=0;i<121;i++)g.sum[i]+=w.y[i];
+    }
+    return {missing,groups:[...groups.values()].sort((a,b)=>b.bin-a.bin).map(g=>({
+      bin:g.bin,label:g.bin===9?'90–100':g.bin*10+'–'+(g.bin*10+9),
+      channels:g.channels,peaks:g.peaks,x:Array.from({length:121},(_,i)=>(i-60)/20),
+      y:Array.from(g.sum,v=>v/g.channels)
+    }))};
+  }
+
+  function scoreColor(bin,color) {
+    const stops=[color('--danger'),color('--warn'),color('--accent2')];
+    const mid=(bin+.5)/10*2,segment=Math.min(1,Math.floor(mid));
+    const parse=s=>/^#[0-9a-f]{6}$/i.test(s)?[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)):null;
+    const a=parse(stops[segment]),b=parse(stops[segment+1]);
+    return a&&b?'rgb('+a.map((v,i)=>Math.round(v+(b[i]-v)*(mid-segment))).join(',')+')':stops[segment];
+  }
+
   // Reuse the report's 15-minute window, not a full recording envelope.
   function batchPreview(data,id) {
     const info=data?.info;
@@ -222,7 +290,7 @@
     const note=doc.getElementById('qcPCANote'),wait=doc.getElementById('qcPCAWait');
     const progress=doc.getElementById('qcPCAWaitProgress'),count=doc.getElementById('qcPCAWaitCount');
     const resume=doc.getElementById('qcPCAResume');
-    for(const id of ['qcPCAPlot','qcPCALoadings','qcPCAPreview','qcPCAEmpty','qcPCAMethod'])
+    for(const id of ['qcPCAPlot','qcPCASide','qcPCALoadings','qcPCAPreview','qcPCAEmpty','qcPCAMethod'])
       doc.getElementById(id).hidden=true;
     note.textContent='Waiting for all recordings to finish QC. The PCA plot will open automatically.';
     wait.hidden=false;
@@ -255,16 +323,17 @@
     const table=doc.getElementById('qcPCALoadings'), message=doc.getElementById('qcPCAEmpty');
     const preview=doc.getElementById('qcPCAPreview'),canvas=doc.getElementById('qcPCATrace');
     const filename=doc.getElementById('qcPCAFilename'),previewQC=doc.getElementById('qcPCAPreviewQC');
+    const side=doc.getElementById('qcPCASide'),waveChart=doc.getElementById('qcPCAWaveforms'),waveNote=doc.getElementById('qcPCAWaveformNote');
     const pca=compute(entries);
     note.textContent=scope+' · '+pca.n+' scored channels'+(pca.skipped?' · '+pca.skipped+' unscored/incomplete omitted':'');
     doc.getElementById('qcPCAWait').hidden=true;
     const details=doc.getElementById('qcPCAMethod');
     details.hidden=false;
-    details.textContent='Each dot is one channel. Five measured QC factors (absolute reference r), plus the applied instability and artifact deductions, are standardized. Overall QC only colors the dots. A zero penalty includes cases where no deduction was assessed. Arrows are correlation loadings, scaled together to fit the plot.'+(pca.dropped.length?' Constant factors omitted: '+pca.dropped.join(', ')+'.':'');
+    details.textContent='Each dot is one channel. Five measured QC factors (absolute reference r), plus the applied instability and artifact deductions, are standardized. Overall QC is not used to compute PCs. A zero penalty includes cases where no deduction was assessed. Arrows are correlation loadings, scaled together to fit the plot.'+(pca.dropped.length?' Constant factors omitted: '+pca.dropped.join(', ')+'.':'');
     const plotly=root.Plotly;
-    if(plotly)plotly.purge(chart);
+    if(plotly){plotly.purge(chart);plotly.purge(waveChart);}
     table.replaceChildren();
-    chart.hidden=table.hidden=preview.hidden=!!pca.error||!plotly;
+    chart.hidden=side.hidden=table.hidden=preview.hidden=!!pca.error||!plotly;
     message.hidden=!pca.error&&!!plotly;
     message.textContent=pca.error||(!plotly?'Plot unavailable. Check your internet connection.':'');
     if(!dialog.open)dialog.showModal();
@@ -293,6 +362,41 @@
     const x=pca.loadings.map(l=>l.pc1*scale),y=pca.loadings.map(l=>l.pc2*scale);
     const annotations=pca.loadings.map((l,i)=>({x:x[i],y:y[i],ax:0,ay:0,axref:'x',ayref:'y',
       xref:'x',yref:'y',text:'',showarrow:true,arrowcolor:muted,arrowwidth:1.4,arrowhead:3,arrowsize:1}));
+    const extent=values=>{
+      let lo=Infinity,hi=-Infinity;
+      for(const v of values){lo=Math.min(lo,v);hi=Math.max(hi,v);}
+      const pad=Math.max(.3,(hi-lo)*.12);
+      return [lo-pad,hi+pad];
+    };
+    const xRange=extent([...pca.points.map(p=>p.pc1),...x,0]);
+    const yRange=extent([...pca.points.map(p=>p.pc2),...y,0]);
+    const contours=scoreContours(pca.points,xRange,yRange);
+    const shapes=contours.lines.map(({from,to})=>({type:'line',xref:'x',yref:'y',x0:from.x,y0:from.y,x1:to.x,y1:to.y,
+      layer:'below',opacity:.38,line:{color:muted,width:1,dash:'dot'}}));
+    for(const {level,from,to} of contours.lines){
+      annotations.push({x:from.x+.06*(to.x-from.x),y:from.y+.06*(to.y-from.y),xref:'x',yref:'y',
+        text:String(level),showarrow:false,font:{color:muted,size:10},opacity:.72,bgcolor:bg});
+    }
+    if(contours.lines.length){
+      note.textContent+=' · Estimated QC contours (R² '+contours.fit.r2.toFixed(2)+')';
+      details.textContent+=' Dotted lines estimate QC from PC1 and PC2; actual scores may cross them.';
+    }
+    else details.textContent+=' No score contours within the observed range.';
+
+    const waves=groupWaveforms(pca.points,entries);
+    waveChart.hidden=!waves.groups.length;
+    waveNote.textContent=waves.groups.length?'Mean corrected positive peaks · equal weight per channel · fixed 25% baseline Z.'+
+      (waves.missing?' '+waves.missing+' channels lack waveforms.':''):'No corrected peak waveforms available.';
+    if(waves.groups.length){
+      const waveTraces=waves.groups.map(g=>({type:'scatter',mode:'lines',x:g.x,y:g.y,
+        name:g.label+' (n='+g.channels+')',line:{color:scoreColor(g.bin,color),width:2},hovertemplate:'%{x:.2f} s · %{y:.2f} Z<extra>%{fullData.name}</extra>'}));
+      plotly.newPlot(waveChart,waveTraces,{autosize:true,paper_bgcolor:bg,plot_bgcolor:bg,font:{color:ink,size:10},
+        title:{text:'Mean positive transients by QC',font:{size:13}},margin:{l:42,r:12,t:32,b:100},
+        xaxis:{title:'Time from peak (s)',range:[-3,3],gridcolor:grid,zerolinecolor:muted},
+        yaxis:{title:'Δ Z',gridcolor:grid,zerolinecolor:muted},
+        legend:{orientation:'h',x:0,y:-.28,font:{size:10}},showlegend:true
+      },{responsive:true,displaylogo:false,displayModeBar:false}).catch(()=>{waveChart.hidden=true;waveNote.textContent='Unable to draw group waveforms.';});
+    }
     const traces=[
       {type:'scatter',mode:'markers',name:'Channels',x:pca.points.map(p=>p.pc1),y:pca.points.map(p=>p.pc2),
         hoverinfo:'none',
@@ -308,9 +412,9 @@
     ];
     const axis=(title)=>({title,gridcolor:grid,zeroline:true,zerolinecolor:muted,zerolinewidth:1});
     const layout={autosize:true,paper_bgcolor:bg,plot_bgcolor:bg,font:{color:ink,size:12},showlegend:false,
-      margin:{l:54,r:54,t:28,b:52},hovermode:'closest',annotations,
-      xaxis:axis('PC1 ('+pct(pca.variance[0])+')'),
-      yaxis:{...axis('PC2 ('+pct(pca.variance[1])+')'),scaleanchor:'x',scaleratio:1}};
+      margin:{l:54,r:54,t:28,b:52},hovermode:'closest',annotations,shapes,
+      xaxis:{...axis('PC1 ('+pct(pca.variance[0])+')'),range:xRange},
+      yaxis:{...axis('PC2 ('+pct(pca.variance[1])+')'),range:yRange,scaleanchor:'x',scaleratio:1}};
     // Numeric loadings are not stretched by the visual arrow scale.
     const caption=doc.createElement('caption');caption.textContent='Correlation loadings';table.append(caption);
     const header=doc.createElement('tr');
@@ -332,6 +436,6 @@
       })
       .catch(()=>{chart.hidden=preview.hidden=true;message.hidden=false;message.textContent='Unable to draw the PCA plot.';});
   }
-  root.FPVizQCPCA={compute,values,eigen,open,waitForBatch,batchPreview,correctedPreview,previewColumns,visitPreview,sharedPreviewRange};
+  root.FPVizQCPCA={compute,values,eigen,scorePlane,scoreContours,groupWaveforms,open,waitForBatch,batchPreview,correctedPreview,previewColumns,visitPreview,sharedPreviewRange};
   if(typeof module!=='undefined'&&module.exports)module.exports=root.FPVizQCPCA;
 })(typeof window==='undefined'?globalThis:window);

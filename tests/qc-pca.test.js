@@ -110,15 +110,18 @@ test('PCA hover and click update a fixed preview, even after unscored rows were 
   }
   const nodes=new Map(), node=id=>{if(!nodes.has(id))nodes.set(id,new Node());return nodes.get(id);};
   const old={document:globalThis.document,Plotly:globalThis.Plotly,getComputedStyle:globalThis.getComputedStyle};
-  let plotted;
+  let plotted;const plots=new Map();
   globalThis.document={getElementById:node,createElement:()=>new Node(),documentElement:{}};
   globalThis.getComputedStyle=()=>({getPropertyValue:()=> '#aaa'});
-  globalThis.Plotly={purge:()=>{},newPlot:(_chart,traces)=>{plotted=traces;return Promise.resolve();}};
+  globalThis.Plotly={purge:()=>{},newPlot:(chart,traces,layout)=>{plotted=traces;plots.set(chart,{traces,layout});return Promise.resolve();}};
   try {
-    const rows=[entry('first',[1,10,0,.8,.1]),{name:'omitted',score:null},
-      entry('second',[2,10,0,.8,.1]),entry('third',[3,40,0,.8,.1]),entry('fourth',[4,30,0,.8,.1])];
+    const rows=[entry('first',[1,10,0,.8,.1],60),{name:'omitted',score:null},
+      entry('second',[2,10,0,.8,.1],75),entry('third',[3,40,0,.8,.1],85),entry('fourth',[4,30,0,.8,.1],95)];
+    for(const r of rows)if(r.score)r.waveform={x:Array.from({length:121},(_,i)=>(i-60)/20),y:Array(121).fill(r.score.value/10),n:10};
     open(rows,'Test');
     await Promise.resolve();
+    assert.equal(plots.get(node('qcPCAWaveforms')).traces.length,4);
+    assert.ok(plots.get(node('qcPCAPlot')).layout.shapes.length>0);
     assert.equal(plotted[0].hoverinfo,'none');
     assert.equal(plotted[0].hovertemplate,undefined);
     assert.equal(node('qcPCAFilename').textContent,'first');
@@ -209,4 +212,32 @@ test('batch PCA waits for a recording outside the search filter and then uses cu
   assert.equal(opened.entries.length,1);
   assert.equal(opened.entries[0].score.value,90);
   assert.equal(opened.scope,'Matching recordings');
+});
+
+test('estimated score contours are fitted in PC coordinates and use only observed decade thresholds',()=>{
+  const {scorePlane,scoreContours}=require('../qc-pca.js');
+  const points=[[-2,-1],[-2,1],[2,-1],[2,1],[0,0]].map(([pc1,pc2])=>({pc1,pc2,score:75+8*pc1+4*pc2}));
+  const fit=scorePlane(points);
+  near(fit.a,8);near(fit.b,4);near(fit.c,75);near(fit.r2,1);
+  const {lines}=scoreContours(points,[-3,3],[-2,2]);
+  assert.deepEqual(lines.map(l=>l.level),[60,70,80,90]);
+  for(const {level,from,to} of lines)for(const p of [from,to]){
+    near(fit.a*p.x+fit.b*p.y+fit.c,level);
+    assert.ok(p.x>=-3&&p.x<=3&&p.y>=-2&&p.y<=2);
+  }
+  assert.equal(scorePlane(points.map(p=>({...p,score:80}))),null);
+});
+
+test('score-bin transients use actual scores and equal channel weights rather than event counts',()=>{
+  const {groupWaveforms}=require('../qc-pca.js');
+  const wave=(amplitude,n)=>({x:Array.from({length:121},(_,i)=>(i-60)/20),y:Array(121).fill(amplitude),n});
+  const entries=[{waveform:wave(2,1000)},{waveform:wave(8,5)},{waveform:wave(4,80)},{waveform:wave(1,12)},{}];
+  const points=[{score:90,entryIndex:0},{score:100,entryIndex:1},{score:89,entryIndex:2},{score:60,entryIndex:3},{score:72,entryIndex:4}];
+  const {groups,missing}=groupWaveforms(points,entries);
+  assert.deepEqual(groups.map(g=>g.label),['90–100','80–89','60–69']);
+  assert.equal(groups[0].channels,2);
+  assert.equal(groups[0].peaks,1005);
+  assert.equal(groups[0].y[60],5);
+  assert.equal(groups[1].y[60],4);
+  assert.equal(missing,1);
 });

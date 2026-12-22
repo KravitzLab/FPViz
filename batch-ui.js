@@ -82,7 +82,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.35.9');
+      worker = new Worker('batch-worker.js?v=0.35.10');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -425,7 +425,7 @@ function openBatchPCA(currentChannels) {
     }
     for(const channel of quality) {
       const label=channel.label??row.data.info?.channels?.find(c=>c.id===channel.id)?.label??channel.id;
-      entries.push({name:row.record.path+' · '+label,score:channel.score,
+      entries.push({name:row.record.path+' · '+label,score:channel.score,waveform:channel.plots?.meanCorrectedPeak,
         preview:row===batch.active&&currentChannels?FPVizQCPCA.correctedPreview(channel,info.raw_first):FPVizQCPCA.batchPreview(row.data,channel.id)});
     }
   }
