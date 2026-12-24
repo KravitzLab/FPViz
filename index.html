@@ -43,7 +43,37 @@ html[data-theme="dark"] .repo-link { color: #b7d4ee; }
 }
 .settings-drawer::backdrop { background:#0007; }
 .settings-drawer h2 { margin:0;font-size:17px; }
-.settings-drawer label { margin-top:18px; }
+#theme { min-width:0;margin:22px 0;padding:0;border:0; }
+#theme legend { padding:0;margin-bottom:8px;font-size:13px;font-weight:600;color:var(--muted); }
+.theme-options {
+  display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;
+  border:1px solid var(--border);border-radius:10px;background:var(--panel2);
+}
+.theme-options input { position:absolute;width:1px;height:1px;margin:0;padding:0;opacity:0; }
+.theme-options label {
+  display:flex;align-items:center;justify-content:center;gap:8px;min-height:40px;
+  margin:0;border-radius:7px;font-size:14px;color:var(--text);cursor:pointer;
+}
+.theme-options label:hover { background:var(--panel);color:var(--accent2); }
+.theme-options input:checked + label { background:var(--accent2);color:var(--panel); }
+.theme-options input:focus-visible + label, .settings-drawer button:focus-visible {
+  outline:2px solid var(--accent2);outline-offset:2px;
+}
+@media (forced-colors:active) {
+  .theme-options input:checked + label { border:2px solid Highlight;text-decoration:underline; }
+}
+.settings-drawer svg { width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round; }
+#appSettings .settings-link {
+  display:flex;align-items:center;gap:10px;width:100%;min-height:48px;margin:0;padding:10px 6px;
+  border:0;border-top:1px solid var(--border);border-radius:0;background:transparent;
+  color:var(--text);font-size:14px;text-align:left;white-space:normal;
+}
+#appSettings .settings-link:hover { color:var(--accent2);background:var(--panel2); }
+.settings-link svg { color:var(--muted); }
+.settings-link::after {
+  content:"";width:6px;height:6px;margin:0 4px 0 auto;transform:rotate(45deg);
+  border:solid var(--muted);border-width:1.5px 1.5px 0 0;
+}
 @media (max-width: 600px) {
   .app-header { column-gap: 9px; min-height: 56px; padding: 6px 10px; }
   .app-header .brand { gap: 6px; }
@@ -84,6 +114,7 @@ html[data-theme="dark"] .repo-link { color: #b7d4ee; }
   scrollbar-width: thin;
   padding: 5px 20px;
 }
+#appSettings[open] ~ .workflow-tabs, #guide[open] ~ .workflow-tabs { scrollbar-width:none; }
 .workflow-tabs button {
   position: relative;
   flex: 0 0 auto;
@@ -96,7 +127,8 @@ html[data-theme="dark"] .repo-link { color: #b7d4ee; }
   font-size: 13px;
   line-height: 1.3;
 }
-.workflow-tabs button:not(:last-child)::after {
+.workflow-tabs #guideOpen { margin-inline-start:20px; }
+.workflow-tabs button[data-tab]:not([data-tab="export"])::after {
   content: "";
   position: absolute;
   top: 50%;
@@ -600,21 +632,20 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   .quality-breakdown { grid-template-columns:minmax(0,1fr); }
 }
 
-.usage-footer{padding:18px 12px;text-align:center;color:var(--muted);font-size:12px}.usage-footer button{font:inherit;color:inherit;background:none;border:0;padding:2px 5px;cursor:pointer;text-decoration:underline;text-underline-offset:2px}.usage-footer button:hover,.usage-footer button:focus-visible{color:var(--text)}.usage-dialog{width:min(440px,calc(100vw - 48px));box-sizing:border-box}.usage-dialog p{line-height:1.5;margin:10px 0;font-size:13px}.usage-dialog .usage-toggle{display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid var(--border);padding:12px 0 4px;font-size:13px}.usage-dialog .usage-toggle .usage-switch{display:inline-flex;align-items:center;gap:8px;flex:none;position:relative;cursor:pointer}.usage-dialog .usage-toggle .usage-switch input{position:absolute;opacity:0;width:1px;height:1px;padding:0;margin:0;accent-color:#38ad86}.usage-switch-track{position:relative;width:42px;height:24px;border-radius:999px;background:#657284;transition:background .15s ease;box-shadow:inset 0 0 0 1px #0002}.usage-switch-track::before{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:white;box-shadow:0 1px 3px #0004;transition:transform .15s ease}.usage-switch input:checked+.usage-switch-track{background:#38ad86}.usage-switch input:checked+.usage-switch-track::before{transform:translateX(18px)}.usage-switch input:focus-visible+.usage-switch-track{outline:2px solid #82d5b6;outline-offset:3px}.usage-switch input:disabled+.usage-switch-track,.usage-switch input:disabled~.usage-switch-state{opacity:.55;cursor:not-allowed}.usage-switch-state{font-size:12px;min-width:20px}.usage-switch-state::before{content:"Off"}.usage-switch input:checked~.usage-switch-state::before{content:"On"}@media(prefers-reduced-motion:reduce){.usage-switch-track,.usage-switch-track::before{transition:none}}.usage-dialog .usage-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px}.usage-dialog .usage-actions form{margin:0 0 0 auto}.usage-dialog .usage-actions small{font-size:11px;color:var(--muted)}</style>
-<link rel="stylesheet" href="guide.css?v=0.35.10">
-<link rel="stylesheet" href="batch.css?v=0.35.10">
+.usage-footer{padding:18px 12px;text-align:center;color:var(--muted);font-size:12px}.usage-dialog{width:min(440px,calc(100vw - 48px));box-sizing:border-box}.usage-dialog p{line-height:1.5;margin:10px 0;font-size:13px}.usage-dialog .usage-toggle{display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid var(--border);padding:12px 0 4px;font-size:13px}.usage-dialog .usage-toggle .usage-switch{display:inline-flex;align-items:center;gap:8px;flex:none;position:relative;cursor:pointer}.usage-dialog .usage-toggle .usage-switch input{position:absolute;opacity:0;width:1px;height:1px;padding:0;margin:0;accent-color:#38ad86}.usage-switch-track{position:relative;width:42px;height:24px;border-radius:999px;background:#657284;transition:background .15s ease;box-shadow:inset 0 0 0 1px #0002}.usage-switch-track::before{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:white;box-shadow:0 1px 3px #0004;transition:transform .15s ease}.usage-switch input:checked+.usage-switch-track{background:#38ad86}.usage-switch input:checked+.usage-switch-track::before{transform:translateX(18px)}.usage-switch input:focus-visible+.usage-switch-track{outline:2px solid #82d5b6;outline-offset:3px}.usage-switch input:disabled+.usage-switch-track,.usage-switch input:disabled~.usage-switch-state{opacity:.55;cursor:not-allowed}.usage-switch-state{font-size:12px;min-width:20px}.usage-switch-state::before{content:"Off"}.usage-switch input:checked~.usage-switch-state::before{content:"On"}@media(prefers-reduced-motion:reduce){.usage-switch-track,.usage-switch-track::before{transition:none}}.usage-dialog .usage-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px}.usage-dialog .usage-actions form{margin:0 0 0 auto}.usage-dialog .usage-actions small{font-size:11px;color:var(--muted)}</style>
+<link rel="stylesheet" href="guide.css?v=0.35.11">
+<link rel="stylesheet" href="batch.css?v=0.35.11">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
   <div class="brand">
     <svg viewBox="0 0 50 50" aria-hidden="true"><rect x="1" y="1" width="48" height="48" rx="12" fill="#263d4d" stroke="#38ad86"/><path d="M6 29 H14 L19 12 L25 37 L31 21 L35 29 H44" fill="none" stroke="#69d2b0" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 34 H44" stroke="#659df0" stroke-width="1" opacity=".7"/></svg>
     <h1>FP<span>Viz</span></h1>
-    <button id="guideOpen" type="button" aria-haspopup="dialog" title="Help for this tab (?)">Help <span aria-hidden="true">?</span></button>
   </div>
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.35.10</span>
+      <span id="appVersion">v0.35.11</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -636,8 +667,25 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 </dialog>
 <dialog id="appSettings" class="settings-drawer" aria-labelledby="settingsTitle">
   <div class="splithead"><h2 id="settingsTitle">Settings</h2><button id="closeSettings" type="button">Close</button></div>
-  <label for="theme">Appearance</label>
-  <select id="theme"><option value="light">Light mode</option><option value="dark">Dark mode</option></select>
+  <fieldset id="theme">
+    <legend>Appearance</legend>
+    <div class="theme-options">
+      <input type="radio" id="themeLight" name="theme" value="light">
+      <label for="themeLight">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+        Light
+      </label>
+      <input type="radio" id="themeDark" name="theme" value="dark">
+      <label for="themeDark">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg>
+        Dark
+      </label>
+    </div>
+  </fieldset>
+  <button id="openUsage" class="settings-link" type="button" aria-haspopup="dialog" aria-controls="usageDialog">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>
+    Usage tracking
+  </button>
 </dialog>
 <dialog id="channelDialog" class="channel-dialog" aria-labelledby="channelDialogTitle">
   <form id="channelForm">
@@ -652,7 +700,9 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     </div>
   </form>
 </dialog>
-<nav class="workflow-tabs" id="tabs" aria-label="Processing workflow"></nav>
+<nav class="workflow-tabs" id="tabs" aria-label="Processing workflow">
+  <button id="guideOpen" type="button" aria-haspopup="dialog" aria-controls="guide" aria-keyshortcuts="?" title="Help for this tab (?)">Help me understand this page</button>
+</nav>
 <div class="layout">
 <main>
 <div id="batchDetail" class="batch-tools" hidden>
@@ -994,7 +1044,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <details id="batchNotices" hidden><summary></summary><div></div></details>
   <div id="batchRows"></div>
 </div>
-</main></div><footer class="usage-footer">FPViz · Research preview · <button type="button" id="openUsage" aria-haspopup="dialog">Usage tracking</button></footer><dialog id="usageDialog" class="usage-dialog" aria-labelledby="usageTitle"><h2 id="usageTitle">Usage tracking</h2><p>FPViz reports visits, app version, random browser and session IDs, recording counts and hours processed to the lab’s restricted Cloudflare analytics service, which also records country.</p><p><strong>No experimental data, filenames, tracking positions or analysis results are uploaded.</strong></p><label class="usage-toggle"><span>Reporting is optional. Feel free to turn it off.</span><span class="usage-switch"><input id="analyticsConsent" type="checkbox" role="switch" aria-label="Enable usage reporting"><span class="usage-switch-track" aria-hidden="true"></span><span class="usage-switch-state" aria-hidden="true"></span></span></label><p id="analyticsStatus" class="hint" role="status"></p><div class="usage-actions"><small><a href="https://analytics-dashboard.lex-kravitz.workers.dev/" target="_blank" rel="noopener noreferrer">Analytics dashboard</a> (authorized users only)</small><form method="dialog"><button type="submit">OK</button></form></div></dialog>
+</main></div><footer class="usage-footer">FPViz · Research preview</footer>
+<dialog id="usageDialog" class="usage-dialog" aria-labelledby="usageTitle"><h2 id="usageTitle">Usage tracking</h2><p>FPViz reports visits, app version, random browser and session IDs, recording counts and hours processed to the lab’s restricted Cloudflare analytics service, which also records country.</p><p><strong>No experimental data, filenames, tracking positions or analysis results are uploaded.</strong></p><label class="usage-toggle"><span>Reporting is optional. Feel free to turn it off.</span><span class="usage-switch"><input id="analyticsConsent" type="checkbox" role="switch" aria-label="Enable usage reporting"><span class="usage-switch-track" aria-hidden="true"></span><span class="usage-switch-state" aria-hidden="true"></span></span></label><p id="analyticsStatus" class="hint" role="status"></p><div class="usage-actions"><small><a href="https://analytics-dashboard.lex-kravitz.workers.dev/" target="_blank" rel="noopener noreferrer">Analytics dashboard</a> (authorized users only)</small><form method="dialog"><button type="submit">OK</button></form></div></dialog>
 <dialog id="qcPCADialog" class="qc-pca-dialog" aria-labelledby="qcPCATitle">
   <div class="splithead"><h2 id="qcPCATitle">QC PCA</h2><form method="dialog"><button type="submit">Close</button></form></div>
   <p id="qcPCANote" class="hint" aria-live="polite"></p>
@@ -1012,12 +1063,12 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     <p id="qcPCAWaveformNote" class="hint"></p></aside></div>
   <p id="qcPCAMethod" class="hint"></p>
 </dialog>
-<script src="qc-pca.js?v=0.35.10"></script>
-<script src="numerics.js?v=0.35.10"></script>
-<script src="engine.js?v=0.35.10"></script>
-<script src="batch-files.js?v=0.35.10"></script>
-<script src="batch.js?v=0.35.10"></script>
-<script src="analytics.js?v=0.35.10"></script>
+<script src="qc-pca.js?v=0.35.11"></script>
+<script src="numerics.js?v=0.35.11"></script>
+<script src="engine.js?v=0.35.11"></script>
+<script src="batch-files.js?v=0.35.11"></script>
+<script src="batch.js?v=0.35.11"></script>
+<script src="analytics.js?v=0.35.11"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -1067,7 +1118,7 @@ function closeFitWorker(worker) {
 window.addEventListener('pagehide',()=>idleFitWorkers.forEach((_,worker)=>closeFitWorker(worker)));
 async function fitInBackground(time,values,maximum,signal,key,strategy) {
   if(signal.aborted)return null;
-  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.35.10');
+  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.35.11');
   clearTimeout(idleFitWorkers.get(worker));
   idleFitWorkers.delete(worker);
   let cancel,result;
@@ -1112,7 +1163,7 @@ updateProcessingInputs();
 updateSliceControls();
 updateEventControls();
 updateChannelSummary();
-const ready={eventsApply:n?.event_file,periBtn:n?.norm&&n.event_types.length};updateExports(n);for(let [k,v] of Object.entries(ready))$(k).disabled=busy||!v;for (const bar of [tabBar,processingNav]) for (const button of bar.children) button.disabled=busy;$('theme').disabled=busy;$('prominence').disabled=!n?.norm;
+const ready={eventsApply:n?.event_file,periBtn:n?.norm&&n.event_types.length};updateExports(n);for(let [k,v] of Object.entries(ready))$(k).disabled=busy||!v;for (const bar of [tabBar,processingNav]) for (const button of bar.querySelectorAll('button[data-tab]')) button.disabled=busy;$('theme').disabled=busy;$('prominence').disabled=!n?.norm;
 updateSpectralFilterControls();
 if (!n?.fit) results.fit=null;
 if (!n?.norm) results.norm=null;
@@ -1267,18 +1318,18 @@ function showStage(k) {
 const tabBar = $('tabs');
 const processingNav = $('processingViews');
 
-function buildTabs(bar,items,select) {
+function buildTabs(bar,items,select,before=null) {
   for (const [key,label] of items) {
     const button=el('button','',label);
     button.type='button';
     button.dataset.tab=key;
     button.setAttribute('aria-controls',key);
     button.onclick=()=>select(key);
-    bar.append(button);
+    bar.insertBefore(button,before);
   }
 }
 
-buildTabs(tabBar,tabs,go);
+buildTabs(tabBar,tabs,go,$('guideOpen'));
 buildTabs(processingNav,processingViews,view=>{
   if (view===processingView) return;
   processingView=view;
@@ -1289,7 +1340,7 @@ buildTabs(processingNav,processingViews,view=>{
 
 function updateTabs(bar,selected) {
   const previous = bar.querySelector('.active');
-  for (const button of bar.children) {
+  for (const button of bar.querySelectorAll('button[data-tab]')) {
     const current = button.dataset.tab === selected;
     button.classList.toggle('active', current);
     button.setAttribute('aria-current', current ? 'step' : 'false');
@@ -1303,12 +1354,15 @@ function updateTabs(bar,selected) {
 }
 const settings = $('appSettings');
 const theme = $('theme');
-theme.value = document.documentElement.dataset.theme;
+for (const option of theme.querySelectorAll('input')) {
+  option.checked = option.value === document.documentElement.dataset.theme;
+}
 $('settingsToggle').onclick = () => settings.showModal();
 $('closeSettings').onclick = () => settings.close();
-theme.onchange = () => {
-  document.documentElement.dataset.theme = theme.value;
-  try { localStorage.setItem('fpviz-theme', theme.value); } catch {
+theme.onchange = event => {
+  const value = event.target.value;
+  document.documentElement.dataset.theme = value;
+  try { localStorage.setItem('fpviz-theme', value); } catch {
     // The selected theme still applies for this page.
   }
   if (info || batch) render();
@@ -4097,9 +4151,9 @@ $('renameChannels').onclick=()=>openChannelDialog();
 update();
 render();
 </script>
-<script src="qc-report.js?v=0.35.10"></script>
-<script src="batch-ui.js?v=0.35.10"></script>
-<script src="guide.js?v=0.35.10"></script>
+<script src="qc-report.js?v=0.35.11"></script>
+<script src="batch-ui.js?v=0.35.11"></script>
+<script src="guide.js?v=0.35.11"></script>
 </body></html>
 
 
