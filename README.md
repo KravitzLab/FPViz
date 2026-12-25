@@ -74,6 +74,22 @@ Choose **Help** or press **?** for the current tab. Search across topics or sele
 7. Use **Perievent Analysis** to average the signal around an event type (mean ± SEM).
 8. Open **Export** to download results. Each export has its own button and becomes available once its step has run: the processed recording, detected peaks, decoded events, and perievent traces as CSV, plus the audit log as JSON.
 
+## Movement and immobility from tracking
+
+Open **Event Detection → Tracking events** with embedded X/Y positions or a matching tracking CSV. No TTL file is required. Check **Calibrate speed** against a measured distance in the video. The starting values are 17.5 cm per 720 coordinate units, with a zero-phase, second-order 1 Hz Butterworth low-pass filter. For coordinates in cm use 1 and 1. Check the thresholds against video before comparing recordings.
+
+Choose **Apply tracking events**. Detection uses filtered speed in cm/s and elapsed seconds, with separate start and stop thresholds for hysteresis.
+
+- **Movement onset** requires a confirmed low-speed period, then a crossing to at least 3 cm/s. Speed must remain above 1 cm/s for at least 0.5 s. The marker goes at the original crossing.
+- **Movement offset** marks the first sample at or below 1 cm/s once speed stays there for at least 0.25 s. Shorter stops within confirmed movement are merged.
+- **Immobility** marks the start of a continuous period at or below 1 cm/s lasting at least 2 s, ending at the first higher sample. It can coincide with an offset and can also follow slower activity. Its minimum duration must be at least the minimum stop duration.
+
+All thresholds and durations are editable. Durations for confirmation use the time from the first to the last qualifying sample. The exported bout ends at the first sample of the next state. The preview shows the applied settings, counts, speed coverage and individual bouts. **Plot on traces** controls overlays independently of analysis and export.
+
+Only complete bouts with observed boundaries are labeled. Missing pairs, including `-1;-1`, and timestamp intervals at least 1.5 times the median interval on either clock interrupt tracking. Interpolation is confined to neighboring valid observations. Speed, filtering and detection restart after each interruption or cut. External runs with fewer than three positions and speed runs too short for filter padding are omitted. Edge bouts and trials near gaps may therefore be underrepresented. Reapply tracking events after changing exclusions or replacing tracking.
+
+In **Perievent Analysis**, select any of the three labels. The entire sampled trial window must have uninterrupted speed and retained photometry. In **Export**, the events CSV includes the duration for tracking events, the bouts CSV gives both clocks, the processed CSV includes calibrated speed and markers, and the audit stores calibration, thresholds, durations and coverage. Batch exports include the same files. Copy event settings only across recordings with matching calibration. TTL rules and their measures remain independent.
+
 ## Interpreting the quality score
 
 The score favors recordings with large upward peaks that rise quickly and fade slowly. This is an experimental assumption for signals such as GCaMP and GRABDA. Genuine dips, sustained activity or a quiet session can score low. Movement can score high. Inspect the traces before excluding data.

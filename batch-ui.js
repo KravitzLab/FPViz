@@ -82,7 +82,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.35.10');
+      worker = new Worker('batch-worker.js?v=0.35.12');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -217,8 +217,8 @@ const batchSettings = {
   processing: ['fit and baseline','startStep','endStep','fitMethod','percentile'],
   spectral: ['filter','filter'],
   peaks: ['prominence','prominence'],
-  events: ['event rules','events'],
-  perievent: ['event rules and alignment','events','peri']
+  events: ['event rules','events','movement'],
+  perievent: ['event rules and alignment','events','movement','peri']
 };
 function setReportDuration(value) {
   for (const button of $('batchReportDuration').querySelectorAll('button'))
@@ -285,6 +285,7 @@ function detailOptions() {
     percentile: number('percentile'), prominence: number('prominence'),
     filter: info.bandpass_filter ? {low:info.bandpass_filter.low, high:info.bandpass_filter.high} : null,
     events: batch.appliedEvents,
+    movement: info.movement ? Object.fromEntries([...movementFields,'show'].map(key=>[key,info.movement[key]])) : null,
     peri: peri ? {type:peri.type, pre:peri.pre, post:peri.post, column:peri.column, baseline:peri.baseline} : null
   };
 }
@@ -327,6 +328,7 @@ async function inspectRecording(row) {
     $('batchRows').replaceChildren();
     call = data.run;
     info = call('info');
+    resetMovementInputs();
     const opt = row.options;
     results = data.results;
     qualityUndo = null;
@@ -379,12 +381,18 @@ $('batchCopy').onclick = () => task(async () => {
   const edits = [];
   for (const row of batch.rows) {
     if (row === batch.active || !row.data.info) continue;
-    if (keys.includes('events') && !row.data.info.event_file) continue;
+    if (keys.includes('events') && source.events && !row.data.info.event_file) continue;
+    if (keys.includes('movement') && source.movement &&
+        (!row.data.info.tracking || source.movement.cutoff >= row.data.info.rate/2)) continue;
     if (keys.includes('channels') && row.data.info.channels.map(c=>c.id).join() !== info.channels.map(c=>c.id).join()) continue;
     if (stage === 'spectral' && source.filter && (row.data.spectra?.[0]?.jitter > .02 ||
         [source.filter.low,source.filter.high].some(hz => hz >= row.data.info.rate/2))) continue;
     const options = {...row.options};
-    for (const key of keys) options[key] = source[key];
+    for (const key of keys) {
+      // Copy only configured sources. Tracking-only edits preserve TTL rules.
+      if ((key === 'events' || key === 'movement') && !source[key]) continue;
+      options[key] = source[key];
+    }
     if (stage === 'events') options.peri = null;
     if (stage === 'processing') {
       try { FPVizBatch.bounds(row.data.info, options); } catch { continue; }
@@ -394,6 +402,7 @@ $('batchCopy').onclick = () => task(async () => {
   if (!edits.length) { status('No other compatible recordings.','warn'); return; }
   const skipped = batch.rows.length - 1 - edits.length;
   if (!confirm('Apply '+label+' to '+edits.length+' other recordings?'+(skipped?' '+skipped+' incompatible recordings will be skipped.':'')+
+    (keys.includes('movement') && source.movement ? ' This also copies the speed calibration. Check that the arenas and coordinate scales match.' : '')+
     (stage === 'events' ? ' Previous perievent results on those recordings will be cleared.' : '')+' Individual exclusions will be preserved.')) return;
   for (const {row, options} of edits) enqueueRecord(row, options);
   await batchOverview();
@@ -748,11 +757,11 @@ function channelOverview(row, channel, index) {
   } else if (stage === 'events') {
     const types = d.info.event_types;
     const counts = (types.length ? types : d.events || []).map(t => t.name+' × '+(t.count ?? t.pulses));
-    if (norm && d.events) plot(d.spectra?.[index].traces.slice(-1) || norm,counts.join(' · ')||'No pulses',{overlay:d.overlay});
+    if (norm && (d.events || types.length)) plot(d.spectra?.[index].traces.slice(-1) || norm,counts.join(' · ')||'No pulses',{overlay:d.overlay});
     else note(counts.join(' · ') || 'No events attached');
   } else if (stage === 'perievent') {
     if (d.means) plot([d.means[index]],d.peri.type+' · '+d.peri.complete+' / '+d.peri.events+' trials',{unit:'s'});
-    else note(!d.events ? 'No events attached' : !d.info.event_types.length ? 'Define event types first' : 'Choose an event and run alignment');
+    else note(!d.events && !d.info.movement ? 'No events attached' : !d.info.event_types.length ? 'Define event types first' : 'Choose an event and run alignment');
   } else if (stage === 'export') {
     const items = [d.info.norm && 'Processed', d.peaks && 'Peaks', d.info.event_types.length && 'Events', d.peri && 'Perievent', 'Audit'];
     note(d.errors.length ? 'Review before exporting' : items.filter(Boolean).join('   ·   '));

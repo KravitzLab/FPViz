@@ -37,7 +37,7 @@
     }
     if (options.channels) run('set_channels', {channels: options.channels});
     if (tracking) {
-      try { run('load_tracking', {text: await tracking.file.text(), unit: 'ms'}); }
+      try { run('load_tracking', {text: await tracking.file.text(), name: tracking.name, unit: 'ms'}); }
       catch (error) { warnings.push(tracking.name + ' · ' + error.message); }
     }
     let eventSummary, eventResult;
@@ -51,6 +51,10 @@
         eventSummary = run('event_summary', {polarity: options.events.rules.polarity});
         eventResult = run('define_events', options.events.rules);
       } catch (error) { errors.push('Events · ' + error.message); }
+    }
+    if (options.movement) {
+      try { run('define_movement', options.movement); }
+      catch (error) { errors.push('Tracking events · ' + error.message); }
     }
     if (preview) preview({info: run('info'), ...(!reuseRaw ? {raw: run('plots', {stage: 'load', limit, previewBins})} : {})});
     const results = {};
@@ -76,7 +80,7 @@
       if (valid) {
         try { results.peaks = run('peaks', {prominence: options.prominence}); }
         catch (error) { errors.push('Peaks · ' + error.message); }
-        if (eventResult && options.peri) {
+        if (options.peri && (eventResult || run('info').movement)) {
           try { results.perievent = run('perievent', options.peri); }
           catch (error) { errors.push('Perievent · ' + error.message); }
         }
@@ -159,6 +163,7 @@
       'audit.json': run('audit')
     };
     if (info.event_types.length) files['events.csv'] = run('events_csv');
+    if (info.movement) files['bouts.csv'] = run('bouts_csv');
     if (info.perievent) files['perievent.csv'] = await run('perievent_csv', {asBlob: true});
     return {files};
   }
@@ -176,7 +181,9 @@
       if (typeof value === 'string' && /^[\s]*[=+\-@]/.test(s)) s = "'" + s;
       return '"' + s.replaceAll('"', '""') + '"';
     }
-    const lines = [columns.join(',')];
+    const withBouts = rows.some(row => row.data.info?.movement);
+    const extra = withBouts ? ['Movement_bouts', 'Immobility_bouts', 'Speed_coverage_pct'] : [];
+    const lines = [[...columns, ...extra].join(',')];
     for (const {index, record, data, options} of rows) {
       const {info, quality, peaks, peri, warnings = [], errors = []} = data;
       for (const [i, channel] of (info?.channels ?? [{}]).entries()) {
@@ -192,7 +199,9 @@
           info?.input?.longest_gap_s, info?.input?.unmatched_rows,
           score?.artifact?.deduction, score?.artifact?.flaggedFraction, score?.artifact?.referenceFraction,
           score?.artifact?.coincident, score?.artifact?.coincidence, score?.artifact?.excess,
-          score?.losses?.map(l=>l.reason+': '+l.points).join(' · '), score?.artifact?.extremeRatio, score?.artifact?.extremePoints].map(escape).join(','));
+          score?.losses?.map(l=>l.reason+': '+l.points).join(' · '), score?.artifact?.extremeRatio, score?.artifact?.extremePoints,
+          ...(withBouts ? [info?.movement?.movement_bouts, info?.movement?.immobility_bouts, info?.movement?.speed_coverage] : [])
+        ].map(escape).join(','));
       }
     }
     return lines.join('\r\n') + '\r\n';

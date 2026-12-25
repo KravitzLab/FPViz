@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.35.12
+
+- Add tracking-derived movement onset, movement offset and immobility in Event Detection, with calibrated speed, configurable hysteresis and dwell times, bout previews, perievent trials and single-file and batch exports.
+- Split tracking interpolation, velocity and filtering at missing observations, clock gaps and exclusions. Require complete observed bouts and uninterrupted tracking windows. Existing TTL rules stay independent.
+
 ## 0.35.10
 
 - Add approximate QC score contours in 10-point steps to the PCA biplot, and overlay channel-weighted corrected positive transient waveforms by score band on a common Z scale. Report fit R²; no change to QC scoring.

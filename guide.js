@@ -97,6 +97,9 @@
       diagram(line('M12 60H51V19H87V60H193V19H295V60H368')+
         label(70,84,'Short pulse')+label(244,84,'Long pulse'),
         'One input can carry several event types. The pulse length tells them apart.'),
+      ['Tracking events','Load Track.csv or embedded X/Y positions. Check the known distance and coordinate scale under Calibrate speed. Use 1 cm per 1 unit for coordinates in cm.'],
+      ['Preview bouts','Choose Apply tracking events. Green bands show complete movement bouts. Purple bands mark sustained immobility. Use the arrows to inspect boundaries against the filtered speed.'],
+      ['Missing data','A gap resets the detector. Check usable speed coverage and the number of complete trials. Reapply tracking events after changing exclusions.'],
       ['Load Events.csv','Look for TimeStamp, Name and State. Check Inputs in this file against your experiment notes. A pulse is a brief electrical signal from your equipment.'],
       ['Name each type','Choose the input, width in milliseconds and how much that width can vary. Leave width blank to accept every pulse on that input. Choose Apply event types.'],
       ['Combine events','Use Add derived event to group nearby licks into a bout or find tones followed by a pellet. Choose which moment gets the marker.'],
@@ -144,7 +147,7 @@
     start:'tutorial example beginner demo', load:'import file formats wavelengths 410 470 560 nm',
     batch:'bulk multiple files folders', slice:'remove trim delete cut spikes artifacts',
     processing:'bleaching drift movement baseline normalization fit', spectral:'frequency power noise smoothing bandpass',
-    quality:'qc metrics noise stability correlation r', peaks:'threshold transients', events:'ttl triggers markers',
+    quality:'qc metrics noise stability correlation r', peaks:'threshold transients', events:'ttl triggers markers movement tracking onset offset immobility speed hysteresis',
     perievent:'peth psth alignment trials', export:'save results downloads', plots:'zoom scale y axis clipping sampling'
   };
   const index = {};

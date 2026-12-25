@@ -331,8 +331,6 @@
     return result;
   }
 
-  const sampleRate = time => 1 / N.median(differences(time));
-
   function selectionBlocks(time, ranges) {
     const hasIncludes = ranges.some(range => range.mode === 'include');
     const changes = new Map([[0, [0, 0]], [time.length, [0, 0]]]);
@@ -404,6 +402,8 @@
     return Math.min(signalChanges, referenceChanges) >= .45 * (signal.length - 1) ? parity : null;
   }
 
+  const validPosition = (x, y) => finite(x) && finite(y) && !(x === -1 && y === -1);
+
   function prepareNamedRecording(raw, named, scale) {
     const time = raw.TimeStamp, n = time.length, { x, y } = named;
     const step = N.medianInPlace(differences(time));
@@ -452,7 +452,7 @@
         // complete coordinate pair on its partner, never one axis at a time.
         const rows = f.slice();
         if (x && y) for (let i = 0; i < count; i++) {
-          if ((!finite(raw[x][f[i]]) || !finite(raw[y][f[i]])) && finite(raw[x][r[i]]) && finite(raw[y][r[i]])) rows[i] = r[i];
+          if (!validPosition(raw[x][f[i]], raw[y][f[i]]) && validPosition(raw[x][r[i]], raw[y][r[i]])) rows[i] = r[i];
         }
         if (x) raw[x] = pick(raw[x], rows);
         if (y) raw[y] = pick(raw[y], rows);
@@ -472,7 +472,7 @@
     }
     let positions = 0;
     if (x && y) for (let i = 0; i < count; i++) {
-      if (finite(raw[x][i]) && finite(raw[y][i])) positions++;
+      if (validPosition(raw[x][i], raw[y][i])) positions++;
     }
     return {
       source_rows: n, alternating: paired, unmatched_rows: paired ? n - 2 * count : 0,
@@ -730,14 +730,58 @@
     return { candidates, thresholds };
   }
 
+  const movementNames = ['Movement onset', 'Movement offset', 'Immobility'];
+
+  // Each run has continuous speed support. Only emit bouts with observed
+  // boundaries. The confirmation delays never shift the alignment markers.
+  function movementBouts(time, speed, { high, low, minMove, minStop, minStill }) {
+    const bouts = [];
+    const sustained = (a, b, seconds) => time[b] - time[a] >= seconds - 1e-9;
+    let ready = false, moving = -1, candidate = -1, first = 0;
+    for (let i = 0; i < time.length;) {
+      if (!finite(speed[i])) {
+        ready = false;
+        candidate = moving = -1;
+        first = ++i;
+        continue;
+      }
+      if (speed[i] <= low) {
+        const start = i;
+        while (i < time.length && speed[i] <= low) i++;
+        candidate = -1;
+        if (!sustained(start, i - 1, minStop)) continue;
+        if (moving >= 0) bouts.push({ kind: 'Movement', start: moving, end: start });
+        moving = -1;
+        ready = true;
+        // Immobility requires uninterrupted low speed. It can begin at
+        // an offset but does not require a preceding full movement bout.
+        if (start > first && finite(speed[i]) && sustained(start, i - 1, minStill)) {
+          bouts.push({ kind: 'Immobility', start, end: i });
+        }
+      } else {
+        if (ready && moving < 0) {
+          if (candidate < 0 && speed[i] >= high) candidate = i;
+          if (candidate >= 0 && sustained(candidate, i, minMove)) moving = candidate;
+        }
+        i++;
+      }
+    }
+    return bouts;
+  }
+
   class Session {
     constructor() {
       this.raw = this.data = this.selection = this.trackRaw = this.track = this.trackPreview = null;
       this.fit = this.motion = this.norm = this.bandpass = this.tracking = this.peaks = null;
-      this.eventSource = this.eventTypes = this.perievent = null;
+      this.eventSource = this.ttlTypes = this.movement = this.perievent = null;
       this.channels = [];
       this.log = [];
       this.settings = {};
+    }
+
+    get eventTypes() {
+      if (!this.movement) return this.ttlTypes;
+      return [...(this.ttlTypes ?? []), ...this.movement.types];
     }
 
     // Column key for one channel: plain names for a single channel, CH2_Fluorescence and so on for several.
@@ -793,8 +837,8 @@
         const defaults = channelPalette[i % channelPalette.length];
         return { ...channel, colors: { ...defaults }, defaults };
       });
-      this.selection = this.trackRaw = this.trackPreview = null;
-      this.eventSource = this.eventTypes = null;
+      this.selection = this.trackRaw = this.trackPreview = this.trackRuns = this.trackInput = null;
+      this.eventSource = this.ttlTypes = this.movement = null;
       this.settings = { time_unit: unit, channels: this.channelSettings() };
       if (input) {
         this.settings.input = input;
@@ -803,8 +847,13 @@
           if (input.positions < seconds.length) {
             // Sparse tracking may have no consecutive positions. Show
             // measured points without drawing paths through missing frames.
+            // Mask both axes together, preserving source columns in exports.
+            this.trackRaw = this.trackRaw.map(values => values.slice());
             const [x, y] = this.trackRaw, rows = new Uint32Array(input.positions);
-            for (let i = 0, j = 0; i < x.length; i++) if (finite(x[i]) && finite(y[i])) rows[j++] = i;
+            for (let i = 0, j = 0; i < x.length; i++) {
+              if (validPosition(x[i], y[i])) rows[j++] = i;
+              else x[i] = y[i] = NaN;
+            }
             this.trackPreview = trace(pick(x, rows), pick(y, rows), 'Position', '#659df0', 'markers');
           } else this.trackPreview = segmentedTrace(...this.trackRaw, raw.SpliceSegment, 'Position', '#659df0', 6000);
           this.settings.tracking_source = 'embedded';
@@ -826,6 +875,7 @@
         tracking: this.track !== null, fit: this.fit !== null, motion: this.motion !== null,
         norm: this.norm !== null, tracked: this.tracking !== null, peaks: this.peaks !== null,
         bandpass_filter: this.settings.bandpass_filter ?? null, bandpass_applied: Boolean(this.bandpass),
+        movement: this.settings.movement ? { ...this.settings.movement } : null,
         event_file: this.eventSource?.name ?? null, event_rows: this.eventSource?.rows ?? 0,
         event_types: this.eventTypes?.map(({ name, color, times, show }) => ({ name, color, show, count: times.length })) ?? [],
         perievent: this.perievent !== null,
@@ -892,7 +942,14 @@
       }
     }
 
+    clearMovement() {
+      if (this.movement?.types.some(type => type.name === this.perievent?.type)) this.clearProcessing('perievent');
+      this.movement = null;
+      delete this.settings.movement;
+    }
+
     clearTracking() {
+      this.clearMovement();
       this.track = this.data.OriginalSample === this.raw.OriginalSample
         ? this.trackRaw : this.trackRaw?.map(values => pick(values, this.data.OriginalSample)) ?? null;
       this.tracking = null;
@@ -918,48 +975,76 @@
       return best;
     }
 
-    loadTracking({ text, unit = 'same' }) {
+    loadTracking({ text, unit = 'same', name = 'Track.csv' }) {
       if (!this.raw) throw Error('Load photometry first.');
       const { data: parsed } = readCSV(text, ['TimeStamp'], 'tracking');
       if (!parsed.Position) throw Error('Tracking CSV must have Position (X;Y) column.');
       const scale = unit === 'same' ? this.scale : unit === 'ms' ? 1000 : 1;
-      // Most files are already chronological. Parse straight into columns,
-      // and sort indices only when a timestamp actually moves backwards.
+      // Keep missing observations on the source clock, including RWD's
+      // lost-position sentinel. A duplicate timestamp uses its first valid pair.
       const columns = Array.from({ length: 3 }, () => new Float64Array(parsed.Position.length));
-      let count = 0, ordered = true, hasPosition = false;
+      let hasPosition = false, ordered = true, count = 0;
       for (let i = 0; i < parsed.Position.length; i++) {
-        const value = parsed.Position[i], separator = value.indexOf(';');
-        if (separator < 0) continue;
-        hasPosition = true;
         const t = number(parsed.TimeStamp[i]) / scale;
-        const x = number(value.slice(0, separator)), y = number(value.slice(separator + 1));
-        if (!finite(t) || !finite(x) || !finite(y)) continue;
-        if (count && t === columns[0][count - 1]) continue;
-        if (count && t < columns[0][count - 1]) ordered = false;
+        if (!finite(t)) continue;
+        if (count && t <= columns[0][count - 1]) ordered = false;
+        const value = parsed.Position[i], separator = value.indexOf(';');
+        hasPosition ||= separator >= 0;
+        const x = separator < 0 ? NaN : number(value.slice(0, separator));
+        const y = number(value.slice(separator + 1));
         columns[0][count] = t;
-        columns[1][count] = x;
+        columns[1][count] = validPosition(x, y) ? x : NaN;
         columns[2][count++] = y;
       }
       if (!hasPosition) throw Error('Position must be X;Y.');
       let sorted = columns.map(values => values.subarray(0, count));
       if (!ordered) {
-        const indices = Array.from({ length: count }, (_, i) => i).sort((i, j) => columns[0][i] - columns[0][j]);
+        const indices = Array.from({ length: count }, (_, i) => i).sort((i, j) =>
+          columns[0][i] - columns[0][j] || +finite(columns[1][j]) - +finite(columns[1][i]));
         const unique = indices.filter((i, j) => !j || columns[0][i] !== columns[0][indices[j - 1]]);
         sorted = columns.map(values => pick(values, unique));
       }
-      const [time, ...position] = sorted;
-      if (time.length < 2) throw Error('Need at least two valid tracking samples.');
-      if (this.settings.input?.origin_s) {
-        const { origin } = this.sidecarClock(time, [1]);
-        if (origin) for (let i = 0; i < time.length; i++) time[i] -= origin;
+      const [clock, x, y] = sorted;
+      if (clock.length < 2) throw Error('Need at least two valid tracking samples.');
+      const step = N.medianInPlace(differences(clock));
+      const { origin } = this.sidecarClock(clock, [1]);
+      const runs = new Uint32Array(clock.length);
+      // Compact in place only after estimating cadence from all timestamps.
+      let n = 0, gaps = 0, previous = -1;
+      for (let i = 0; i < clock.length; i++) {
+        const gap = i && clock[i] - clock[i - 1] >= 1.5 * step;
+        if (gap) gaps++;
+        if (!finite(x[i])) continue;
+        if (n) runs[n] = runs[n - 1] + +(gap || previous !== i - 1);
+        clock[n] = clock[i];
+        x[n] = x[i];
+        y[n++] = y[i];
+        previous = i;
       }
-      const track = position.map(values => N.interpolate(this.raw.TimeStamp_Sec, time, values, true));
+      if (n < 2) throw Error('Need at least two valid tracking samples.');
+      const [time, ...position] = sorted.map(values => values.subarray(0, n));
+      if (origin) for (let i = 0; i < n; i++) time[i] -= origin;
+      const target = this.raw.TimeStamp_Sec;
+      const track = position.map(values => N.interpolate(target, time, values, true));
+      // A gap shorter than one photometry sample still breaks velocity.
+      const alignedRuns = new Uint32Array(target.length);
+      // Two isolated positions can bracket minutes of photometry. Keep
+      // their position preview but never infer a speed run from one delta.
+      const counts = new Uint32Array(runs[n - 1] + 1);
+      for (let i = 0; i < n; i++) counts[runs[i]]++;
+      for (let i = 0, j = 0; i < target.length; i++) {
+        while (j + 1 < time.length && time[j + 1] <= target[i]) j++;
+        alignedRuns[i] = counts[runs[j]] >= 3 ? runs[j] + 1 : 0;
+        if (j + 1 < n && target[i] > time[j] && runs[j] !== runs[j + 1]) track[0][i] = track[1][i] = NaN;
+      }
       if (!track[0].some(finite)) throw Error('No overlap: check tracking and photometry timestamp units.');
       if (this.settings.input) this.settings.tracking_source = 'external';
+      this.trackRuns = alignedRuns;
+      this.trackInput = { name, origin_s: origin, time_scale: scale, missing: clock.length - time.length, gaps, rate: 1 / step };
       this.trackRaw = track;
-      this.trackPreview = trace(...position, 'Position', '#659df0');
+      this.trackPreview = segmentedTrace(...position, runs.subarray(0, n), 'Position', '#659df0', 6000);
       this.clearTracking();
-      return { rows: time.length, rate: sampleRate(time), coverage: this.trackingCoverage() };
+      return { rows: time.length, rate: 1 / step, coverage: this.trackingCoverage() };
     }
 
     trackingCoverage() {
@@ -1413,33 +1498,101 @@
       const d = this.data, time = d.TimeStamp_Sec;
       const xy = this.track.map(values => values.map(value => value * box / height));
       const raw = new Float64Array(time.length).fill(NaN), filtered = raw.slice();
-      for (const [start, end] of segments(d.SpliceSegment)) {
-        for (let i = start + 1; i < end; i++) {
-          raw[i] = Math.hypot(xy[0][i] - xy[0][i - 1], xy[1][i] - xy[1][i - 1]) / (time[i] - time[i - 1]);
+      const ids = qualityTiming(time, d.SpliceSegment, rate).ids;
+      for (let i = 1; i < time.length; i++) {
+        if (ids[i] !== ids[i - 1]) continue;
+        if (this.trackRuns) {
+          const run = this.trackRuns[d.OriginalSample[i]];
+          if (!run || run !== this.trackRuns[d.OriginalSample[i - 1]]) continue;
         }
+        raw[i] = Math.hypot(xy[0][i] - xy[0][i - 1], xy[1][i] - xy[1][i - 1]) / (time[i] - time[i - 1]);
       }
-      let short = 0;
+      let short = 0, usable = 0;
       const filter = N.butterworth(order, cutoff, rate);
-      for (const [start, end] of segments(d.SpliceSegment)) {
-        const valid = [];
-        for (let i = start; i < end; i++) if (finite(raw[i])) valid.push(i);
-        if (!valid.length) continue;
-        const left = valid[0], length = valid.at(-1) - left + 1;
-        if (length <= 3 * (order + 1)) {
+      const runs = [];
+      for (let i = 0; i < raw.length;) {
+        if (!finite(raw[i])) { i++; continue; }
+        const start = i;
+        while (i < raw.length && finite(raw[i])) i++;
+        if (i - start <= 3 * (order + 1)) {
           short++;
           continue;
         }
-        const values = length === valid.length ? raw.subarray(left, left + length)
-          : N.interpolate(Array.from({ length }, (_, i) => i + left), valid, valid.map(i => raw[i]));
-        const result = N.zeroPhase(values, filter).map(value => Math.max(0, value));
-        filtered.set(result, left);
+        const result = N.zeroPhase(raw.subarray(start, i), filter).map(value => Math.max(0, value));
+        filtered.set(result, start);
+        runs.push([start, i]);
+        usable += i - start;
       }
+      this.clearMovement();
       const columns = [...this.track, ...xy, filtered];
       trackingColumns.forEach((name, i) => { d[name] = columns[i]; });
-      this.tracking = { raw, filtered };
+      this.tracking = { raw, filtered, runs };
       return this.settings.tracking = {
-        box, height, cutoff, order, rate, coverage: this.trackingCoverage(), short_segments: short
+        box, height, cutoff, order, rate, coverage: this.trackingCoverage(), short_segments: short,
+        speed_coverage: 100 * usable / time.length, runs: runs.length, source: this.trackInput ?? 'embedded'
       };
+    }
+
+    defineMovement({ high = 3, low = 1, minMove = .5, minStop = .25, minStill = 2,
+                     box = 17.5, height = 720, cutoff = 1, order = 2, show = true }) {
+      if (![high, low, minMove, minStop, minStill].every(finite) || low < 0 || high <= low)
+        throw Error('Use a movement threshold above the nonnegative stop threshold.');
+      if (minMove <= 0 || minStop <= 0 || minStill < minStop)
+        throw Error('Use positive durations. Minimum immobility must be at least the minimum stop.');
+      const conflict = this.ttlTypes?.find(t => movementNames.includes(t.name));
+      if (conflict) throw Error('Rename the existing event type first: ' + conflict.name);
+      const settings = { high, low, minMove, minStop, minStill, box, height, cutoff, order, show };
+      const calibration = this.speed(settings);
+      const { TimeStamp_Sec: time, TimeStamp_Sec_Original: original } = this.data;
+      const bouts = movementBouts(time, this.tracking.filtered, settings);
+      const types = movementNames.map((name, k) => {
+        const group = bouts.filter(b => b.kind === (k === 2 ? 'Immobility' : 'Movement'));
+        return {
+          name, kind: 'tracking', channel: 'Tracking', show, color: ['#24ad82', '#e48639', '#8371da'][k],
+          times: group.map(b => original[k === 1 ? b.end : b.start]), widths: group.map(() => NaN),
+          measures: [{ column: 'BoutDuration_s' }], values: [group.map(b => time[b.end] - time[b.start])]
+        };
+      });
+      this.movement = { types, bouts };
+      this.settings.movement = {
+        ...settings, movement_bouts: types[0].times.length, immobility_bouts: types[2].times.length,
+        speed_coverage: calibration.speed_coverage
+      };
+      return { ...this.settings.movement, calibration };
+    }
+
+    movementPreview() {
+      if (!this.movement) return null;
+      const { TimeStamp_Sec: time, TimeStamp_Sec_Original: original } = this.data;
+      return {
+        settings: this.settings.movement, calibration: this.settings.tracking,
+        bouts: this.movement.bouts.map(({ kind, start, end }) => ({
+          kind, start: time[start], end: time[end], duration: time[end] - time[start],
+          originalStart: original[start], originalEnd: original[end]
+        }))
+      };
+    }
+
+    movementSpeed({ lo = null, hi = null }) {
+      if (!this.movement) return null;
+      const time = this.data.TimeStamp_Sec;
+      const [start, end] = windowBounds(time, lo, hi);
+      return trace(time.subarray(start, end), this.tracking.filtered.subarray(start, end), 'Filtered speed', '#538fde');
+    }
+
+    boutsCSV() {
+      if (!this.movement) throw Error('Apply tracking events first.');
+      const { TimeStamp_Sec: time, TimeStamp_Sec_Original: original } = this.data;
+      const table = { Bout: [], Start_s: [], End_s: [], Duration_s: [], OriginalStart_s: [], OriginalEnd_s: [] };
+      for (const { kind, start, end } of this.movement.bouts) {
+        table.Bout.push(kind);
+        table.Start_s.push(time[start]);
+        table.End_s.push(time[end]);
+        table.Duration_s.push(time[end] - time[start]);
+        table.OriginalStart_s.push(original[start]);
+        table.OriginalEnd_s.push(original[end]);
+      }
+      return writeCSV(table);
     }
 
     detect({ prominence = 5, window = 3 }) {
@@ -1503,9 +1656,9 @@
         channels.get(label).states.push(state);
       }
       this.eventSource = { name, rows: rows.length, scale, origin, channels };
-      this.eventTypes = this.perievent = null;
+      if (this.ttlTypes?.some(type => type.name === this.perievent?.type)) this.clearProcessing('perievent');
+      this.ttlTypes = null;
       delete this.settings.events;
-      delete this.settings.perievent;
       return this.eventSummary();
     }
 
@@ -1535,7 +1688,7 @@
       const named = value => {
         const name = String(value ?? '').trim();
         if (!name) throw Error('Give each event type a name.');
-        if (names.has(name)) throw Error('Event type names must be unique: ' + name);
+        if (names.has(name) || (this.movement && movementNames.includes(name))) throw Error('Event type names must be unique: ' + name);
         names.add(name);
         return name;
       };
@@ -1599,9 +1752,8 @@
         // Subsequent rules and exports only need times and measured values.
         type.refs = type.links = null;
       }
-      this.eventTypes = all;
-      this.perievent = null;
-      delete this.settings.perievent;
+      if (this.ttlTypes?.some(type => type.name === this.perievent?.type)) this.clearProcessing('perievent');
+      this.ttlTypes = all;
       const measureSettings = measures => measures.map(({ id, type, window, column }) => (
         type ? { id, type, window_s: window, column } : { id, column }
       ));
@@ -1729,9 +1881,16 @@
       const bounds = [...segments(d.SpliceSegment)];
       const windows = [], onsets = [];
       const mapped = this.mapEvents(event.times);
+      let speedRun = 0;
       for (const { t, row } of mapped) {
         const segment = d.SpliceSegment[row], [start, end] = bounds[segment];
         if (t + relative[0] < time[start] || t + relative.at(-1) > time[end - 1]) continue;
+        if (event.kind === 'tracking') {
+          const runs = this.tracking.runs;
+          while (speedRun < runs.length && row >= runs[speedRun][1]) speedRun++;
+          const run = runs[speedRun];
+          if (!run || t + relative[0] < time[run[0]] || t + relative.at(-1) > time[run[1] - 1]) continue;
+        }
         windows.push(segment);
         onsets.push(t);
       }
@@ -1838,10 +1997,13 @@
       // Several channels export as Label_Column, using the names given to each channel.
       const headers = this.settings.input ? names.map(name =>
         name === 'UV' ? 'Isosbestic' : name === 'Debleached UV' ? 'Debleached Isosbestic' : name
-      ) : this.channels.length === 1 ? names : names.map(name => {
+      ) : this.channels.length === 1 ? names.slice() : names.map(name => {
         const channel = this.channels.find(candidate => name.startsWith(candidate.id + '_'));
         return channel ? channel.label + name.slice(channel.id.length) : name;
       });
+      if (this.tracking && this.settings.tracking.cutoff !== 1) {
+        headers[names.indexOf(trackingColumns[4])] = 'Tracking_Speed_cm_s_' + this.settings.tracking.cutoff + 'Hz';
+      }
       return writeCSV(d, { names, headers, asBlob });
     }
 
@@ -3345,6 +3507,11 @@
       motion: () => session.correct(),
       norm: args => session.normalize(args),
       tracking: args => session.speed(args),
+      define_movement: args => session.defineMovement(args),
+      clear_movement: () => session.clearTracking(),
+      movement_preview: () => session.movementPreview(),
+      movement_speed: args => session.movementSpeed(args),
+      bouts_csv: () => session.boutsCSV(),
       raw_artifact_cache: () => rawArtifactCache(session),
       restore_raw_artifacts: args => restoreRawArtifacts(session, args),
       restore_quality_reports: args => restoreQualityReports(session, args),
