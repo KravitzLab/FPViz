@@ -82,7 +82,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.35.12');
+      worker = new Worker('batch-worker.js?v=0.36.0');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -691,7 +691,7 @@ function batchScore(channel, quality, reviewArtifacts) {
   head.append(total,qualityTrend(times.map((time,i)=>({start:time*60,end:time*60+300,
     score:{value:trend[i]},newRun:quality.breaks?.[i]}))));
   badge.append(head,qualityLosses(score,flags?reviewArtifacts:null,true));
-  badge.title = score.value == null ? score.reason : 'Final QC score after stability and artifact deductions';
+  badge.title = score.value == null ? score.reason : 'Experimental integrated QC, after applicable caps';
   area.append(badge);
   return area;
 }

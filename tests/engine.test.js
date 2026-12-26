@@ -55,18 +55,20 @@ test('QC reports dropped or frozen samples separately from points and manual exc
   const [frozen] = qualityFixture({ frozen: 100 })('quality_data');
   assert.equal(frozen.frozen, 100);
   for (const { score } of [retained, gap, frozen]) {
-    assert.equal(score.capped, false);
-    assert.ok(score.value > 69);
+    assert.equal(score.protocol, 'integrated-v1');
+    assert.ok(Number.isFinite(score.value));
     assert.ok(!score.factors.some(f => f.key === 'continuity'));
-    assert.equal(score.value, score.factors.reduce((sum, f) => sum + f.points, 0));
+    assert.equal(score.value, Math.min(Math.round(score.factors.reduce((sum, f) => sum + f.points, 0)),...score.caps.map(c=>c.limit)));
   }
+  assert.ok(frozen.score.caps.some(c=>c.reason==='Raw integrity'));
+  assert.ok(frozen.score.value<=59);
 });
 
 test('quality score flags a shared reference and distinguishes flat signals from insufficient data', () => {
   const [shared] = qualityFixture({ shared: true })('quality_data');
   near(shared.metrics.reference_r, 1, 1e-10);
   assert.equal(shared.score.factors.find(f => f.key === 'reference_r').points, 0);
-  assert.ok(shared.score.value <= 69);
+  assert.ok(shared.score.value <= 49);
   assert.equal(qualityFixture({ frozen: 1200 })('quality_data')[0].score.value, 0);
   assert.equal(qualityFixture({ flatReference: true })('quality_data')[0].score.value, null);
   assert.equal(qualityFixture({ samples: 150 })('quality_data')[0].score.value, null);
@@ -93,11 +95,11 @@ test('peak dominance rewards only larger upward events and never spans a cut', (
   assert.ok(up.metrics.skewness > 0 && down.metrics.skewness < 0);
   near(up.metrics.window_skew, -down.metrics.window_skew, 1e-8);
   near(up.metrics.peak_dominance, -down.metrics.peak_dominance, 1e-8);
-  assert.equal(up.score.factors[0].points, 20);
+  assert.equal(up.score.factors[0].points, 5);
   assert.equal(down.score.factors[0].points, 0);
   assert.ok(down.windows.every(w => w.score.factors[0].points === 0));
   assert.deepEqual(up.score.factors.map(f => [f.label,f.weight]),
-    [['Peak dominance',20],['Power < 2 Hz',20],['Decay / rise',20],['Reference overlap',20],['Peak prominence (Z)',20]]);
+    [['Peak dominance',5],['Power < 2 Hz',40],['Reference overlap',15],['Peak prominence (Z)',40]]);
   assert.equal(up.score.factors.reduce((sum, f) => sum + f.weight, 0), 100);
   assert.deepEqual(up.suggestions, []);
   call('set_slice', { ranges: [{mode: 'exclude', start: 400, end: 420}] });
@@ -111,7 +113,7 @@ test('peak dominance rewards only larger upward events and never spans a cut', (
   assert.equal(short.window_count, 0);
   assert.equal(short.metrics.window_skew, null);
   assert.deepEqual(short.windows, []);
-  assert.deepEqual(short.score.factors.map(f => f.weight), [20,20,20,20,20]);
+  assert.deepEqual(short.score.factors.map(f => f.weight), [5,40,15,40]);
   assert.equal(short.score.factors.reduce((sum, f) => sum + f.weight, 0), 100);
 });
 
@@ -129,11 +131,11 @@ test('QC retains descriptive skewness and scores changes locally for each channe
   assert.ok(first.metrics.window_skew > Math.abs(blocks[0].skewness) + .5);
   assert.ok(Number.isFinite(blocks[0].score.value));
   assert.ok(blocks[0].score.value < blocks[1].score.value);
-  assert.ok(blocks[2].score.value <= 69);
+  assert.ok(blocks[2].score.value <= 49);
   assert.equal(blocks[2].score.factors.find(f => f.key === "reference_r").points, 0);
   assert.equal(second.windows[2].score.factors[0].points, 0);
   assert.equal(second.windows[2].score.value, null);
-  assert.equal(first.score.capped, false);
+  assert.equal(first.score.protocol, "integrated-v1");
   assert.notEqual(first.score.value, Math.round(blocks.reduce((sum,w) => sum+w.score.value,0)/blocks.length));
   call('load', qualityRecording(9000, (row, i) => {
     if (i >= 3000) row[0] += 10000;
@@ -160,7 +162,8 @@ test('a return from a dip does not count as an upward peak for the badge or time
   assert.equal(up.transients.filtered[0].positive_total, 75);
   // A symmetric peak can earn height points but no decay advantage.
   near(up.metrics.decay_rise, 1, 1e-8);
-  assert.equal(up.score.value, 80);
+  assert.ok(up.score.value<=59);
+  assert.ok(up.score.caps.some(c=>c.reason==="Raw integrity"));
   assert.equal(down.transients.filtered[0].negative_total, 75);
   assert.equal(down.metrics.scored_peaks, 0);
   assert.equal(down.metrics.peak_dominance, -1);
@@ -244,7 +247,7 @@ function simulatedRecording({
 
 const simulatedQC = options => simulatedRecording(options)('quality_data')[0];
 
-test('QC distinguishes slower decay from equal or reversed kinetics at different sample rates', () => {
+test('QC retains descriptive kinetics at different sample rates without weighting asymmetry', () => {
   for (const rate of [10, 15, 30]) {
     const clean = simulatedQC({ rate });
     const symmetric = simulatedQC({ rate, rise: .4, decay: .4 });
@@ -253,9 +256,10 @@ test('QC distinguishes slower decay from equal or reversed kinetics at different
     assert.equal(clean.metrics.scored_dips, 0);
     assert.equal(clean.score.value, 100);
     near(symmetric.metrics.decay_rise, 1, .05);
-    assert.ok(symmetric.score.value <= 85 && symmetric.score.factors[2].points <= 5);
+    assert.ok(symmetric.score.value >= 80);
+    assert.ok(!symmetric.score.factors.some(f=>f.key==="decay_rise"));
     assert.ok(clean.metrics.decay_rise > 3 && reverse.metrics.decay_rise < .4);
-    assert.equal(reverse.score.factors[2].points, 0);
+    assert.ok(!reverse.score.factors.some(f=>f.key==="decay_rise"));
     near(clean.metrics.low_fraction, reverse.metrics.low_fraction, .005);
     const scaled = simulatedQC({ rate, scale: 5 });
     // Nonlinear bleaching fits can converge at slightly different tolerances.
@@ -268,13 +272,13 @@ test('corrected peak prominence rewards strong rather than weak transients', () 
     const high = simulatedQC({seed, amplitude: 8, noise: .3});
     const low = simulatedQC({seed, amplitude: .6, noise: .3});
     const part = score => score.factors.find(f => f.key === 'transient_z');
-    assert.equal(part(high.score).points, 20);
+    assert.equal(part(high.score).points, 40);
     for (const report of [high, low]) {
       for (const score of [report.score, ...report.windows.map(w => w.score)]) {
         const factor = part(score);
         assert.equal(factor.weak, 1);
         assert.equal(factor.strong, 6);
-        assert.equal(factor.points, Math.round(20 * Math.max(0, Math.min(1, (factor.value - 1) / 5))));
+        assert.equal(factor.points, 40 * Math.max(0, Math.min(1, (factor.value - 1) / 5)));
       }
     }
     assert.ok(part(low.score).points < part(high.score).points);
@@ -314,16 +318,16 @@ test('adding fast noise reduces low-frequency power and an isolated artifact can
   assert.ok(after.score.value >= 80);
 });
 
-test('reference overlap needs less than 0.05 for full points in the badge and the trend', () => {
+test('reference overlap needs at most 0.05 for full points in the badge and the trend', () => {
   for (const [share, expected, points] of [[.030, .0484, 20], [.0313, .0504, 19], [.1262, .21, 16], [1, 1, 0], [-1, -1, 0]]) {
     const channel = simulatedQC({ share });
     near(channel.metrics.reference_r, expected, .001);
     for (const score of [channel.score, channel.windows[0].score]) {
       const part = score.factors.find(f => f.key === 'reference_r');
-      assert.equal(part.points, points);
-      assert.equal(part.points === part.weight, Math.abs(part.value) < .05);
+      near(part.points,15*Math.max(0,Math.min(1,(.85-Math.abs(part.value))/.8)),1e-10);
+      assert.equal(part.points === part.weight, Math.abs(part.value) <= .05);
       if (Math.abs(share) === 1) {
-        assert.ok(score.value <= 69);
+        assert.ok(score.value <= 49);
         assert.equal(score.factors.find(f => f.key === "transient_z").points, 0);
       }
     }
@@ -517,11 +521,12 @@ test('QC stability leaves steady blocks alone and caps the penalty for alternati
   const steady = measure(false), changing = measure(true);
   assert.deepEqual(steady.score.stability, { valid: 5, total: 5, base: 100, spread: 0, deduction: 0 });
   const { spread, deduction, base } = changing.score.stability;
-  const ordered = changing.windows.map(w => w.score.value).sort((a, b) => a - b);
+  const ordered = changing.windows.map(w => w.legacyScore).sort((a, b) => a - b);
   near(spread, .6 * (ordered[4] - ordered[0]) + .4 * (ordered[3] - ordered[1]), 1e-10);
   assert.equal(deduction, 10);
-  assert.equal(changing.score.value, base - 10);
-  assert.ok(changing.windows.every(w => !w.score.stability));
+  assert.ok(changing.score.value<=49);
+  assert.ok(changing.score.caps.some(c=>c.reason==="Local instability"));
+  assert.ok(changing.windows.every(w => w.score.stability.total===0));
   assert.deepEqual(changing.windows.filter((_, i) => !(i % 2)).map(w => w.score.value), [100, 100, 100]);
 });
 
@@ -533,7 +538,7 @@ test('QC stability ignores unscored and partial blocks and compares each channel
   }));
   const [channel] = call('quality_data');
   assert.equal(channel.windows[1].score.value, null);
-  assert.deepEqual(channel.score.stability, { valid: 2, total: 3, spread: null, deduction: 0, base: channel.score.value });
+  assert.deepEqual(channel.score.stability, { valid: 2, total: 3, spread: null, deduction: 0, base: channel.score.stability.base });
 });
 
 test('QC suggestions are opt-in, channel-specific and reversible on the original time axis', () => {

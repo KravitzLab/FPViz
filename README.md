@@ -92,19 +92,27 @@ In **Perievent Analysis**, select any of the three labels. The entire sampled tr
 
 ## Interpreting the quality score
 
-The score favors recordings with large upward peaks that rise quickly and fade slowly. This is an experimental assumption for signals such as GCaMP and GRABDA. Genuine dips, sustained activity or a quiet session can score low. Movement can score high. Inspect the traces before excluding data.
+The score favors recordings with large upward transients, low fast-frequency power and limited reference overlap. This is an experimental assumption for signals such as GCaMP and GRABDA. Genuine dips, sustained activity or a quiet session can score low. Movement can score high. Inspect the traces before excluding data.
 
 Each channel has its own score. Peak dominance, decay / rise and power use the original retained signal with a five-second moving average subtracted to reduce slow drift. Reference overlap uses the bleaching-corrected signal and reference. Peak prominence uses the motion-corrected signal and a fixed 25% baseline. Changing Z-scoring or filtering in FPViz leaves the score unchanged. Smoothing before import can change the result.
 
 | Check | Points | Zero points | Full credit |
 | --- | ---: | ---: | ---: |
-| Peak prominence (Z) | 20 | ≤ 1 Z | ≥ 6 Z |
-| Decay / rise | 20 | ≤ 1.00× | ≥ 1.20× |
-| Peak dominance | 20 | ≤ 0 | ≥ 0.15 |
-| Power below 2 Hz | 20 | ≤ 50% | ≥ 90% |
-| Reference overlap (absolute r) | 20 | ≥ 0.85 | < 0.05 |
+| Peak prominence (Z) | 40 | ≤ 1 Z | ≥ 6 Z |
+| Peak dominance | 5 | ≤ 0 | ≥ 0.15 |
+| Power below 2 Hz | 40 | ≤ 50% | ≥ 90% |
+| Reference overlap (absolute r) | 15 | ≥ 0.85 | ≤ 0.05 |
 
-FPViz interpolates between the limits and rounds each check to the nearest point. An absolute correlation of 0.05 or more can earn at most 19 points. At 0.80 or above it also caps the total at 69. The badge is green at 80 or above, amber at 50–79 and red below 50. Hover over a **?**, focus it with Tab or tap it to see how the values were calculated.
+FPViz linearly interpolates each factor and rounds the sum once. The lowest applicable cap limits the result (not additive). This experimental protocol is recorded as `integrated-v1` in the summary CSV. The badge remains green at 80+, amber at 50–79 and red below 50; these are illustrative review bands, not validated exclusion thresholds.
+
+| Check | Trigger | Maximum QC |
+| --- | --- | ---: |
+| Raw integrity | ≥1% of samples in either channel at an observed minimum/maximum rail or repeated exactly for ≥0.5 s | 59 |
+| Reference coupling | Absolute bleaching-fit r ≥0.8, or detrended raw lagged r ≥0.65 / squared-UV r ≥0.5, each at least 0.15 above zero-lag r globally or in ≥20% of eligible 60-s windows | 49 |
+| Local instability | 10th/90th percentile ratio of 60-s detrended signal SD ≤0.15, or legacy five-minute stability indicator ≥5 | 49 |
+| Artifact burden | Legacy artifact indicator ≥5 | 59 |
+
+Lagged coupling uses ~4 Hz decimation, a centered 30-s mean subtraction, and ±3-s lags. These operations and local windows never bridge cuts or gaps. Each continuous run skips its first minute and reserves the final half-minute for local checks. Raw repeated values use exact imported precision. Short recordings may lack local windows. The old score eligibility requirements remain in place to avoid promoting otherwise unscorable smooth traces. No separate stability or artifact deductions are applied.
 
 **Peak dominance** compares typical large peak heights and dip depths. FPViz ranks events at least one standard deviation (SD) in size separately in each direction. It uses up to five per minute of retained data, rounded to the nearest event with a minimum allowance of five, selected across the full interval. It takes the median of each set, P for peaks and D for dips, and calculates (P − D) / (P + D). A missing direction has size zero. A score of 0.15 means large peaks are about 35% taller than large dips are deep. A negative result earns no points.
 
@@ -118,11 +126,10 @@ Opening Quality Control first previews the same bleaching fit. Changing the blea
 
 **Peak prominence (Z)** is the median local height of upward events in the unfiltered, bleaching- and motion-corrected trace, divided by the SD of its lowest 25% of samples. Events must exceed one SD of the locally detrended run and stand above both flanking three-second medians. Fewer than five qualifying peaks earn zero points. The same baseline SD is used for all five-minute blocks; changing the user Z-score baseline or bandpass does not change this metric. The limits are provisional.
 
-**QC stability** checks how much the scores vary between complete five-minute blocks. It uses the 90th percentile minus the 10th percentile of the scored blocks. Both improvement and decline count. The first 10 points of spread cost nothing. For every additional 5 points, deduct one point, rounding the deduction to the nearest integer and limiting it to 10. For example, a 30-point spread costs four points. Subtract this once from the whole-recording score after any reference cap, with a floor of zero. Stable recordings earn no bonus. Missing, incomplete and unscored blocks never count as zero. Fewer than three scored blocks leave the score unchanged. These settings are experimental. Changes in activity or behavior can also affect the score.
+**Stability and artifact indicators** retain the previous five-factor calculations internally for reproducibility of the calibrated caps. The stability indicator compares the middle 80% spread of at least three complete legacy five-minute scores, using round((spread − 10)/5) clipped to 0–10. Artifact burden uses the maximum of the historical coverage, corrected peak/UV excess overlap and extreme-excursion indicators. Neither is subtracted from the integrated score. Decay/rise remains descriptive; it does not contribute points.
 
-**Artifact deduction** uses the percentage of retained samples in the union of the suggested artifact intervals (including their review padding). The first 0.5% is free; 5% or more costs 10 points, interpolated and rounded. The second check counts qualifying corrected peaks in reference-flagged intervals and estimates excess overlap above their sample coverage: max(0, (peak overlap − coverage)/(1 − coverage)). It needs at least five corrected peaks and coverage below 100%. Up to 5% excess is free; 40% costs 10 points. A third check flags extreme corrected excursions: subtract a centered 30-second running mean and compare with the 90th percentile of five-second block maxima (at least 12 complete blocks). Excursions reaching four times this reference and confirmed against the surrounding corrected median cost 2 points, rising by 0.75 points per extra multiple up to 10. Use the largest deduction, not their sum, after the stability deduction, with a floor of zero. Exclusions and gaps are not counted. These provisional limits are heuristics, not proof of artifactual activity; the approximate chance calculation assumes events are uniformly distributed in time. Review the flags before excluding samples.
+**The badge** shows the entire recording. Its trend shows the integrated score and local caps for each complete five-minute block; cross-block stability is assessed only for the overall recording. Cuts and unscored blocks break the line. Existing guardrails require five upward peaks and five timed peaks, a changing reference, ≥30 s of regular data in uninterrupted stretches of ≥6 s, and ≥5 Hz sampling. A flat signal scores zero. The CSV exports protocol, base, applicable caps and diagnostics. For backwards compatibility the historical `Stability_deduction` and `Artifact_deduction` columns retain their numeric indicator values; they are **not** deducted from the new QC score. The metric was optimized retrospectively on biological response recovery under modeled degradations; a new dataset with known ground truth is needed for independent validation.
 
-**The badge** lists the points lost by each check and adjustment. It scores the entire retained recording. Its line shows the same checks independently in each complete five-minute block. Start and End refer to the first and last blocks. Hover or use the arrow keys to inspect each block. Click a point, press Enter or use the lowest score link to inspect that window on the corrected trace. The line uses the five checks, before the stability and artifact deductions. Gaps, exclusions and unscored blocks break the line. A score needs five measurable upward peaks at least 1.5 SD high, a changing reference and 30 seconds of regular data in stretches of at least six seconds at 5 Hz or faster. The PDF labels the reason for N/A; the summary CSV includes the full reason. A flat signal scores zero. Missing and frozen readings have separate warnings.
 
 ### Inspecting the corrected trace
 

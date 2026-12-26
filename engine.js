@@ -3058,11 +3058,12 @@
       low_fraction: rate >= 5 && finite(psd.fraction) ? 1 - psd.fraction : null,
       reference_r: finite(r) ? r : null
     };
-    const score = qualityScore(metrics, {
+    const guards = {
       rate, seconds: usable / rate, irregular: timing.irregular,
       flat: values.every(value => value === values[0]), flatReference: reference.every(value => value === reference[0])
-    });
-    return { metrics, score, cutoff: psd.cutoff };
+    };
+    const score = qualityScore(metrics, guards);
+    return { metrics, score, cutoff: psd.cutoff, guards };
   }
 
   // Raw acquisition screening is independent of cuts and preprocessing.
@@ -3186,8 +3187,14 @@
         // Each block uses its own pairs from the same bleaching-corrected traces.
         const uv = motion?.uv.subarray(i, stop), fl = motion?.fl.subarray(i, stop);
         const r = uv && uv.some(value => value !== uv[0]) ? N.regression(uv, fl).r : null;
-        const { score } = qualityChecks([local], block, clock, rate, local.signal, reference.subarray(i, stop), r, amplitudeSummary(amplitude, i, stop));
-        windows.push({ start: time[i], end: time[stop - 1] + 1 / rate, newRun: i === start, skewness: skew, score });
+        const { score, metrics, guards } = qualityChecks([local], block, clock, rate, local.signal, reference.subarray(i, stop), r, amplitudeSummary(amplitude, i, stop));
+        const localTime=time.subarray(i,stop);
+        const localEvents=(amplitude??[]).filter(e=>e.index>=i&&e.index<stop).map(e=>({...e,index:e.index-i}));
+        const localSuggestions=suggestions.filter(r=>r.end>=localTime[0]&&r.start<=localTime.at(-1));
+        const legacy=applyArtifactDeduction(applyStability(score,[]),localTime,localSuggestions,localEvents);
+        const diagnostics=integratedDiagnostics(local.signal,reference.subarray(i,stop),localTime,clock.ids,rate);
+        windows.push({ start: time[i], end: time[stop - 1] + 1 / rate, newRun: i === start, skewness: skew,
+          legacyScore:score.value, score:integratedQualityScore(metrics,guards,diagnostics,legacy) });
       }
     }
     // Retain signed skewness for descriptive comparisons with earlier reports.
@@ -3207,12 +3214,122 @@
       transient_asymmetry: transients.filtered[0].asymmetry
     };
     return {
-      metrics, score: applyArtifactDeduction(applyStability(checks.score, windows), time, suggestions, amplitude), suggestions, windows, windowCount: estimates.length, missing, frozenCount, transients, plots,
+      metrics, score: integratedQualityScore(metrics,checks.guards,integratedDiagnostics(values,reference,time,ids,rate),
+        applyArtifactDeduction(applyStability(checks.score,windows.map(w=>({score:{value:w.legacyScore}}))),time,suggestions,amplitude)), suggestions, windows, windowCount: estimates.length, missing, frozenCount, transients, plots,
       cutoff: checks.cutoff, percentiles: { p01, p50, p99 }
     };
   }
 
-  // Use the same five checks and weights for short recordings and full blocks.
+  const QC_PROTOCOL = 'integrated-v1';
+  const integratedFactors = [
+    {key:'peak_dominance',label:'Peak dominance',weight:5,weak:0,strong:.15},
+    {key:'low_fraction',label:'Power < 2 Hz',weight:40,weak:.50,strong:.90},
+    {key:'reference_r',label:'Reference overlap',weight:15,weak:.85,strong:.05,magnitude:true},
+    {key:'transient_z',label:'Peak prominence (Z)',weight:40,weak:1,strong:6}
+  ];
+
+  // Use raw acquisition values and the retained continuous runs. Neither a
+  // cut nor a dropped frame can create a plateau or a lagged sample pair.
+  function integratedDiagnostics(values, reference, time, ids, rate) {
+    const runs = [...segments(ids)];
+    function integrity(x) {
+      let lo=Infinity,hi=-Infinity,low=0,high=0,frozen=0;
+      for(const v of x){lo=Math.min(lo,v);hi=Math.max(hi,v);}
+      for(const v of x){low+=+(v===lo);high+=+(v===hi);}
+      for(const [a,b] of runs) {
+        let first=a;
+        for(let i=a+1;i<=b;i++){
+          if(i<b&&x[i]===x[first])continue;
+          if(time[i-1]-time[first]>=.5-1e-9)frozen+=i-first;
+          first=i;
+        }
+      }
+      return {rail:Math.max(low,high)/x.length, plateau:frozen/x.length};
+    }
+    const fluorescence=integrity(values), uv=integrity(reference);
+    const rawFraction=Math.max(fluorescence.rail,fluorescence.plateau,uv.rail,uv.plateau);
+    const stride=Math.max(1,Math.round(rate/4)), hz=rate/stride;
+    const rad=Math.round(15*hz), width=Math.round(60*hz), lagMax=Math.round(3*hz);
+    const blocks=[], local=[];
+    if(rate>=5)for(const [start,stop] of runs) {
+      if(stop-start<Math.ceil(6*rate))continue;
+      const a=[],b=[];
+      for(let i=start;i<stop;i+=stride){a.push(values[i]);b.push(reference[i]);}
+      const x=qualityResidual(a,rad), y=qualityResidual(b,rad);
+      blocks.push({x,y});
+      // Match the validation protocol: skip the first minute and leave at
+      // least half a minute at the end, in each uninterrupted segment.
+      for(let i=width;i+width<x.length-width/2;i+=width)
+        local.push({x:x.subarray(i,i+width),y:y.subarray(i,i+width)});
+    }
+    function corr(parts,lag=0,square=false) {
+      let k=0,sx=0,sy=0,xx=0,yy=0,xy=0,mu=0;
+      if(square){
+        for(const {y} of parts)for(const v of y){mu+=v;k++;}
+        mu=k?mu/k:0;k=0;
+      }
+      for(const {x,y} of parts)for(let i=Math.max(0,-lag),end=Math.min(x.length,y.length-lag);i<end;i++){
+        const a=x[i],u=y[i+lag],b=square?(u-mu)**2:u;
+        sx+=a;sy+=b;xx+=a*a;yy+=b*b;xy+=a*b;k++;
+      }
+      if(k<3)return null;
+      const den=Math.sqrt(Math.max(0,xx-sx*sx/k)*Math.max(0,yy-sy*sy/k));
+      return den?Math.min(1,Math.abs((xy-sx*sy/k)/den)):0;
+    }
+    function coupling(parts){
+      const zero=corr(parts), nonlinear=corr(parts,0,true);
+      let lagged=zero;
+      if(zero!==null)for(let lag=-lagMax;lag<=lagMax;lag++)if(lag)lagged=Math.max(lagged,corr(parts,lag)??0);
+      return {zero,lagged,nonlinear,lagFlag:zero!==null&&lagged>=.65&&lagged-zero>=.15,
+        nonlinearFlag:zero!==null&&nonlinear>=.5&&nonlinear-zero>=.15};
+    }
+    const global=coupling(blocks), windows=local.map(b=>coupling([b]));
+    const amplitudes=local.map(({x})=>Math.sqrt(N.ss(x,N.mean(x))/Math.max(1,x.length-1))).sort((a,b)=>a-b);
+    const fraction=key=>windows.length?windows.filter(w=>w[key]).length/windows.length:null;
+    const localLagFraction=fraction('lagFlag'), localNonlinearFraction=fraction('nonlinearFlag');
+    return {rawFraction,fluorescence,uv,global,windowCount:windows.length,
+      localLagFraction,localNonlinearFraction,
+      amplitudeRatio:amplitudes.length?N.quantile(amplitudes,.1)/Math.max(N.quantile(amplitudes,.9),1e-9):null};
+  }
+
+  function integratedQualityScore(metrics, guards, diagnostics, legacy) {
+    const factors=integratedFactors.map(f=>{
+      const value=metrics[f.key], measure=f.magnitude?Math.abs(value):value;
+      return {...f,value,points:finite(value)?f.weight*Math.max(0,Math.min(1,(measure-f.weak)/(f.strong-f.weak))):null};
+    });
+    const {rate,seconds,irregular,flat,flatReference}=guards;
+    const {stability,artifact}=legacy;
+    const caps=[];
+    const raw=diagnostics.rawFraction>=.01;
+    const coupling=Math.abs(metrics.reference_r)>=.8||diagnostics.global.lagFlag||diagnostics.global.nonlinearFlag||
+      diagnostics.localLagFraction>=.2||diagnostics.localNonlinearFraction>=.2;
+    const local=(diagnostics.amplitudeRatio!==null&&diagnostics.amplitudeRatio<=.15)||stability.deduction>=5;
+    const burden=artifact.deduction>=5;
+    for(const [flag,reason,limit] of [[raw,'Raw integrity',59],[coupling,'Reference coupling',49],
+      [local,'Local instability',49],[burden,'Artifacts',59]])if(flag)caps.push({reason,limit});
+    const report={protocol:QC_PROTOCOL,factors,stability,artifact,diagnostics,caps,decay_rise:metrics.decay_rise,legacyValue:legacy.value};
+    const unscored=reason=>({...report,value:null,base:null,label:'Unscored',reason,losses:[]});
+    if(flat)return {...report,value:0,base:0,label:'Poor',reason:'Fluorescence is flat throughout the recording.',losses:[{reason:'Flat signal',points:100}]};
+    if(flatReference)return unscored('The reference is flat. Check the reference channel.');
+    if(!finite(metrics.reference_r))return unscored('Reference fit unavailable. Check the bleaching fit and the reference channel.');
+    if(rate<5)return unscored('The fast-noise check needs at least 5 Hz sampling.');
+    if(seconds<30)return unscored('Need 30 s of data in continuous segments of at least 6 s.');
+    if(irregular>.05)return unscored('Uneven timestamps make the noise estimate unreliable.');
+    if(metrics.scored_peaks<5)return unscored('Fewer than five upward peaks stood out from the background.');
+    if(metrics.shape_peaks<5)return unscored('Need five peaks of at least 1.5 SD with a measurable rise and fall at half height.');
+    if(factors.some(f=>f.points===null))return unscored('Too little variation to estimate all four measures.');
+    const base=Math.round(factors.reduce((s,f)=>s+f.points,0));
+    const value=Math.min(base,...caps.map(c=>c.limit));
+    const names={peak_dominance:'Peak dominance',low_fraction:'Fast noise',reference_r:'Reference overlap',transient_z:'Small peaks'};
+    // Round only the total. Display factor deficits to one decimal, and the
+    // cap reduction separately, rather than charging several overlapping caps.
+    const losses=factors.map(f=>({reason:names[f.key],points:Math.round((f.weight-f.points)*10)/10})).filter(f=>f.points>0);
+    if(value<base)losses.push({reason:'QC cap',points:base-value});
+    losses.sort((a,b)=>b.points-a.points);
+    return {...report,base,value,label:qualityLevel(value),losses};
+  }
+
+  // Legacy five-factor score, retained solely for the calibrated stability diagnostic.
   const qualityFactors = [
     { key: 'peak_dominance', label: 'Peak dominance', weight: 20, weak: 0, strong: .15 },
     { key: 'low_fraction', label: 'Power < 2 Hz', weight: 20, weak: .50, strong: .90 },
@@ -3416,7 +3533,7 @@
     if (typeof structuredClone !== 'function' || !session.fit || !Array.isArray(reports) ||
         reports.length !== session.channels.length ||
         !reports.every((r, i) => r?.id === session.channels[i].id &&
-          r.metrics && r.score?.artifact && Array.isArray(r.score.losses) && r.plots && Array.isArray(r.windows) && !r.corrected)) return false;
+          r.metrics && r.score?.protocol === QC_PROTOCOL && r.score?.artifact && Array.isArray(r.score.losses) && r.plots && Array.isArray(r.windows) && r.windows.every(w=>w.score?.protocol===QC_PROTOCOL) && !r.corrected)) return false;
     session.qualityCache = { reports: structuredClone(reports), ...qualityKey(session, {}) };
     return true;
   }
@@ -3530,7 +3647,7 @@
     return (action, args = {}) => operations[action](args);
   }
 
-  root.FPVizEngine = { createEngine, traceLimits, traceRange, artifactMask, amplitudeEnvelope, applyArtifactDeduction, correctedArtifactSuggestions };
+  root.FPVizEngine = { createEngine, traceLimits, traceRange, artifactMask, amplitudeEnvelope, applyArtifactDeduction, correctedArtifactSuggestions, integratedDiagnostics, integratedQualityScore };
   if (typeof module !== 'undefined') module.exports = root.FPVizEngine;
 })(globalThis);
 

@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.36.0 (candidate)
+
+- Experimental integrated-v1 QC: 40% peak prominence, 40% low-frequency power, 15% reference cleanliness, 5% peak dominance; apply the lowest of raw integrity, reference coupling, local instability and artifact burden caps. Preserve legacy eligibility and diagnostics; no additional deductions.
+- Apply the protocol to batch, individual reports, trends and CSV exports; reject old cached QC reports.
+
 ## 0.35.12
 
 - Add tracking-derived movement onset, movement offset and immobility in Event Detection, with calibrated speed, configurable hysteresis and dwell times, bout previews, perievent trials and single-file and batch exports.

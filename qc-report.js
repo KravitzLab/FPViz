@@ -184,7 +184,7 @@ const FPVizReport = (() => {
         text(channelName,169,y+11,7.5,ink,true,76);
         const starts=[248,309,363,424,479,535];
         metrics.forEach(([key,label],j) => {
-          const factor=score?.factors?.find(f=>f.key===key);
+          const factor=score?.factors?.find(f=>f.key===key) ?? (key==='decay_rise'?{value:score?.decay_rise}:null);
           text(label+'  '+qualityValue(factor?.value,key).replace(/ Z$/,''),starts[j],y+11,7.5,ink,false,starts[j+1]-starts[j]-3);
         });
         const mode=scales.get('quality:'+k) || 'auto';
@@ -207,7 +207,7 @@ const FPVizReport = (() => {
       top+=h;
     });
     box(20,bottom-39,572,.6,'#bfd0d8');
-    text('Unfiltered · '+(shared?'Shared Z (middle 99%)':'Individual Z scales')+' · Amber: flags · Full-recording QC incl. stability and artifact deductions.',20,bottom-23,8,muted);
+    text('Unfiltered · '+(shared?'Shared Z (middle 99%)':'Individual Z scales')+' · Amber: flags · Experimental integrated QC incl. applicable caps.',20,bottom-23,8,muted);
     text('QC / 100',592,bottom-23,8,ink,true,55,'right');
   }
 

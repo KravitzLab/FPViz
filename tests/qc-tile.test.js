@@ -12,8 +12,8 @@ vm.runInContext(html.slice(html.indexOf('function qualityLossRows('),html.indexO
   html.slice(html.indexOf('function qualityTrend('),html.indexOf('// Lightweight, static miniatures')),ctx);
 test('tile lists every check in fixed order, including zero deductions',()=>{
   const rows=ctx.qualityLossRows({value:90,losses:[{reason:'Small peaks',points:10}]});
-  assert.equal(rows.length,7);
-  assert.deepEqual(Array.from(rows,x=>x.points),[10,0,0,0,0,0,0]);
+  assert.equal(rows.length,4);
+  assert.deepEqual(Array.from(rows,x=>x.points),[10,0,0,0]);
   const list=ctx.qualityLosses({value:90,losses:[{reason:'Small peaks',points:10}]});
   assert.equal(list.children[0].dataset.severity,'high');
   assert.equal(list.children[1].children[1].textContent,'−0');
@@ -33,13 +33,11 @@ test('trend retains the numeric scale without a redundant axis label and handles
   assert.ok(single.children[0].children.some(x=>x.textContent==='300'));
 });
 
-test('all artifact deductions use one concise, clickable Artifacts row',()=>{
-  for(const reason of ['Flagged artifacts','UV peak overlap','Extreme excursion']){
-    const score={value:94,losses:[{reason,points:6}],artifact:{extremeRatio:9.7,coincident:5,peaks:20,flaggedFraction:.03}};
-    const list=ctx.qualityLosses(score,()=>{},true);
-    assert.equal(list.children.length,7);
-    assert.equal(list.children[6].children[0].textContent,'Artifacts');
-    assert.equal(list.children[6].children[0].tag,'button');
-    assert.equal(list.children[6].children[1].textContent,'−6');
-  }
+test('overlapping caps have one concise clickable cap row',()=>{
+  const score={value:49,base:90,losses:[{reason:'QC cap',points:41}],caps:[{reason:'Artifacts',limit:59},{reason:'Reference coupling',limit:49}]};
+  const list=ctx.qualityLosses(score,()=>{},true);
+  assert.equal(list.children.length,5);
+  assert.equal(list.children[4].children[0].textContent,'QC cap');
+  assert.equal(list.children[4].children[0].tag,'button');
+  assert.equal(list.children[4].children[1].textContent,'−41');
 });

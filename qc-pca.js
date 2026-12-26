@@ -7,8 +7,8 @@
     ['peak_dominance','Peak dominance'],
     ['low_fraction','Power < 2 Hz'],
     ['reference_r','Reference overlap |r|'],
-    ['instability','Instability penalty'],
-    ['artifacts','Artifacts penalty']
+    ['instability','Stability indicator'],
+    ['artifacts','Artifact indicator']
   ];
   const finite = Number.isFinite;
   const PREVIEW_SECONDS = 900;
@@ -17,7 +17,7 @@
     if (!finite(score?.value) || score.reason) return null;
     const byKey = new Map((score.factors ?? []).map(f => [f.key,f.value]));
     const r = byKey.get('reference_r');
-    return [byKey.get('transient_z'),byKey.get('decay_rise'),byKey.get('peak_dominance'),
+    return [byKey.get('transient_z'),score.decay_rise??byKey.get('decay_rise'),byKey.get('peak_dominance'),
       byKey.get('low_fraction'),finite(r)?Math.abs(r):null,
       score.stability?.deduction,score.artifact?.deduction];
   }
@@ -329,7 +329,7 @@
     doc.getElementById('qcPCAWait').hidden=true;
     const details=doc.getElementById('qcPCAMethod');
     details.hidden=false;
-    details.textContent='Each dot is one channel. Five measured QC factors (absolute reference r), plus the applied instability and artifact deductions, are standardized. Overall QC is not used to compute PCs. A zero penalty includes cases where no deduction was assessed. Arrows are correlation loadings, scaled together to fit the plot.'+(pca.dropped.length?' Constant factors omitted: '+pca.dropped.join(', ')+'.':'');
+    details.textContent='Each dot is one channel. Four scoring measurements, descriptive decay/rise, plus the legacy instability and artifact indicators, are standardized. Overall QC is not used to compute PCs. A zero indicator can include cases with insufficient windows. Arrows are correlation loadings, scaled together to fit the plot.'+(pca.dropped.length?' Constant factors omitted: '+pca.dropped.join(', ')+'.':'');
     const plotly=root.Plotly;
     if(plotly){plotly.purge(chart);plotly.purge(waveChart);}
     table.replaceChildren();
