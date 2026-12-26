@@ -84,7 +84,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.37.0');
+      worker = new Worker('batch-worker.js?v=0.37.1');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }

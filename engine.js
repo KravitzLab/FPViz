@@ -2707,16 +2707,17 @@
   // Use the acquisition clock even after a splice. Plot samples and time
   // colors use the same indices. Each local r uses all pairs in its window.
   function referenceTiming(time, ids, rate, uv, fl, dots) {
+    const binSeconds=300;
     const first=time[0], last=time.at(-1), windows=[];
     const times=Array.from({length:dots},(_,i)=>time[Math.floor(i*(time.length-1)/Math.max(1,dots-1))]);
     for (const [start,end] of segments(ids)) {
-      for (let i=start, left=time[start]; i<end && left+60<=time[end-1]+1/rate+1e-6; left+=60) {
+      for (let i=start, left=time[start]; i<end && left+binSeconds<=time[end-1]+1/rate+1e-6; left+=binSeconds) {
         const a=i;
-        while (i<end && time[i]<left+60) i++;
-        if (i-a<3 || time[i-1]-time[a]<60-1.5/rate) continue;
+        while (i<end && time[i]<left+binSeconds) i++;
+        if (i-a<3 || time[i-1]-time[a]<binSeconds-1.5/rate) continue;
         const x=uv.subarray(a,i), y=fl.subarray(a,i);
         const valid=x.some(v=>v!==x[0]) && y.some(v=>v!==y[0]);
-        windows.push({start:left,end:left+60,n:i-a,r:valid?N.regression(x,y).r:null});
+        windows.push({start:left,end:left+binSeconds,n:i-a,r:valid?N.regression(x,y).r:null});
       }
     }
     return {first,last,times,windows};

@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.37.1
+
+- Show the reference overlap time course in complete five-minute bins; selecting a bin zooms the corrected trace to the same span. QC score and motion correction are unchanged.
+
 ## 0.37.0
 
 - Show recording time on reference scatterplots and signed one-minute correlations. Select a minute in QC to inspect the corrected trace.
