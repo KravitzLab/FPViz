@@ -81,10 +81,10 @@ test('mirrored corrected peak and dip densities use the same magnitude and densi
   const paths=svg.children.filter(x=>x.tag==='path');
   assert.equal(paths.length,2);
   for(const [i,p] of paths.entries()) {
-    assert.match(p.attrs.d,/^M4\.00,/);
-    assert.match(p.attrs.d,/L196\.00,[0-9.]+$/);
+    assert.match(p.attrs.d,/^M2\.00,/);
+    assert.match(p.attrs.d,/L198\.00,[0-9.]+$/);
     const points=Array.from(p.attrs.d.matchAll(/[ML]([0-9.]+),([0-9.]+)/g),m=>[+m[1],+m[2]]);
-    assert.ok(points.every(([x,y])=>x>=4&&x<=196&&(i===0?y<=28:y>=28)));
+    assert.ok(points.every(([x,y])=>x>=2&&x<=198&&(i===0?y<=28:y>=28)));
   }
   assert.match(fig.attrs['aria-label'],/Mirrored histograms and kernel density/);
   const bars=svg.children.filter(x=>x.tag==='rect');
@@ -112,13 +112,31 @@ test('retired adaptive cleanup controls are absent; QC noise diagnostic remains'
 test('shared robust limit retains exact visible counts and reports off-scale tails',()=>{
   const a=[...Array(100).fill(3),1000], b=[...Array(100).fill(2),999];
   const d=FPVizEngine.qualityPeakDisplay(a,b);
-  assert.equal(d.max,7);
+  assert.equal(d.max,3);
+  assert.ok(d.min<=2&&d.min>0);
+  assert.equal(d.min+24*d.width,d.max);
   assert.equal(d.upOutside,1);assert.equal(d.downOutside,1);
   const up={count:a.length,values:[3]},down={count:b.length,values:[2]};
   const density=ctx.qualityPeakDensities(up,down,d);
   for(const bars of [density.upBars,density.downBars])assert.ok(Math.abs(bars.reduce((s,v)=>s+v,0)*d.width-100/101)<1e-10);
   assert.ok(d.up.every(Number.isFinite)&&d.down.every(Number.isFinite));
   const none=FPVizEngine.qualityPeakDisplay([],[]);
-  assert.equal(none.max,7);assert.equal(none.up.length,0);assert.equal(none.down.length,0);
+  assert.equal(none.max,1);
+  assert.equal(none.min,0);assert.equal(none.up.length,0);assert.equal(none.down.length,0);
   assert.equal(none.upCounts.reduce((a,b)=>a+b,0),0);
+});
+
+test('zoom uses a shared magnitude window, marks both tails and does not clip density maxima',()=>{
+  const up=[.1,...Array(98).fill(3),100],down=[.2,...Array(98).fill(2.2),120];
+  const d=FPVizEngine.qualityPeakDisplay(up,down);
+  assert.ok(d.min>0&&d.max<6);
+  assert.equal(d.upBelow,1);assert.equal(d.downBelow,1);
+  assert.equal(d.upAbove,1);assert.equal(d.downAbove,1);
+  for(const [counts,n] of [[d.upCounts,d.upOutside],[d.downCounts,d.downOutside]])assert.equal(counts.reduce((a,b)=>a+b,0)+n,100);
+  const channel={plots:{prominenceDistribution:{peaks:{values:up,count:100,median:3},dips:{values:down,count:100,median:2.2},display:d}},signal_color:'#38ad86'};
+  const fig=ctx.qualityMini({key:'peaks',value:3},channel),svg=fig.children.find(x=>x.tag==='svg');
+  assert.equal(svg.children.filter(x=>x.tag==='line'&&x.attrs['stroke-dasharray']==='3 3').length,0);
+  const bars=svg.children.filter(x=>x.tag==='rect');
+  assert.ok(bars.every(b=>+b.attrs.y>=1.5&&+b.attrs.y+ +b.attrs.height<=54.5+1e-8));
+  assert.ok(bars.some(b=>Math.abs(+b.attrs.height-26.5)<1e-8));
 });

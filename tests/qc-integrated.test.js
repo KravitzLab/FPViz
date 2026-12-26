@@ -84,7 +84,7 @@ test('matched corrected peak and dip distributions preserve the integrated score
   assert.equal(peaks.count,56);assert.equal(dips.count,56);
   assert.equal(display.upCounts.reduce((s,v)=>s+v,0)+display.upOutside,peaks.count);
   assert.equal(display.downCounts.reduce((s,v)=>s+v,0)+display.downOutside,dips.count);
-  assert.ok(display.max>=Math.max(7,peaks.median,dips.median));
+  assert.ok(display.max>=Math.max(peaks.median,dips.median)&&display.min<=Math.min(peaks.median,dips.median));
   assert.equal(peaks.count,report.plots.amplitudeCount);
   assert.equal(peaks.median,report.metrics.transient_z);
   assert.ok(Math.abs(peaks.median-dips.median)<.1);

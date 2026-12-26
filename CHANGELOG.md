@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.40.4
+
+- Zoom the mirrored Peaks QC distribution using a lower-tail bound and shared directional 90th-percentile upper bound, with no fixed 7 Z minimum. Expand vertical plotting space without changing normalization, bandwidth, peak counts or QC scoring.
+
 ## 0.40.3
 
 - Overlay full-event mirrored histograms and KDEs in Peaks QC. Tighten the magnitude scale to the larger directional 95th percentile (rounded up, minimum 7 Z), disclose off-scale event counts and retain full medians, counts and unchanged QC scoring.
