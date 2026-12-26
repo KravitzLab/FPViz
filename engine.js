@@ -1090,14 +1090,27 @@
     // from the original coordinates every time, before alignment to photometry.
     trackingReview(args = {}) {
       if (!this.trackSource) throw Error('No tracking source is available.');
-      const {box=17.5,height=720,cutoff=1,order=2,maxSpeed=50,maxGap=.2,removeSpikes=true,repair=false,regions=[]}=args;
+      let {box=17.5,height=720}=args;
+      const {cutoff=1,order=2,maxSpeed=50,maxGap=.2,removeSpikes=true,repair=false,regions=[],calibrationLines=[]}=args;
+      // Each measured line contributes one independent cm/source-unit ratio.
+      // Endpoints are in the immutable camera coordinate system; changing the
+      // estimate or adding another line never changes earlier measurements.
+      if(!Array.isArray(calibrationLines)||calibrationLines.length>100)throw Error('Invalid calibration lines.');
+      const lines=calibrationLines.map(line=>{
+        if(!line||![line.x0,line.y0,line.x1,line.y1,line.cm].every(finite)||line.cm<=0)
+          throw Error('Enter a positive measured length for each calibration line.');
+        const {x0,y0,x1,y1,cm}=line,length=Math.hypot(x1-x0,y1-y0),ratio=cm/length;
+        if(!finite(ratio)||ratio<=0)throw Error('Draw a nonzero calibration line.');
+        return {x0,y0,x1,y1,cm};
+      });
+      if(lines.length){box=lines.reduce((sum,l)=>sum+(l.cm/Math.hypot(l.x1-l.x0,l.y1-l.y0))/lines.length,0);height=1;}
       if (![box,height,cutoff,order,maxSpeed,maxGap].every(finite) || Math.min(box,height,cutoff,maxSpeed)<=0 ||
           maxGap<0 || maxGap>1 || !Number.isInteger(order) || order<1 || order>8 || cutoff>=1/this.interval/2)
         throw Error('Check calibration, speed limit, gap (0–1 s) and filter settings.');
       if (!Array.isArray(regions)||regions.length>100||regions.some(r=>!r||!Array.isArray(r)||r.length!==4||
           !r.every(finite)||r[0]>=r[1]||r[2]>=r[3])) throw Error('Invalid spatial exclusion rectangle.');
       // Rectangles use immutable source coordinate units, not calibrated cm.
-      const settings={box,height,cutoff,order,maxSpeed,maxGap,removeSpikes:!!removeSpikes,repair:!!repair,regions:regions.map(r=>r.slice())};
+      const settings={box,height,cutoff,order,maxSpeed,maxGap,removeSpikes:!!removeSpikes,repair:!!repair,regions:regions.map(r=>r.slice()),calibrationLines:lines};
       const inside=(a,b)=>regions.some(r=>a>=r[0]&&a<=r[1]&&b>=r[2]&&b<=r[3]);
       const crossesRegion=(ax,ay,bx,by)=>regions.some(r=>trackingRegionCrosses(ax,ay,bx,by,r));
       const {time,x:rawX,y:rawY,step}=this.trackSource, n=time.length, scale=box/height;
@@ -1258,7 +1271,7 @@
       const aligned=this.alignTrackingReview(result,true);
       this.trackRaw=aligned.raw;this.trackRuns=aligned.runs;
       this.trackReview=result;
-      this.settings.tracking_review={...settings,...summary,protocol:settings.regions.length?'source-frame-v2':'source-frame-v1'};
+      this.settings.tracking_review={...settings,...summary,protocol:settings.calibrationLines.length?'source-frame-v3':settings.regions.length?'source-frame-v2':'source-frame-v1'};
       this.clearTracking();
       this.speed(settings);
       return this.settings.tracking_review;

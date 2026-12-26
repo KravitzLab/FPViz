@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.38.6
+
+- Calibrate directly on the trajectory: draw a line and enter its measured length in cm. Average the cm/unit factors across multiple lines, preserve camera coordinates and save line measurements in the recording audit. Remove the coordinate histogram and manual coordinate-unit fields from Tracking.
+
 ## 0.38.5
 
 - Stack original and cleaned filtered speed with independent scales and a common time axis. Preview uses the movement-analysis filter on the full recording. Keep the raw speed histogram for the jump threshold and default it to 50 cm/s. Add real-time timeline playback, 5/10/15-second windows, and faster 700 ms trajectory comparison.

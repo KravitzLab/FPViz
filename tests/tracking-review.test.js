@@ -131,3 +131,35 @@ test('an entirely excluded recording previews empty cleaned speed without applyi
  assert.equal(run('info').tracking_review,null);
  assert.throws(()=>run('apply_tracking_review',opts),/fewer than two/);
 });
+
+test('multiple calibration lines average independent cm per coordinate-unit ratios',()=>{
+ const run=load(),regions=[[29,29.05,11,13]];
+ const lines=[{x0:10,y0:12,x1:20,y1:12,cm:2},{x0:20,y0:12,x1:20,y1:32,cm:6}];
+ const a=run('preview_tracking_review',{...settings,regions,calibrationLines:lines});
+ assert.equal(a.settings.box/a.settings.height,.25);
+ assert.deepEqual(a.settings.calibrationLines,lines);
+ assert.equal(a.summary.excluded,1);assert.equal(run('info').tracking_review,null);
+ const one=run('preview_tracking_review',{...settings,regions,calibrationLines:lines.slice(0,1)});
+ assert.equal(one.settings.box/one.settings.height,.2);
+ assert.deepEqual(one.density.counts,a.density.counts);
+ assert.equal(run('preview_tracking_review',{...settings,regions,calibrationLines:lines,box:100,height:1}).settings.box,.25);
+ run('apply_tracking_review',{...settings,regions,calibrationLines:lines});
+ assert.deepEqual(run('info').tracking_review.calibrationLines,lines);
+ assert.equal(run('info').tracking_review.protocol,'source-frame-v3');
+ assert.equal(run('define_movement').box,.25);
+ assert.deepEqual(JSON.parse(run('audit')).settings.tracking_review.calibrationLines,lines);
+ const row=rows(run)[0];assert.equal(+row[5],+row[3]*.25);
+ assert.throws(()=>run('apply_tracking_review',{calibrationLines:[{x0:1,y0:1,x1:1,y1:1,cm:10}]}),/nonzero/);
+ assert.throws(()=>run('preview_tracking_review',{calibrationLines:[{...lines[0],cm:-1}]}),/positive/);
+ assert.deepEqual(run('info').tracking_review.calibrationLines,lines);
+});
+test('recording-specific calibration lines replay in batch and remain in export audit',async()=>{
+ const {photo,track}=fixture();
+ const record={id:1,photo:{name:'Fluorescence.csv',file:new File([photo],'Fluorescence.csv')},tracking:{name:'Track.csv',file:new File([track],'Track.csv')},warnings:[]};
+ const lines=[{x0:10,y0:12,x1:20,y1:12,cm:2},{x0:20,y0:12,x1:20,y1:32,cm:6}];
+ const options={trackingReview:{...settings,calibrationLines:lines},percentile:25,prominence:2};
+ const data=await Batch.open({record,options});assert.equal(data.errors.length,0,data.errors.join(';'));
+ assert.equal(data.run('info').tracking_review.box,.25);
+ const exported=await Batch.process({record,options,export:true});
+ assert.deepEqual(JSON.parse(exported.files['audit.json']).settings.tracking_review.calibrationLines,lines);
+});

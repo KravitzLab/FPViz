@@ -84,7 +84,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.38.5');
+      worker = new Worker('batch-worker.js?v=0.38.6');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -287,7 +287,7 @@ function detailOptions() {
     percentile: number('percentile'), prominence: number('prominence'),
     filter: info.bandpass_filter ? {low:info.bandpass_filter.low, high:info.bandpass_filter.high} : null,
     events: batch.appliedEvents,
-    trackingReview: info.tracking_review ? Object.fromEntries(['box','height','cutoff','order','maxSpeed','maxGap','removeSpikes','repair','regions'].map(k=>[k,info.tracking_review[k]])) : null,
+    trackingReview: info.tracking_review ? Object.fromEntries(['box','height','cutoff','order','maxSpeed','maxGap','removeSpikes','repair','regions','calibrationLines'].map(k=>[k,info.tracking_review[k]])) : null,
     movement: info.movement ? Object.fromEntries([...movementFields,'cutoff','order','show'].map(key=>[key,info.movement[key]])) : null,
     peri: peri ? {type:peri.type, pre:peri.pre, post:peri.post, column:peri.column, baseline:peri.baseline} : null
   };

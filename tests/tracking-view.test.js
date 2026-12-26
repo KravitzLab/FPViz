@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {create,createPlayback,regionFromShape,timeWindow}=require('../tracking-view');
+const {create,createPlayback,regionFromShape,calibrationFromShape,timeWindow}=require('../tracking-view');
 const fs=require('node:fs');
 function fixture(reducedMotion=false){
  let active=true, next=0;const jobs=new Map(), shown=[];
@@ -43,7 +43,7 @@ test('detail has one trajectory container, a manual comparison and always-visibl
  const section=html.split('id="tracking"')[1].split('id="slice"')[0];
  assert.match(section,/id="tr-speed"/);
  assert.doesNotMatch(section,/<details\b/);
- for(const input of ['box','height','maxSpeed','maxGap','distance-hist','speed-hist','time','span','play','exclude','undo-area','clear-areas'])assert.match(section,new RegExp('id="tr-'+input+'"'));
+ for(const input of ['calibrate','undo-line','already-cm','calibration-form','line-cm','maxSpeed','maxGap','speed-hist','time','span','play','exclude','undo-area','clear-areas'])assert.match(section,new RegExp('id="tr-'+input+'"'));
  assert.doesNotMatch(html,/id="(?:tr|mv)-(?:cutoff|order)"/);
  assert.match(html,/trackingDensityTraces\(\[path\],r\.density\)/);
 });
@@ -78,4 +78,19 @@ test('short windows, stacked filtered panels, and 50 cm/s default are wired',()=
  assert.match(html,/id="tr-maxSpeed"[^>]+value="50"/);
  assert.match(html,/Speed \(filtered\)/);assert.match(html,/yaxis:i\?'y2':'y'/);
  assert.match(html,/createPlayback\(/);
+});
+
+test('drawn calibration line uses immutable camera coordinates and rejects zero length',()=>{
+ assert.deepEqual(calibrationFromShape({type:'line',x0:2,y0:3,x1:8,y1:11},.5),{x0:4,y0:6,x1:16,y1:22});
+ assert.equal(calibrationFromShape({type:'line',x0:2,y0:3,x1:2,y1:3},.5),null);
+ assert.equal(calibrationFromShape({type:'rect',x0:2,y0:3,x1:8,y1:11},.5),null);
+ assert.equal(calibrationFromShape({type:'line',x0:2,y0:3,x1:8,y1:11},0),null);
+});
+test('tracking calibration no longer requires typing coordinate units',()=>{
+ const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
+ const section=html.split('id="tracking"')[1].split('id="slice"')[0];
+ assert.doesNotMatch(section,/id="tr-(?:box|height|distance-hist)"/);
+ assert.match(section,/Draw calibration line/);assert.match(section,/Measured length \(cm\)/);
+ assert.match(html,/calibration\?'drawline':'drawrect'/);
+ assert.match(html,/calibrationLines:trackingReview.calibrationLines/);
 });

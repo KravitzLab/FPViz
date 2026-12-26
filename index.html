@@ -663,10 +663,9 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 }
 
 .usage-footer{padding:18px 12px;text-align:center;color:var(--muted);font-size:12px}.usage-dialog{width:min(440px,calc(100vw - 48px));box-sizing:border-box}.usage-dialog p{line-height:1.5;margin:10px 0;font-size:13px}.usage-dialog .usage-toggle{display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid var(--border);padding:12px 0 4px;font-size:13px}.usage-dialog .usage-toggle .usage-switch{display:inline-flex;align-items:center;gap:8px;flex:none;position:relative;cursor:pointer}.usage-dialog .usage-toggle .usage-switch input{position:absolute;opacity:0;width:1px;height:1px;padding:0;margin:0;accent-color:#38ad86}.usage-switch-track{position:relative;width:42px;height:24px;border-radius:999px;background:#657284;transition:background .15s ease;box-shadow:inset 0 0 0 1px #0002}.usage-switch-track::before{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:white;box-shadow:0 1px 3px #0004;transition:transform .15s ease}.usage-switch input:checked+.usage-switch-track{background:#38ad86}.usage-switch input:checked+.usage-switch-track::before{transform:translateX(18px)}.usage-switch input:focus-visible+.usage-switch-track{outline:2px solid #82d5b6;outline-offset:3px}.usage-switch input:disabled+.usage-switch-track,.usage-switch input:disabled~.usage-switch-state{opacity:.55;cursor:not-allowed}.usage-switch-state{font-size:12px;min-width:20px}.usage-switch-state::before{content:"Off"}.usage-switch input:checked~.usage-switch-state::before{content:"On"}@media(prefers-reduced-motion:reduce){.usage-switch-track,.usage-switch-track::before{transition:none}}.usage-dialog .usage-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px}.usage-dialog .usage-actions form{margin:0 0 0 auto}.usage-dialog .usage-actions small{font-size:11px;color:var(--muted)}
-.track-controls{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(140px,.85fr);gap:8px 16px;align-items:end}
+.track-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);max-width:660px;gap:8px 16px;align-items:end}
 .track-controls label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--muted);min-width:0;margin:0}
 .track-controls input{width:100%;min-width:0;padding:4px 6px;font-size:12px}
-.track-control-pair{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .track-hist{display:block;width:100%;height:42px;max-width:420px}
 .track-hist-caption{display:block;font-size:10px;color:var(--muted);margin:1px 0 5px;line-height:1.35}
 .track-options{display:grid;gap:5px;align-content:end}
@@ -694,17 +693,25 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .track-time input[type=range]{flex:1 1 120px;min-width:90px;accent-color:var(--accent);padding:0}
 .track-time select{width:auto}
 .track-area-actions{margin:2px 0 4px}
+.track-calibration{display:flex;align-items:center;flex-wrap:wrap;gap:4px 7px;margin:5px 0;font-size:11px;color:var(--muted)}
+.track-calibration button{font-size:11px;padding:4px 7px}
+#tr-calibrate{color:var(--accent2);border-color:var(--accent2)}
+#tr-calibration-form{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:11px}
+#tr-calibration-form input{width:86px;padding:4px 6px;font-size:12px}
+#tr-calibration-form label{margin:0;font-size:11px}
+#tr-calibration-form[hidden]{display:none}
+
 .track-area-actions span{font-size:11px;color:var(--muted)}
 .track-actions{margin:8px 0 0}
 .track-actions .primary{background:var(--accent)}
 #trackingReviewBody .hint{font-size:11px;margin:4px 0}
 #tr-state{flex:1 1 180px}
-@media(max-width:650px){.track-controls{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:8px}.track-options{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:5px 10px}.track-options label.track-gap{grid-template-columns:auto 54px}#tr-trajectory .plot{height:240px}#tr-speed .plot{height:250px}}
+@media(max-width:650px){.track-controls{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:8px}.track-options{display:grid;gap:5px}.track-options label.track-gap{grid-template-columns:auto 54px}#tr-trajectory .plot{height:240px}#tr-speed .plot{height:250px}}
 @media(max-width:360px){.track-controls{grid-template-columns:minmax(0,1fr)}}
 
 </style>
-<link rel="stylesheet" href="guide.css?v=0.38.5">
-<link rel="stylesheet" href="batch.css?v=0.38.5">
+<link rel="stylesheet" href="guide.css?v=0.38.6">
+<link rel="stylesheet" href="batch.css?v=0.38.6">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -715,7 +722,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.38.5</span>
+      <span id="appVersion">v0.38.6</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -824,14 +831,6 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     <div id="trackingReviewBody" hidden>
       <div class="track-controls">
         <div>
-          <canvas id="tr-distance-hist" class="track-hist" width="320" height="48" role="img" aria-label="Observed X and Y coordinate histograms"></canvas>
-          <span id="tr-distance-caption" class="track-hist-caption">Observed coordinate spans</span>
-          <div class="track-control-pair">
-            <label>Known distance (cm)<input id="tr-box" type="number" min="0.01" step="any" value="17.5"></label>
-            <label>Coordinate units<input id="tr-height" type="number" min="0.01" step="any" value="720"></label>
-          </div>
-        </div>
-        <div>
           <canvas id="tr-speed-hist" class="track-hist" width="320" height="48" role="img" aria-label="Log-scaled raw speed histogram with threshold marker"></canvas>
           <span id="tr-speed-caption" class="track-hist-caption">Raw speed · log scale</span>
           <label>Max speed (cm/s)<input id="tr-maxSpeed" type="number" min="1" step="1" value="50"></label>
@@ -842,7 +841,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
           <label class="track-gap">Max gap (s)<input id="tr-maxGap" type="number" min="0" max="1" step="0.05" value="0.2"></label>
         </div>
       </div>
-      <p class="hint">Calibrate with a measured distance; use 1 and 1 for cm. Speed filter: 1 Hz, order 2.</p>
+
       <div class="track-summary" id="tr-summary"></div>
       <div class="track-time">
         <button id="tr-play" type="button" aria-pressed="false" aria-label="Play tracking timeline">▶ Play</button>
@@ -864,6 +863,17 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
             </div>
             <div class="track-density-key" aria-label="Low to high observed position density">Low <i aria-hidden="true"></i> High</div>
           </div>
+          <div class="track-calibration">
+            <button id="tr-calibrate" type="button" aria-pressed="false">Draw calibration line</button>
+            <button id="tr-undo-line" type="button" hidden>Undo line</button>
+            <button id="tr-already-cm" type="button">Already cm</button>
+            <span id="tr-calibration-state" aria-live="polite"></span>
+            <form id="tr-calibration-form" hidden>
+              <label for="tr-line-cm">Measured length (cm)</label>
+              <input id="tr-line-cm" type="number" step="any" min="0.000001" placeholder="cm" required inputmode="decimal">
+              <button id="tr-add-line" type="submit">Add</button>
+            </form>
+          </div>
           <div class="track-area-actions">
             <button id="tr-exclude" type="button" aria-pressed="false">Exclude area</button>
             <button id="tr-undo-area" type="button">Undo</button>
@@ -874,7 +884,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
           <p class="hint">Red: jumps · Gold dots: excluded · Green: repaired</p>
         </div>
         <div class="track-viewer">
-          <h3>Speed (filtered)</h3>
+          <h3 id="tr-speed-title">Speed (filtered)</h3>
           <div id="tr-speed"></div>
           <p class="hint">Shading shows the trajectory time window.</p>
         </div>
@@ -1264,14 +1274,14 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     <p id="qcPCAWaveformNote" class="hint"></p></aside></div>
   <p id="qcPCAMethod" class="hint"></p>
 </dialog>
-<script src="qc-pca.js?v=0.38.5"></script>
-<script src="numerics.js?v=0.38.5"></script>
-<script src="engine.js?v=0.38.5"></script>
-<script src="batch-files.js?v=0.38.5"></script>
-<script src="batch.js?v=0.38.5"></script>
-<script src="analytics.js?v=0.38.5"></script>
-<script src="sample-data.js?v=0.38.5"></script>
-<script src="tracking-view.js?v=0.38.5"></script>
+<script src="qc-pca.js?v=0.38.6"></script>
+<script src="numerics.js?v=0.38.6"></script>
+<script src="engine.js?v=0.38.6"></script>
+<script src="batch-files.js?v=0.38.6"></script>
+<script src="batch.js?v=0.38.6"></script>
+<script src="analytics.js?v=0.38.6"></script>
+<script src="sample-data.js?v=0.38.6"></script>
+<script src="tracking-view.js?v=0.38.6"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -1322,7 +1332,7 @@ function closeFitWorker(worker) {
 window.addEventListener('pagehide',()=>idleFitWorkers.forEach((_,worker)=>closeFitWorker(worker)));
 async function fitInBackground(time,values,maximum,signal,key,strategy) {
   if(signal.aborted)return null;
-  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.38.5');
+  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.38.6');
   clearTimeout(idleFitWorkers.get(worker));
   idleFitWorkers.delete(worker);
   let cancel,result;
@@ -3909,9 +3919,10 @@ $('auditBtn').onclick=()=>task(async()=>download(basename()+'_processing_audit.j
 
 
 const trackingFilter={cutoff:1,order:2};
-const trackingFieldNames=['box','height','maxSpeed','maxGap'];
+const trackingFieldNames=['maxSpeed','maxGap'];
+const defaultTrackingCalibration={box:17.5,height:720};
 const trackingReview={chart:null,speedChart:null,groups:[],result:null,ready:false,pending:false,timer:null,
-  scrubTimer:null,scrubbing:false,scrubAgain:false,revision:0,applied:false,regions:[],clock:null,offset:0,drawing:false};
+  scrubTimer:null,scrubbing:false,scrubAgain:false,revision:0,applied:false,regions:[],calibrationLines:[],baseCalibration:{...defaultTrackingCalibration},pendingLine:null,drawingView:null,clock:null,offset:0,drawing:null};
 const trackingCompare=FPVizTrackingView.create({
   reducedMotion:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
   active:()=>stage==='tracking'&&!busy&&!document.hidden&&!trackingReview.drawing&&!trackingReview.scrubbing&&
@@ -3936,7 +3947,7 @@ function updateTrackingPlayButton(){
   button.setAttribute('aria-label',playing?'Pause tracking timeline':'Play tracking timeline');
 }
 function trackingArgs(){
-  return {...trackingFilter,...Object.fromEntries(trackingFieldNames.map(k=>[k,number('tr-'+k)])),
+  return {...trackingFilter,...trackingReview.baseCalibration,calibrationLines:trackingReview.calibrationLines.map(l=>({...l})),...Object.fromEntries(trackingFieldNames.map(k=>[k,number('tr-'+k)])),
     regions:trackingReview.regions.map(r=>r.slice()),removeSpikes:$('tr-removeSpikes').checked,repair:$('tr-repair').checked};
 }
 function trackingWindow(){
@@ -3949,7 +3960,7 @@ function updateTrackingTime(){
   const slider=$('tr-time');slider.max=w.maxOffset;slider.value=w.offset;
   $('tr-time-label').textContent=formatPeakTime(Math.max(0,w.start-clock[0]))+' – '+formatPeakTime(Math.max(0,w.end-clock[0]));
   slider.setAttribute('aria-valuetext',$('tr-time-label').textContent);
-  slider.disabled=busy||trackingReview.pending||!trackingReview.ready||w.all;
+  slider.disabled=busy||trackingReview.pending||!!trackingReview.drawing||!trackingReview.ready||w.all;
 }
 function clearTrackingPreview(){
   trackingPlayback.stop();
@@ -3957,12 +3968,18 @@ function clearTrackingPreview(){
   clearTimeout(trackingReview.scrubTimer);trackingReview.scrubTimer=null;
   trackingCompare.detach();trackingReview.revision++;
   trackingReview.chart=null;trackingReview.speedChart=null;trackingReview.result=null;trackingReview.ready=false;
-  trackingReview.pending=false;trackingReview.scrubbing=false;trackingReview.scrubAgain=false;trackingReview.applied=false;trackingReview.drawing=false;
+  trackingReview.pending=false;trackingReview.scrubbing=false;trackingReview.scrubAgain=false;trackingReview.applied=false;trackingReview.drawing=null;trackingReview.pendingLine=null;trackingReview.drawingView=null;
+  $('tr-calibration-form').hidden=true;
   clearPlots($('tr-trajectory'));clearPlots($('tr-speed'));
 }
 function resetTrackingInputs(keepWindow=false){
   clearTrackingPreview();
   trackingReview.regions=structuredClone(info?.tracking_review?.regions??[]);
+  trackingReview.calibrationLines=structuredClone(info?.tracking_review?.calibrationLines??[]);
+  const previous=info?.tracking_review??info?.movement;
+  trackingReview.baseCalibration=previous&&!trackingReview.calibrationLines.length&&Number.isFinite(previous.box)&&Number.isFinite(previous.height)?
+    {box:previous.box,height:previous.height}:{...defaultTrackingCalibration};
+
   if(!keepWindow){trackingReview.clock=null;trackingReview.offset=0;$('tr-span').value='300';}
   for(const k of trackingFieldNames){
     const input=$('tr-'+k);input.value=info?.tracking_review?.[k]??info?.movement?.[k]??input.defaultValue;
@@ -3975,18 +3992,35 @@ function updateTrackingControls(){
   for(const control of $('trackingReviewBody').querySelectorAll('input,select,button'))control.disabled=busy;
   $('tr-maxGap').disabled=busy||!$('tr-repair').checked;
   const canApply=trackingReview.result&&trackingReview.result.summary.coverage*trackingReview.result.summary.frames>=200-1e-6;
-  $('tr-apply').disabled=busy||!trackingReview.ready||trackingReview.pending||trackingReview.applied||!canApply;
+  $('tr-apply').disabled=busy||!trackingReview.ready||trackingReview.pending||!!trackingReview.drawing||trackingReview.applied||!canApply;
   for(const k of ['reset','download'])$('tr-'+k).disabled=busy||!info?.tracking_review;
   for(const button of $('trackingReviewBody').querySelectorAll('[data-tr-view]')){
     button.setAttribute('aria-pressed',String(button.dataset.trView===trackingCompare.mode));
     button.disabled=busy||trackingReview.pending||trackingReview.drawing||trackingReview.scrubbing||!trackingReview.chart||!trackingReview.ready;
   }
-  $('tr-exclude').disabled=busy||trackingReview.pending||trackingReview.scrubbing||!trackingReview.chart||trackingReview.regions.length>=100;
-  $('tr-exclude').setAttribute('aria-pressed',String(trackingReview.drawing));
-  $('tr-exclude').textContent=trackingReview.drawing?'Cancel drawing':'Exclude area';
-  for(const id of ['tr-undo-area','tr-clear-areas'])$(id).disabled=busy||trackingReview.pending||!trackingReview.regions.length;
-  $('tr-area-count').textContent=trackingReview.drawing?'Drag a box on the trajectory':trackingReview.regions.length?trackingReview.regions.length+' excluded '+(trackingReview.regions.length===1?'area':'areas'):'';
-  $('tr-span').disabled=busy||trackingReview.pending||!trackingReview.ready;
+  const drawing=trackingReview.drawing,calibrating=drawing==='calibration',excluding=drawing==='area',lines=trackingReview.calibrationLines;
+  const unavailable=busy||trackingReview.pending||trackingReview.scrubbing||!trackingReview.chart||!trackingReview.ready;
+  $('tr-calibrate').disabled=unavailable||excluding||(!calibrating&&lines.length>=100);
+  $('tr-calibrate').setAttribute('aria-pressed',String(calibrating));
+  $('tr-calibrate').textContent=calibrating?'Cancel':'Draw calibration line';
+  $('tr-undo-line').hidden=!lines.length;
+  $('tr-undo-line').disabled=unavailable||!!drawing;
+  $('tr-already-cm').hidden=!!lines.length;
+  $('tr-already-cm').disabled=unavailable||!!drawing;
+  $('tr-calibration-form').hidden=!trackingReview.pendingLine;
+  const scale=trackingReview.result?.settings.box/trackingReview.result?.settings.height;
+  const estimated=!lines.length&&trackingReview.baseCalibration.box===17.5&&trackingReview.baseCalibration.height===720;
+  $('tr-calibration-state').textContent=calibrating?(trackingReview.pendingLine?'Enter measured length':'Drag along a known distance'):
+    lines.length?lines.length+' '+(lines.length===1?'line':'lines')+' · '+(Number.isFinite(scale)?scale.toPrecision(3)+' cm/unit':''):
+    estimated?'Estimated scale · calibrate before analysis':trackingReview.baseCalibration.box===trackingReview.baseCalibration.height?'Coordinates in cm':'Existing calibration';
+  $('tr-speed-title').textContent=estimated?'Speed (filtered · estimated scale)':'Speed (filtered)';
+  $('tr-exclude').disabled=unavailable||calibrating||(!excluding&&trackingReview.regions.length>=100);
+  $('tr-exclude').setAttribute('aria-pressed',String(excluding));
+  $('tr-exclude').textContent=excluding?'Cancel drawing':'Exclude area';
+  for(const id of ['tr-undo-area','tr-clear-areas'])$(id).disabled=busy||trackingReview.pending||!!drawing||!trackingReview.regions.length;
+  $('tr-area-count').textContent=excluding?'Drag a box on the trajectory':trackingReview.regions.length?trackingReview.regions.length+' excluded '+(trackingReview.regions.length===1?'area':'areas'):'';
+  $('tr-span').disabled=busy||trackingReview.pending||!!drawing||!trackingReview.ready;
+  if(drawing)for(const id of ['tr-maxSpeed','tr-maxGap','tr-removeSpikes','tr-repair','tr-reset','tr-download'])$(id).disabled=true;
   updateTrackingTime();trackingPlayback.refresh();updateTrackingPlayButton();trackingCompare.refresh();
 }
 function trackingHistograms(r){
@@ -4013,11 +4047,7 @@ function trackingHistograms(r){
       ctx.strokeStyle=accent;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,base);ctx.stroke();
     }
   }
-  const c=r.histograms.coordinates,s=r.histograms.speed;
-  graph('tr-distance-hist',[{counts:c.x,color:'rgba(196,166,255,.62)'},{counts:c.y,color:'rgba(105,210,176,.62)'}],c.min,c.max);
-  $('tr-distance-caption').textContent='X span '+fmt(c.spanX)+' · Y span '+fmt(c.spanY)+' units';
-  $('tr-distance-hist').title='Original X (lavender) and Y (green) coordinate histograms; observed spans are not a measured calibration.';
-  $('tr-distance-hist').setAttribute('aria-label',$('tr-distance-caption').textContent);
+  const s=r.histograms.speed;
   graph('tr-speed-hist',[{counts:s.counts,color:'rgba(196,166,255,.58)'}],0,s.max,s.threshold,true);
   $('tr-speed-caption').textContent='Raw speed (log) · '+(s.n?(100*s.above/s.n).toFixed(1)+'% above limit':'no valid steps');
   $('tr-speed-hist').title='Unfiltered consecutive observed frames outside excluded regions; green line is the speed limit. Square-root count heights.';
@@ -4032,8 +4062,13 @@ function trackingSummary(r){
 }
 function trackingAreaShapes(r){
   const scale=r.settings.box/r.settings.height;
-  return r.settings.regions.map(([x0,x1,y0,y1])=>({type:'rect',xref:'x',yref:'y',x0:x0*scale,x1:x1*scale,y0:y0*scale,y1:y1*scale,
+  const areas=r.settings.regions.map(([x0,x1,y0,y1])=>({type:'rect',xref:'x',yref:'y',x0:x0*scale,x1:x1*scale,y0:y0*scale,y1:y1*scale,
     fillcolor:'rgba(239,118,111,.11)',line:{color:'#ef766f',width:1,dash:'dot'},editable:false,layer:'above'}));
+  const lines=(r.settings.calibrationLines??[]).map(l=>({type:'line',xref:'x',yref:'y',
+    x0:l.x0*scale,y0:l.y0*scale,x1:l.x1*scale,y1:l.y1*scale,
+    line:{color:'#69d2b0',width:2},editable:false,layer:'above',
+    label:{text:Number(l.cm.toPrecision(4))+' cm',textposition:'middle',font:{size:11,color:'#69d2b0'}}}));
+  return [...areas,...lines];
 }
 function trackingSpeedShapes(r){
   const [start,end]=r.window,[first,last]=r.clock;
@@ -4057,13 +4092,21 @@ async function renderTrackingSpeed(r){
   if(chart.isConnected)trackingReview.speedChart=chart;
 }
 function receiveTrackingShape(event,chart){
-  if(!trackingReview.drawing||chart!==trackingReview.chart||!Array.isArray(event.shapes))return;
-  if(event.shapes.length<=trackingReview.regions.length)return;
-  const scale=trackingReview.result.settings.box/trackingReview.result.settings.height;
-  const region=FPVizTrackingView.regionFromShape(event.shapes.at(-1),scale);
+  if(!trackingReview.drawing||trackingReview.pendingLine||chart!==trackingReview.chart||!Array.isArray(event.shapes))return;
+  if(event.shapes.length<=trackingReview.regions.length+trackingReview.calibrationLines.length)return;
+  const scale=trackingReview.result.settings.box/trackingReview.result.settings.height,shape=event.shapes.at(-1);
+  if(trackingReview.drawing==='calibration'){
+    const line=FPVizTrackingView.calibrationFromShape(shape,scale);
+    if(!line||trackingReview.calibrationLines.length>=100)return;
+    trackingReview.pendingLine=line;
+    $('tr-line-cm').value='';
+    void Plotly.relayout(chart,{dragmode:'zoom'});
+    updateTrackingControls();$('tr-line-cm').focus();return;
+  }
+  const region=FPVizTrackingView.regionFromShape(shape,scale);
   if(!region||trackingReview.regions.length>=100)return;
   trackingReview.regions.push(region);
-  trackingReview.drawing=false;trackingCompare.choose('cleaned');
+  trackingReview.drawing=null;trackingCompare.choose('cleaned');
   scheduleTrackingPreview(0);
 }
 async function drawTrackingTrajectory(r,revision){
@@ -4074,7 +4117,7 @@ async function drawTrackingTrajectory(r,revision){
     const pad=Math.max(.1,.04*Math.max(hiX-loX,hiY-loY));layout.xaxis.range=[loX-pad,hiX+pad];layout.yaxis.range=[hiY+pad,loY-pad];
   }
   layout.yaxis.scaleanchor='x';layout.yaxis.scaleratio=1;layout.xaxis.constrain='domain';layout.yaxis.constrain='domain';
-  layout.dragmode=trackingReview.drawing?'drawrect':'zoom';layout.newshape={fillcolor:'rgba(239,118,111,.15)',line:{color:'#ef766f',width:1}};
+  layout.dragmode=trackingReview.drawing==='area'?'drawrect':trackingReview.drawing==='calibration'?'drawline':'zoom';layout.newshape={fillcolor:'rgba(239,118,111,.15)',line:{color:'#ef766f',width:1}};
   layout.uirevision='tracking-geometry-'+revision;
   const first=trackingCompare.mode==='compare'?(trackingPlayback.playing?(Math.floor(performance.now()/700)%2?'original':'cleaned'):trackingCompare.frame):trackingCompare.mode,traces=[],groups=[];
   for(const frame of ['original','cleaned']){
@@ -4107,7 +4150,7 @@ async function renderTrackingReview(){
     if(exact.start!==oldWindow.start||exact.end!==oldWindow.end)r=call('preview_tracking_review',{...trackingArgs(),start:exact.start,end:exact.end});
   }
   catch(error){$('tr-state').textContent='Check settings: '+String(error.message||error);$('tr-summary').replaceChildren();updateTrackingControls();return;}
-  const a=info.tracking_review,unchanged=a&&Object.keys(r.settings).every(k=>JSON.stringify(a[k]??(k==='regions'?[]:null))===JSON.stringify(r.settings[k]));
+  const a=info.tracking_review,unchanged=a&&Object.keys(r.settings).every(k=>JSON.stringify(a[k]??(['regions','calibrationLines'].includes(k)?[]:null))===JSON.stringify(r.settings[k]));
   trackingReview.result=r;trackingReview.applied=!!unchanged;
   $('tr-state').textContent=unchanged?'Cleanup applied':'Preview only · Apply to update tracking events';
   trackingSummary(r);trackingHistograms(r);
@@ -4121,7 +4164,7 @@ async function renderTrackingReview(){
 function scheduleTrackingPreview(delay=250){
   trackingPlayback.stop();
   clearTimeout(trackingReview.timer);clearTimeout(trackingReview.scrubTimer);trackingCompare.detach();
-  trackingReview.drawing=false;trackingReview.pending=true;
+  trackingReview.drawing=null;trackingReview.pendingLine=null;trackingReview.pending=true;
   $('tr-state').textContent='Updating preview…';updateTrackingControls();
   trackingReview.timer=setTimeout(()=>{
     if(stage!=='tracking'||!info?.tracking)return;
@@ -4152,7 +4195,7 @@ async function refreshTrackingWindow(){
 }
 function scheduleTrackingWindow(){
   trackingPlayback.stop();
-  trackingReview.drawing=false;updateTrackingTime();
+  trackingReview.drawing=null;updateTrackingTime();
   clearTimeout(trackingReview.scrubTimer);
   trackingReview.scrubTimer=setTimeout(refreshTrackingWindow,80);
 }
@@ -4163,20 +4206,35 @@ $('tr-play').onclick=()=>{
   if(trackingWindow().all){$('tr-span').value='5';trackingReview.offset=0;updateTrackingTime();}
   trackingPlayback.start();void refreshTrackingWindow();
 };
-$('tr-exclude').onclick=async()=>{
+async function startTrackingDrawing(mode){
   trackingPlayback.stop();
   const chart=trackingReview.chart;if(!chart)return;
-  if(trackingReview.drawing){
-    trackingReview.drawing=false;await Plotly.relayout(chart,{dragmode:'zoom'});updateTrackingControls();return;
+  if(trackingReview.drawing===mode){
+    trackingReview.drawing=null;trackingReview.pendingLine=null;
+    trackingCompare.choose(trackingReview.drawingView??'cleaned');scheduleTrackingPreview(0);return;
   }
-  // Show the immutable original while selecting the area, then pause there
-  // until the rectangle is committed to the reversible cleanup preview.
-  trackingCompare.choose('original');
-  trackingReview.drawing=true;trackingCompare.refresh();
+  if(trackingReview.drawing)return;
+  trackingReview.drawingView=trackingCompare.mode;
+  trackingCompare.choose('original');trackingReview.drawing=mode;trackingCompare.refresh();
   $('tr-view-label').textContent='Original trajectory';
   await Plotly.restyle(chart,{visible:trackingReview.groups.map(g=>g==='original')});
-  await Plotly.relayout(chart,{dragmode:'drawrect'});updateTrackingControls();
+  const calibration=mode==='calibration';
+  await Plotly.relayout(chart,{dragmode:calibration?'drawline':'drawrect',
+    newshape:{fillcolor:calibration?'rgba(0,0,0,0)':'rgba(239,118,111,.15)',line:{color:calibration?'#69d2b0':'#ef766f',width:calibration?2:1}}});
+  updateTrackingControls();
+}
+$('tr-exclude').onclick=()=>startTrackingDrawing('area');
+$('tr-calibrate').onclick=()=>startTrackingDrawing('calibration');
+$('tr-calibration-form').onsubmit=event=>{
+  event.preventDefault();
+  const line=trackingReview.pendingLine,cm=number('tr-line-cm');
+  if(!line||!Number.isFinite(cm)||cm<=0)return;
+  trackingReview.calibrationLines.push({...line,cm});
+  trackingReview.pendingLine=null;trackingReview.drawing=null;
+  trackingCompare.choose(trackingReview.drawingView??'compare');scheduleTrackingPreview(0);
 };
+$('tr-undo-line').onclick=()=>{trackingReview.calibrationLines.pop();scheduleTrackingPreview(0);};
+$('tr-already-cm').onclick=()=>{trackingReview.baseCalibration={box:1,height:1};scheduleTrackingPreview(0);};
 $('tr-undo-area').onclick=()=>{trackingReview.regions.pop();scheduleTrackingPreview(0);};
 $('tr-clear-areas').onclick=()=>{trackingReview.regions=[];scheduleTrackingPreview(0);};
 for(const button of $('trackingReviewBody').querySelectorAll('[data-tr-view]'))button.onclick=()=>{
@@ -4186,7 +4244,7 @@ document.addEventListener('visibilitychange',()=>{trackingPlayback.refresh();tra
 $('tr-apply').onclick=()=>task(async()=>{call('apply_tracking_review',trackingArgs());await refreshInfo();resetMovementInputs(true);await renderTrackingReview();},'Tracking cleanup applied.');
 $('tr-reset').onclick=()=>task(async()=>{call('reset_tracking_review');await refreshInfo();resetMovementInputs(true);await renderTrackingReview();},'Original tracking restored.');
 $('tr-download').onclick=()=>task(async()=>download(basename()+'_tracking.csv',call('tracking_review_csv',{asBlob:true}),'text/csv'));
-$('trackingReviewBody').oninput=event=>{if(event.target.matches('input')&&event.target.id!=='tr-time')scheduleTrackingPreview();};
+$('trackingReviewBody').oninput=event=>{if(event.target.matches('input')&&!['tr-time','tr-line-cm'].includes(event.target.id))scheduleTrackingPreview();};
 
 // Event Detection: decode TTL pulses into named event types.
 const movementFields=['box','height','high','low','minMove','minStop','minStill'];
@@ -4860,9 +4918,9 @@ $('renameChannels').onclick=()=>openChannelDialog();
 update();
 render();
 </script>
-<script src="qc-report.js?v=0.38.5"></script>
-<script src="batch-ui.js?v=0.38.5"></script>
-<script src="guide.js?v=0.38.5"></script>
+<script src="qc-report.js?v=0.38.6"></script>
+<script src="batch-ui.js?v=0.38.6"></script>
+<script src="guide.js?v=0.38.6"></script>
 </body></html>
 
 

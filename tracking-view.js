@@ -46,6 +46,14 @@
     if(x0===x1||y0===y1)return null;
     return [Math.min(x0,x1),Math.max(x0,x1),Math.min(y0,y1),Math.max(y0,y1)];
   }
+  function calibrationFromShape(shape,scale){
+    if(!shape||shape.type!=='line'||!Number.isFinite(scale)||scale<=0)return null;
+    const v=[shape.x0,shape.y0,shape.x1,shape.y1];
+    if(!v.every(Number.isFinite))return null;
+    const [x0,y0,x1,y1]=v.map(x=>x/scale),length=Math.hypot(x1-x0,y1-y0);
+    if(!Number.isFinite(length)||length<=0)return null;
+    return {x0,y0,x1,y1};
+  }
   function timeWindow(clock,span,offset=0){
     const [first,last]=clock,duration=Math.max(0,last-first);
     const width=span==='all'?duration:Math.min(duration,Math.max(0,Number(span)||duration));
@@ -78,7 +86,7 @@
     }
     return {start,stop,refresh,get playing(){return playing;}};
   }
-  const api={create,createPlayback,regionFromShape,timeWindow};
+  const api={create,createPlayback,regionFromShape,calibrationFromShape,timeWindow};
   if(typeof module==='object'&&module.exports)module.exports=api;
   else root.FPVizTrackingView=api;
 })(typeof globalThis==='object'?globalThis:this);
