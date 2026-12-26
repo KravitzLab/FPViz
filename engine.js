@@ -795,6 +795,8 @@
     return bouts;
   }
 
+  const trackingCleanupDefaults=Object.freeze({maxSpeed:50,maxGap:.5,removeSpikes:true,repair:true});
+
   class Session {
     constructor() {
       this.raw = this.data = this.selection = this.trackRaw = this.track = this.trackPreview = null;
@@ -1111,7 +1113,7 @@
     trackingReview(args = {}) {
       if (!this.trackSource) throw Error('No tracking source is available.');
       let {box=17.5,height=720}=args;
-      const {cutoff=1,order=2,maxSpeed=50,maxGap=.2,removeSpikes=true,repair=false,regions=[],calibrationLines=[]}=args;
+      const {cutoff=1,order=2,maxSpeed=trackingCleanupDefaults.maxSpeed,maxGap=trackingCleanupDefaults.maxGap,removeSpikes=trackingCleanupDefaults.removeSpikes,repair=trackingCleanupDefaults.repair,regions=[],calibrationLines=[]}=args;
       // Each measured line contributes one independent cm/source-unit ratio.
       // Endpoints are in the immutable camera coordinate system; changing the
       // estimate or adding another line never changes earlier measurements.
@@ -4105,7 +4107,7 @@
     return {...range,start:Math.max(range.viewStart,range.start-4),end:Math.min(range.viewEnd,range.end+4)};
   }
 
-  root.FPVizEngine = { artifactReviewRange, createEngine, positionDensity, trackingDensityBands, traceLimits, traceRange, artifactMask, amplitudeEnvelope, applyArtifactDeduction, correctedArtifactSuggestions, integratedDiagnostics, integratedQualityScore };
+  root.FPVizEngine = { trackingCleanupDefaults, artifactReviewRange, createEngine, positionDensity, trackingDensityBands, traceLimits, traceRange, artifactMask, amplitudeEnvelope, applyArtifactDeduction, correctedArtifactSuggestions, integratedDiagnostics, integratedQualityScore };
   if (typeof module !== 'undefined') module.exports = root.FPVizEngine;
 })(globalThis);
 

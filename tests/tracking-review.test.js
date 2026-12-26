@@ -201,3 +201,22 @@ test('batch QC exports retained tracking preview separately from full Load previ
  assert.ok(result.trackingRetained.density.total<result.raw[1].density.total);
  assert.ok(!result.trackingRetained.series[0].x.includes(120));
 });
+
+test('default tracking cleanup repairs isolated jumps and up to half-second gaps, without modifying saved settings until Apply',()=>{
+ const run=load();
+ run('apply_tracking_review',{...settings,repair:false});
+ const before=run('info').tracking_review;
+ const preview=run('preview_tracking_review',{box:1,height:1});
+ assert.equal(preview.settings.maxSpeed,50);
+ assert.equal(preview.settings.maxGap,.5);
+ assert.equal(preview.settings.repair,true);
+ assert.equal(preview.settings.removeSpikes,true);
+ assert.deepEqual(run('info').tracking_review,before);
+ assert.equal(preview.summary.healed,13);
+ run('apply_tracking_review',{box:1,height:1});
+ assert.equal(rows(run)[100][7],'interpolated_spike');
+ assert.equal(rows(run)[200][7],'interpolated_missing');
+ assert.equal(rows(run)[209][7],'interpolated_missing');
+ const audit=JSON.parse(run('audit')).settings.tracking_review;
+ assert.equal(audit.maxSpeed,50);assert.equal(audit.maxGap,.5);assert.equal(audit.repair,true);
+});

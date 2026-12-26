@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.39.2
+
+- Remove the tracking settings/histogram/summary panel. Fixed cleanup preview and Apply defaults: 50 cm/s, 0.5 s, isolated jump removal and short-gap repair enabled. Existing applied settings are retained until cleanup is applied again.
+- Render timeline seeks immediately, coalescing repeated inputs while a draw is in progress rather than waiting for the arrow key to be released.
+
 ## 0.39.1
 
 - Consolidate artifact selection, preview, apply, restore, undo and navigation in one compact QC panel. Use a single artifact preview across channels, and apply selections without a confirmation popup.

@@ -35,7 +35,7 @@ test('no stale callbacks apply after detaching a recording',async()=>{
  view.detach();view.attach('cleaned');resolve();await new Promise(r=>setImmediate(r));assert.equal(view.frame,'cleaned');assert.equal(tasks.size,1);
  view.detach();
 });
-test('detail has one trajectory container, a manual comparison and always-visible speed and settings',()=>{
+test('detail has one trajectory container, a manual comparison and always-visible speed and fixed cleanup',()=>{
  const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
  assert.match(html,/id="tr-trajectory"/);
  assert.doesNotMatch(html,/id="tr-(original|cleaned|preview)"/);
@@ -43,7 +43,7 @@ test('detail has one trajectory container, a manual comparison and always-visibl
  const section=html.split('id="tracking"')[1].split('id="spectral"')[0];
  assert.match(section,/id="tr-speed"/);
  assert.doesNotMatch(section,/<details\b/);
- for(const input of ['calibrate','undo-line','already-cm','calibration-form','line-cm','maxSpeed','maxGap','speed-hist','time','span','play','exclude','undo-area','clear-areas'])assert.match(section,new RegExp('id="tr-'+input+'"'));
+ for(const input of ['calibrate','undo-line','already-cm','calibration-form','line-cm','time','span','play','exclude','undo-area','clear-areas'])assert.match(section,new RegExp('id="tr-'+input+'"'));
  assert.doesNotMatch(html,/id="(?:tr|mv)-(?:cutoff|order)"/);
  assert.match(html,/trackingDensityTraces\(\[path\],r\.density\)/);
 });
@@ -75,7 +75,8 @@ test('playback advances in recording seconds, stops on hiding, and restarts at t
 test('short windows, stacked filtered panels, and 50 cm/s default are wired',()=>{
  const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
  for(const value of [5,10,15,30])assert.match(html,new RegExp('<option value="'+value+'">'+value+' s</option>'));
- assert.match(html,/id="tr-maxSpeed"[^>]+value="50"/);
+ assert.doesNotMatch(html,/id="tr-(?:maxSpeed|maxGap|repair|removeSpikes|speed-hist|summary)"/);
+ assert.deepEqual(require('../engine.js').trackingCleanupDefaults,{maxSpeed:50,maxGap:.5,removeSpikes:true,repair:true});
  assert.doesNotMatch(html,/tr-speed-title|track-density-key/);assert.match(html,/aria-label="Filtered speed"/);assert.match(html,/yaxis:i\?'y2':'y'/);
  assert.match(html,/createPlayback\(/);
 });

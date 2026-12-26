@@ -131,3 +131,30 @@ test('both Play and Pause transfer arrow-key focus to the timeline',()=>{
  controls['tr-play'].onclick();assert.equal(controls['tr-time'].focused,2);assert.equal(playback.playing,false);
  assert.equal(controls['tr-play'].onkeydown,controls['tr-time'].onkeydown);
 });
+
+test('held arrows update immediately and coalesce repeated input into the latest requested frame',async()=>{
+ const review={ready:true,chart:{},revision:1,offset:0,scrubbing:false,scrubAgain:false};
+ const slider={disabled:false},draws=[],resolvers=[];
+ const ctx=vm.createContext({stage:'tracking',busy:false,trackingReview:review,
+  trackingPlayback:{stop(){}},trackingCompare:{detach(){}},trackingArgs:()=>({}),
+  trackingWindow:()=>({start:review.offset,end:review.offset+10,offset:review.offset,span:10,maxOffset:100,all:false}),
+  updateTrackingTime(){},updateTrackingControls(){},$:()=>slider,
+  call:(op,args)=>args,drawTrackingTrajectory:r=>{draws.push(r.start);return new Promise(resolve=>resolvers.push(()=>resolve(true)));}});
+ vm.runInContext(part(html,'async function refreshTrackingWindow()',"$('tr-span').onchange="),ctx);
+ const arrow=()=>slider.onkeydown({key:'ArrowRight',repeat:true,preventDefault(){}});
+ arrow();assert.deepEqual(draws,[1]);
+ arrow();arrow();assert.equal(review.offset,3);assert.deepEqual(draws,[1]);
+ resolvers.shift()();await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(draws,[1,3]);
+ arrow();arrow();resolvers.shift()();await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(draws,[1,3,5]);resolvers.shift()();await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(review.scrubbing,false);assert.equal(review.offset,5);
+});
+test('tracking preview and Apply use the same fixed cleanup arguments',()=>{
+ const {trackingCleanupDefaults}=require('../engine.js');
+ const ctx=vm.createContext({trackingCleanup:trackingCleanupDefaults,trackingFilter:{cutoff:1,order:2},trackingReview:{baseCalibration:{box:1,height:1},calibrationLines:[],regions:[]}});
+ vm.runInContext(part(html,'function trackingArgs()','function trackingWindow()'),ctx);
+ const args=ctx.trackingArgs();for(const [k,v] of Object.entries(trackingCleanupDefaults))assert.equal(args[k],v);
+ assert.match(html,/preview_tracking_review',\{\.\.\.trackingArgs\(\)/);
+ assert.match(html,/apply_tracking_review',trackingArgs\(\)/);
+});
