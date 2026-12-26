@@ -65,3 +65,32 @@ test('header uses the FPViz wordmark alone, retaining the settings and source li
   assert.match(html,/<button id="settingsToggle"/);
   assert.match(html,/class="repo-link"/);
 });
+
+test('batch QC has one compact recording identity and hides duration and rate without losing status',()=>{
+  class Node {
+    constructor(tag,cls,text){Object.assign(this,{tag,cls,text,children:[],attrs:{}});}
+    append(...items){this.children.push(...items);}
+    setAttribute(k,v){this.attrs[k]=v;}
+  }
+  const ctx=vm.createContext({stage:'quality',el:(...args)=>new Node(...args),formatPeakTime:()=> '37:14',acquisitionNote:()=> 'Sampling information'});
+  vm.runInContext(batch.slice(batch.indexOf('function recordingName('),batch.indexOf('function linkTrackingPreview('))+
+    batch.slice(batch.indexOf('function batchRecordingMeta('),batch.indexOf('function refreshBatchRow(')),ctx);
+  const info={raw_first:0,raw_last:2234,rate:15,event_file:true,input:{periods:[]}};
+  const row={record:{path:'Sample 1.zip/Sample 1/Fluorescence.csv',photo:{name:'Fluorescence.csv'}},index:1,data:{info},state:'done'};
+  const meta=ctx.batchRecordingMeta(row,true);
+  assert.equal(meta.cls,'batch-meta batch-qc-meta');
+  assert.deepEqual(Array.from(meta.children,n=>n.text),['02   ·   Sample 1.zip','Events','Open ›']);
+  assert.match(meta.title,/37:14.*15 Hz/);
+  assert.equal(meta.children[0].title,row.record.path);
+  const distinct=ctx.batchRecordingMeta({...row,record:{path:'Samples.zip/Mouse 2/Fluorescence.csv',photo:{name:'Fluorescence.csv'}}},true);
+  assert.match(distinct.children[0].text,/Samples.zip \/ Mouse 2/);
+  const standalone=ctx.batchRecordingMeta({...row,record:{path:'Mouse 2.csv',photo:{name:'Mouse 2.csv'}}},true);
+  assert.match(standalone.children[0].text,/Mouse 2.csv/);
+  const gaps=ctx.batchRecordingMeta({...row,data:{info:{...info,input:{periods:[{},{}],recorded_s:2000,longest_gap_s:234}}}},true);
+  assert.ok(gaps.children.some(n=>n.text==='2 periods'));
+  ctx.stage='load';
+  const load=ctx.batchRecordingMeta(row,true);
+  assert.ok(load.children.some(n=>n.tag==='h3'&&n.text==='Sample 1'));
+  assert.ok(load.children.some(n=>n.text.includes('15 Hz')));
+  assert.match(html,/6 Z marker is the upward median prominence threshold for full credit/);
+});

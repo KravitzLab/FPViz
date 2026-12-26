@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.40.8
+
+- Simplify batch QC headers with a single recording identity, no visible duration or sample rate, and retained event/gap status. Clarify the 6 Z full-credit prominence marker in the Peaks help.
+
 ## 0.40.7
 
 - Simplify the Peaks QC thumbnail: positive and negative count/median labels sit above and below their corresponding distributions; retain the range and off-screen counts in the accessible tooltip.

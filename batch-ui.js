@@ -84,7 +84,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.40.7');
+      worker = new Worker('batch-worker.js?v=0.40.8');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -828,6 +828,55 @@ function linkTrackingPreview(preview,row) {
   };
   preview.append(button);
 }
+function batchRecordingMeta(row,ready) {
+  const {record,index,data,state}=row;
+  const qc=stage==='quality';
+  const meta=el('div',qc?'batch-meta batch-qc-meta':'batch-meta');
+  const path=record.path.split('/'), name=path.pop();
+  const title=recordingName(record);
+  if(title!==name)path.pop();
+  const folder=path.join(' / ');
+  const number=String(index+1).padStart(2,'0');
+  if(qc) {
+    // Archive and recording often share a name. Show one compact identity,
+    // while retaining a distinct session name when an archive contains many.
+    const stem=value=>value.replace(/\.(zip|csv)$/i,'').toLowerCase();
+    const repeated=folder&&stem(path.at(-1))===stem(title);
+    const identity=folder?(repeated?folder:folder+' / '+title):title;
+    const heading=el('div','batch-folder',number+'   ·   '+identity);
+    heading.title=record.path;
+    meta.append(heading);
+  } else {
+    const heading=el('h3','',title);
+    heading.title=record.path;
+    meta.append(el('div','batch-folder',number+(folder?'   ·   '+folder:'')),heading);
+  }
+  if(data.info) {
+    const duration=['load','quality'].includes(stage)?data.info.raw_last-data.info.raw_first:data.info.duration;
+    const {input}=data.info;
+    const sampling=formatPeakTime(duration)+'   ·   '+Number(data.info.rate.toFixed(2))+' Hz';
+    if(qc) {
+      meta.title=record.path+'\n'+sampling+(data.info.event_file?' · Events':'');
+      if(data.info.event_file)meta.append(el('span','','Events'));
+    } else {
+      const time=el('span','',sampling+(data.info.event_file?'   ·   Events':''));
+      time.title=acquisitionNote(input);
+      meta.append(time);
+    }
+    if(input?.periods.length>1&&['load','quality'].includes(stage)) {
+      const periods=el('span','',input.periods.length+' periods'+(qc?'':' · '+formatPeakTime(input.recorded_s)+' recorded'));
+      periods.title=(qc?formatPeakTime(input.recorded_s)+' recorded. ':'')+'Longest pause '+formatPeakTime(input.longest_gap_s)+'. Open Quality Control to keep one period.';
+      meta.append(periods);
+    }
+  }
+  if(ready) {
+    const open=el('button','batch-open','Open ›');
+    open.setAttribute('aria-label','Open '+record.path);
+    meta.append(open);
+  } else meta.append(el('span','batch-state',state==='running'?'Processing…':state==='waiting'?'Queued':'Could not load'));
+  return meta;
+}
+
 function refreshBatchRow(row) {
   if (!batch || batch.active) return;
   const {card,record,index,data,state} = row;
@@ -836,31 +885,7 @@ function refreshBatchRow(row) {
   card.classList.toggle('is-ready',ready);
   card.dataset.state = state;
   card.onclick = ready ? () => inspectRecording(row) : null;
-  const meta = el('div','batch-meta');
-  const path = record.path.split('/'), name = path.pop();
-  const title = recordingName(record);
-  const heading = el('h3','',title);
-  heading.title = record.path;
-  if (title !== name) path.pop();
-  const folder = path.join(' / ');
-  meta.append(el('div','batch-folder',String(index+1).padStart(2,'0')+(folder?'   ·   '+folder:'')),heading);
-  if (data.info) {
-    const duration = ['load','quality'].includes(stage) ? data.info.raw_last-data.info.raw_first : data.info.duration;
-    const {input} = data.info;
-    const time = el('span','',formatPeakTime(duration)+'   ·   '+Number(data.info.rate.toFixed(2))+' Hz'+(data.info.event_file ? '   ·   Events' : ''));
-    time.title = acquisitionNote(input);
-    meta.append(time);
-    if (input?.periods.length > 1 && ['load','quality'].includes(stage)) {
-      const periods = el('span','',input.periods.length+' periods · '+formatPeakTime(input.recorded_s)+' recorded');
-      periods.title = 'Longest pause '+formatPeakTime(input.longest_gap_s)+'. Open Quality Control to keep one period.';
-      meta.append(periods);
-    }
-  }
-  if (ready) {
-    const open = el('button','batch-open','Open ›');
-    open.setAttribute('aria-label','Open '+record.path);
-    meta.append(open);
-  } else meta.append(el('span','batch-state',state==='running' ? 'Processing…' : state==='waiting' ? 'Queued' : 'Could not load'));
+  const meta=batchRecordingMeta(row,ready);
   const body = el('div','batch-body');
   if (data.info && (data.raw || state === 'done')) {
     const channels = data.info.channels.map((channel,i) => channelOverview(row,channel,i));

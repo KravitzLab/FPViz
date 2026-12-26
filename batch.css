@@ -133,6 +133,7 @@ main.batch-mode #loadStatus { margin:6px 0; }
   .batch-meta { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; padding:0; border:0; }
   .batch-meta h3 { font-size:12px; }
   .batch-folder { max-width:40%; }
+  .batch-qc-meta .batch-folder { flex:1 1 0; min-width:0; max-width:none; }
   .batch-open { margin-left:auto; }
   .batch-tools { gap:6px; }
   .batch-title { flex-basis:100%; }
