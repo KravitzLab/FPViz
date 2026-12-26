@@ -58,3 +58,53 @@ test('preview uses the original observed-frame density for both calibration and 
  run('apply_tracking_review',{...settings,box:2,height:5});
  assert.deepEqual(run('preview_tracking_review',{...settings,box:2,height:5,repair:false}).density,a.density);
 });
+
+test('spatial exclusion is reversible, survives calibration changes and never heals excluded frames',()=>{
+ const run=load(), regions=[[29,29.05,11,13]], opts={...settings,regions};
+ const a=run('preview_tracking_review',opts);
+ assert.equal(a.summary.excluded,1);
+ assert.equal(run('info').tracking_review,null);
+ const b=run('preview_tracking_review',{...opts,box:2});
+ assert.equal(a.summary.excluded,b.summary.excluded);
+ assert.deepEqual(b.settings.regions,regions);
+ run('apply_tracking_review',opts);
+ let r=rows(run);
+ assert.equal(r[190][7],'excluded_area');assert.equal(r[190][3],'');assert.equal(r[190][1],'29');
+ assert.notEqual(r[189][8],r[191][8]);
+ assert.deepEqual(JSON.parse(run('audit')).settings.tracking_review.regions,regions);
+ run('reset_tracking_review');assert.equal(run('info').tracking_review,null);
+ assert.equal(run('preview_tracking_review',settings).summary.excluded,0);
+});
+test('a spatial region blocks repair and breaks a straight segment even with no observed frame inside',()=>{
+ const run=load();
+ const opts={...settings,regions:[[10.045,10.055,11,13],[23.95,24.15,11,13]]};
+ const a=run('preview_tracking_review',opts);
+ assert.equal(a.summary.excluded,0);assert.equal(a.summary.regionBreaks,1);
+ assert.equal(a.summary.healed,1);
+ run('apply_tracking_review',opts);
+ const r=rows(run);
+ assert.notEqual(r[0][8],r[1][8]);assert.equal(r[140][7],'missing');assert.equal(r[141][7],'missing');
+ assert.throws(()=>run('preview_tracking_review',{...settings,regions:[[3,1,0,1]]}),/Invalid spatial exclusion/);
+});
+test('scrubbing retains full recording density, counts, speed and bounds and limits only trajectory data',()=>{
+ const run=load(),opts={...settings,regions:[[29,29.05,11,13]]};
+ const a=run('preview_tracking_review',opts),b=run('preview_tracking_review',{...opts,start:0,end:2});
+ assert.deepEqual(a.summary,b.summary);assert.deepEqual(a.bounds,b.bounds);assert.deepEqual(a.speed,b.speed);
+ assert.deepEqual(a.histograms,b.histograms);assert.deepEqual(a.density,b.density);
+ assert.ok(b.original[0].x.filter(Number.isFinite).every(x=>x>=10&&x<=14));
+ assert.ok(a.original[0].x.length>b.original[0].x.length);
+ assert.equal(a.histograms.coordinates.x.reduce((s,v)=>s+v,0),a.summary.frames-a.summary.missing);
+ assert.equal(a.histograms.speed.counts.reduce((s,v)=>s+v,0),a.histograms.speed.n);
+ assert.equal(a.histograms.speed.threshold,settings.maxSpeed);
+ assert.equal(run('preview_tracking_review',{...opts,start:500,end:600}).original[0].x.length,0);
+});
+test('batch reopen and export preserve recording-specific spatial masks',async()=>{
+ const {photo,track}=fixture();
+ const record={id:1,photo:{name:'Fluorescence.csv',file:new File([photo],'Fluorescence.csv')},tracking:{name:'Track.csv',file:new File([track],'Track.csv')},warnings:[]};
+ const regions=[[29,29.05,11,13]],options={trackingReview:{...settings,regions},percentile:25,prominence:2};
+ const data=await Batch.open({record,options});assert.equal(data.errors.length,0,data.errors.join(';'));
+ assert.deepEqual(data.run('info').tracking_review.regions,regions);
+ const exported=await Batch.process({record,options,export:true});
+ assert.match(exported.files['tracking.csv'],/excluded_area/);
+ assert.deepEqual(JSON.parse(exported.files['audit.json']).settings.tracking_review.regions,regions);
+});

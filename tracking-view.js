@@ -38,7 +38,22 @@
     }
     return {attach,detach,choose,refresh,get mode(){return mode;},get frame(){return frame;}};
   }
-  const api={create};
+  function regionFromShape(shape,scale){
+    if(!shape||shape.type!=='rect'||!Number.isFinite(scale)||scale<=0)return null;
+    const v=[shape.x0,shape.x1,shape.y0,shape.y1];
+    if(!v.every(Number.isFinite))return null;
+    const [x0,x1,y0,y1]=v.map(x=>x/scale);
+    if(x0===x1||y0===y1)return null;
+    return [Math.min(x0,x1),Math.max(x0,x1),Math.min(y0,y1),Math.max(y0,y1)];
+  }
+  function timeWindow(clock,span,offset=0){
+    const [first,last]=clock,duration=Math.max(0,last-first);
+    const width=span==='all'?duration:Math.min(duration,Math.max(0,Number(span)||duration));
+    const maxOffset=Math.max(0,duration-width);
+    offset=Math.max(0,Math.min(maxOffset,Number(offset)||0));
+    return {start:first+offset,end:first+offset+width,span:width,offset,maxOffset,all:maxOffset===0};
+  }
+  const api={create,regionFromShape,timeWindow};
   if(typeof module==='object'&&module.exports)module.exports=api;
   else root.FPVizTrackingView=api;
 })(typeof globalThis==='object'?globalThis:this);

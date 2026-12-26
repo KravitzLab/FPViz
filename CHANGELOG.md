@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.38.4
+
+- Draw reversible recording-specific spatial exclusions on the Tracking trajectory. Excluded source frames cannot be repaired, and transitions across excluded areas break speed runs. Scrub time windows with full-recording context and a shared density scale. Compact coordinate and speed histograms help choose calibration and jump thresholds. Fix the UI speed filter at 1 Hz, order 2.
+
 ## 0.38.3
 
 - Skip content-duplicate checks when loading the eight curated bundled sample recordings. User uploads retain all existing duplicate and overlap checks.

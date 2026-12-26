@@ -84,7 +84,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.38.3');
+      worker = new Worker('batch-worker.js?v=0.38.4');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -287,8 +287,8 @@ function detailOptions() {
     percentile: number('percentile'), prominence: number('prominence'),
     filter: info.bandpass_filter ? {low:info.bandpass_filter.low, high:info.bandpass_filter.high} : null,
     events: batch.appliedEvents,
-    trackingReview: info.tracking_review ? Object.fromEntries(['box','height','cutoff','order','maxSpeed','maxGap','removeSpikes','repair'].map(k=>[k,info.tracking_review[k]])) : null,
-    movement: info.movement ? Object.fromEntries([...movementFields,'show'].map(key=>[key,info.movement[key]])) : null,
+    trackingReview: info.tracking_review ? Object.fromEntries(['box','height','cutoff','order','maxSpeed','maxGap','removeSpikes','repair','regions'].map(k=>[k,info.tracking_review[k]])) : null,
+    movement: info.movement ? Object.fromEntries([...movementFields,'cutoff','order','show'].map(key=>[key,info.movement[key]])) : null,
     peri: peri ? {type:peri.type, pre:peri.pre, post:peri.post, column:peri.column, baseline:peri.baseline} : null
   };
 }
@@ -854,7 +854,7 @@ function refreshBatchRow(row) {
       panel.append(position ? miniChart(position.series,'Original trajectory',{video:true,density:position.density}) : el('div','batch-no-tracking','No tracking'));
       const summary=el('div','batch-tracking-summary');
       summary.append(el('strong','',review?'Cleanup applied':data.info.tracking?'Ready for review':'No tracking data'));
-      if(review)summary.append(el('span','',review.spikes+' flagged · '+review.healed+' healed'),el('span','',review.coverage.toFixed(1)+'% position coverage'));
+      if(review)summary.append(el('span','',review.spikes+' flagged · '+review.healed+' healed'+(review.excluded?' · '+review.excluded+' area-excluded':'')),el('span','',review.coverage.toFixed(1)+'% position coverage'));
       else if(data.info.tracking)summary.append(el('span','','Open to calibrate and clean up tracking.'));
       panel.append(summary);body.append(panel);
     } else if (stage === 'load' && data.raw) {

@@ -864,6 +864,7 @@
         return { ...channel, colors: { ...defaults }, defaults };
       });
       this.trackingDensity = null;
+      this.trackingPreviewCache = null;
       this.selection = this.trackRaw = this.trackPreview = this.trackRuns = this.trackInput = this.trackSource = this.trackOriginal = this.trackReview = null;
       this.eventSource = this.ttlTypes = this.movement = null;
       this.settings = { time_unit: unit, channels: this.channelSettings() };
@@ -1077,6 +1078,7 @@
       this.trackInput = { name, origin_s: origin, time_scale: scale, missing: clock.length - time.length, gaps, rate: 1 / step };
       this.trackRaw = track;
       this.trackSource=source;this.trackOriginal={raw:track,runs:alignedRuns};
+      this.trackingPreviewCache=null;
       this.trackReview=null;delete this.settings.tracking_review;
       this.trackingDensity = positionDensity(...position);
       this.trackPreview = segmentedTrace(...position, runs.subarray(0, n), 'Position', '#c4a6ff', 6000);
@@ -1088,18 +1090,26 @@
     // from the original coordinates every time, before alignment to photometry.
     trackingReview(args = {}) {
       if (!this.trackSource) throw Error('No tracking source is available.');
-      const {box=17.5,height=720,cutoff=1,order=2,maxSpeed=100,maxGap=.2,removeSpikes=true,repair=false}=args;
+      const {box=17.5,height=720,cutoff=1,order=2,maxSpeed=100,maxGap=.2,removeSpikes=true,repair=false,regions=[]}=args;
       if (![box,height,cutoff,order,maxSpeed,maxGap].every(finite) || Math.min(box,height,cutoff,maxSpeed)<=0 ||
           maxGap<0 || maxGap>1 || !Number.isInteger(order) || order<1 || order>8 || cutoff>=1/this.interval/2)
         throw Error('Check calibration, speed limit, gap (0–1 s) and filter settings.');
-      const settings={box,height,cutoff,order,maxSpeed,maxGap,removeSpikes:!!removeSpikes,repair:!!repair};
+      if (!Array.isArray(regions)||regions.length>100||regions.some(r=>!r||!Array.isArray(r)||r.length!==4||
+          !r.every(finite)||r[0]>=r[1]||r[2]>=r[3])) throw Error('Invalid spatial exclusion rectangle.');
+      // Rectangles use immutable source coordinate units, not calibrated cm.
+      const settings={box,height,cutoff,order,maxSpeed,maxGap,removeSpikes:!!removeSpikes,repair:!!repair,regions:regions.map(r=>r.slice())};
+      const inside=(a,b)=>regions.some(r=>a>=r[0]&&a<=r[1]&&b>=r[2]&&b<=r[3]);
+      const crossesRegion=(ax,ay,bx,by)=>regions.some(r=>trackingRegionCrosses(ax,ay,bx,by,r));
       const {time,x:rawX,y:rawY,step}=this.trackSource, n=time.length, scale=box/height;
       const x=rawX.slice(), y=rawY.slice(), state=new Uint8Array(n), breaks=new Uint32Array(n);
       const contiguous=(a,b)=>a>=0&&b<n&&time[b]-time[a]>0&&time[b]-time[a]<1.5*step;
       const valid=i=>i>=0&&i<n&&finite(x[i])&&finite(y[i]);
       const velocity=(a,b)=>Math.hypot(x[b]-x[a],y[b]-y[a])*scale/(time[b]-time[a]);
-      let missing=0,spikes=0,healed=0,jumps=0;
-      for(let i=0;i<n;i++) if(!validPosition(x[i],y[i])){x[i]=y[i]=NaN;state[i]=1;missing++;}
+      let missing=0,spikes=0,healed=0,jumps=0,excluded=0,regionBreaks=0;
+      for(let i=0;i<n;i++) {
+        if(!validPosition(x[i],y[i])){x[i]=y[i]=NaN;state[i]=1;missing++;}
+        else if(inside(x[i],y[i])){x[i]=y[i]=NaN;state[i]=5;excluded++;}
+      }
       // Both adjacent steps must be implausibly fast AND the two neighbours
       // must agree. Do not classify a sustained displacement as a bad point.
       if(removeSpikes) {
@@ -1114,6 +1124,9 @@
         if(valid(i)){i++;continue;}
         const a=i-1;while(i<n&&!valid(i))i++;const b=i;
         if(a<0||b>=n||time[b]-time[a]>maxGap+step+1e-9||velocity(a,b)>maxSpeed)continue;
+        // Explicit spatial exclusions are never repaired, and a proposed
+        // interpolation may not pass through any excluded rectangle.
+        if(state.subarray(a+1,b).includes(5)||crossesRegion(x[a],y[a],x[b],y[b]))continue;
         let continuous=true;for(let j=a+1;j<=b;j++)if(!contiguous(j-1,j)){continuous=false;break;}
         if(!continuous)continue;
         // Never repair a span whose camera interval overlaps a missing
@@ -1132,33 +1145,81 @@
       for(let i=1;i<n;i++){
         const fast=valid(i-1)&&valid(i)&&contiguous(i-1,i)&&velocity(i-1,i)>maxSpeed;
         if(fast)jumps++;
-        breaks[i]=breaks[i-1]+ +(!contiguous(i-1,i)||!valid(i-1)||!valid(i)||fast);
+        const blocked=valid(i-1)&&valid(i)&&contiguous(i-1,i)&&crossesRegion(x[i-1],y[i-1],x[i],y[i]);
+        if(blocked)regionBreaks++;
+        breaks[i]=breaks[i-1]+ +(!contiguous(i-1,i)||!valid(i-1)||!valid(i)||fast||blocked);
       }
       const coverage=100*x.reduce((s,v,i)=>s+ +(finite(v)&&finite(y[i])),0)/n;
-      return {settings,time,x,y,state,breaks,summary:{frames:n,missing,spikes,healed,jumps,coverage,originalCoverage:100*(n-missing)/n}};
+      return {settings,time,x,y,state,breaks,summary:{frames:n,missing,spikes,healed,jumps,excluded,regionBreaks,coverage,originalCoverage:100*(n-missing)/n}};
     }
 
-    trackingReviewPlots(result) {
+    previewTrackingReview(args={}) {
+      const {start=null,end=null,...options}=args;
+      const key=JSON.stringify(options);
+      let cached=this.trackingPreviewCache;
+      if(!cached||cached.source!==this.trackSource||cached.key!==key){
+        cached={source:this.trackSource,key,result:this.trackingReview(options)};
+        this.trackingPreviewCache=cached;
+      }
+      return this.trackingReviewPlots(cached.result,{start,end});
+    }
+
+    trackingReviewPlots(result,{start=null,end=null}={}) {
       const {time,x,y,state,breaks,settings,summary}=result, {x:rawX,y:rawY,step}=this.trackSource;
       const scale=settings.box/settings.height;
-      const rawBreaks=new Uint32Array(time.length), originalX=rawX.map(v=>v*scale), originalY=rawY.map(v=>v*scale);
-      for(let i=1;i<time.length;i++)rawBreaks[i]=rawBreaks[i-1]+ +(time[i]-time[i-1]>=1.5*step||!finite(rawX[i-1])||!finite(rawY[i-1])||!finite(rawX[i])||!finite(rawY[i]));
-      const cleanX=x.map(v=>v*scale),cleanY=y.map(v=>v*scale);
+      // Compute full-recording context once for scrubbing; only the selected
+      // camera-frame range is decimated and density-colored on each redraw.
+      if(!result.preview){
+        const rawBreaks=new Uint32Array(time.length), originalX=rawX.map(v=>v*scale), originalY=rawY.map(v=>v*scale);
+        let loX=Infinity,hiX=-Infinity,loY=Infinity,hiY=-Infinity;
+        for(let i=0;i<time.length;i++){
+          if(validPosition(rawX[i],rawY[i])){
+            loX=Math.min(loX,rawX[i]);hiX=Math.max(hiX,rawX[i]);loY=Math.min(loY,rawY[i]);hiY=Math.max(hiY,rawY[i]);
+          }
+          if(i)rawBreaks[i]=rawBreaks[i-1]+ +(time[i]-time[i-1]>=1.5*step||!finite(rawX[i-1])||!finite(rawY[i-1])||!finite(rawX[i])||!finite(rawY[i]));
+        }
+        const cleanX=x.map(v=>v*scale),cleanY=y.map(v=>v*scale);
+        const speed=(a,b,ids)=>{const v=new Float64Array(time.length).fill(NaN);for(let i=1;i<time.length;i++)if(ids[i]===ids[i-1])v[i]=Math.hypot(a[i]-a[i-1],b[i]-b[i-1])/(time[i]-time[i-1]);return v;};
+        const rawSpeed=speed(originalX,originalY,rawBreaks),cleanSpeed=speed(cleanX,cleanY,breaks);
+        const eligibleSpeed=rawSpeed.map((v,i)=>i&&state[i]!==5&&state[i-1]!==5&&
+          !settings.regions.some(r=>trackingRegionCrosses(rawX[i-1],rawY[i-1],rawX[i],rawY[i],r))?v:NaN);
+        const d=this.trackingDensity;
+        const density=d?{...d,x0:d.x0*scale,y0:d.y0*scale,step:d.step*scale,counts:d.counts.slice()}:null;
+        const coordMin=Math.min(loX,loY),coordMax=Math.max(hiX,hiY);
+        result.preview={rawBreaks,originalX,originalY,cleanX,cleanY,density,
+          bounds:{x:[loX*scale,hiX*scale],y:[loY*scale,hiY*scale]},
+          histograms:{
+            coordinates:{min:coordMin,max:coordMax,x:trackingHistogram(rawX,coordMin,coordMax),
+              y:trackingHistogram(rawY,coordMin,coordMax),spanX:hiX-loX,spanY:hiY-loY},
+            speed:trackingSpeedHistogram(eligibleSpeed,settings.maxSpeed)
+          },
+          speed:[trace(time,rawSpeed,'Original','#ef766f','line',6000),trace(time,cleanSpeed,'Cleaned','#c4a6ff','line',6000)]};
+      }
+      const {rawBreaks,originalX,originalY,cleanX,cleanY,density,bounds,histograms,speed}=result.preview;
+      const [first,stop]=windowBounds(time,start,end);
       const markers=(coordsX,coordsY,which,color,name)=>{
-        const xx=[],yy=[];for(let i=0;i<state.length;i++)if(which(state[i])&&finite(coordsX[i])&&finite(coordsY[i])){xx.push(coordsX[i]);yy.push(coordsY[i]);}
+        const xx=[],yy=[];for(let i=first;i<stop;i++)if(which(state[i])&&finite(coordsX[i])&&finite(coordsY[i])){xx.push(coordsX[i]);yy.push(coordsY[i]);}
         return trace(xx,yy,name,color,'markers',1200);
       };
-      const speed=(a,b,ids)=>{const v=new Float64Array(time.length).fill(NaN);for(let i=1;i<time.length;i++)if(ids[i]===ids[i-1])v[i]=Math.hypot(a[i]-a[i-1],b[i]-b[i-1])/(time[i]-time[i-1]);return v;};
-      const original=segmentedTrace(originalX,originalY,rawBreaks,'Original','#c4a6ff',6000);
-      const cleaned=segmentedTrace(cleanX,cleanY,breaks,'Cleaned','#c4a6ff',6000);
-      // Use the same observed-frame density field for both views. Scaling
-      // its geometry to cm avoids recoloring merely because of cleanup
-      // or calibration; estimated positions never add occupancy.
-      const d=this.trackingDensity;
-      const density=d?{...d,x0:d.x0*scale,y0:d.y0*scale,step:d.step*scale,counts:d.counts.slice()}:null;
-      return {settings,summary,density,original:[original,markers(originalX,originalY,v=>v===2||v===4,'#ef766f','Flagged')],
-        cleaned:[cleaned,markers(cleanX,cleanY,v=>v===3||v===4,'#69d2b0','Interpolated')],
-        speed:[trace(time,speed(originalX,originalY,rawBreaks),'Original','#ef766f','line',6000),trace(time,speed(cleanX,cleanY,breaks),'Cleaned','#c4a6ff','line',6000)]};
+      const part=a=>a.subarray(first,stop);
+      const original=segmentedTrace(part(originalX),part(originalY),part(rawBreaks),'Original','#c4a6ff',6000);
+      const cleaned=segmentedTrace(part(cleanX),part(cleanY),part(breaks),'Cleaned','#c4a6ff',6000);
+      // Decimation can draw a chord across a rectangle even when the actual
+      // camera path bends around it. Never display that false connection.
+      if(settings.regions.length){
+        const xx=[],yy=[];
+        for(let i=0;i<cleaned.x.length;i++){
+          if(i&&[cleaned.x[i-1],cleaned.y[i-1],cleaned.x[i],cleaned.y[i]].every(finite)&&
+            settings.regions.some(r=>trackingRegionCrosses(cleaned.x[i-1]/scale,cleaned.y[i-1]/scale,
+              cleaned.x[i]/scale,cleaned.y[i]/scale,r))){xx.push(null);yy.push(null);}
+          xx.push(cleaned.x[i]);yy.push(cleaned.y[i]);
+        }
+        cleaned.x=xx;cleaned.y=yy;
+      }
+      return {settings,summary,density,bounds,histograms,clock:[time[0],time.at(-1)],window:[start??time[0],end??time.at(-1)],
+        original:[original,markers(originalX,originalY,v=>v===2||v===4,'#ef766f','Flagged'),
+          markers(originalX,originalY,v=>v===5,'#e8b45e','Excluded area')],
+        cleaned:[cleaned,markers(cleanX,cleanY,v=>v===3||v===4,'#69d2b0','Interpolated')],speed};
     }
 
     applyTrackingReview(args) {
@@ -1177,7 +1238,7 @@
       if(!track[0].some(finite))throw Error('No remaining tracking overlaps the photometry clock.');
       this.trackRaw=track;this.trackRuns=alignedRuns;
       this.trackReview=result;
-      this.settings.tracking_review={...settings,...summary,protocol:'source-frame-v1'};
+      this.settings.tracking_review={...settings,...summary,protocol:settings.regions.length?'source-frame-v2':'source-frame-v1'};
       this.clearTracking();
       this.speed(settings);
       return this.settings.tracking_review;
@@ -1196,7 +1257,7 @@
       const scale=settings.box/settings.height;
       return writeCSV({TimeStamp_Sec_Original:time,Original_X:originalX,Original_Y:originalY,
         Cleaned_X:x,Cleaned_Y:y,Cleaned_X_cm:x.map(v=>v*scale),Cleaned_Y_cm:y.map(v=>v*scale),
-        Status:Array.from(state,v=>['observed','missing','flagged','interpolated_missing','interpolated_spike'][v]),Run:breaks},{asBlob});
+        Status:Array.from(state,v=>['observed','missing','flagged','interpolated_missing','interpolated_spike','excluded_area'][v]),Run:breaks},{asBlob});
     }
 
     trackingCoverage() {
@@ -2202,6 +2263,35 @@
   // Keep min/max values in each bucket so brief transients survive downsampling.
   // Count original observed position frames, never the decimated path or
   // interpolated positions. Square bins preserve spatial geometry.
+  // Intersect an observed or proposed straight segment with a closed rectangle.
+  // Touching a boundary also interrupts a movement run.
+  function trackingRegionCrosses(ax,ay,bx,by,r) {
+    if(![ax,ay,bx,by].every(finite))return false;
+    let lo=0,hi=1;
+    for(const [a,b,min,max] of [[ax,bx,r[0],r[1]],[ay,by,r[2],r[3]]]){
+      const delta=b-a;
+      if(!delta){if(a<min||a>max)return false;continue;}
+      const u=(min-a)/delta,v=(max-a)/delta;
+      lo=Math.max(lo,Math.min(u,v));hi=Math.min(hi,Math.max(u,v));if(lo>hi)return false;
+    }
+    return true;
+  }
+
+  function trackingHistogram(values,min,max,log=false,bins=32) {
+    const counts=new Array(bins).fill(0);
+    const lo=log?Math.log1p(min):min,hi=log?Math.log1p(max):max;
+    for(const v of values)if(finite(v)){
+      const q=log?Math.log1p(v):v;
+      counts[Math.max(0,Math.min(bins-1,Math.floor((q-lo)/(hi-lo||1)*bins)))]++;
+    }
+    return counts;
+  }
+  function trackingSpeedHistogram(values,threshold) {
+    let max=threshold,n=0,above=0;
+    for(const v of values)if(finite(v)){max=Math.max(max,v);n++;if(v>threshold)above++;}
+    return {min:0,max,counts:trackingHistogram(values,0,max,true),n,above,threshold};
+  }
+
   function positionDensity(x, y, bins = 36) {
     let loX=Infinity, hiX=-Infinity, loY=Infinity, hiY=-Infinity, total=0;
     for (let i=0;i<x.length;i++) if(validPosition(x[i],y[i])) {
@@ -3897,7 +3987,7 @@
       motion: args => session.correct(args),
       norm: args => session.normalize(args),
       tracking: args => session.speed(args),
-      preview_tracking_review: args => session.trackingReviewPlots(session.trackingReview(args)),
+      preview_tracking_review: args => session.previewTrackingReview(args),
       apply_tracking_review: args => session.applyTrackingReview(args),
       reset_tracking_review: () => session.resetTrackingReview(),
       tracking_review_csv: args => session.trackingReviewCSV(args),

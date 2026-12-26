@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {create}=require('../tracking-view');
+const {create,regionFromShape,timeWindow}=require('../tracking-view');
 const fs=require('node:fs');
 function fixture(reducedMotion=false){
  let active=true, next=0;const jobs=new Map(), shown=[];
@@ -43,6 +43,18 @@ test('detail has one trajectory container, a manual comparison and always-visibl
  const section=html.split('id="tracking"')[1].split('id="slice"')[0];
  assert.match(section,/id="tr-speed"/);
  assert.doesNotMatch(section,/<details\b/);
- for(const input of ['box','height','maxSpeed','maxGap','cutoff','order'])assert.match(section,new RegExp('id="tr-'+input+'"'));
+ for(const input of ['box','height','maxSpeed','maxGap','distance-hist','speed-hist','time','span','exclude','undo-area','clear-areas'])assert.match(section,new RegExp('id="tr-'+input+'"'));
+ assert.doesNotMatch(html,/id="(?:tr|mv)-(?:cutoff|order)"/);
  assert.match(html,/trackingDensityTraces\(\[path\],r\.density\)/);
+});
+
+test('rectangles are normalized and stored in uncalibrated source units',()=>{
+ assert.deepEqual(regionFromShape({type:'rect',x0:5,x1:1,y0:8,y1:2},.5),[2,10,4,16]);
+ assert.equal(regionFromShape({type:'rect',x0:1,x1:1,y0:1,y1:2},1),null);
+ assert.equal(regionFromShape({type:'rect',x0:1,x1:2,y0:1,y1:2},0),null);
+});
+test('time scrubber clips windows to the source clock including short and absolute-time recordings',()=>{
+ assert.deepEqual(timeWindow([100,1000],300,800),{start:700,end:1000,span:300,offset:600,maxOffset:600,all:false});
+ assert.deepEqual(timeWindow([10,25],300,5),{start:10,end:25,span:15,offset:0,maxOffset:0,all:true});
+ assert.deepEqual(timeWindow([-5,15],'all',10),{start:-5,end:15,span:20,offset:0,maxOffset:0,all:true});
 });
