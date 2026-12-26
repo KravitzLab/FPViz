@@ -662,9 +662,10 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   .quality-breakdown { grid-template-columns:minmax(0,1fr); }
 }
 
-.usage-footer{padding:18px 12px;text-align:center;color:var(--muted);font-size:12px}.usage-dialog{width:min(440px,calc(100vw - 48px));box-sizing:border-box}.usage-dialog p{line-height:1.5;margin:10px 0;font-size:13px}.usage-dialog .usage-toggle{display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid var(--border);padding:12px 0 4px;font-size:13px}.usage-dialog .usage-toggle .usage-switch{display:inline-flex;align-items:center;gap:8px;flex:none;position:relative;cursor:pointer}.usage-dialog .usage-toggle .usage-switch input{position:absolute;opacity:0;width:1px;height:1px;padding:0;margin:0;accent-color:#38ad86}.usage-switch-track{position:relative;width:42px;height:24px;border-radius:999px;background:#657284;transition:background .15s ease;box-shadow:inset 0 0 0 1px #0002}.usage-switch-track::before{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:white;box-shadow:0 1px 3px #0004;transition:transform .15s ease}.usage-switch input:checked+.usage-switch-track{background:#38ad86}.usage-switch input:checked+.usage-switch-track::before{transform:translateX(18px)}.usage-switch input:focus-visible+.usage-switch-track{outline:2px solid #82d5b6;outline-offset:3px}.usage-switch input:disabled+.usage-switch-track,.usage-switch input:disabled~.usage-switch-state{opacity:.55;cursor:not-allowed}.usage-switch-state{font-size:12px;min-width:20px}.usage-switch-state::before{content:"Off"}.usage-switch input:checked~.usage-switch-state::before{content:"On"}@media(prefers-reduced-motion:reduce){.usage-switch-track,.usage-switch-track::before{transition:none}}.usage-dialog .usage-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px}.usage-dialog .usage-actions form{margin:0 0 0 auto}.usage-dialog .usage-actions small{font-size:11px;color:var(--muted)}</style>
-<link rel="stylesheet" href="guide.css?v=0.37.5">
-<link rel="stylesheet" href="batch.css?v=0.37.5">
+.usage-footer{padding:18px 12px;text-align:center;color:var(--muted);font-size:12px}.usage-dialog{width:min(440px,calc(100vw - 48px));box-sizing:border-box}.usage-dialog p{line-height:1.5;margin:10px 0;font-size:13px}.usage-dialog .usage-toggle{display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid var(--border);padding:12px 0 4px;font-size:13px}.usage-dialog .usage-toggle .usage-switch{display:inline-flex;align-items:center;gap:8px;flex:none;position:relative;cursor:pointer}.usage-dialog .usage-toggle .usage-switch input{position:absolute;opacity:0;width:1px;height:1px;padding:0;margin:0;accent-color:#38ad86}.usage-switch-track{position:relative;width:42px;height:24px;border-radius:999px;background:#657284;transition:background .15s ease;box-shadow:inset 0 0 0 1px #0002}.usage-switch-track::before{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:white;box-shadow:0 1px 3px #0004;transition:transform .15s ease}.usage-switch input:checked+.usage-switch-track{background:#38ad86}.usage-switch input:checked+.usage-switch-track::before{transform:translateX(18px)}.usage-switch input:focus-visible+.usage-switch-track{outline:2px solid #82d5b6;outline-offset:3px}.usage-switch input:disabled+.usage-switch-track,.usage-switch input:disabled~.usage-switch-state{opacity:.55;cursor:not-allowed}.usage-switch-state{font-size:12px;min-width:20px}.usage-switch-state::before{content:"Off"}.usage-switch input:checked~.usage-switch-state::before{content:"On"}@media(prefers-reduced-motion:reduce){.usage-switch-track,.usage-switch-track::before{transition:none}}.usage-dialog .usage-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px}.usage-dialog .usage-actions form{margin:0 0 0 auto}.usage-dialog .usage-actions small{font-size:11px;color:var(--muted)}.track-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;max-width:780px}.track-controls label{display:flex;flex-direction:column;gap:5px;font-size:.85rem;color:var(--muted)}.track-controls input{width:100%;min-width:0}.track-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:16px 0}.track-actions label{display:flex;align-items:center;gap:5px}.track-metrics{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}.track-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.track-grid .plot{height:300px}#tr-speed .plot{height:250px}@media(max-width:600px){.track-grid{grid-template-columns:1fr}.track-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<link rel="stylesheet" href="guide.css?v=0.38.0">
+<link rel="stylesheet" href="batch.css?v=0.38.0">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -675,7 +676,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.37.5</span>
+      <span id="appVersion">v0.38.0</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -775,6 +776,39 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
       <h2 id="trackingPreviewTitle">Tracking preview</h2>
       <div id="trackingPreview" class="preview-body"></div>
     </section>
+  </div>
+</section>
+<section class="section" id="tracking">
+  <div class="card">
+    <h2>Tracking</h2>
+    <p id="trackingReviewEmpty" class="hint">Load tracking data to calibrate and review positions.</p>
+    <div id="trackingReviewBody" hidden>
+      <p class="hint">Enter a measured distance and its length in the tracking coordinate units. Use 1 and 1 when positions are already in cm. Starting values are examples.</p>
+      <div class="track-controls">
+        <label>Known distance (cm)<input id="tr-box" type="number" min="0.01" step="any" value="17.5"></label>
+        <label>Distance (coordinate units)<input id="tr-height" type="number" min="0.01" step="any" value="720"></label>
+        <label>Max speed (cm/s)<input id="tr-maxSpeed" type="number" min="1" step="1" value="100"></label>
+        <label>Low-pass (Hz)<input id="tr-cutoff" type="number" min="0.01" step="any" value="1"></label>
+        <label>Filter order<input id="tr-order" type="number" min="1" max="8" step="1" value="2"></label>
+        <label>Heal gaps up to (s)<input id="tr-maxGap" type="number" min="0" max="1" step="0.05" value="0.2"></label>
+      </div>
+      <div class="track-actions">
+        <label><input type="checkbox" id="tr-removeSpikes" checked> Remove isolated jumps</label>
+        <label><input type="checkbox" id="tr-repair"> Heal short gaps</label>
+        <button id="tr-preview">Preview</button>
+        <button id="tr-apply" class="primary">Apply</button>
+        <button id="tr-reset">Reset</button>
+        <button id="tr-download">CSV</button>
+      </div>
+      <p class="hint" id="tr-state" aria-live="polite"></p>
+      <div class="track-metrics" id="tr-summary"></div>
+      <div class="track-grid">
+        <div><h3>Original</h3><div id="tr-original"></div></div>
+        <div><h3>Cleaned</h3><div id="tr-cleaned"></div></div>
+      </div>
+      <h3>Speed before filtering</h3><div id="tr-speed"></div>
+      <p class="hint">Red: flagged points · Green: estimated positions. Long gaps and ambiguous fast transitions break speed runs. Applying replaces tracking-derived events, not TTL events or photometry.</p>
+    </div>
   </div>
 </section>
 <section class="section" id="slice">
@@ -1155,13 +1189,13 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     <p id="qcPCAWaveformNote" class="hint"></p></aside></div>
   <p id="qcPCAMethod" class="hint"></p>
 </dialog>
-<script src="qc-pca.js?v=0.37.5"></script>
-<script src="numerics.js?v=0.37.5"></script>
-<script src="engine.js?v=0.37.5"></script>
-<script src="batch-files.js?v=0.37.5"></script>
-<script src="batch.js?v=0.37.5"></script>
-<script src="analytics.js?v=0.37.5"></script>
-<script src="sample-data.js?v=0.37.5"></script>
+<script src="qc-pca.js?v=0.38.0"></script>
+<script src="numerics.js?v=0.38.0"></script>
+<script src="engine.js?v=0.38.0"></script>
+<script src="batch-files.js?v=0.38.0"></script>
+<script src="batch.js?v=0.38.0"></script>
+<script src="analytics.js?v=0.38.0"></script>
+<script src="sample-data.js?v=0.38.0"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -1182,7 +1216,7 @@ function updateExports(n) {
     $(id+'Status').classList.toggle('ready',!reason);
   }
 }
-const tabs=[['load','Load data'],['slice','Exclude artifacts'],['processing','Preprocessing'],['spectral','Spectral analysis'],['quality','Quality Control'],['peaks','Peak Detection'],['events','Event Detection'],['perievent','Perievent Analysis'],['export','Export']];
+const tabs=[['load','Load data'],['tracking','Tracking'],['slice','Exclude artifacts'],['processing','Preprocessing'],['spectral','Spectral analysis'],['quality','Quality Control'],['peaks','Peak Detection'],['events','Event Detection'],['perievent','Perievent Analysis'],['export','Export']];
 const processingViews=[['fit','Bleaching correction'],['motion','Motion correction'],['norm','Final Z-scored trace']];
 const processingPlots=['fit','debleach','motion','norm'];
 let processingView='norm';
@@ -1212,7 +1246,7 @@ function closeFitWorker(worker) {
 window.addEventListener('pagehide',()=>idleFitWorkers.forEach((_,worker)=>closeFitWorker(worker)));
 async function fitInBackground(time,values,maximum,signal,key,strategy) {
   if(signal.aborted)return null;
-  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.37.5');
+  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.38.0');
   clearTimeout(idleFitWorkers.get(worker));
   idleFitWorkers.delete(worker);
   let cancel,result;
@@ -1256,6 +1290,7 @@ for (const [key] of processingViews) $(key).hidden=key!==processingView;
 updateProcessingInputs();
 updateSliceControls();
 updateEventControls();
+updateTrackingControls();
 updateChannelSummary();
 const ready={eventsApply:n?.event_file,periBtn:n?.norm&&n.event_types.length};updateExports(n);for(let [k,v] of Object.entries(ready))$(k).disabled=busy||!v;for (const bar of [tabBar,processingNav]) for (const button of bar.querySelectorAll('button[data-tab]')) button.disabled=busy;$('theme').disabled=busy;$('prominence').disabled=!n?.norm;
 updateSpectralFilterControls();
@@ -3367,7 +3402,9 @@ const photo=$('photoPreview'),tracking=$('trackingPreview');
 document.querySelectorAll('.processing-pane .trace-scale,#photoPreviewTitle .trace-scale').forEach(node=>node.remove());
 for (const container of [plotArea,slicePlot,peakPlot,peakSummaryPlot,qualityPanels,$('spectralPlots'),photo,tracking,$('motionFitPlots'),$('perieventPlots'),...processingPlots.map(step=>$(step+'Plots'))]) clearPlots(container);
 clearPlots($('movementPlot'));
+for(const id of ['tr-original','tr-cleaned','tr-speed'])clearPlots($(id));
 if(batch && !batch.active) { renderBatch(); return; }
+if(stage==='tracking'){try{await renderTrackingReview()}catch(error){if(token===renderToken)status(String(error.message||error),'error')}return;}
 if(stage==='events' && info?.movement) {
   try { await renderMovement(); }
   catch(error) { if(token===renderToken) status(String(error.message||error),'error'); }
@@ -3528,7 +3565,7 @@ function loadNextImport() {
         pendingTracking=null;
         try {
           call('load_tracking',{text:tracking.text,unit:'ms',name:tracking.name});
-          resetMovementInputs();
+          info=call('info'); resetMovementInputs();
           if(batch?.active) {
             batch.active.record.tracking={...tracking,text:undefined};
             batch.active.attachmentsChanged=true;
@@ -3794,12 +3831,62 @@ async function downloadCSV(action,suffix) {
 $('exportBtn').onclick=()=>task(()=>downloadCSV('export','_processed'));
 $('auditBtn').onclick=()=>task(async()=>download(basename()+'_processing_audit.json',await call('audit'),'application/json'));
 
+
+function trackingArgs(){
+  return {...Object.fromEntries(['box','height','maxSpeed','cutoff','order','maxGap'].map(k=>[k,number('tr-'+k)])),
+    removeSpikes:$('tr-removeSpikes').checked,repair:$('tr-repair').checked};
+}
+function resetTrackingInputs(){
+  for(const k of ['box','height','maxSpeed','cutoff','order','maxGap']){
+    const input=$('tr-'+k);input.value=info?.tracking_review?.[k]??info?.movement?.[k]??input.defaultValue;
+  }
+  for(const k of ['removeSpikes','repair'])$('tr-'+k).checked=info?.tracking_review?.[k]??$('tr-'+k).defaultChecked;
+}
+function updateTrackingControls(){
+  const has=!!info?.tracking;
+  $('trackingReviewBody').hidden=!has;$('trackingReviewEmpty').hidden=has;
+  for(const control of $('trackingReviewBody').querySelectorAll('input,button'))control.disabled=busy;
+  for(const k of ['reset','download'])$('tr-'+k).disabled=busy||!info?.tracking_review;
+}
+async function renderTrackingReview(){
+  if(!info?.tracking)return;
+  const r=call('preview_tracking_review',trackingArgs()), a=info.tracking_review;
+  const unchanged=a&&Object.keys(r.settings).every(k=>a[k]===r.settings[k]);
+  $('tr-state').textContent=unchanged?'Applied · '+(r.settings.box/r.settings.height).toPrecision(3)+' cm/unit':'Preview only · Apply to update movement analysis.';
+  const m=r.summary;
+  $('tr-summary').replaceChildren(metric(m.frames.toLocaleString(),'Camera frames'),metric(m.spikes,'Flagged jumps'),metric(m.healed,'Healed frames'),metric(m.jumps,'Unresolved fast steps'),metric(m.originalCoverage.toFixed(1)+'% → '+m.coverage.toFixed(1)+'%','Position coverage'));
+  if(!window.Plotly)return;
+  const c=getComputedStyle(document.documentElement).getPropertyValue('--tracking').trim()||'#c4a6ff';
+  let loX=Infinity,hiX=-Infinity,loY=Infinity,hiY=-Infinity;
+  for(const series of [...r.original,...r.cleaned])for(let i=0;i<series.x.length;i++){
+    const x=series.x[i],y=series.y[i];if(Number.isFinite(x)&&Number.isFinite(y)){loX=Math.min(loX,x);hiX=Math.max(hiX,x);loY=Math.min(loY,y);hiY=Math.max(hiY,y);}
+  }
+  const jobs=[];
+  for(const [id,series] of [['original',r.original],['cleaned',r.cleaned],['speed',r.speed]]){
+    const area=$('tr-'+id);clearPlots(area);const chart=el('div','plot');area.append(chart);
+    const path=id!=='speed',layout=themeLayout(path?'X (cm)':'Time (s)',path?'Y (cm)':'Speed (cm/s)');
+    layout.shapes=[];layout.margin.t=30;layout.legend.y=1.14;
+    if(path&&Number.isFinite(loX)){
+      const pad=Math.max(.1,.04*Math.max(hiX-loX,hiY-loY));layout.xaxis.range=[loX-pad,hiX+pad];layout.yaxis.range=[hiY+pad,loY-pad];layout.yaxis.scaleanchor='x';layout.yaxis.scaleratio=1;layout.xaxis.constrain='domain';layout.yaxis.constrain='domain';
+    }else layout.yaxis.rangemode='tozero';
+    const plotted=plotSeries({series:series.map(s=>({...s,color:s.name==='Cleaned'||(path&&s.name==='Original')?c:s.color,markerOpacity:.85,markerSize:5}))});
+    jobs.push(Plotly.newPlot(chart,plotted,layout,{responsive:true,displaylogo:false}));
+  }
+  await Promise.all(jobs);
+}
+$('tr-preview').onclick=()=>task(renderTrackingReview);
+$('tr-apply').onclick=()=>task(async()=>{call('apply_tracking_review',trackingArgs());await refreshInfo();resetMovementInputs();await renderTrackingReview();},'Tracking cleanup applied.');
+$('tr-reset').onclick=()=>task(async()=>{call('reset_tracking_review');await refreshInfo();resetMovementInputs();await renderTrackingReview();},'Original tracking restored.');
+$('tr-download').onclick=()=>task(async()=>download(basename()+'_tracking.csv',call('tracking_review_csv',{asBlob:true}),'text/csv'));
+$('trackingReviewBody').oninput=()=>{$('tr-state').textContent='Settings changed · Preview or Apply.';};
+
 // Event Detection: decode TTL pulses into named event types.
 const movementFields=['box','height','cutoff','order','high','low','minMove','minStop','minStill'];
 function resetMovementInputs() {
+  resetTrackingInputs();
   for(const key of movementFields) {
     const input=$('mv-'+key);
-    input.value=info?.movement?.[key] ?? input.defaultValue;
+    input.value=info?.tracking_review?.[key] ?? info?.movement?.[key] ?? input.defaultValue;
   }
   $('mv-show').checked=info?.movement?.show ?? true;
   $('movementPick').replaceChildren();
@@ -3815,6 +3902,7 @@ function updateMovementControls() {
     ' units · '+$('mv-cutoff').value+' Hz low-pass';
   $('movementClear').hidden=$('movementOutput').hidden=!applied;
   for(const control of $('movementCard').querySelectorAll('input,select,button')) control.disabled=busy;
+  if(info?.tracking_review) for(const key of ['box','height','cutoff','order']) $('mv-'+key).disabled=true;
   const pick=$('movementPick');
   pick.disabled=busy||!pick.length;
   $('movementPrev').disabled=busy||pick.selectedIndex<=0;
@@ -4464,9 +4552,9 @@ $('renameChannels').onclick=()=>openChannelDialog();
 update();
 render();
 </script>
-<script src="qc-report.js?v=0.37.5"></script>
-<script src="batch-ui.js?v=0.37.5"></script>
-<script src="guide.js?v=0.37.5"></script>
+<script src="qc-report.js?v=0.38.0"></script>
+<script src="batch-ui.js?v=0.38.0"></script>
+<script src="guide.js?v=0.38.0"></script>
 </body></html>
 
 

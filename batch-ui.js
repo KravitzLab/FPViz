@@ -84,7 +84,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.37.5');
+      worker = new Worker('batch-worker.js?v=0.38.0');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -287,6 +287,7 @@ function detailOptions() {
     percentile: number('percentile'), prominence: number('prominence'),
     filter: info.bandpass_filter ? {low:info.bandpass_filter.low, high:info.bandpass_filter.high} : null,
     events: batch.appliedEvents,
+    trackingReview: info.tracking_review ? Object.fromEntries(['box','height','cutoff','order','maxSpeed','maxGap','removeSpikes','repair'].map(k=>[k,info.tracking_review[k]])) : null,
     movement: info.movement ? Object.fromEntries([...movementFields,'show'].map(key=>[key,info.movement[key]])) : null,
     peri: peri ? {type:peri.type, pre:peri.pre, post:peri.post, column:peri.column, baseline:peri.baseline} : null
   };
@@ -847,7 +848,11 @@ function refreshBatchRow(row) {
   const body = el('div','batch-body');
   if (data.info && (data.raw || state === 'done')) {
     const channels = data.info.channels.map((channel,i) => channelOverview(row,channel,i));
-    if (stage === 'load' && data.raw) {
+    if(stage==='tracking'){
+      const review=data.info.tracking_review;
+      if(data.raw?.[1])body.append(miniChart(data.raw[1].series,'Original tracking',{video:true,density:data.raw[1].density}));
+      body.append(el('div','hint',review ? review.spikes+' flagged · '+review.healed+' healed · '+review.coverage.toFixed(1)+'% coverage' : data.info.tracking ? 'Open to calibrate and review tracking' : 'No tracking'));
+    } else if (stage === 'load' && data.raw) {
       // Position belongs to the recording, including when it has several fibers.
       const preview = el('div','batch-preview'), signals = el('div','batch-signals');
       signals.append(...channels);
@@ -878,6 +883,7 @@ function renderBatch() {
     }
   }
   const hints = {
+    tracking: 'Open a recording to review and calibrate its tracking independently.',
     slice: 'Open a recording to edit its ranges. Amber marks possible artifacts, red excludes and green keeps.',
     processing: 'Open a recording to adjust the fit or baseline.',
     spectral: 'Open a recording to set a filter for one or all.',

@@ -864,7 +864,7 @@
         return { ...channel, colors: { ...defaults }, defaults };
       });
       this.trackingDensity = null;
-      this.selection = this.trackRaw = this.trackPreview = this.trackRuns = this.trackInput = null;
+      this.selection = this.trackRaw = this.trackPreview = this.trackRuns = this.trackInput = this.trackSource = this.trackOriginal = this.trackReview = null;
       this.eventSource = this.ttlTypes = this.movement = null;
       this.settings = { time_unit: unit, channels: this.channelSettings() };
       if (input) {
@@ -885,6 +885,8 @@
           } else this.trackPreview = segmentedTrace(...this.trackRaw, raw.SpliceSegment, 'Position', '#c4a6ff', 6000);
           this.trackingDensity = positionDensity(...this.trackRaw);
           this.settings.tracking_source = 'embedded';
+          this.trackSource={time:raw.TimeStamp_Sec.slice(),x:this.trackRaw[0].slice(),y:this.trackRaw[1].slice(),step:N.medianInPlace(differences(seconds))};
+          this.trackOriginal={raw:this.trackRaw,runs:null};
         }
       }
       this.rawInterval = N.medianInPlace(differences(raw.TimeStamp_Sec));
@@ -901,7 +903,7 @@
         slice: this.settings.slice ?? null, raw_first: raw[0], raw_last: raw.at(-1), raw_n: raw.length,
         events: this.eventCount ??= d.Events?.reduce((count, value) => count + +(value !== ''), 0) ?? 0,
         ...(this.motionModels ? {motionMethod:'lowess'} : {}),
-        tracking: this.track !== null, fit: this.fit !== null, motion: this.motion !== null,
+        tracking: this.track !== null, tracking_review:this.settings.tracking_review ?? null, fit: this.fit !== null, motion: this.motion !== null,
         norm: this.norm !== null, tracked: this.tracking !== null, peaks: this.peaks !== null,
         bandpass_filter: this.settings.bandpass_filter ?? null, bandpass_applied: Boolean(this.bandpass),
         movement: this.settings.movement ? { ...this.settings.movement } : null,
@@ -1038,6 +1040,8 @@
       if (clock.length < 2) throw Error('Need at least two valid tracking samples.');
       const step = N.medianInPlace(differences(clock));
       const { origin } = this.sidecarClock(clock, [1]);
+      // Preserve source frames before compaction; keep incomplete pairs missing.
+      const source={time:clock.map(v=>v-origin),x:x.slice(),y:y.map((v,i)=>finite(x[i])?v:NaN),step};
       const runs = new Uint32Array(clock.length);
       // Compact in place only after estimating cadence from all timestamps.
       let n = 0, gaps = 0, previous = -1;
@@ -1072,10 +1076,122 @@
       this.trackRuns = alignedRuns;
       this.trackInput = { name, origin_s: origin, time_scale: scale, missing: clock.length - time.length, gaps, rate: 1 / step };
       this.trackRaw = track;
+      this.trackSource=source;this.trackOriginal={raw:track,runs:alignedRuns};
+      this.trackReview=null;delete this.settings.tracking_review;
       this.trackingDensity = positionDensity(...position);
       this.trackPreview = segmentedTrace(...position, runs.subarray(0, n), 'Position', '#c4a6ff', 6000);
       this.clearTracking();
       return { rows: time.length, rate: 1 / step, coverage: this.trackingCoverage() };
+    }
+
+    // Source camera frames are immutable. Cleanup is opt-in and regenerated
+    // from the original coordinates every time, before alignment to photometry.
+    trackingReview(args = {}) {
+      if (!this.trackSource) throw Error('No tracking source is available.');
+      const {box=17.5,height=720,cutoff=1,order=2,maxSpeed=100,maxGap=.2,removeSpikes=true,repair=false}=args;
+      if (![box,height,cutoff,order,maxSpeed,maxGap].every(finite) || Math.min(box,height,cutoff,maxSpeed)<=0 ||
+          maxGap<0 || maxGap>1 || !Number.isInteger(order) || order<1 || order>8 || cutoff>=1/this.interval/2)
+        throw Error('Check calibration, speed limit, gap (0–1 s) and filter settings.');
+      const settings={box,height,cutoff,order,maxSpeed,maxGap,removeSpikes:!!removeSpikes,repair:!!repair};
+      const {time,x:rawX,y:rawY,step}=this.trackSource, n=time.length, scale=box/height;
+      const x=rawX.slice(), y=rawY.slice(), state=new Uint8Array(n), breaks=new Uint32Array(n);
+      const contiguous=(a,b)=>a>=0&&b<n&&time[b]-time[a]>0&&time[b]-time[a]<1.5*step;
+      const valid=i=>i>=0&&i<n&&finite(x[i])&&finite(y[i]);
+      const velocity=(a,b)=>Math.hypot(x[b]-x[a],y[b]-y[a])*scale/(time[b]-time[a]);
+      let missing=0,spikes=0,healed=0,jumps=0;
+      for(let i=0;i<n;i++) if(!validPosition(x[i],y[i])){x[i]=y[i]=NaN;state[i]=1;missing++;}
+      // Both adjacent steps must be implausibly fast AND the two neighbours
+      // must agree. Do not classify a sustained displacement as a bad point.
+      if(removeSpikes) {
+        const bad=[];
+        for(let i=1;i<n-1;i++) if(valid(i-1)&&valid(i)&&valid(i+1)&&contiguous(i-1,i)&&contiguous(i,i+1)&&
+          velocity(i-1,i)>maxSpeed && velocity(i,i+1)>maxSpeed && velocity(i-1,i+1)<=maxSpeed) bad.push(i);
+        for(const i of bad){x[i]=y[i]=NaN;state[i]=2;spikes++;}
+      }
+      // Fill only explicit, bracketed missing camera frames. Do not bridge
+      // omitted timestamps, recording pauses, long gaps or fast endpoints.
+      if(repair&&maxGap>0) for(let i=0;i<n;){
+        if(valid(i)){i++;continue;}
+        const a=i-1;while(i<n&&!valid(i))i++;const b=i;
+        if(a<0||b>=n||time[b]-time[a]>maxGap+step+1e-9||velocity(a,b)>maxSpeed)continue;
+        let continuous=true;for(let j=a+1;j<=b;j++)if(!contiguous(j-1,j)){continuous=false;break;}
+        if(!continuous)continue;
+        // Never repair a span whose camera interval overlaps a missing
+        // photometry interval. User exclusions independently split speed runs.
+        const p=this.raw.TimeStamp_Sec, q=bound(p,time[a],true);
+        if(q>0&&q<p.length&&p[q]-p[q-1]>=1.5*this.rawInterval)continue;
+        const stop=bound(p,time[b],true);
+        let crosses=false;
+        for(let j=Math.max(1,q);j<stop;j++)if(p[j]-p[j-1]>=1.5*this.rawInterval){crosses=true;break;}
+        if(crosses)continue;
+
+        for(let j=a+1;j<b;j++){const f=(time[j]-time[a])/(time[b]-time[a]);x[j]=x[a]+f*(x[b]-x[a]);y[j]=y[a]+f*(y[b]-y[a]);state[j]=state[j]===2?4:3;healed++;}
+      }
+      // Ambiguous fast transitions are retained as observed points but split
+      // speed runs, rather than fabricated or treated as real running.
+      for(let i=1;i<n;i++){
+        const fast=valid(i-1)&&valid(i)&&contiguous(i-1,i)&&velocity(i-1,i)>maxSpeed;
+        if(fast)jumps++;
+        breaks[i]=breaks[i-1]+ +(!contiguous(i-1,i)||!valid(i-1)||!valid(i)||fast);
+      }
+      const coverage=100*x.reduce((s,v,i)=>s+ +(finite(v)&&finite(y[i])),0)/n;
+      return {settings,time,x,y,state,breaks,summary:{frames:n,missing,spikes,healed,jumps,coverage,originalCoverage:100*(n-missing)/n}};
+    }
+
+    trackingReviewPlots(result) {
+      const {time,x,y,state,breaks,settings,summary}=result, {x:rawX,y:rawY,step}=this.trackSource;
+      const scale=settings.box/settings.height;
+      const rawBreaks=new Uint32Array(time.length), originalX=rawX.map(v=>v*scale), originalY=rawY.map(v=>v*scale);
+      for(let i=1;i<time.length;i++)rawBreaks[i]=rawBreaks[i-1]+ +(time[i]-time[i-1]>=1.5*step||!finite(rawX[i-1])||!finite(rawY[i-1])||!finite(rawX[i])||!finite(rawY[i]));
+      const cleanX=x.map(v=>v*scale),cleanY=y.map(v=>v*scale);
+      const markers=(coordsX,coordsY,which,color,name)=>{
+        const xx=[],yy=[];for(let i=0;i<state.length;i++)if(which(state[i])&&finite(coordsX[i])&&finite(coordsY[i])){xx.push(coordsX[i]);yy.push(coordsY[i]);}
+        return trace(xx,yy,name,color,'markers',1200);
+      };
+      const speed=(a,b,ids)=>{const v=new Float64Array(time.length).fill(NaN);for(let i=1;i<time.length;i++)if(ids[i]===ids[i-1])v[i]=Math.hypot(a[i]-a[i-1],b[i]-b[i-1])/(time[i]-time[i-1]);return v;};
+      const original=segmentedTrace(originalX,originalY,rawBreaks,'Original','#c4a6ff',6000);
+      const cleaned=segmentedTrace(cleanX,cleanY,breaks,'Cleaned','#c4a6ff',6000);
+      return {settings,summary,original:[original,markers(originalX,originalY,v=>v===2||v===4,'#ef766f','Flagged')],
+        cleaned:[cleaned,markers(cleanX,cleanY,v=>v===3||v===4,'#69d2b0','Interpolated')],
+        speed:[trace(time,speed(originalX,originalY,rawBreaks),'Original','#ef766f','line',6000),trace(time,speed(cleanX,cleanY,breaks),'Cleaned','#c4a6ff','line',6000)]};
+    }
+
+    applyTrackingReview(args) {
+      const result=this.trackingReview(args), {time,x,y,breaks,settings,summary}=result;
+      const indices=[];for(let i=0;i<time.length;i++)if(finite(x[i])&&finite(y[i]))indices.push(i);
+      if(indices.length<2)throw Error('Cleanup leaves fewer than two observations. Adjust the settings.');
+      const t=pick(time,indices), a=pick(x,indices), b=pick(y,indices), ids=pick(breaks,indices);
+      const target=this.raw.TimeStamp_Sec, track=[a,b].map(v=>N.interpolate(target,t,v,true));
+      const counts=new Map();for(const id of ids)counts.set(id,(counts.get(id)??0)+1);
+      const alignedRuns=new Uint32Array(target.length);
+      for(let i=0,j=0;i<target.length;i++){
+        while(j+1<t.length&&t[j+1]<=target[i])j++;
+        if(j+1<t.length&&target[i]>t[j]&&ids[j]!==ids[j+1])track[0][i]=track[1][i]=NaN;
+        if(finite(track[0][i])&&finite(track[1][i])&&counts.get(ids[j])>=3)alignedRuns[i]=ids[j]+1;
+      }
+      if(!track[0].some(finite))throw Error('No remaining tracking overlaps the photometry clock.');
+      this.trackRaw=track;this.trackRuns=alignedRuns;
+      this.trackReview=result;
+      this.settings.tracking_review={...settings,...summary,protocol:'source-frame-v1'};
+      this.clearTracking();
+      this.speed(settings);
+      return this.settings.tracking_review;
+    }
+
+    resetTrackingReview() {
+      if(!this.trackOriginal)throw Error('No tracking source is available.');
+      this.trackRaw=this.trackOriginal.raw;this.trackRuns=this.trackOriginal.runs;
+      this.trackReview=null;delete this.settings.tracking_review;
+      this.clearTracking();
+    }
+
+    trackingReviewCSV({asBlob=false}={}) {
+      if(!this.trackReview)throw Error('Apply tracking cleanup first.');
+      const {time,x,y,state,breaks,settings}=this.trackReview,{x:originalX,y:originalY}=this.trackSource;
+      const scale=settings.box/settings.height;
+      return writeCSV({TimeStamp_Sec_Original:time,Original_X:originalX,Original_Y:originalY,
+        Cleaned_X:x,Cleaned_Y:y,Cleaned_X_cm:x.map(v=>v*scale),Cleaned_Y_cm:y.map(v=>v*scale),
+        Status:Array.from(state,v=>['observed','missing','flagged','interpolated_missing','interpolated_spike'][v]),Run:breaks},{asBlob});
     }
 
     trackingCoverage() {
@@ -1172,6 +1288,7 @@
       } else this.interval = this.rawInterval;
       this.log = [];
       this.clearTracking();
+      if(this.settings.tracking_review) this.speed(this.settings.tracking_review);
       this.clearProcessing();
     }
 
@@ -1310,6 +1427,7 @@
       this.updateInterval();
       this.log.push(record);
       this.clearTracking();
+      if(this.settings.tracking_review) this.speed(this.settings.tracking_review);
       this.clearProcessing();
       return record;
     }
@@ -1581,6 +1699,8 @@
         throw Error('Use positive durations. Minimum immobility must be at least the minimum stop.');
       const conflict = this.ttlTypes?.find(t => movementNames.includes(t.name));
       if (conflict) throw Error('Rename the existing event type first: ' + conflict.name);
+      const review=this.settings.tracking_review;
+      if(review) ({box,height,cutoff,order}=review);
       const settings = { high, low, minMove, minStop, minStill, box, height, cutoff, order, show };
       const calibration = this.speed(settings);
       const { TimeStamp_Sec: time, TimeStamp_Sec_Original: original } = this.data;
@@ -3754,8 +3874,12 @@
       motion: args => session.correct(args),
       norm: args => session.normalize(args),
       tracking: args => session.speed(args),
+      preview_tracking_review: args => session.trackingReviewPlots(session.trackingReview(args)),
+      apply_tracking_review: args => session.applyTrackingReview(args),
+      reset_tracking_review: () => session.resetTrackingReview(),
+      tracking_review_csv: args => session.trackingReviewCSV(args),
       define_movement: args => session.defineMovement(args),
-      clear_movement: () => session.clearTracking(),
+      clear_movement: () => session.settings.tracking_review ? session.clearMovement() : session.clearTracking(),
       movement_preview: () => session.movementPreview(),
       movement_speed: args => session.movementSpeed(args),
       bouts_csv: () => session.boutsCSV(),

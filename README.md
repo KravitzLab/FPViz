@@ -5,6 +5,7 @@ Free, open-source, browser-based preprocessing and visualization for fiber photo
 **[Launch FPViz](https://kravitzlab.github.io/FPViz/)** · [Report a bug or suggest a feature](https://github.com/KravitzLab/FPViz/issues)
 
 - Open a recording, a whole folder of recordings, multiple CSVs or a ZIP. FPViz pairs tracking and events with the corresponding photometry files. Choose **Load sample data** to open all eight bundled recordings together (the original RWD example and seven with tracking and events).
+- In **Tracking**, enter a known physical distance and its pixel length to calibrate speed. Review isolated jumps and optionally interpolate only short, bracketed missing camera frames. Compare the original and cleaned paths and unfiltered speed, then Apply or Reset. Ambiguous fast transitions and long gaps break speed runs. The tracking CSV records original and cleaned positions, frame status and run boundaries. Cleanup is recording-specific, optional, and does not alter photometry QC. The initial distance values are examples, not measured calibration.
 - Preview the original photometry traces in **Exclude artifacts**. Drag to keep or remove time ranges, or enter their bounds manually.
 - Compare **Quality Control** reports side by side. Each channel has its own score, five illustrated checks, stability and artifact adjustments, a corrected trace and artifact suggestions.
 - Fit double-exponential bleaching curves to the signal and reference channels, then use the debleached reference to estimate and subtract motion artifacts.

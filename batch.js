@@ -46,6 +46,10 @@
       catch (error) { warnings.push(events.name + ' · ' + error.message); }
     }
     if (options.ranges?.length) run('set_slice', {ranges: options.ranges});
+    if (options.trackingReview) {
+      try { run('apply_tracking_review',options.trackingReview); }
+      catch (error) { errors.push('Tracking cleanup · '+error.message); }
+    }
     if (eventSummary && options.events) {
       try {
         eventSummary = run('event_summary', {polarity: options.events.rules.polarity});
@@ -163,6 +167,7 @@
       'audit.json': run('audit')
     };
     if (info.event_types.length) files['events.csv'] = run('events_csv');
+    if (info.tracking_review) files['tracking.csv'] = run('tracking_review_csv');
     if (info.movement) files['bouts.csv'] = run('bouts_csv');
     if (info.perievent) files['perievent.csv'] = await run('perievent_csv', {asBlob: true});
     return {files};

@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.38.0
+
+- Add opt-in per-recording tracking calibration, source-frame jump review, conservative short-gap interpolation, before/after position and raw speed plots, reversible cleanup, and frame-level CSV audit. Tracking-derived movement uses the applied calibration; signal QC is unchanged.
+
 ## 0.37.5
 
 - Color the translucent tracking trajectory by local observed position density, from lavender to pink to gold. Remove the filled density heatmap; preserve missing-frame breaks and spatial aspect ratio.

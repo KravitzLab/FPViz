@@ -7,7 +7,7 @@
     plots:'Reading traces', fixes:'Troubleshooting'};
   const groups = [
     ['Getting started',['start','load','batch','plots']],
-    ['Working with signals',['slice','processing','spectral','quality','peaks']],
+    ['Working with signals',['tracking','slice','processing','spectral','quality','peaks']],
     ['Events & results',['events','perievent','export','fixes']]
   ];
   // Fixed, local copy only. Never interpolate file names or search text into markup.
@@ -94,6 +94,13 @@
       ['Move Minimum prominence','Raise it if tiny bumps get dots. Lower it if clear peaks go unmarked. Look at both busy and quiet minutes.'],
       'Set a consistent rule before comparing groups. Changing filters or the baseline can change which peaks pass.',
       ['processing','spectral','export']],
+    tracking: ['Calibrate and review position tracking',
+      ['Calibrate','Measure a known physical distance and enter its length in tracking coordinate units. Use 1 and 1 if already in cm.'],
+      ['Preview','Compare original and cleaned positions and unfiltered speed. Review isolated jumps before applying changes.'],
+      ['Repair','Short, bracketed missing frames can be interpolated if explicitly enabled. Long gaps and ambiguous jumps split speed runs.'],
+      ['Apply or reset','Apply updates tracking only, invalidating existing tracking events; Reset restores original positions. Export the frame-level CSV for an audit.'],
+      'Use Event Detection to label movement and immobility after calibration.',
+      ['load','events','export']],
     events: ['Label behavioral events',
       diagram(line('M12 60H51V19H87V60H193V19H295V60H368')+
         label(70,84,'Short pulse')+label(244,84,'Long pulse'),
@@ -148,7 +155,7 @@
     start:'tutorial example beginner demo', load:'import file formats wavelengths 410 470 560 nm',
     batch:'bulk multiple files folders', slice:'remove trim delete cut spikes artifacts',
     processing:'bleaching drift movement baseline normalization fit', spectral:'frequency power noise smoothing bandpass',
-    quality:'qc metrics noise stability correlation r', peaks:'threshold transients', events:'ttl triggers markers movement tracking onset offset immobility speed hysteresis',
+    quality:'qc metrics noise stability correlation r', peaks:'threshold transients', tracking:'calibration repair position speed gaps jumping camera frames', events:'ttl triggers markers movement tracking onset offset immobility speed hysteresis',
     perievent:'peth psth alignment trials', export:'save results downloads', plots:'zoom scale y axis clipping sampling'
   };
   const index = {};
