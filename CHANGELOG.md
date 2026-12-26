@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.36.1
+
+- Verify and omit redundant RWD processed fluorescence copies before pairing tracking and event sidecars.
+- Flag exact duplicate CSVs and verified identical or overlapping raw fluorescence/reference sequences across a batch import; report shared sample counts and coverage without automatically excluding ambiguous recordings.
+
 ## 0.36.0 (candidate)
 
 - Experimental integrated-v1 QC: 40% peak prominence, 40% low-frequency power, 15% reference cleanliness, 5% peak dominance; apply the lowest of raw integrity, reference coupling, local instability and artifact burden caps. Preserve legacy eligibility and diagnostics; no additional deductions.
