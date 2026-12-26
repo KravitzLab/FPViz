@@ -6,13 +6,15 @@
   const debleached = ['Debleached Fluorescence', 'Debleached UV'];
   const zColumns = ['CorrectedFluorescence_Z', 'Corrected_Fluorescence_Z_25'];
   const bandpassColumns = ['Bandpass_CorrectedFluorescence_Z', 'Bandpass_Corrected_Fluorescence_Z_25'];
+  const adaptiveColumns = ['Adaptive_CorrectedFluorescence_Z', 'Adaptive_Corrected_Fluorescence_Z_25'];
+  const filteredColumns = filter => filter?.adaptive ? adaptiveColumns : bandpassColumns;
   const trackingColumns = [
     'Tracking_X_px', 'Tracking_Y_px', 'Tracking_X_cm', 'Tracking_Y_cm', 'Tracking_Speed_cm_s_1Hz'
   ];
   // Per-channel columns, in export order. A one-channel recording uses these names as they are;
   // with several channels each is prefixed with the channel ID (CH1_Fluorescence) and exported with its label.
   const channelColumns = [
-    ...channels, ...debleached, 'Estimated Motion', 'CorrectedFluorescence', ...zColumns, ...bandpassColumns
+    ...channels, ...debleached, 'Estimated Motion', 'CorrectedFluorescence', ...zColumns, ...bandpassColumns, ...adaptiveColumns
   ];
   const leading = ['TimeStamp', 'TimeStamp_Sec', 'Events', 'DecodedEvents'];
   // Default colors for each channel's signal (470 or 560 nm) and its 410 nm reference.
@@ -959,7 +961,7 @@
       }
       const sections = {
         fit: debleached, motion: ['Estimated Motion', 'CorrectedFluorescence'], norm: zColumns,
-        bandpass: bandpassColumns, peaks: [], perievent: []
+        bandpass: [...bandpassColumns, ...adaptiveColumns], peaks: [], perievent: []
       };
       if (stage === 'bandpass' && this.spectralCache) {
         // The original spectrum is unchanged. Drop only the previous overlay.
@@ -1428,15 +1430,28 @@
       if (!this.norm) throw Error('Run Preprocessing first.');
       const d = this.data, rate = 1 / this.interval;
       let skipped = 0;
+      const settings = this.settings.bandpass_filter, adaptive = settings.adaptive;
+      const timing = adaptive ? qualityTiming(d.TimeStamp_Sec, d.SpliceSegment, rate) : null;
+      const ids = timing?.ids ?? d.SpliceSegment;
+      if (adaptive && (rate < 5 || timing.irregular > .05 || this.samplingJitter() > .02)) {
+        delete this.settings.bandpass_filter;
+        throw Error('Adaptive cleanup requires regular sampling at 5 Hz or higher.');
+      }
       for (const channel of this.channels) {
+        const local = adaptive ? adaptiveNoise(d[this.col(channel, zColumns[1])], ids, rate, true) : null;
         for (let i = 0; i < zColumns.length; i++) {
-          const result = bandpassSeries(d[this.col(channel, zColumns[i])], d.SpliceSegment, rate,
-            this.settings.bandpass_filter.low, this.settings.bandpass_filter.high);
-          d[this.col(channel, bandpassColumns[i])] = result.values;
+          const original = d[this.col(channel, zColumns[i])];
+          const result = bandpassSeries(original, ids, rate, settings.low, adaptive ? Math.min(2,.4*rate) : settings.high);
+          if (adaptive) for (let j=0;j<original.length;j++) {
+            const a = local.weights[j];
+            result.values[j] = original[j] + a * (result.values[j] - original[j]);
+          }
+          d[this.col(channel, filteredColumns(settings)[i])] = result.values;
+          if (adaptive) result.skipped = local.skipped;
           skipped = Math.max(skipped, result.skipped);
         }
       }
-      this.bandpass = { low: this.settings.bandpass_filter.low, high: this.settings.bandpass_filter.high, skipped_short_segments: skipped };
+      this.bandpass = { ...settings, skipped_short_segments: skipped };
       this.settings.bandpass_filter.skipped_short_segments = skipped;
       return this.bandpass;
     }
@@ -1449,11 +1464,12 @@
       return this.jitterCache.value;
     }
 
-    setBandpassFilter({ enabled = true, low = 0.1, high = 5 } = {}) {
+    setBandpassFilter({ enabled = true, low = 0.1, high = 5, adaptive = false } = {}) {
       if (!this.norm) throw Error('Run Preprocessing before filtering.');
-      const lower = enabled && low !== 0 ? low : null;
-      const upper = enabled ? high : null;
-      const active = lower !== null || upper !== null;
+      adaptive = Boolean(enabled && adaptive);
+      const lower = enabled && !adaptive && low !== 0 ? low : null;
+      const upper = enabled && !adaptive ? high : null;
+      const active = adaptive || lower !== null || upper !== null;
       if (active) {
         const nyquist = 0.5 / this.interval;
         if ([lower, upper].some(cutoff => cutoff !== null && !(cutoff > 0 && cutoff < nyquist))) {
@@ -1464,7 +1480,10 @@
         }
         const jitter = this.samplingJitter();
         if (jitter > .02) throw Error('Filtering requires evenly sampled data. Median interval jitter is ' + (100 * jitter).toFixed(2) + '%.');
-        this.settings.bandpass_filter = { low: lower, high: upper, order: 2, phase: 'zero-phase' };
+        if (adaptive && (1/this.interval < 5 || qualityTiming(this.data.TimeStamp_Sec,this.data.SpliceSegment,1/this.interval).irregular > .05)) throw Error('Adaptive cleanup requires regular sampling at 5 Hz or higher.');
+        this.settings.bandpass_filter = { low: lower, high: upper, order: 2, phase: 'zero-phase', ...(adaptive ? {
+          adaptive: true, algorithm:'local-blend-v1', window_s:12, hop_s:3, activation_start:.035, activation_full:.18, adaptive_lowpass_hz:2
+        } : {}) };
       } else {
         delete this.settings.bandpass_filter;
       }
@@ -1488,7 +1507,7 @@
       if (this.spectralCache.bandpass !== this.bandpass) {
         this.channels.forEach((channel, i) => {
           const cached = this.spectralCache.channels[i];
-          cached.filtered = d[this.col(channel, bandpassColumns[1])];
+          cached.filtered = d[this.col(channel, filteredColumns(this.bandpass)[1])];
           cached.filtered_spectrum = qualityPSD(cached.filtered, ids, rate);
         });
         this.spectralCache.bandpass = this.bandpass;
@@ -1875,7 +1894,7 @@
         const relative = Array.from({ length: 2 * half + 1 }, (_, i) => i === 2 * half ? window : -window + i * (window / half));
         const results = {};
         for (const channel of this.channels) {
-          const y = d[this.col(channel, bandpassColumns[1])] ?? d[this.col(channel, zColumns[1])];
+          const y = d[this.col(channel, filteredColumns(this.bandpass)[1])] ?? d[this.col(channel, zColumns[1])];
           results[channel.id] = peakThresholds(time, y, d.SpliceSegment, relative, window);
         }
         this.peaks = { relative, window, channels: results };
@@ -2136,8 +2155,8 @@
       if (![...zColumns, 'CorrectedFluorescence'].includes(column) || !this.channels.every(channel => d[this.col(channel, column)])) {
         throw Error('Signal not available: ' + column);
       }
-      const sourceColumn = this.bandpass && column === zColumns[1] ? bandpassColumns[1]
-        : this.bandpass && column === zColumns[0] ? bandpassColumns[0] : column;
+      const sourceColumn = this.bandpass && column === zColumns[1] ? filteredColumns(this.bandpass)[1]
+        : this.bandpass && column === zColumns[0] ? filteredColumns(this.bandpass)[0] : column;
       const step = this.interval, before = Math.round(pre / step), after = Math.round(post / step);
       if (baseline !== 'none' && before < 2) throw Error('Baseline correction needs at least two pre-event samples.');
       if (before + after + 1 > 100000) throw Error('Perievent window incompatible with sampling rate.');
@@ -2279,7 +2298,7 @@
       const table = { Channel: [], TimeStamp_Sec: [], TimeStamp_Sec_Original: [], OriginalSample: [], Zscore: [], Prominence: [] };
       for (const channel of this.channels) {
         const { indices, prominences } = this.peaks.channels[channel.id];
-        const y = d[this.col(channel, bandpassColumns[1])] ?? d[this.col(channel, zColumns[1])];
+        const y = d[this.col(channel, filteredColumns(this.bandpass)[1])] ?? d[this.col(channel, zColumns[1])];
         // Avoid the argument-count limit of push(...samples) on long runs.
         for (let j = 0; j < indices.length; j++) {
           const i = indices[j];
@@ -2756,7 +2775,7 @@
     }
     if (stage === 'events') {
       return perChannel(channel => session.norm
-        ? P(titled(channel, 'Decoded events on Z-scored trace'), [T(channel, d[K(channel, bandpassColumns[1])] ?? d[K(channel, zColumns[1])], filteredTraceName(session.bandpass), many ? signalColor(channel) : gray)], 'Z-score')
+        ? P(titled(channel, 'Decoded events on Z-scored trace'), [T(channel, d[K(channel, filteredColumns(session.bandpass)[1])] ?? d[K(channel, zColumns[1])], filteredTraceName(session.bandpass), many ? signalColor(channel) : gray)], 'Z-score')
         : P(titled(channel, 'Decoded events on photometry trace'), rawSeries(channel)));
     }
     if (stage === 'fit' && session.fit) {
@@ -2809,7 +2828,7 @@
     }
     if (stage === 'norm' && session.norm) {
       return perChannel(channel => P(titled(channel, 'Normalized fluorescence'),
-        [T(channel, d[K(channel, zColumns[1])], 'Z-score', many ? signalColor(channel) : red)], 'Z-score'));
+        [T(channel, d[K(channel, zColumns[1])], 'Z-score', many ? signalColor(channel) : red), ...(session.bandpass?.adaptive ? [T(channel,d[K(channel,adaptiveColumns[1])],filteredTraceName(session.bandpass),channel.colors.reference)] : [])], 'Z-score'));
     }
     if (stage === 'tracking' && session.tracking) {
       return [
@@ -2874,7 +2893,7 @@
         ];
       }
       const charts = perChannel(channel => {
-        const y = d[K(channel, bandpassColumns[1])] ?? d[K(channel, zColumns[1])], { indices, thresholds } = session.peaks.channels[channel.id];
+        const y = d[K(channel, filteredColumns(session.bandpass)[1])] ?? d[K(channel, zColumns[1])], { indices, thresholds } = session.peaks.channels[channel.id];
         const shown = indices.slice(bound(indices, first), bound(indices, stop));
         const raw = P(titled(channel, 'Detected peaks'), [
           T(channel, y, filteredTraceName(session.bandpass), many ? signalColor(channel) : gray),
@@ -2993,6 +3012,69 @@
     };
   }
 
+  // Local noise index: geometric mean of the Welch high-frequency floor and
+  // robust second-difference roughness. This is a proxy, not a noise fraction.
+  function adaptiveNoise(values, ids, rate, includeWeights = false) {
+    const n=values.length, weights=includeWeights?new Float64Array(n):null;
+    const binCount=Math.min(200,n), plotSum=new Float64Array(binCount), plotCount=new Uint32Array(binCount);
+    let count=0, total=0, noisy=0, skipped=0;
+    const win=Math.floor(12*rate), hop=Math.floor(3*rate);
+    if (rate>=5 && Number.isFinite(rate) && win>=16) {
+      const size=2**Math.floor(Math.log2(Math.min(win,4*rate,32768))), bins=size>>1, plan=fftPlan(size);
+      const hann=Float64Array.from({length:win},(_,i)=>.5-.5*Math.cos(2*Math.PI*i/(win-1)));
+      const real=new Float64Array(size), imag=new Float64Array(size), power=new Float64Array(bins);
+      const sub=new Float64Array(win), diff=new Float64Array(win-2), dev=new Float64Array(win-2);
+      for (const [start,end] of segments(ids)) {
+        const len=end-start;
+        if (len<win) { skipped++; continue; }
+        const residual=qualityResidual(values.subarray(start,end),Math.max(1,Math.round(rate*2.5)));
+        const pad=(win>>1)+hop, padded=len+2*pad;
+        const norm=new Float64Array(len), qs=new Float64Array(len), as=new Float64Array(len);
+        for(let offset=0;offset+win<=padded;offset+=hop) {
+          for(let i=0;i<win;i++) {
+            const j=offset+i-pad;
+            sub[i]=residual[j<0?-j:j>=len?2*len-2-j:j];
+          }
+          let q=0;
+          const v=N.ss(sub,N.mean(sub))/win;
+          if(v>1e-12) {
+            power.fill(0);
+            for(let f=0;f+size<=win;f+=bins) {
+              let avg=0; for(let j=0;j<size;j++)avg+=sub[f+j]; avg/=size;
+              imag.fill(0);
+              for(let j=0;j<size;j++)real[plan.reverse[j]]=(sub[f+j]-avg)*plan.window[j];
+              qualityFFT(real,imag,plan);
+              for(let k=1;k<=bins;k++)power[k-1]+=(k===bins?1:2)*(real[k]**2+imag[k]**2);
+            }
+            const sum=power.reduce((a,b)=>a+b,0);
+            if(sum>1e-20) {
+              const floor=Math.min(1,N.medianInPlace(power.slice(Math.ceil(.75*bins)-1))*bins/sum);
+              for(let j=0;j<diff.length;j++)diff[j]=sub[j+2]-2*sub[j+1]+sub[j];
+              const med=N.medianInPlace(diff);
+              for(let j=0;j<diff.length;j++)dev[j]=Math.abs(diff[j]-med);
+              const rough=Math.min(1,(1.4826*N.medianInPlace(dev))**2/(6*v));
+              q=Math.sqrt(floor*rough);
+            }
+          }
+          const t=Math.max(0,Math.min(1,(q-.035)/(.18-.035))), a=t*t*(3-2*t);
+          for(let i=Math.max(0,pad-offset);i<Math.min(win,pad+len-offset);i++) {
+            const j=offset+i-pad,w=hann[i]; norm[j]+=w;qs[j]+=q*w;as[j]+=a*w;
+          }
+        }
+        for(let j=0;j<len;j++) {
+          const q=qs[j]/norm[j],a=as[j]/norm[j];
+          if(!Number.isFinite(q)||!Number.isFinite(a))continue;
+          if(weights)weights[start+j]=a;
+          total+=q;count++;if(a>=.5)noisy++;
+          const b=Math.min(binCount-1,Math.floor((start+j)*binCount/n));
+          plotSum[b]+=q;plotCount[b]++;
+        }
+      }
+    }
+    return {index:count?total/count:null,noisyFraction:count?noisy/count:null,coverage:n?count/n:0,
+      timeline:Array.from(plotSum,(v,i)=>plotCount[i]?v/plotCount[i]:null),weights,skipped};
+  }
+
   function butterworthSection(cutoff, rate, highpass) {
     const omega = 2 * Math.PI * cutoff / rate, cosine = Math.cos(omega);
     const alpha = Math.sin(omega) / (2 / Math.sqrt(2)), a0 = 1 + alpha;
@@ -3004,6 +3086,7 @@
 
   function filteredTraceName(filter) {
     if (!filter) return 'Z-score';
+    if (filter.adaptive) return 'Adaptive denoised Z-score';
     if (filter.low === null) return 'Low-pass Z-score';
     if (filter.high === null) return 'High-pass Z-score';
     return 'Bandpass Z-score';
@@ -3681,7 +3764,12 @@
     if (scatter) plots.referenceTiming=referenceTiming(time,ids,rate,motion.uv,motion.fl,scatter.x.length);
     const frozenCount = frozen.reduce((total, value) => total + value, 0);
     const continuity = (n - frozenCount) / (n + missing);
+    const local=motion && finite(motion.fit.r) && timing.irregular<=.05
+      ? adaptiveNoise(motion.fl.map((v,i)=>v-(motion.fit.intercept+motion.fit.slope*motion.uv[i])),ids,rate)
+      : {index:null,noisyFraction:null,coverage:0,timeline:[]};
+    plots.adaptiveNoise={index:local.index,noisyFraction:local.noisyFraction,coverage:local.coverage,timeline:local.timeline};
     const metrics = {
+      adaptive_noise_index:local.index, adaptive_noisy_fraction:local.noisyFraction, adaptive_noise_coverage:local.coverage,
       ...checks.metrics, window_skew: windowSkew, skewness, excess_kurtosis: excessKurtosis, tail_ratio: tailRatio, continuity,
       transient_asymmetry: transients.filtered[0].asymmetry
     };
@@ -4006,7 +4094,7 @@
     if (typeof structuredClone !== 'function' || !session.fit || !Array.isArray(reports) ||
         reports.length !== session.channels.length ||
         !reports.every((r, i) => r?.id === session.channels[i].id &&
-          r.metrics && r.score?.protocol === QC_PROTOCOL && r.score?.artifact && Array.isArray(r.score.losses) && r.plots && Array.isArray(r.windows) && r.windows.every(w=>w.score?.protocol===QC_PROTOCOL) && !r.corrected)) return false;
+          r.metrics && Object.hasOwn(r.metrics,"adaptive_noise_index") && r.score?.protocol === QC_PROTOCOL && r.score?.artifact && Array.isArray(r.score.losses) && r.plots && Array.isArray(r.windows) && r.windows.every(w=>w.score?.protocol===QC_PROTOCOL) && !r.corrected)) return false;
     session.qualityCache = { reports: structuredClone(reports), ...qualityKey(session, {}) };
     return true;
   }
@@ -4132,9 +4220,10 @@
     return {...range,start:Math.max(range.viewStart,range.start-4),end:Math.min(range.viewEnd,range.end+4)};
   }
 
-  root.FPVizEngine = { trackingCleanupDefaults, artifactReviewRange, createEngine, positionDensity, trackingDensityBands, traceLimits, traceRange, artifactMask, amplitudeEnvelope, applyArtifactDeduction, correctedArtifactSuggestions, integratedDiagnostics, integratedQualityScore };
+  root.FPVizEngine = { adaptiveNoise, trackingCleanupDefaults, artifactReviewRange, createEngine, positionDensity, trackingDensityBands, traceLimits, traceRange, artifactMask, amplitudeEnvelope, applyArtifactDeduction, correctedArtifactSuggestions, integratedDiagnostics, integratedQualityScore };
   if (typeof module !== 'undefined') module.exports = root.FPVizEngine;
 })(globalThis);
+
 
 
 

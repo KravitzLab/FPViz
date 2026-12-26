@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.40.0
+
+- Add a local, pre-cleanup noise diagnostic to QC: mean index, noisy-time percentage and retained-time timeline. Existing QC points and caps are unchanged.
+- Optional adaptive noise cleanup in Preprocessing/Spectral: blend the original corrected Z-score with a second-order zero-phase 2 Hz low-pass using local 12 s noise estimates. Preserve original columns; use the selected cleaned trace for peaks and Z-scored perievent analysis. Record the method in audit and batch summaries.
+
 ## 0.39.3
 
 - Present three QC criteria: Peaks (45 = prominence 40 + dominance 5), Noise (40), and Reference overlap (15), including batch overview and point losses. Keep all existing score calculations, eligibility, caps, PCA features and exports unchanged.
@@ -624,3 +629,4 @@ FPViz tracks releases as `MAJOR.MINOR.PATCH`. Major releases mark incompatible c
 ## 0.1.0
 
 - Initial preview with RWD CSV import, optional tracking, recording slicing, artifact cuts, preprocessing, peak detection, and exports.
+

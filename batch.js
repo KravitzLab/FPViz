@@ -108,7 +108,7 @@
       // Keep the full diagnostics (but not the corrected sample arrays) so
       // both batch reruns and interactive inspection can restore them.
       // The compact overview still uses its existing unfiltered norm preview.
-      const reports = cache?.quality ?? run('quality_data', fitWindow ?? {});
+      const reports = (cache?.quality?.every(r=>Object.hasOwn(r.metrics??{}, "adaptive_noise_index")) ? cache.quality : null) ?? run('quality_data', fitWindow ?? {});
       const quality = reports.map(({id, score, plots, suggestions, windows}) => ({
         id, score, plots, flags: suggestions.length, flagged: suggestions.map(root.FPVizEngine.artifactReviewRange).map(({start,end}) => ({start,end,mode:'flag'})),
         times: windows.map(w => w.start / 60), trend: windows.map(w => w.score.value),
@@ -180,7 +180,7 @@
     'Tracking', 'Events', 'Perievent_type', 'Complete_trials', 'Notes',
     'Source_rows', 'Alternating', 'Source_recorded_s', 'Longest_pause_s', 'Unpaired_rows',
     'Artifact_deduction', 'Flagged_sample_fraction', 'UV_flagged_sample_fraction', 'Peaks_in_UV_flags',
-    'UV_peak_coincidence_fraction', 'UV_peak_excess_fraction', 'QC_points_lost', 'Extreme_excursion_ratio', 'Extreme_excursion_points', 'QC_protocol', 'QC_base', 'QC_caps', 'Raw_repeat_or_rail_fraction', 'Lagged_reference_r', 'Squared_reference_r', 'Local_SD_ratio', 'Local_window_count', 'Raw_zero_lag_r', 'Local_lag_flag_fraction', 'Local_nonlinear_flag_fraction', 'Fluorescence_rail_fraction', 'Fluorescence_plateau_fraction', 'UV_rail_fraction', 'UV_plateau_fraction'];
+    'UV_peak_coincidence_fraction', 'UV_peak_excess_fraction', 'QC_points_lost', 'Extreme_excursion_ratio', 'Extreme_excursion_points', 'QC_protocol', 'QC_base', 'QC_caps', 'Raw_repeat_or_rail_fraction', 'Lagged_reference_r', 'Squared_reference_r', 'Local_SD_ratio', 'Local_window_count', 'Raw_zero_lag_r', 'Local_lag_flag_fraction', 'Local_nonlinear_flag_fraction', 'Fluorescence_rail_fraction', 'Fluorescence_plateau_fraction', 'UV_rail_fraction', 'UV_plateau_fraction', 'Adaptive_noise_index', 'Adaptive_noisy_fraction', 'Adaptive_noise_coverage', 'Adaptive_cleanup'];
   function summaryCSV(rows) {
     function escape(value) {
       let s = String(value ?? '');
@@ -208,6 +208,7 @@
           score?.artifact?.deduction, score?.artifact?.flaggedFraction, score?.artifact?.referenceFraction,
           score?.artifact?.coincident, score?.artifact?.coincidence, score?.artifact?.excess,
           score?.losses?.map(l=>l.reason+': '+l.points).join(' · '), score?.artifact?.extremeRatio, score?.artifact?.extremePoints, score?.protocol, score?.base, score?.caps?.map(c=>c.reason+': '+c.limit).join(' · '), score?.diagnostics?.rawFraction, score?.diagnostics?.global?.lagged, score?.diagnostics?.global?.nonlinear, score?.diagnostics?.amplitudeRatio, score?.diagnostics?.windowCount, score?.diagnostics?.global?.zero, score?.diagnostics?.localLagFraction, score?.diagnostics?.localNonlinearFraction, score?.diagnostics?.fluorescence?.rail, score?.diagnostics?.fluorescence?.plateau, score?.diagnostics?.uv?.rail, score?.diagnostics?.uv?.plateau,
+          q?.plots?.adaptiveNoise?.index, q?.plots?.adaptiveNoise?.noisyFraction, q?.plots?.adaptiveNoise?.coverage, info?.bandpass_filter?.adaptive ? true : false,
           ...(withBouts ? [info?.movement?.movement_bouts, info?.movement?.immobility_bouts, info?.movement?.speed_coverage] : []),
           ...(methods ? [info?.motion ? (info.motionMethod ?? 'ols') : ''] : [])
         ].map(escape).join(','));
@@ -291,3 +292,4 @@
   root.FPVizBatch = {open, process, summarize, summaryCSV, bounds, sharedQCScale, sharedSeriesScale, reportPlots};
   if (typeof module !== 'undefined') module.exports = root.FPVizBatch;
 })(globalThis);
+

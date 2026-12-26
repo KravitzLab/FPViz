@@ -84,7 +84,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.39.3');
+      worker = new Worker('batch-worker.js?v=0.40.0');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -216,7 +216,7 @@ function navigable() {
 }
 const batchSettings = {
   load: ['channel names and colors', 'channels'],
-  processing: ['fit, motion and baseline','startStep','endStep','fitMethod','motionMethod','percentile'],
+  processing: ['preprocessing settings','startStep','endStep','fitMethod','motionMethod','percentile','filter'],
   spectral: ['filter','filter'],
   peaks: ['prominence','prominence'],
   events: ['event rules','events','movement'],
@@ -285,7 +285,7 @@ function detailOptions() {
     fitMethod: $('fitMethod').value, motionMethod: $('motionMethod').value,
     endStep: $('fitEnd').value === $('fitEnd').max ? null : number('fitEnd'),
     percentile: number('percentile'), prominence: number('prominence'),
-    filter: info.bandpass_filter ? {low:info.bandpass_filter.low, high:info.bandpass_filter.high} : null,
+    filter: info.bandpass_filter ? {low:info.bandpass_filter.low, high:info.bandpass_filter.high, ...(info.bandpass_filter.adaptive?{adaptive:true}:{})} : null,
     events: batch.appliedEvents,
     trackingReview: info.tracking_review ? Object.fromEntries(['box','height','cutoff','order','maxSpeed','maxGap','removeSpikes','repair','regions','calibrationLines'].map(k=>[k,info.tracking_review[k]])) : null,
     movement: info.movement ? Object.fromEntries([...movementFields,'cutoff','order','show'].map(key=>[key,info.movement[key]])) : null,
@@ -390,7 +390,8 @@ $('batchCopy').onclick = () => task(async () => {
     if (keys.includes('movement') && source.movement &&
         (!row.data.info.tracking || source.movement.cutoff >= row.data.info.rate/2)) continue;
     if (keys.includes('channels') && row.data.info.channels.map(c=>c.id).join() !== info.channels.map(c=>c.id).join()) continue;
-    if (stage === 'spectral' && source.filter && (row.data.spectra?.[0]?.jitter > .02 ||
+    if (keys.includes('filter') && source.filter && (row.data.spectra?.[0]?.jitter > .02 ||
+        (source.filter.adaptive && row.data.info.rate<5) ||
         [source.filter.low,source.filter.high].some(hz => hz >= row.data.info.rate/2))) continue;
     const options = {...row.options};
     for (const key of keys) {
@@ -709,7 +710,7 @@ function batchScore(channel, quality, reviewArtifacts) {
     fill.style.background = fraction>=.8 ? 'var(--accent)' : fraction>=.5 ? 'var(--warn)' : 'var(--danger)';
     track.append(fill);
     const heading = el('div','batch-factor-head');
-    heading.append(el('span','',factor.label),el('strong','',qualityValue(factor.value,factor.key)));
+    heading.append(el('span','',factor.label),el('strong','',qualityMetricValue(factor,report)));
     const figure = el('div','batch-figure');
     figure.figure = () => qualityMini(factor,report);
     metricVisibility.observe(figure);
@@ -756,12 +757,12 @@ function channelOverview(row, channel, index) {
       const lines = [{...series[0],clock:referenceTiming},series[1]];
       plot(lines,lines[1].name+' · '+(channel.wave ? 'UV' : 'Isosbestic')+' vs. fluorescence',{unit:' AU'});
     }
-    if (batch.view === 'norm' && norm) plot([{...norm[0],color:channel.colors.signal}],normLabel+o.percentile+'% baseline');
+    if (batch.view === 'norm' && norm) plot([{...norm[0],color:channel.colors.signal},...norm.slice(1)],normLabel+o.percentile+'% baseline',{legend:norm.length>1});
   } else if (stage === 'spectral' && d.spectra) {
     const s = d.spectra[index], filter = d.info.bandpass_filter;
     const hz = s.frequency == null ? '' : ' · peak '+s.frequency.toFixed(3)+' Hz';
     plot(s.series,'Power (dB/Hz)'+hz,{unit:' Hz'});
-    const band = filter ? [filter.low && '≥ '+filter.low,filter.high && '≤ '+filter.high].filter(Boolean).join(' · ')+' Hz' : 'Filter off';
+    const band = filter?.adaptive ? 'Adaptive cleanup' : filter ? [filter.low && '≥ '+filter.low,filter.high && '≤ '+filter.high].filter(Boolean).join(' · ')+' Hz' : 'Filter off';
     plot(s.traces,band,{legend:true});
   } else if (stage === 'quality' && q) {
     c.classList.add('batch-qc');
@@ -912,3 +913,4 @@ function renderBatch() {
   for (const row of batch.rows) refreshBatchRow(row);
   orderBatchRows();
 }
+

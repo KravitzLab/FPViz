@@ -76,7 +76,7 @@
       ['Start with both off','The spectrum shows how much variation happens at each speed. One hertz (Hz) means one cycle per second.'],
       ['Low cutoff','Check it to reduce slow drift. Set it too high and you can lose long responses.'],
       ['High cutoff','Check it to soften fast noise. Set it too low and you can flatten sharp peaks. Compare the two traces as you adjust.'],
-      'Filtering affects peak detection and Z-scored perievent traces. The QC score and its trace stay unfiltered.',
+      'Adaptive cleanup is optional in Preprocessing or Spectral. It blends the original Z-score with a 2 Hz low-pass only where the local noise index is elevated. It replaces a manual filter rather than stacking with it. Filtering affects peak detection and Z-scored perievent traces. QC and its original score stay unfiltered; compare traces to check fast biological responses.',
       ['peaks','quality','perievent']],
     quality: ['Can I trust this recording?',
       ['Start with the trace','Review amber suggestions on the original and corrected traces. Check or manually select cuts before going to Tracking. Each channel gets its own score. Select a low point on the score line to inspect that part of the recording. The badge covers the full recording, while the line shows five-minute blocks.'],
@@ -226,3 +226,4 @@
     open(stage);
   });
 })();
+

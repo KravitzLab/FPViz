@@ -713,8 +713,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media(max-width:650px){#tr-trajectory .plot,#tr-speed .plot{height:265px}}
 
 </style>
-<link rel="stylesheet" href="guide.css?v=0.39.3">
-<link rel="stylesheet" href="batch.css?v=0.39.3">
+<link rel="stylesheet" href="guide.css?v=0.40.0">
+<link rel="stylesheet" href="batch.css?v=0.40.0">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -725,7 +725,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.39.3</span>
+      <span id="appVersion">v0.40.0</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -904,6 +904,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
         <input id="spectralHigh" type="range" min="1" max="10" step="0.5" value="5" aria-label="High cutoff in Hz">
         <output id="spectralHighValue" for="spectralHigh">5 Hz</output>
       </div>
+      <label><input id="spectralAdaptive" type="checkbox"> Adaptive cleanup</label>
       <span id="spectralFilterState" class="badge">Filter off</span>
     </div>
     <p id="spectralWarning" class="hint spectral-warning" hidden></p>
@@ -964,6 +965,10 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
           <label for="percentile">Baseline percentile <output id="percentileValue">25%</output></label>
           <input id="percentile" type="range" min="5" max="100" step="5" value="25" aria-label="Bottom percentile used for baseline Z-scoring">
           <p class="hint">Z-scoring uses the lowest values across the full trace.</p>
+        </div>
+        <div class="processing-control">
+          <label><input id="adaptiveCleanup" type="checkbox"> Adaptive noise cleanup</label>
+          <p class="hint">Smooths noisy periods; leaves quiet periods intact. Original Z-score stays available.</p>
         </div>
       </div>
     </aside>
@@ -1257,14 +1262,14 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     <p id="qcPCAWaveformNote" class="hint"></p></aside></div>
   <p id="qcPCAMethod" class="hint"></p>
 </dialog>
-<script src="qc-pca.js?v=0.39.3"></script>
-<script src="numerics.js?v=0.39.3"></script>
-<script src="engine.js?v=0.39.3"></script>
-<script src="batch-files.js?v=0.39.3"></script>
-<script src="batch.js?v=0.39.3"></script>
-<script src="analytics.js?v=0.39.3"></script>
-<script src="sample-data.js?v=0.39.3"></script>
-<script src="tracking-view.js?v=0.39.3"></script>
+<script src="qc-pca.js?v=0.40.0"></script>
+<script src="numerics.js?v=0.40.0"></script>
+<script src="engine.js?v=0.40.0"></script>
+<script src="batch-files.js?v=0.40.0"></script>
+<script src="batch.js?v=0.40.0"></script>
+<script src="analytics.js?v=0.40.0"></script>
+<script src="sample-data.js?v=0.40.0"></script>
+<script src="tracking-view.js?v=0.40.0"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -1315,7 +1320,7 @@ function closeFitWorker(worker) {
 window.addEventListener('pagehide',()=>idleFitWorkers.forEach((_,worker)=>closeFitWorker(worker)));
 async function fitInBackground(time,values,maximum,signal,key,strategy) {
   if(signal.aborted)return null;
-  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.39.3');
+  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.40.0');
   clearTimeout(idleFitWorkers.get(worker));
   idleFitWorkers.delete(worker);
   let cancel,result;
@@ -2364,8 +2369,12 @@ function updateSpectralFilterControls() {
     slider.disabled=toggle.disabled=busy||!info?.norm||!available;
     updateSpectralSliderLabel(side);
   }
+  for(const id of ['adaptiveCleanup','spectralAdaptive']){
+    $(id).checked=Boolean(filter?.adaptive);
+    $(id).disabled=busy||!info?.norm||info.rate<5;
+  }
   $('spectralFilterState').textContent=filter
-    ? filter.low===null?'Low-pass':filter.high===null?'High-pass':'Bandpass'
+    ? filter.adaptive?'Adaptive cleanup':filter.low===null?'Low-pass':filter.high===null?'High-pass':'Bandpass'
     : 'Filter off';
 }
 
@@ -2374,7 +2383,7 @@ function updateSpectralFilter() {
   const high=$('spectralHighOn').checked?spectralSliderValue('High'):null;
   if(low===null)$('spectralLowOn').checked=false;
   const current=info?.bandpass_filter;
-  if(low===(current?.low??null)&&high===(current?.high??null))return;
+  if(!current?.adaptive&&low===(current?.low??null)&&high===(current?.high??null))return;
   return task(async()=>{
     status('');
     call('set_bandpass_filter',{low,high});
@@ -2384,6 +2393,15 @@ function updateSpectralFilter() {
     else await render();
   });
 }
+for(const id of ['adaptiveCleanup','spectralAdaptive']) $(id).onchange=()=>{
+  const adaptive=$(id).checked;
+  return task(async()=>{
+    status('');
+    call('set_bandpass_filter',{enabled:adaptive,adaptive});
+    await refreshInfo();
+    await render();
+  });
+};
 for(const side of ['Low','High']) {
   $('spectral'+side).oninput=()=>updateSpectralSliderLabel(side);
   $('spectral'+side).onchange=updateSpectralFilter;
@@ -2668,7 +2686,7 @@ function qualityFactorLabel(factor,channel) {
   }
   const definitions={
     peak_dominance:'Are the larger peaks taller than the dips are deep? Each dot is one event used for scoring. White lines show average sizes in signal units (AU). The score uses the middle sizes so one huge spike has less influence.',
-    low_fraction:'The colored line shows slower changes below 2 Hz. Gray shows faster changes, which can include noise. The vertical scale is logarithmic (dB) so weaker frequencies are easier to see. The percentage uses the original power values.',
+    low_fraction:'Local noise is estimated from the spectral floor and robust sample-to-sample roughness after linear motion correction, in 12-second windows. Amber marks elevated noise; the reported percentage is assessed time at at least half cleanup strength, not a literal noise fraction. The points still use power below 2 Hz until the new metric is calibrated.',
     decay_rise:'How quickly do peaks rise and fade? The curve is the average of the peaks we could time. The blue and colored bars show average times from half height to the top and back down to half height.',
     transient_z:'How far do typical upward peaks stick out after bleaching and linear (OLS) motion correction? Z units measure peak height relative to the noise in the quietest quarter of the corrected signal. The white line marks the median. The score always uses the same baseline rule, regardless of your filter or Z-score settings.',
     reference_r:'This is the same r as the reference fit in Preprocessing. Bleaching has been removed, but motion has not been subtracted yet. Each dot pairs one reference and signal reading. They move together for positive r and in opposite directions for negative r. Either can reflect movement. Color shows time from purple to orange. Local correlations are for review only and do not change the score.'
@@ -2798,6 +2816,11 @@ function qualityTrend(windows,focusBlock) {
 
 // Lightweight, static miniatures of the measurements already used by the
 // score. No additional fits, event detection, Plotly panels or WebGL contexts.
+function qualityMetricValue(factor,channel) {
+  const q=channel.plots?.adaptiveNoise;
+  return factor.key==='low_fraction'&&Number.isFinite(q?.noisyFraction)
+    ? (100*q.noisyFraction).toFixed(1)+'% noisy' : qualityValue(factor.value,factor.key);
+}
 function qualityMini(factor, channel) {
   const {plots, signal_color:color}=channel;
   const figure=el('figure','qc-mini');
@@ -2824,7 +2847,7 @@ function qualityMini(factor, channel) {
     caption.append(span);
     return span;
   }
-  if(!Number.isFinite(factor.value)) {
+  if(!Number.isFinite(factor.value) && !(factor.key==='low_fraction' && Number.isFinite(plots?.adaptiveNoise?.index))) {
     const reason={peaks:'No baseline',peak_dominance:'No events',low_fraction:'No spectrum',decay_rise:'No timed peaks',reference_r:'No fit',transient_z:'No baseline'}[factor.key];
     figure.append(el('span','qc-no-data',reason));
     figure.setAttribute('aria-label',reason);
@@ -2885,6 +2908,19 @@ function qualityMini(factor, channel) {
     if(plots.amplitudeCount>=5)line(x(factor.value),4,x(factor.value),52,'var(--text)',2);
     label('0');label(plots.amplitudeCount+' peaks');label(qualityValue(max,'transient_z'));
     description='Positive corrected peak heights in Z units. White line marks the median; dashed line marks full credit at '+factor.strong+' Z.';
+  } else if(factor.key==='low_fraction' && Number.isFinite(plots.adaptiveNoise?.index)) {
+    const {index,noisyFraction,coverage,timeline}=plots.adaptiveNoise;
+    note('Index '+index.toFixed(3)+' · scored: '+qualityValue(factor.value,factor.key)+' power < 2 Hz','Index '+index.toFixed(3)+' · '+qualityValue(factor.value,factor.key)+' < 2 Hz');
+    const ymax=Math.max(.18,...timeline.filter(Number.isFinite));
+    const y=v=>53-49*v/ymax;
+    const width=200/timeline.length;
+    timeline.forEach((v,i)=>{
+      if(!Number.isFinite(v))return;
+      draw('rect',{x:i*width,y:y(v),width:Math.max(.4,width-.15),height:53-y(v),fill:v>=.1075?'var(--warn)':color,opacity:.8});
+    });
+    line(0,y(.1075),200,y(.1075),'var(--muted)',1,'3 3');
+    label('Start');label(Math.round(100*coverage)+'% assessed');label('End');
+    description='Local noise index '+index.toFixed(3)+'; '+(100*noisyFraction).toFixed(1)+'% of assessed retained samples at half or greater cleanup strength. Timeline uses retained time, with cuts omitted. Score still uses the original low-frequency power fraction.';
   } else if(factor.key==='low_fraction') {
     // The spectrum is already in decibels. Keep the scoring calculation in linear power.
     const {frequency,power,cutoff}=plots.spectrum;
@@ -3013,7 +3049,7 @@ function qualityOverview(channel,focusBlock,reviewArtifacts) {
     fill.style.background=fraction>=.8?'var(--accent2)':fraction>=.5?'var(--warn)':'var(--danger)';
     meter.append(fill);
     const caption=score.value===null||points===null?'—':Number(points.toFixed(1))+' / '+weight+' pts';
-    component.append(qualityFactorLabel(factor,channel),el('strong','',qualityValue(factor.value,factor.key)),qualityMini(factor,channel),meter,el('small','',caption));
+    component.append(qualityFactorLabel(factor,channel),el('strong','',qualityMetricValue(factor,channel)),qualityMini(factor,channel),meter,el('small','',caption));
     breakdown.append(component);
   }
   const checks=el('div','qc-checks');
@@ -4953,10 +4989,11 @@ $('renameChannels').onclick=()=>openChannelDialog();
 update();
 render();
 </script>
-<script src="qc-report.js?v=0.39.3"></script>
-<script src="batch-ui.js?v=0.39.3"></script>
-<script src="guide.js?v=0.39.3"></script>
+<script src="qc-report.js?v=0.40.0"></script>
+<script src="batch-ui.js?v=0.40.0"></script>
+<script src="guide.js?v=0.40.0"></script>
 </body></html>
+
 
 
 
