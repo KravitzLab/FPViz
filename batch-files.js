@@ -131,6 +131,173 @@
     return {recordings, warnings};
   }
 
+  // Check acquired signal AND reference samples, independent of filenames,
+  // clock resets, column order and extra exported/processed columns.
+  // Sparse rolling anchors nominate alignments; compare consecutive samples
+  // and verify actual numeric values before reporting or suppressing anything.
+  const DUP_WINDOW = 16, DUP_STRIDE = 32, DUP_MIN = 128, DUP_BASE = 16777619;
+  function diversity(rows, start, end, minimum = 8) {
+    const seen = new Set();
+    for (let i = start; i < end; i++) {
+      if (rows[i]) seen.add(rows[i]);
+      if (seen.size >= minimum) return true;
+    }
+    return false;
+  }
+  function rolling(rows, visit) {
+    if (rows.length < DUP_WINDOW) return;
+    let power = 1, hash = 0, missing = 0;
+    for (let k = 1; k < DUP_WINDOW; k++) power = Math.imul(power, DUP_BASE);
+    for (let i = 0; i < rows.length; i++) {
+      if (i >= DUP_WINDOW) {
+        const old = rows[i - DUP_WINDOW];
+        hash = (hash - Math.imul(power, old)) | 0;
+        if (!old) missing--;
+      }
+      const value = rows[i];
+      hash = (Math.imul(hash, DUP_BASE) + value) | 0;
+      if (!value) missing++;
+      if (i >= DUP_WINDOW - 1 && !missing) visit(hash >>> 0, i - DUP_WINDOW + 1);
+    }
+  }
+  function sameRows(a, b) {
+    return a.rows.length === b.rows.length && a.key === b.key &&
+      a.rows.every((value, i) => value === b.rows[i]);
+  }
+  async function duplicateCheck(files, classify, progress) {
+    const photos = files.filter(f => f.type === 'photometry' || f.type === 'processed-photometry');
+    const prior = [], index = new Map(), matches = [], warnings = [];
+    if (photos.length < 2) return {matches, warnings};
+    for (let j = 0; j < photos.length; j++) {
+      const file = photos[j];
+      progress(j, photos.length, 'duplicates');
+      try {
+        const text = await file.file.text();
+        const sig = classify('duplicate_fingerprint', {text});
+        // Byte-identical CSVs are also worth flagging when short or flat.
+        // SHA-256 is available on secure origins; numeric matching is still
+        // available when SubtleCrypto is unavailable.
+        let digest = null;
+        try {
+          if (root.crypto?.subtle) digest = Array.from(new Uint8Array(
+            await root.crypto.subtle.digest('SHA-256', await file.file.arrayBuffer())),
+            x => x.toString(16).padStart(2, '0')).join('');
+        } catch { /* numeric matching still works */ }
+        const current = {file, sig, digest};
+        const candidates = new Map(), checked = new Map(), complete = new Set();
+        for (const old of prior) {
+          if (digest && digest === old.digest) {
+            candidates.set(old, {a:0, b:0, length:sig.rows.length, exact:true});
+            complete.add(old);
+          } else if (old.sig.count === sig.count && sameRows(old.sig, sig) &&
+              diversity(sig.rows, 0, sig.rows.length)) {
+            candidates.set(old, {a:0, b:0, length:sig.rows.length});
+            complete.add(old);
+          }
+        }
+        // Scan every possible offset in this file, but index only one anchor
+        // per 32 rows of previous files. An arbitrary crop can match without
+        // having the same start time or sharing a block boundary.
+        rolling(sig.rows, (hash, b) => {
+          const hits = index.get(hash);
+          if (!hits) return;
+          for (const {old, a} of hits) {
+            if (complete.has(old) || old.sig.count !== sig.count) continue;
+            let offsets = checked.get(old);
+            if (!offsets) checked.set(old, offsets = new Map());
+            const offset = a - b;
+            if ((offsets.get(offset) ?? -1) > b || (!offsets.has(offset) && offsets.size >= 64)) continue;
+            const other = old.sig.rows;
+            let start = b, stop = b + DUP_WINDOW;
+            let anchored = true;
+            for (let k = b; k < stop; k++) if (sig.rows[k] !== other[k+offset]) { anchored = false; break; }
+            if (!anchored) continue;
+            while (start > 0 && start+offset > 0 && sig.rows[start-1] && sig.rows[start-1] === other[start+offset-1]) start--;
+            while (stop < sig.rows.length && stop+offset < other.length && sig.rows[stop] && sig.rows[stop] === other[stop+offset]) stop++;
+            offsets.set(offset, stop);
+            const length = stop - start;
+            if (length >= DUP_MIN && length > (candidates.get(old)?.length || 0) && diversity(sig.rows, start, stop)) {
+              candidates.set(old, {a:start+offset, b:start, length});
+            }
+          }
+        });
+        let parsed = null;
+        for (const [old, match] of candidates) {
+          if (!match.exact) {
+            parsed ??= classify('duplicate_fingerprint', {text, values:true}).columns;
+            const other = classify('duplicate_fingerprint', {text:await old.file.file.text(), values:true}).columns;
+            const {a,b,length} = match;
+            if (!parsed.every((column, c) => {
+              for (let k = 0; k < length; k++) {
+                const x = column[b+k], y = other[c][a+k];
+                if (x !== y && !(Number.isNaN(x) && Number.isNaN(y))) return false;
+              }
+              return true;
+            })) continue;
+          }
+          matches.push({first:old.file, second:file, firstFormat:old.sig.format, secondFormat:sig.format,
+            firstLength:old.sig.rows.length, secondLength:sig.rows.length, ...match});
+        }
+        const anchors = new Map();
+        rolling(sig.rows, (hash, a) => {
+          if (a % DUP_STRIDE || !diversity(sig.rows, a, a+DUP_WINDOW, 4)) return;
+          if (!anchors.has(hash)) anchors.set(hash, []);
+          const list = anchors.get(hash);
+          if (list.length < 5) list.push(a);
+        });
+        for (const [hash, positions] of anchors) {
+          // Repetitive/flat patterns are not a unique alignment. Bound work
+          // for datasets containing many repeated acquisition patterns.
+          if (positions.length > 4) continue;
+          if (!index.has(hash)) index.set(hash, []);
+          const hits = index.get(hash);
+          if (hits.length + positions.length <= 128) for (const a of positions) hits.push({old:current, a});
+        }
+        prior.push(current);
+      } catch (error) {
+        warnings.push(file.path + ' · Duplicate check unavailable: ' + error.message);
+      }
+    }
+    progress(photos.length, photos.length, 'duplicates');
+    return {matches, warnings};
+  }
+
+  function resolveDuplicates(files, matches) {
+    const omit = new Set(), warnings = [], byFile = new Map();
+    const sameFolder = (a,b) => a.archive === b.archive && folder(a.path) === folder(b.path);
+    // Only suppress a conventional derived RWD CSV if its readings are
+    // verified to be fully contained in a unique original RWD CSV.
+    for (const match of matches) {
+      const {first, second, firstFormat, secondFormat, firstLength, secondLength, length} = match;
+      const raw = firstFormat === 'rwd' && secondFormat === 'derived' ? first :
+        secondFormat === 'rwd' && firstFormat === 'derived' ? second : null;
+      const derived = raw === first ? second : first;
+      if (!raw || !sameFolder(raw,derived) || !/^Fluorescence\.csv$/i.test(raw.name) ||
+          !/^Fluorescence_processed\.csv$/i.test(derived.name) ||
+          length !== (derived === first ? firstLength : secondLength)) continue;
+      const originals = files.filter(f => sameFolder(f,raw) && /^Fluorescence\.csv$/i.test(f.name));
+      if (originals.length !== 1) continue;
+      omit.add(derived);
+      warnings.push(derived.path + ' · Verified derived copy; using Fluorescence.csv with tracking and events instead.');
+    }
+    for (const match of matches) {
+      const {first, second, firstLength, secondLength, length, a, b, exact} = match;
+      if (omit.has(first) || omit.has(second)) continue;
+      const full = length === firstLength && length === secondLength;
+      const label = exact ? 'Exact duplicate CSV' : full ? 'Duplicate fluorescence readings' : 'Partial duplicate fluorescence readings';
+      const percentages = [firstLength,secondLength].map(n => (100*length/Math.max(1,n)).toFixed(1)+'%');
+      warnings.push(label + ': ' + first.path + ' ↔ ' + second.path +
+        ' · ' + length.toLocaleString() + ' shared samples ('+percentages.join(' / ')+
+        '); rows '+(a+1)+'–'+(a+length)+' / '+(b+1)+'–'+(b+length)+'. Both retained; review before analysis.');
+      for (const [file,i] of [[first,0],[second,1]]) {
+        if (!byFile.has(file)) byFile.set(file, []);
+        byFile.get(file).push(label + ' · ' + length.toLocaleString() + ' shared samples ('+percentages[i]+
+          ' of this recording). See import notes.');
+      }
+    }
+    return {files:files.filter(f => !omit.has(f)), byFile, warnings};
+  }
+
   async function discover(entries, classify, progress = () => {}) {
     const files = [], warnings = [], candidates = [];
     let skipped = 0;
@@ -162,8 +329,11 @@
       files.push(...group.filter(Boolean));
       progress(Math.min(i + 4, candidates.length), candidates.length);
     }
-    const result = pair(files);
-    return {...result, files, skipped, warnings: warnings.concat(result.warnings)};
+    const checked = await duplicateCheck(files, classify, progress);
+    const resolved = resolveDuplicates(files, checked.matches);
+    const result = pair(resolved.files);
+    for (const record of result.recordings) record.warnings.push(...(resolved.byFile.get(record.photo) || []));
+    return {...result, files:resolved.files, skipped, warnings: warnings.concat(checked.warnings, resolved.warnings, result.warnings)};
   }
 
   // Build a single local download. Keep the large file bodies as Blobs so
