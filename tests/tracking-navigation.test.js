@@ -84,3 +84,40 @@ test('focused timeline responds to arrow keys, stops at the boundaries and suppo
   slider.disabled=true;assert.equal(arrow('ArrowRight'),false);
   assert.deepEqual(scheduled,[1,6,11,12,11,6,1,0]);
 });
+
+test('clicking anywhere on either static speed panel seeks its time and pauses playback',()=>{
+  const FPVizTrackingView=require('../tracking-view');
+  const span={value:'10'},slider={disabled:false,focus(opts){this.focused=opts.preventScroll;}};
+  // A CSS-scaled chart, to exercise pointer-to-plot coordinate conversion.
+  const chart={isConnected:true,clientWidth:500,_fullLayout:{xaxis:{range:[100,200],_offset:50,_length:400}},
+    getBoundingClientRect:()=>({left:20,width:250})};
+  const review={ready:true,pending:false,drawing:null,speedChart:chart,clock:[100,200],offset:0};
+  const scheduled=[],ctx=vm.createContext({stage:'tracking',busy:false,trackingReview:review,FPVizTrackingView,
+    $:id=>id==='tr-span'?span:slider,trackingWindow:()=>FPVizTrackingView.timeWindow(review.clock,span.value,review.offset),
+    scheduleTrackingWindow(){review.offset=FPVizTrackingView.timeWindow(review.clock,span.value,review.offset).offset;scheduled.push(review.offset);}});
+  vm.runInContext(part(html,'function trackingSpeedSeekable()','async function renderTrackingSpeed('),ctx);
+  ctx.seekTrackingSpeed({clientX:145,clientY:30},chart);assert.equal(review.offset,50);assert.equal(span.value,'10');assert.equal(slider.focused,true);
+  ctx.seekTrackingSpeed({clientX:245,clientY:220},chart);assert.equal(review.offset,90);
+  span.value='all';ctx.seekTrackingSpeed({clientX:145,clientY:220},chart);assert.equal(span.value,'5');assert.equal(review.offset,50);
+  review.drawing='calibration';ctx.seekTrackingSpeed({clientX:45,clientY:30},chart);assert.equal(review.offset,50);
+  review.drawing=null;ctx.busy=true;ctx.seekTrackingSpeed({clientX:45,clientY:30},chart);assert.equal(review.offset,50);
+  ctx.busy=false;ctx.seekTrackingSpeed({clientX:45,clientY:30},{...chart});assert.equal(review.offset,50);
+  assert.deepEqual(scheduled,[50,90,50]);
+  assert.match(html,/chart.onclick=event=>seekTrackingSpeed\(event,chart\)/);
+});
+test('calibration temporarily shows all data and restores the previous window on cancel and add',async()=>{
+  const span={value:'10'},review={ready:true,chart:{},offset:12,drawing:null,calibrationWindow:null};
+  const compare={mode:'compare',choose(v){this.mode=v;}};
+  const draws=[],scheduled=[],ctx=vm.createContext({busy:false,trackingReview:review,trackingCompare:compare,
+    trackingPlayback:{stop(){}},$:id=>id==='tr-span'?span:{},clearTimeout(){},
+    refreshTrackingWindow:async()=>draws.push([span.value,review.offset,review.drawing,compare.mode]),
+    scheduleTrackingPreview(){ctx.restoreTrackingCalibrationWindow();scheduled.push([span.value,review.offset,compare.mode]);}});
+  vm.runInContext(part(html,'function restoreTrackingCalibrationWindow()','function clearTrackingPreview()')+
+    part(html,'async function startTrackingDrawing(mode)',"$('tr-exclude').onclick"),ctx);
+  await ctx.startTrackingDrawing('calibration');assert.deepEqual(draws,[['all',0,'calibration','original']]);
+  assert.equal(review.calibrationWindow.span,'10');assert.equal(review.calibrationWindow.offset,12);
+  await ctx.startTrackingDrawing('calibration');assert.deepEqual(scheduled,[['10',12,'compare']]);assert.equal(review.calibrationWindow,null);
+  await ctx.startTrackingDrawing('calibration');ctx.restoreTrackingCalibrationWindow();
+  assert.equal(span.value,'10');assert.equal(review.offset,12);
+  review.drawing=null;await ctx.startTrackingDrawing('area');assert.deepEqual(draws.at(-1),['10',12,'area','original']);
+});

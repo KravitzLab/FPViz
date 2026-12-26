@@ -1,5 +1,11 @@
 # FPViz changelog
 
+## 0.38.8
+
+- Click either filtered speed plot to seek the trajectory window, including between data points. Preserve its selected duration (use 5 s from All) and stop playback.
+- Show all original tracking when drawing a calibration line and return to the prior time window after adding or canceling.
+- Default playback to 20× with speeds through 200×. Align the trajectory and stacked speed plots and collect tracking actions in one shared compact toolbar.
+
 ## 0.38.7
 
 - Click or tap a tracking preview in the recording list or individual Load view to open that recording directly in Tracking. Keep the photometry preview and recording Open actions unchanged.

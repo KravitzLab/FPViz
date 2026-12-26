@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {create,createPlayback,regionFromShape,calibrationFromShape,timeWindow}=require('../tracking-view');
+const {create,createPlayback,regionFromShape,calibrationFromShape,timeWindow,timeAtPixel}=require('../tracking-view');
 const fs=require('node:fs');
 function fixture(reducedMotion=false){
  let active=true, next=0;const jobs=new Map(), shown=[];
@@ -91,7 +91,7 @@ test('tracking calibration no longer requires typing coordinate units',()=>{
  const section=html.split('id="tracking"')[1].split('id="slice"')[0];
  assert.doesNotMatch(section,/id="tr-(?:box|height|distance-hist)"/);
  assert.match(section,/Draw calibration line/);assert.match(section,/Measured length \(cm\)/);
- assert.match(html,/calibration\?'drawline':'drawrect'/);
+ assert.match(html,/calibration\?'drawline':mode==='area'\?'drawrect':false/);
  assert.match(html,/calibrationLines:trackingReview.calibrationLines/);
 });
 
@@ -107,27 +107,47 @@ test('timeline speed changes preserve elapsed recording time and stop at the end
  playback.setRate(50);tick(1000);assert.equal(offset,55);assert.equal(playback.playing,false);
  assert.deepEqual(frames,[2.5,3.5,6.5,55]);assert.deepEqual(changes,[true,false]);assert.equal(jobs.size,0);
 });
-test('tracking timeline offers compact 1×–50× playback controls with 10× default',()=>{
+test('tracking timeline offers compact 1×–200× playback controls with 20× default',()=>{
  const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
  assert.match(html,/id="tr-rate" aria-label="Playback speed"/);
  const select=html.split('id="tr-rate"')[1].split('</select>')[0];
- for(const rate of [1,2,5,10,20,50])assert.match(select,new RegExp('value="'+rate+'"'));
- assert.match(select,/value="10" selected/);
+ for(const rate of [1,2,5,10,20,50,100,200])assert.match(select,new RegExp('value="'+rate+'"'));
+ assert.match(select,/value="20" selected/);
  assert.match(html,/rate:Number\(\$\('tr-rate'\)\.value\)/);
  assert.match(html,/trackingPlayback\.setRate\(\$\('tr-rate'\)\.value\)/);
 });
 
-test('Tracking plot interactions are locked except for explicit calibration and exclusion drawing',()=>{
+test('Tracking plot axes and toolbars are locked; trajectory drawing and speed seeking are explicit',()=>{
  const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
  const trajectory=html.split('async function drawTrackingTrajectory(')[1].split('async function renderTrackingReview(')[0];
  const speed=html.split('async function renderTrackingSpeed(')[1].split('function receiveTrackingShape(')[0];
  const drawing=html.split('async function startTrackingDrawing(')[1].split("$('tr-exclude').onclick")[0];
  assert.match(trajectory,/layout\.xaxis\.fixedrange=layout\.yaxis\.fixedrange=true/);
- assert.match(trajectory,/drawing==='area'\?'drawrect':trackingReview\.drawing==='calibration'\?'drawline':false/);
+ assert.match(trajectory,/Object\.assign\(layout,trackingDrawingStyle\(trackingReview\.drawing\)\)/);
  for(const setting of ['displayModeBar:false','scrollZoom:false','doubleClick:false','showAxisDragHandles:false','showAxisRangeEntryBoxes:false'])
    assert.ok(trajectory.includes(setting),setting);
  assert.match(speed,/staticPlot:true/);
- assert.match(drawing,/dragmode:calibration\?'drawline':'drawrect'/);
+ assert.match(drawing,/await refreshTrackingWindow\(\)/);
+ assert.match(html,/dragmode:calibration\?'drawline':mode==='area'\?'drawrect':false/);
  assert.match(html,/void Plotly\.relayout\(chart,\{dragmode:false\}\)/);
  assert.match(html,/#tr-trajectory:not\(\[data-drawing="true"\]\) \.plot\{pointer-events:none\}/);
+});
+
+test('speed plot pointer mapping honors plot margins, clamps edges and handles absolute time',()=>{
+ assert.equal(timeAtPixel([100,1100],70,70,400),100);
+ assert.equal(timeAtPixel([100,1100],270,70,400),600);
+ assert.equal(timeAtPixel([100,1100],10,70,400),100);
+ assert.equal(timeAtPixel([100,1100],600,70,400),1100);
+ assert.equal(timeAtPixel([100,1100],270,70,0),null);
+ assert.equal(timeAtPixel([100,1100],NaN,70,400),null);
+});
+test('tracking uses one shared toolbar and matching plot heights',()=>{
+ const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
+ const tracking=html.split('id="trackingReviewBody"')[1].split('id="slice"')[0];
+ const tools=tracking.split('class="track-toolbar"')[1].split('class="track-tool-status"')[0];
+ for(const id of ['tr-calibrate','tr-exclude','tr-apply','tr-reset','tr-download'])assert.ok(tools.includes('id="'+id+'"'));
+ assert.match(html,/#tr-trajectory \.plot,#tr-speed \.plot\{height:300px\}/);
+ assert.match(html,/#tr-trajectory \.plot,#tr-speed \.plot\{height:265px\}/);
+ const plots=tracking.split('class="track-plots"')[1];
+ assert.doesNotMatch(plots,/<button/);
 });

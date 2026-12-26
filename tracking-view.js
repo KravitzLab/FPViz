@@ -61,6 +61,13 @@
     offset=Math.max(0,Math.min(maxOffset,Number(offset)||0));
     return {start:first+offset,end:first+offset+width,span:width,offset,maxOffset,all:maxOffset===0};
   }
+  // Convert a pointer location on either stacked speed panel into the
+  // displayed numeric time axis (including clicks between trace points).
+  function timeAtPixel(range,pixel,left,width){
+    if(!Array.isArray(range)||range.length!==2||![...range,pixel,left,width].every(Number.isFinite)||width<=0)return null;
+    const fraction=Math.max(0,Math.min(1,(pixel-left)/width));
+    return range[0]+fraction*(range[1]-range[0]);
+  }
   // Play at the selected multiple of recording time, dropping intermediate redraws if necessary.
   // Timers never continue after hiding the tab or leaving a recording.
   function createPlayback({active,getWindow,onFrame,onChange=()=>{},now=()=>performance.now(),setTimer=setTimeout,clearTimer=clearTimeout,interval=250,rate=1}){
@@ -97,7 +104,7 @@
     }
     return {start,stop,refresh,setRate,get rate(){return rate;},get playing(){return playing;}};
   }
-  const api={create,createPlayback,regionFromShape,calibrationFromShape,timeWindow};
+  const api={create,createPlayback,regionFromShape,calibrationFromShape,timeWindow,timeAtPixel};
   if(typeof module==='object'&&module.exports)module.exports=api;
   else root.FPVizTrackingView=api;
 })(typeof globalThis==='object'?globalThis:this);
