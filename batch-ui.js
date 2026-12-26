@@ -84,7 +84,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.37.1');
+      worker = new Worker('batch-worker.js?v=0.37.2');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -617,8 +617,8 @@ function miniChart(series, title, options = {}) {
     const columns = Math.max(1,Math.round((right-left)*ratio));
     for (const {x,y,kind,color:stroke,dash,envelope,limits,clock} of series) {
       const points = kind === 'markers';
-      ctx.globalAlpha = options.video ? .18 : points && !options.peaks ? .38 : 1;
-      ctx.strokeStyle = ctx.fillStyle = stroke || color('accent2');
+      ctx.globalAlpha = options.video ? .78 : points && !options.peaks ? .38 : 1;
+      ctx.strokeStyle = ctx.fillStyle = options.video ? color('tracking').trim() : stroke || color('accent2');
       if (envelope || (limits && !points && !options.video && x.length > columns)) {
         const {low,high} = envelope || FPVizEngine.amplitudeEnvelope(x,y,columns);
         ctx.globalAlpha = dash ? .55 : .85;
@@ -636,7 +636,7 @@ function miniChart(series, title, options = {}) {
         }
         continue;
       }
-      ctx.lineWidth = options.video ? .6 : dash || options.trend ? 1.8 : 1.15;
+      ctx.lineWidth = options.video ? .9 : dash || options.trend ? 1.8 : 1.15;
       ctx.setLineDash(dash ? [5,3] : []);
       ctx.beginPath();
       let move = true;

@@ -880,8 +880,8 @@
               if (validPosition(x[i], y[i])) rows[j++] = i;
               else x[i] = y[i] = NaN;
             }
-            this.trackPreview = trace(pick(x, rows), pick(y, rows), 'Position', '#659df0', 'markers');
-          } else this.trackPreview = segmentedTrace(...this.trackRaw, raw.SpliceSegment, 'Position', '#659df0', 6000);
+            this.trackPreview = trace(pick(x, rows), pick(y, rows), 'Position', '#c4a6ff', 'markers');
+          } else this.trackPreview = segmentedTrace(...this.trackRaw, raw.SpliceSegment, 'Position', '#c4a6ff', 6000);
           this.settings.tracking_source = 'embedded';
         }
       }
@@ -1070,7 +1070,7 @@
       this.trackRuns = alignedRuns;
       this.trackInput = { name, origin_s: origin, time_scale: scale, missing: clock.length - time.length, gaps, rate: 1 / step };
       this.trackRaw = track;
-      this.trackPreview = segmentedTrace(...position, runs.subarray(0, n), 'Position', '#659df0', 6000);
+      this.trackPreview = segmentedTrace(...position, runs.subarray(0, n), 'Position', '#c4a6ff', 6000);
       this.clearTracking();
       return { rows: time.length, rate: 1 / step, coverage: this.trackingCoverage() };
     }
@@ -2429,7 +2429,7 @@
     if (stage === 'tracking' && session.tracking) {
       return [
         P('Locomotor speed', [T(null, session.tracking.raw, 'Raw speed', gray), T(null, session.tracking.filtered, 'Filtered speed', green)], 'cm/s'),
-        P('Position', [trace(d.Tracking_X_cm, d.Tracking_Y_cm, 'Position', blue)], 'Y (cm)', 'X (cm)')
+        P('Position', [trace(d.Tracking_X_cm, d.Tracking_Y_cm, 'Position', '#c4a6ff')], 'Y (cm)', 'X (cm)')
       ];
     }
     if (stage === 'peaks' && session.peaks) {

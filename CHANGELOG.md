@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.37.2
+
+- Make tracking paths brighter, with light purple in dark mode and a contrasting purple in light mode, including batch previews.
+
 ## 0.37.1
 
 - Show the reference overlap time course in complete five-minute bins; selecting a bin zooms the corrected trace to the same span. QC score and motion correction are unchanged.
