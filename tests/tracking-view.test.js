@@ -1,11 +1,11 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {create,regionFromShape,timeWindow}=require('../tracking-view');
+const {create,createPlayback,regionFromShape,timeWindow}=require('../tracking-view');
 const fs=require('node:fs');
 function fixture(reducedMotion=false){
  let active=true, next=0;const jobs=new Map(), shown=[];
  const view=create({show:frame=>{shown.push(frame);},active:()=>active,reducedMotion,
-  setTimer:(fn,delay)=>{assert.equal(delay,1600);jobs.set(++next,fn);return next;},clearTimer:id=>jobs.delete(id)});
+  setTimer:(fn,delay)=>{assert.equal(delay,700);jobs.set(++next,fn);return next;},clearTimer:id=>jobs.delete(id)});
  const flush=()=>new Promise(resolve=>setImmediate(resolve));
  const tick=async()=>{const [id,fn]=jobs.entries().next().value; jobs.delete(id);fn();await flush();};
  return {view,shown,jobs,tick,flush,setActive:v=>{active=v;view.refresh();}};
@@ -43,7 +43,7 @@ test('detail has one trajectory container, a manual comparison and always-visibl
  const section=html.split('id="tracking"')[1].split('id="slice"')[0];
  assert.match(section,/id="tr-speed"/);
  assert.doesNotMatch(section,/<details\b/);
- for(const input of ['box','height','maxSpeed','maxGap','distance-hist','speed-hist','time','span','exclude','undo-area','clear-areas'])assert.match(section,new RegExp('id="tr-'+input+'"'));
+ for(const input of ['box','height','maxSpeed','maxGap','distance-hist','speed-hist','time','span','play','exclude','undo-area','clear-areas'])assert.match(section,new RegExp('id="tr-'+input+'"'));
  assert.doesNotMatch(html,/id="(?:tr|mv)-(?:cutoff|order)"/);
  assert.match(html,/trackingDensityTraces\(\[path\],r\.density\)/);
 });
@@ -57,4 +57,25 @@ test('time scrubber clips windows to the source clock including short and absolu
  assert.deepEqual(timeWindow([100,1000],300,800),{start:700,end:1000,span:300,offset:600,maxOffset:600,all:false});
  assert.deepEqual(timeWindow([10,25],300,5),{start:10,end:25,span:15,offset:0,maxOffset:0,all:true});
  assert.deepEqual(timeWindow([-5,15],'all',10),{start:-5,end:15,span:20,offset:0,maxOffset:0,all:true});
+});
+
+test('playback advances in recording seconds, stops on hiding, and restarts at the end',()=>{
+ let t=0,offset=0,active=true,id=0;const jobs=new Map(),changes=[],frames=[];
+ const playback=createPlayback({active:()=>active,getWindow:()=>timeWindow([100,120],5,offset),
+   onFrame:v=>{offset=v;frames.push(v);},onChange:v=>changes.push(v),now:()=>t,
+   setTimer:(fn,delay)=>{assert.equal(delay,250);jobs.set(++id,fn);return id;},clearTimer:k=>jobs.delete(k)});
+ const tick=ms=>{t+=ms;const [key,fn]=jobs.entries().next().value;jobs.delete(key);fn();};
+ playback.start();assert.equal(playback.playing,true);tick(250);assert.equal(offset,.25);
+ tick(1250);assert.equal(offset,1.5);
+ active=false;playback.refresh();assert.equal(playback.playing,false);assert.equal(jobs.size,0);
+ active=true;offset=14.9;playback.start();tick(250);assert.equal(offset,15);assert.equal(playback.playing,false);
+ playback.start();assert.equal(offset,0);playback.stop();assert.deepEqual(changes,[true,false,true,false,true,false]);
+ assert.deepEqual(frames,[.25,1.5,15,0]);
+});
+test('short windows, stacked filtered panels, and 50 cm/s default are wired',()=>{
+ const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
+ for(const value of [5,10,15,30])assert.match(html,new RegExp('<option value="'+value+'">'+value+' s</option>'));
+ assert.match(html,/id="tr-maxSpeed"[^>]+value="50"/);
+ assert.match(html,/Speed \(filtered\)/);assert.match(html,/yaxis:i\?'y2':'y'/);
+ assert.match(html,/createPlayback\(/);
 });

@@ -108,3 +108,26 @@ test('batch reopen and export preserve recording-specific spatial masks',async()
  assert.match(exported.files['tracking.csv'],/excluded_area/);
  assert.deepEqual(JSON.parse(exported.files['audit.json']).settings.tracking_review.regions,regions);
 });
+
+test('preview filtered speed matches movement analysis on the full recording before and after cleanup',()=>{
+ const run=load(),opts={...settings,cutoff:1,order:2,regions:[[29,29.05,11,13]]};
+ const preview=run('preview_tracking_review',opts);
+ run('define_movement',opts);
+ const original=run('movement_speed');
+ assert.deepEqual(preview.speed[0].x,original.x);assert.deepEqual(preview.speed[0].y,original.y);
+ assert.equal(run('info').tracking_review,null);
+ run('apply_tracking_review',opts);run('define_movement',opts);
+ const cleaned=run('movement_speed');
+ assert.deepEqual(preview.speed[1].x,cleaned.x);assert.deepEqual(preview.speed[1].y,cleaned.y);
+ assert.notDeepEqual(preview.speed[0].y,preview.speed[1].y);
+ assert.ok(preview.speed[1].y.some(v=>v===null));
+ assert.equal(run('preview_tracking_review').settings.maxSpeed,50);
+ assert.equal(run('preview_tracking_review',opts).histograms.speed.threshold,40);
+});
+test('an entirely excluded recording previews empty cleaned speed without applying',()=>{
+ const run=load(),regions=[[0,1000,0,1000]],opts={...settings,regions};
+ const a=run('preview_tracking_review',opts);
+ assert.equal(a.summary.coverage,0);assert.ok(a.speed[1].y.every(v=>v===null));
+ assert.equal(run('info').tracking_review,null);
+ assert.throws(()=>run('apply_tracking_review',opts),/fewer than two/);
+});

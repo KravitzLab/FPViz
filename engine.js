@@ -1090,7 +1090,7 @@
     // from the original coordinates every time, before alignment to photometry.
     trackingReview(args = {}) {
       if (!this.trackSource) throw Error('No tracking source is available.');
-      const {box=17.5,height=720,cutoff=1,order=2,maxSpeed=100,maxGap=.2,removeSpikes=true,repair=false,regions=[]}=args;
+      const {box=17.5,height=720,cutoff=1,order=2,maxSpeed=50,maxGap=.2,removeSpikes=true,repair=false,regions=[]}=args;
       if (![box,height,cutoff,order,maxSpeed,maxGap].every(finite) || Math.min(box,height,cutoff,maxSpeed)<=0 ||
           maxGap<0 || maxGap>1 || !Number.isInteger(order) || order<1 || order>8 || cutoff>=1/this.interval/2)
         throw Error('Check calibration, speed limit, gap (0–1 s) and filter settings.');
@@ -1180,12 +1180,20 @@
         }
         const cleanX=x.map(v=>v*scale),cleanY=y.map(v=>v*scale);
         const speed=(a,b,ids)=>{const v=new Float64Array(time.length).fill(NaN);for(let i=1;i<time.length;i++)if(ids[i]===ids[i-1])v[i]=Math.hypot(a[i]-a[i-1],b[i]-b[i-1])/(time[i]-time[i-1]);return v;};
-        const rawSpeed=speed(originalX,originalY,rawBreaks),cleanSpeed=speed(cleanX,cleanY,breaks);
+        const rawSpeed=speed(originalX,originalY,rawBreaks);
         const eligibleSpeed=rawSpeed.map((v,i)=>i&&state[i]!==5&&state[i-1]!==5&&
           !settings.regions.some(r=>trackingRegionCrosses(rawX[i-1],rawY[i-1],rawX[i],rawY[i],r))?v:NaN);
         const d=this.trackingDensity;
         const density=d?{...d,x0:d.x0*scale,y0:d.y0*scale,step:d.step*scale,counts:d.counts.slice()}:null;
         const coordMin=Math.min(loX,loY),coordMax=Math.max(hiX,hiY);
+        // Preview the same zero-phase speed filter used by movement analysis
+        // on the full original photometry clock. The raw camera-step histogram
+        // deliberately stays unfiltered so it can guide spike rejection.
+        const original=this.trackOriginal, cleaned=this.alignTrackingReview(result),rate=1/this.rawInterval;
+        const previewSpeed=aligned=>aligned&&settings.cutoff<rate/2?
+          filteredTrackingSpeed(this.raw,aligned.raw,aligned.runs,settings,rate).filtered:
+          new Float64Array(this.raw.TimeStamp_Sec.length).fill(NaN);
+        const speedTime=this.raw.TimeStamp_Sec;
         result.preview={rawBreaks,originalX,originalY,cleanX,cleanY,density,
           bounds:{x:[loX*scale,hiX*scale],y:[loY*scale,hiY*scale]},
           histograms:{
@@ -1193,7 +1201,7 @@
               y:trackingHistogram(rawY,coordMin,coordMax),spanX:hiX-loX,spanY:hiY-loY},
             speed:trackingSpeedHistogram(eligibleSpeed,settings.maxSpeed)
           },
-          speed:[trace(time,rawSpeed,'Original','#ef766f','line',6000),trace(time,cleanSpeed,'Cleaned','#c4a6ff','line',6000)]};
+          speed:[trace(speedTime,previewSpeed(original),'Original','#ef766f','line',6000),trace(speedTime,previewSpeed(cleaned),'Cleaned','#c4a6ff','line',6000)]};
       }
       const {rawBreaks,originalX,originalY,cleanX,cleanY,density,bounds,histograms,speed}=result.preview;
       const [first,stop]=windowBounds(time,start,end);
@@ -1222,10 +1230,13 @@
         cleaned:[cleaned,markers(cleanX,cleanY,v=>v===3||v===4,'#69d2b0','Interpolated')],speed};
     }
 
-    applyTrackingReview(args) {
-      const result=this.trackingReview(args), {time,x,y,breaks,settings,summary}=result;
+    alignTrackingReview(result,strict=false) {
+      const {time,x,y,breaks}=result;
       const indices=[];for(let i=0;i<time.length;i++)if(finite(x[i])&&finite(y[i]))indices.push(i);
-      if(indices.length<2)throw Error('Cleanup leaves fewer than two observations. Adjust the settings.');
+      if(indices.length<2){
+        if(strict)throw Error('Cleanup leaves fewer than two observations. Adjust the settings.');
+        return null;
+      }
       const t=pick(time,indices), a=pick(x,indices), b=pick(y,indices), ids=pick(breaks,indices);
       const target=this.raw.TimeStamp_Sec, track=[a,b].map(v=>N.interpolate(target,t,v,true));
       const counts=new Map();for(const id of ids)counts.set(id,(counts.get(id)??0)+1);
@@ -1235,8 +1246,17 @@
         if(j+1<t.length&&target[i]>t[j]&&ids[j]!==ids[j+1])track[0][i]=track[1][i]=NaN;
         if(finite(track[0][i])&&finite(track[1][i])&&counts.get(ids[j])>=3)alignedRuns[i]=ids[j]+1;
       }
-      if(!track[0].some(finite))throw Error('No remaining tracking overlaps the photometry clock.');
-      this.trackRaw=track;this.trackRuns=alignedRuns;
+      if(!track[0].some(finite)){
+        if(strict)throw Error('No remaining tracking overlaps the photometry clock.');
+        return null;
+      }
+      return {raw:track,runs:alignedRuns};
+    }
+
+    applyTrackingReview(args) {
+      const result=this.trackingReview(args),{settings,summary}=result;
+      const aligned=this.alignTrackingReview(result,true);
+      this.trackRaw=aligned.raw;this.trackRuns=aligned.runs;
       this.trackReview=result;
       this.settings.tracking_review={...settings,...summary,protocol:settings.regions.length?'source-frame-v2':'source-frame-v1'};
       this.clearTracking();
@@ -1720,33 +1740,7 @@
       const rate = 1 / this.interval;
       if (cutoff >= rate / 2) throw Error('Cutoff must be below Nyquist frequency.');
       const d = this.data, time = d.TimeStamp_Sec;
-      const xy = this.track.map(values => values.map(value => value * box / height));
-      const raw = new Float64Array(time.length).fill(NaN), filtered = raw.slice();
-      const ids = qualityTiming(time, d.SpliceSegment, rate).ids;
-      for (let i = 1; i < time.length; i++) {
-        if (ids[i] !== ids[i - 1]) continue;
-        if (this.trackRuns) {
-          const run = this.trackRuns[d.OriginalSample[i]];
-          if (!run || run !== this.trackRuns[d.OriginalSample[i - 1]]) continue;
-        }
-        raw[i] = Math.hypot(xy[0][i] - xy[0][i - 1], xy[1][i] - xy[1][i - 1]) / (time[i] - time[i - 1]);
-      }
-      let short = 0, usable = 0;
-      const filter = N.butterworth(order, cutoff, rate);
-      const runs = [];
-      for (let i = 0; i < raw.length;) {
-        if (!finite(raw[i])) { i++; continue; }
-        const start = i;
-        while (i < raw.length && finite(raw[i])) i++;
-        if (i - start <= 3 * (order + 1)) {
-          short++;
-          continue;
-        }
-        const result = N.zeroPhase(raw.subarray(start, i), filter).map(value => Math.max(0, value));
-        filtered.set(result, start);
-        runs.push([start, i]);
-        usable += i - start;
-      }
+      const {xy,raw,filtered,runs,short,usable}=filteredTrackingSpeed(d,this.track,this.trackRuns,{box,height,cutoff,order},rate);
       this.clearMovement();
       const columns = [...this.track, ...xy, filtered];
       trackingColumns.forEach((name, i) => { d[name] = columns[i]; });
@@ -2263,6 +2257,40 @@
   // Keep min/max values in each bucket so brief transients survive downsampling.
   // Count original observed position frames, never the decimated path or
   // interpolated positions. Square bins preserve spatial geometry.
+  // Shared implementation: the tracking preview and actual movement analysis
+  // use identical calibration, gap handling, filter math and edge padding.
+  function filteredTrackingSpeed(d,track,trackRuns,{box,height,cutoff,order},rate) {
+    const time=d.TimeStamp_Sec;
+      const xy = track.map(values => values.map(value => value * box / height));
+      const raw = new Float64Array(time.length).fill(NaN), filtered = raw.slice();
+      const ids = qualityTiming(time, d.SpliceSegment, rate).ids;
+      for (let i = 1; i < time.length; i++) {
+        if (ids[i] !== ids[i - 1]) continue;
+        if (trackRuns) {
+          const run = trackRuns[d.OriginalSample[i]];
+          if (!run || run !== trackRuns[d.OriginalSample[i - 1]]) continue;
+        }
+        raw[i] = Math.hypot(xy[0][i] - xy[0][i - 1], xy[1][i] - xy[1][i - 1]) / (time[i] - time[i - 1]);
+      }
+      let short = 0, usable = 0;
+      const filter = N.butterworth(order, cutoff, rate);
+      const runs = [];
+      for (let i = 0; i < raw.length;) {
+        if (!finite(raw[i])) { i++; continue; }
+        const start = i;
+        while (i < raw.length && finite(raw[i])) i++;
+        if (i - start <= 3 * (order + 1)) {
+          short++;
+          continue;
+        }
+        const result = N.zeroPhase(raw.subarray(start, i), filter).map(value => Math.max(0, value));
+        filtered.set(result, start);
+        runs.push([start, i]);
+        usable += i - start;
+      }
+      return {xy,raw,filtered,runs,short,usable};
+  }
+
   // Intersect an observed or proposed straight segment with a closed rectangle.
   // Touching a boundary also interrupts a movement run.
   function trackingRegionCrosses(ax,ay,bx,by,r) {

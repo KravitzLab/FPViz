@@ -683,13 +683,13 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .track-view-head,.track-time,.track-area-actions,.track-actions{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
 .track-view-head{justify-content:space-between}
 .track-view-modes{display:inline-flex;flex-wrap:wrap;gap:3px}
-.track-view-modes button,.track-area-actions button,.track-actions button,.track-time select{font-size:11px;padding:4px 7px;background:var(--panel2)}
+.track-view-modes button,.track-area-actions button,.track-actions button,.track-time select,.track-time button{font-size:11px;padding:4px 7px;background:var(--panel2)}
 .track-view-modes button[aria-pressed=true],.track-area-actions button[aria-pressed=true]{border-color:var(--accent2);color:var(--accent2)}
 .track-density-key{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--muted)}
 .track-density-key i{display:inline-block;width:50px;height:5px;border-radius:4px;background:linear-gradient(90deg,#c4a6ff,#ed80aa,#ffdc79)}
 #tr-view-label{font-weight:600;color:var(--text);font-size:11px}
 #tr-trajectory .plot{height:255px}
-#tr-speed .plot{height:220px}
+#tr-speed .plot{height:268px}
 .track-time{margin:6px 0;font-size:11px;color:var(--muted)}
 .track-time input[type=range]{flex:1 1 120px;min-width:90px;accent-color:var(--accent);padding:0}
 .track-time select{width:auto}
@@ -699,12 +699,12 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .track-actions .primary{background:var(--accent)}
 #trackingReviewBody .hint{font-size:11px;margin:4px 0}
 #tr-state{flex:1 1 180px}
-@media(max-width:650px){.track-controls{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:8px}.track-options{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:5px 10px}.track-options label.track-gap{grid-template-columns:auto 54px}#tr-trajectory .plot{height:240px}#tr-speed .plot{height:175px}}
+@media(max-width:650px){.track-controls{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:8px}.track-options{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:5px 10px}.track-options label.track-gap{grid-template-columns:auto 54px}#tr-trajectory .plot{height:240px}#tr-speed .plot{height:250px}}
 @media(max-width:360px){.track-controls{grid-template-columns:minmax(0,1fr)}}
 
 </style>
-<link rel="stylesheet" href="guide.css?v=0.38.4">
-<link rel="stylesheet" href="batch.css?v=0.38.4">
+<link rel="stylesheet" href="guide.css?v=0.38.5">
+<link rel="stylesheet" href="batch.css?v=0.38.5">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -715,7 +715,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.38.4</span>
+      <span id="appVersion">v0.38.5</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -834,7 +834,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
         <div>
           <canvas id="tr-speed-hist" class="track-hist" width="320" height="48" role="img" aria-label="Log-scaled raw speed histogram with threshold marker"></canvas>
           <span id="tr-speed-caption" class="track-hist-caption">Raw speed · log scale</span>
-          <label>Max speed (cm/s)<input id="tr-maxSpeed" type="number" min="1" step="1" value="100"></label>
+          <label>Max speed (cm/s)<input id="tr-maxSpeed" type="number" min="1" step="1" value="50"></label>
         </div>
         <div class="track-options">
           <label><input type="checkbox" id="tr-removeSpikes" checked> Remove isolated jumps</label>
@@ -845,10 +845,11 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
       <p class="hint">Calibrate with a measured distance; use 1 and 1 for cm. Speed filter: 1 Hz, order 2.</p>
       <div class="track-summary" id="tr-summary"></div>
       <div class="track-time">
+        <button id="tr-play" type="button" aria-pressed="false" aria-label="Play tracking timeline">▶ Play</button>
         <label for="tr-time">Time</label>
         <input type="range" id="tr-time" min="0" max="0" value="0" step="any" aria-label="Tracking preview time">
         <select id="tr-span" aria-label="Tracking preview window">
-          <option value="30">30 s</option><option value="60">1 min</option><option value="300" selected>5 min</option><option value="900">15 min</option><option value="all">All</option>
+          <option value="5">5 s</option><option value="10">10 s</option><option value="15">15 s</option><option value="30">30 s</option><option value="60">1 min</option><option value="300" selected>5 min</option><option value="900">15 min</option><option value="all">All</option>
         </select>
         <span id="tr-time-label"></span>
       </div>
@@ -873,7 +874,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
           <p class="hint">Red: jumps · Gold dots: excluded · Green: repaired</p>
         </div>
         <div class="track-viewer">
-          <h3>Speed (before filtering)</h3>
+          <h3>Speed (filtered)</h3>
           <div id="tr-speed"></div>
           <p class="hint">Shading shows the trajectory time window.</p>
         </div>
@@ -1263,14 +1264,14 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     <p id="qcPCAWaveformNote" class="hint"></p></aside></div>
   <p id="qcPCAMethod" class="hint"></p>
 </dialog>
-<script src="qc-pca.js?v=0.38.4"></script>
-<script src="numerics.js?v=0.38.4"></script>
-<script src="engine.js?v=0.38.4"></script>
-<script src="batch-files.js?v=0.38.4"></script>
-<script src="batch.js?v=0.38.4"></script>
-<script src="analytics.js?v=0.38.4"></script>
-<script src="sample-data.js?v=0.38.4"></script>
-<script src="tracking-view.js?v=0.38.4"></script>
+<script src="qc-pca.js?v=0.38.5"></script>
+<script src="numerics.js?v=0.38.5"></script>
+<script src="engine.js?v=0.38.5"></script>
+<script src="batch-files.js?v=0.38.5"></script>
+<script src="batch.js?v=0.38.5"></script>
+<script src="analytics.js?v=0.38.5"></script>
+<script src="sample-data.js?v=0.38.5"></script>
+<script src="tracking-view.js?v=0.38.5"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -1321,7 +1322,7 @@ function closeFitWorker(worker) {
 window.addEventListener('pagehide',()=>idleFitWorkers.forEach((_,worker)=>closeFitWorker(worker)));
 async function fitInBackground(time,values,maximum,signal,key,strategy) {
   if(signal.aborted)return null;
-  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.38.4');
+  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.38.5');
   clearTimeout(idleFitWorkers.get(worker));
   idleFitWorkers.delete(worker);
   let cancel,result;
@@ -3914,13 +3915,26 @@ const trackingReview={chart:null,speedChart:null,groups:[],result:null,ready:fal
 const trackingCompare=FPVizTrackingView.create({
   reducedMotion:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
   active:()=>stage==='tracking'&&!busy&&!document.hidden&&!trackingReview.drawing&&!trackingReview.scrubbing&&
-    !trackingReview.pending&&trackingReview.ready&&!!trackingReview.chart?.isConnected,
+    !trackingReview.pending&&!trackingPlayback.playing&&trackingReview.ready&&!!trackingReview.chart?.isConnected,
   show:async frame=>{
     const chart=trackingReview.chart;if(!chart?.isConnected)return;
     $('tr-view-label').textContent=frame==='original'?'Original trajectory':'Cleaned trajectory';
     await Plotly.restyle(chart,{visible:trackingReview.groups.map(group=>group===frame)});
   }
 });
+const trackingPlayback=FPVizTrackingView.createPlayback({
+  active:()=>stage==='tracking'&&!busy&&!document.hidden&&!trackingReview.pending&&!trackingReview.drawing&&trackingReview.ready&&!!trackingReview.chart?.isConnected,
+  getWindow:trackingWindow,
+  onFrame:offset=>{trackingReview.offset=offset;updateTrackingTime();void refreshTrackingWindow();},
+  onChange:()=>{updateTrackingPlayButton();trackingCompare.refresh();}
+});
+function updateTrackingPlayButton(){
+  const button=$('tr-play'),clock=trackingReview.clock??[0,0],playing=trackingPlayback.playing;
+  button.disabled=busy||trackingReview.pending||trackingReview.drawing||!trackingReview.ready||!trackingReview.chart||clock[1]-clock[0]<=5;
+  button.textContent=playing?'Ⅱ Pause':'▶ Play';
+  button.setAttribute('aria-pressed',String(playing));
+  button.setAttribute('aria-label',playing?'Pause tracking timeline':'Play tracking timeline');
+}
 function trackingArgs(){
   return {...trackingFilter,...Object.fromEntries(trackingFieldNames.map(k=>[k,number('tr-'+k)])),
     regions:trackingReview.regions.map(r=>r.slice()),removeSpikes:$('tr-removeSpikes').checked,repair:$('tr-repair').checked};
@@ -3938,6 +3952,7 @@ function updateTrackingTime(){
   slider.disabled=busy||trackingReview.pending||!trackingReview.ready||w.all;
 }
 function clearTrackingPreview(){
+  trackingPlayback.stop();
   clearTimeout(trackingReview.timer);trackingReview.timer=null;
   clearTimeout(trackingReview.scrubTimer);trackingReview.scrubTimer=null;
   trackingCompare.detach();trackingReview.revision++;
@@ -3972,7 +3987,7 @@ function updateTrackingControls(){
   for(const id of ['tr-undo-area','tr-clear-areas'])$(id).disabled=busy||trackingReview.pending||!trackingReview.regions.length;
   $('tr-area-count').textContent=trackingReview.drawing?'Drag a box on the trajectory':trackingReview.regions.length?trackingReview.regions.length+' excluded '+(trackingReview.regions.length===1?'area':'areas'):'';
   $('tr-span').disabled=busy||trackingReview.pending||!trackingReview.ready;
-  updateTrackingTime();trackingCompare.refresh();
+  updateTrackingTime();trackingPlayback.refresh();updateTrackingPlayButton();trackingCompare.refresh();
 }
 function trackingHistograms(r){
   const css=getComputedStyle(document.documentElement),ink=css.getPropertyValue('--muted').trim(),accent=css.getPropertyValue('--accent2').trim();
@@ -4021,18 +4036,23 @@ function trackingAreaShapes(r){
     fillcolor:'rgba(239,118,111,.11)',line:{color:'#ef766f',width:1,dash:'dot'},editable:false,layer:'above'}));
 }
 function trackingSpeedShapes(r){
-  const w=trackingWindow(),shapes=[{type:'line',xref:'paper',x0:0,x1:1,y0:r.settings.maxSpeed,y1:r.settings.maxSpeed,
-    line:{color:'#69d2b0',width:1,dash:'dot'}}];
-  if(!w.all)shapes.unshift({type:'rect',x0:w.start,x1:w.end,yref:'paper',y0:0,y1:1,layer:'below',
-    fillcolor:'rgba(105,210,176,.12)',line:{width:0}});
-  return shapes;
+  const [start,end]=r.window,[first,last]=r.clock;
+  // The maximum-speed cutoff describes raw steps, not filtered speeds.
+  // Keep only the synchronized time-window shading on the filtered panels.
+  return start>first+1e-8||end<last-1e-8?
+    [{type:'rect',xref:'x',x0:start,x1:end,yref:'paper',y0:0,y1:1,layer:'below',
+      fillcolor:'rgba(105,210,176,.12)',line:{width:0}}]:[];
 }
 async function renderTrackingSpeed(r){
   const area=$('tr-speed'),chart=el('div','plot');area.append(chart);
   const layout=themeLayout('Time (s)','cm/s');
-  layout.margin={l:47,r:10,t:23,b:35};layout.shapes=trackingSpeedShapes(r);
-  layout.yaxis.rangemode='tozero';layout.showlegend=true;layout.legend={orientation:'h',x:0,y:1.15,font:{size:10}};
-  const drawn=Plotly.newPlot(chart,plotSeries({series:r.speed}),layout,{responsive:true,displaylogo:false,displayModeBar:false});
+  layout.margin={l:60,r:10,t:6,b:35};layout.shapes=trackingSpeedShapes(r);
+  layout.yaxis={...layout.yaxis,domain:[.56,1],rangemode:'tozero',title:{text:'Original (cm/s)',font:{size:10}}};
+  layout.yaxis2={...layout.yaxis,domain:[0,.44],title:{text:'Cleaned (cm/s)',font:{size:10}}};
+  layout.xaxis={...layout.xaxis,anchor:'y2',range:r.clock.slice()};
+  layout.showlegend=false;
+  const traces=plotSeries({series:r.speed}).map((t,i)=>({...t,yaxis:i?'y2':'y',showlegend:false}));
+  const drawn=Plotly.newPlot(chart,traces,layout,{responsive:true,displaylogo:false,displayModeBar:false});
   previewDraws.set(chart,drawn);await drawn;
   if(chart.isConnected)trackingReview.speedChart=chart;
 }
@@ -4056,7 +4076,7 @@ async function drawTrackingTrajectory(r,revision){
   layout.yaxis.scaleanchor='x';layout.yaxis.scaleratio=1;layout.xaxis.constrain='domain';layout.yaxis.constrain='domain';
   layout.dragmode=trackingReview.drawing?'drawrect':'zoom';layout.newshape={fillcolor:'rgba(239,118,111,.15)',line:{color:'#ef766f',width:1}};
   layout.uirevision='tracking-geometry-'+revision;
-  const first=trackingCompare.mode==='original'?'original':'cleaned',traces=[],groups=[];
+  const first=trackingCompare.mode==='compare'?(trackingPlayback.playing?(Math.floor(performance.now()/700)%2?'original':'cleaned'):trackingCompare.frame):trackingCompare.mode,traces=[],groups=[];
   for(const frame of ['original','cleaned']){
     const [path,...marks]=r[frame];
     const line=r.density?.max?trackingDensityTraces([path],r.density):plotSeries({series:[path]});
@@ -4099,6 +4119,7 @@ async function renderTrackingReview(){
   trackingReview.ready=true;updateTrackingControls();
 }
 function scheduleTrackingPreview(delay=250){
+  trackingPlayback.stop();
   clearTimeout(trackingReview.timer);clearTimeout(trackingReview.scrubTimer);trackingCompare.detach();
   trackingReview.drawing=false;trackingReview.pending=true;
   $('tr-state').textContent='Updating preview…';updateTrackingControls();
@@ -4130,13 +4151,20 @@ async function refreshTrackingWindow(){
   }
 }
 function scheduleTrackingWindow(){
+  trackingPlayback.stop();
   trackingReview.drawing=false;updateTrackingTime();
   clearTimeout(trackingReview.scrubTimer);
   trackingReview.scrubTimer=setTimeout(refreshTrackingWindow,80);
 }
 $('tr-time').oninput=()=>{trackingReview.offset=Number($('tr-time').value);scheduleTrackingWindow();};
 $('tr-span').onchange=scheduleTrackingWindow;
+$('tr-play').onclick=()=>{
+  if(trackingPlayback.playing){trackingPlayback.stop();return;}
+  if(trackingWindow().all){$('tr-span').value='5';trackingReview.offset=0;updateTrackingTime();}
+  trackingPlayback.start();void refreshTrackingWindow();
+};
 $('tr-exclude').onclick=async()=>{
+  trackingPlayback.stop();
   const chart=trackingReview.chart;if(!chart)return;
   if(trackingReview.drawing){
     trackingReview.drawing=false;await Plotly.relayout(chart,{dragmode:'zoom'});updateTrackingControls();return;
@@ -4154,7 +4182,7 @@ $('tr-clear-areas').onclick=()=>{trackingReview.regions=[];scheduleTrackingPrevi
 for(const button of $('trackingReviewBody').querySelectorAll('[data-tr-view]'))button.onclick=()=>{
   trackingCompare.choose(button.dataset.trView);updateTrackingControls();
 };
-document.addEventListener('visibilitychange',()=>trackingCompare.refresh());
+document.addEventListener('visibilitychange',()=>{trackingPlayback.refresh();trackingCompare.refresh();});
 $('tr-apply').onclick=()=>task(async()=>{call('apply_tracking_review',trackingArgs());await refreshInfo();resetMovementInputs(true);await renderTrackingReview();},'Tracking cleanup applied.');
 $('tr-reset').onclick=()=>task(async()=>{call('reset_tracking_review');await refreshInfo();resetMovementInputs(true);await renderTrackingReview();},'Original tracking restored.');
 $('tr-download').onclick=()=>task(async()=>download(basename()+'_tracking.csv',call('tracking_review_csv',{asBlob:true}),'text/csv'));
@@ -4832,9 +4860,9 @@ $('renameChannels').onclick=()=>openChannelDialog();
 update();
 render();
 </script>
-<script src="qc-report.js?v=0.38.4"></script>
-<script src="batch-ui.js?v=0.38.4"></script>
-<script src="guide.js?v=0.38.4"></script>
+<script src="qc-report.js?v=0.38.5"></script>
+<script src="batch-ui.js?v=0.38.5"></script>
+<script src="guide.js?v=0.38.5"></script>
 </body></html>
 
 

@@ -1,8 +1,8 @@
 // One plot, two sets of already-prepared traces. No engine reruns or new plots
-// during comparison. Auto comparison is slow, cancellable and opt-out.
+// during comparison. Auto comparison is cancellable and opt-out.
 (function(root){
   'use strict';
-  function create({show,active,interval=1600,reducedMotion=false,setTimer=setTimeout,clearTimer=clearTimeout}){
+  function create({show,active,interval=700,reducedMotion=false,setTimer=setTimeout,clearTimer=clearTimeout}){
     let mode=reducedMotion?'cleaned':'compare',frame='cleaned',shown=null;
     let attached=false,timer=null,pending=false,generation=0;
     const cancel=()=>{if(timer!==null){clearTimer(timer);timer=null;}};
@@ -53,7 +53,32 @@
     offset=Math.max(0,Math.min(maxOffset,Number(offset)||0));
     return {start:first+offset,end:first+offset+width,span:width,offset,maxOffset,all:maxOffset===0};
   }
-  const api={create,regionFromShape,timeWindow};
+  // Play at real recording time, dropping intermediate redraws if necessary.
+  // Timers never continue after hiding the tab or leaving a recording.
+  function createPlayback({active,getWindow,onFrame,onChange=()=>{},now=()=>performance.now(),setTimer=setTimeout,clearTimer=clearTimeout,interval=250}){
+    let playing=false,timer=null,last=0;
+    function stop(){
+      if(timer!==null){clearTimer(timer);timer=null;}
+      if(playing){playing=false;onChange(false);}
+    }
+    function refresh(){if(playing&&!active())stop();}
+    function tick(){
+      timer=null;if(!playing||!active()){stop();return;}
+      const t=now(),w=getWindow(),offset=Math.min(w.maxOffset,w.offset+Math.max(0,t-last)/1000);last=t;
+      onFrame(offset);
+      if(offset>=w.maxOffset)stop();
+      else if(playing)timer=setTimer(tick,interval);
+    }
+    function start(){
+      if(playing||!active())return;
+      const w=getWindow();if(w.all)return;
+      playing=true;last=now();onChange(true);
+      if(w.offset>=w.maxOffset)onFrame(0);
+      timer=setTimer(tick,interval);
+    }
+    return {start,stop,refresh,get playing(){return playing;}};
+  }
+  const api={create,createPlayback,regionFromShape,timeWindow};
   if(typeof module==='object'&&module.exports)module.exports=api;
   else root.FPVizTrackingView=api;
 })(typeof globalThis==='object'?globalThis:this);

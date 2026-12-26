@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.38.5
+
+- Stack original and cleaned filtered speed with independent scales and a common time axis. Preview uses the movement-analysis filter on the full recording. Keep the raw speed histogram for the jump threshold and default it to 50 cm/s. Add real-time timeline playback, 5/10/15-second windows, and faster 700 ms trajectory comparison.
+
 ## 0.38.4
 
 - Draw reversible recording-specific spatial exclusions on the Tracking trajectory. Excluded source frames cannot be repaired, and transitions across excluded areas break speed runs. Scrub time windows with full-recording context and a shared density scale. Compact coordinate and speed histograms help choose calibration and jump thresholds. Fix the UI speed filter at 1 Hz, order 2.
