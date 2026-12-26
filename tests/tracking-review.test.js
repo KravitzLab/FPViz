@@ -29,8 +29,9 @@ for(const embedded of [false,true])test('source-frame review, calibration, gaps,
  assert.equal(r[100][1],'120');
  const result=run('define_movement',{box:50,height:1});assert.equal(result.box,1);
  run('set_slice',{ranges:[{mode:'exclude',start:5,end:7}]});assert.ok(run('info').tracking_review);assert.equal(run('info').movement,null);
- assert.equal(rows(run)[100][7],'interpolated_spike');
- run('apply_tracking_review',{...settings,repair:false});assert.equal(rows(run)[100][7],'flagged');
+ assert.equal(rows(run)[100][7],'excluded_qc');
+ run('apply_tracking_review',{...settings,repair:false});assert.equal(rows(run)[100][7],'excluded_qc');
+ run('set_slice',{ranges:[]});assert.equal(rows(run)[100][7],'flagged');
  run('reset_tracking_review');assert.equal(run('info').tracking_review,null);assert.throws(()=>run('tracking_review_csv'));
 });
 test('tracking changes leave processed photometry untouched',()=>{
@@ -162,4 +163,41 @@ test('recording-specific calibration lines replay in batch and remain in export 
  assert.equal(data.run('info').tracking_review.box,.25);
  const exported=await Batch.process({record,options,export:true});
  assert.deepEqual(JSON.parse(exported.files['audit.json']).settings.tracking_review.calibrationLines,lines);
+});
+
+test('QC time cuts remove camera observations, split cleanup, filter retained speed and preserve audit rows',()=>{
+ const run=load(),opts={...settings,cutoff:1,order:2};
+ const raw=run('preview_tracking_review',opts);
+ run('set_slice',{ranges:[{mode:'exclude',start:4.95,end:5.05},{mode:'exclude',start:6.95,end:7.05}]});
+ const a=run('preview_tracking_review',opts);
+ assert.equal(a.summary.qcExcluded,6);assert.equal(a.summary.frames,594);
+ assert.equal(a.summary.spikes,0);assert.equal(a.summary.healed,0);
+ assert.equal(a.density.total,raw.density.total-4);
+ assert.ok(a.original[0].x.includes(null));
+ assert.ok(!a.original[0].x.includes(120));
+ assert.equal(run('plots',{stage:'tracking-retained'})[0].density.total,a.density.total);
+ for(const line of a.speed){
+   assert.ok(line.x.includes(null));
+   assert.ok(!line.x.some(t=>t!==null&&((t>=4.95&&t<=5.05)||(t>=6.95&&t<=7.05))));
+ }
+ run('apply_tracking_review',opts);
+ const audit=rows(run);assert.equal(audit.length,600);
+ assert.equal(audit[100][1],'120');assert.equal(audit[100][3],'');assert.equal(audit[100][7],'excluded_qc');
+ assert.notEqual(audit[98][8],audit[102][8]);
+ run('define_movement',opts);
+ const movement=run('movement_speed');
+ const actual=new Map(movement.x.map((t,i)=>[t,movement.y[i]]));
+ for(let i=0;i<a.speed[1].x.length;i++)if(Number.isFinite(a.speed[1].x[i]))assert.equal(a.speed[1].y[i],actual.get(a.speed[1].x[i]));
+ run('set_slice',{ranges:[]});assert.equal(run('preview_tracking_review',opts).density.total,raw.density.total);
+ assert.equal(rows(run)[100][7],'interpolated_spike');
+});
+
+test('batch QC exports retained tracking preview separately from full Load preview',async()=>{
+ const {photo,track}=fixture();
+ const record={id:1,photo:{name:'Fluorescence.csv',file:new File([photo],'Fluorescence.csv')},tracking:{name:'Track.csv',file:new File([track],'Track.csv')},warnings:[]};
+ const options={ranges:[{mode:'exclude',start:4.95,end:5.05}],percentile:25,prominence:2};
+ const result=await Batch.process({record,options});
+ assert.equal(result.errors.length,0,result.errors.join(';'));
+ assert.ok(result.trackingRetained.density.total<result.raw[1].density.total);
+ assert.ok(!result.trackingRetained.series[0].x.includes(120));
 });

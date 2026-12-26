@@ -99,6 +99,7 @@
     const info = run('info'), plots = stage => run('plots', {stage, limit, previewBins});
     const out = {info, errors, warnings, cache, peaks: results.peaks, peri: results.perievent};
     if (includeRaw) out.raw = plots('load');
+    if (info.slice&&info.tracking) out.trackingRetained=plots('tracking-retained')[0]??null;
     out.events = eventSummary?.channels.map(({name, pulses}) => ({name, pulses}));
     if (info.event_types.length) out.overlay = run('event_overlay');
     if (info.fit) out.fit = plots('fit');

@@ -53,3 +53,20 @@ test('manual import or poor network can stop the background queue',async()=>{
   assert.equal(canPrefetch({saveData:true}),false);assert.equal(canPrefetch({effectiveType:'2g'}),false);
   assert.equal(canPrefetch({effectiveType:'4g'}),true);assert.equal(canPrefetch(undefined),true);
 });
+
+test('background scheduling starts at DOM readiness and resumes on eligible visibility/network changes',async()=>{
+ const fs=require('node:fs'),vm=require('node:vm');
+ const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
+ const script=html.slice(html.indexOf('let sampleWarmScheduled='),html.indexOf("$('demoBtn').onclick"));
+ const events={},jobs=[],calls=[];
+ const document={readyState:'loading',visibilityState:'visible',addEventListener(k,fn){events[k]=fn;}};
+ const connection={effectiveType:'2g',addEventListener(k,fn){events[k]=fn;}};
+ const ctx=vm.createContext({document,navigator:{connection},window:{requestIdleCallback:fn=>jobs.push(fn)},FPVizSamples:{canPrefetch},
+  busy:false,info:null,batch:null,pendingImports:[],sampleLoader:{ready:()=>false,warm:async can=>{calls.push(can());}}});
+ vm.runInContext(script,ctx);
+ assert.equal(jobs.length,0);events.DOMContentLoaded();assert.equal(jobs.length,0);
+ connection.effectiveType='4g';events.change();assert.equal(jobs.length,1);
+ document.visibilityState='hidden';await jobs.shift()();assert.deepEqual(calls,[false]);
+ document.visibilityState='visible';events.visibilitychange();assert.equal(jobs.length,1);await jobs.shift()();
+ assert.deepEqual(calls,[false,true]);
+});

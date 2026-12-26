@@ -1088,6 +1088,26 @@
 
     // Source camera frames are immutable. Cleanup is opt-in and regenerated
     // from the original coordinates every time, before alignment to photometry.
+    trackingSelectionRuns() {
+      if(!this.selection||!this.trackSource)return null;
+      const time=this.trackSource.time,raw=this.raw.TimeStamp_Sec,ids=new Uint32Array(time.length);
+      for(const [i,[first,stop]] of this.selection.entries())
+        ids.fill(i+1,bound(time,raw[first]),bound(time,raw[stop-1],true));
+      return ids;
+    }
+
+    retainedTrackingPosition(limit=6000) {
+      if(!this.trackSource)return null;
+      const ids=this.trackingSelectionRuns();
+      if(!ids)return {series:[this.trackPreview],density:this.trackingDensity,videoCoordinates:true};
+      const {x,y,time,step}=this.trackSource;
+      const a=x.map((v,i)=>ids[i]?v:NaN),b=y.map((v,i)=>ids[i]?v:NaN),runs=new Uint32Array(x.length);
+      for(let i=1;i<x.length;i++)runs[i]=runs[i-1]+ +(!ids[i]||ids[i]!==ids[i-1]||
+        time[i]-time[i-1]>=1.5*step||!validPosition(a[i],b[i])||!validPosition(a[i-1],b[i-1]));
+      if(!a.some((v,i)=>validPosition(v,b[i])))return null;
+      return {series:[retainedPositionTrace(a,b,runs,ids,0,a.length,'Position',limit)],density:positionDensity(a,b),videoCoordinates:true};
+    }
+
     trackingReview(args = {}) {
       if (!this.trackSource) throw Error('No tracking source is available.');
       let {box=17.5,height=720}=args;
@@ -1105,7 +1125,7 @@
       });
       if(lines.length){box=lines.reduce((sum,l)=>sum+(l.cm/Math.hypot(l.x1-l.x0,l.y1-l.y0))/lines.length,0);height=1;}
       if (![box,height,cutoff,order,maxSpeed,maxGap].every(finite) || Math.min(box,height,cutoff,maxSpeed)<=0 ||
-          maxGap<0 || maxGap>1 || !Number.isInteger(order) || order<1 || order>8 || cutoff>=1/this.interval/2)
+          maxGap<0 || maxGap>1 || !Number.isInteger(order) || order<1 || order>8 || cutoff>=1/this.rawInterval/2)
         throw Error('Check calibration, speed limit, gap (0–1 s) and filter settings.');
       if (!Array.isArray(regions)||regions.length>100||regions.some(r=>!r||!Array.isArray(r)||r.length!==4||
           !r.every(finite)||r[0]>=r[1]||r[2]>=r[3])) throw Error('Invalid spatial exclusion rectangle.');
@@ -1115,12 +1135,14 @@
       const crossesRegion=(ax,ay,bx,by)=>regions.some(r=>trackingRegionCrosses(ax,ay,bx,by,r));
       const {time,x:rawX,y:rawY,step}=this.trackSource, n=time.length, scale=box/height;
       const x=rawX.slice(), y=rawY.slice(), state=new Uint8Array(n), breaks=new Uint32Array(n);
-      const contiguous=(a,b)=>a>=0&&b<n&&time[b]-time[a]>0&&time[b]-time[a]<1.5*step;
+      const qcRuns=this.trackingSelectionRuns();
+      const contiguous=(a,b)=>a>=0&&b<n&&(!qcRuns||qcRuns[a]&&qcRuns[a]===qcRuns[b])&&time[b]-time[a]>0&&time[b]-time[a]<1.5*step;
       const valid=i=>i>=0&&i<n&&finite(x[i])&&finite(y[i]);
       const velocity=(a,b)=>Math.hypot(x[b]-x[a],y[b]-y[a])*scale/(time[b]-time[a]);
-      let missing=0,spikes=0,healed=0,jumps=0,excluded=0,regionBreaks=0;
+      let missing=0,spikes=0,healed=0,jumps=0,excluded=0,regionBreaks=0,qcExcluded=0;
       for(let i=0;i<n;i++) {
-        if(!validPosition(x[i],y[i])){x[i]=y[i]=NaN;state[i]=1;missing++;}
+        if(qcRuns&&!qcRuns[i]){x[i]=y[i]=NaN;state[i]=6;qcExcluded++;}
+        else if(!validPosition(x[i],y[i])){x[i]=y[i]=NaN;state[i]=1;missing++;}
         else if(inside(x[i],y[i])){x[i]=y[i]=NaN;state[i]=5;excluded++;}
       }
       // Both adjacent steps must be implausibly fast AND the two neighbours
@@ -1139,7 +1161,7 @@
         if(a<0||b>=n||time[b]-time[a]>maxGap+step+1e-9||velocity(a,b)>maxSpeed)continue;
         // Explicit spatial exclusions are never repaired, and a proposed
         // interpolation may not pass through any excluded rectangle.
-        if(state.subarray(a+1,b).includes(5)||crossesRegion(x[a],y[a],x[b],y[b]))continue;
+        if(state.subarray(a+1,b).includes(5)||state.subarray(a+1,b).includes(6)||crossesRegion(x[a],y[a],x[b],y[b]))continue;
         let continuous=true;for(let j=a+1;j<=b;j++)if(!contiguous(j-1,j)){continuous=false;break;}
         if(!continuous)continue;
         // Never repair a span whose camera interval overlaps a missing
@@ -1162,59 +1184,64 @@
         if(blocked)regionBreaks++;
         breaks[i]=breaks[i-1]+ +(!contiguous(i-1,i)||!valid(i-1)||!valid(i)||fast||blocked);
       }
-      const coverage=100*x.reduce((s,v,i)=>s+ +(finite(v)&&finite(y[i])),0)/n;
-      return {settings,time,x,y,state,breaks,summary:{frames:n,missing,spikes,healed,jumps,excluded,regionBreaks,coverage,originalCoverage:100*(n-missing)/n}};
+      const frames=n-qcExcluded,coverage=frames?100*x.reduce((s,v,i)=>s+ +(finite(v)&&finite(y[i])),0)/frames:0;
+      return {settings,time,x,y,state,breaks,qcRuns,summary:{frames,missing,spikes,healed,jumps,excluded,regionBreaks,qcExcluded,coverage,originalCoverage:frames?100*(frames-missing)/frames:0}};
     }
 
     previewTrackingReview(args={}) {
       const {start=null,end=null,...options}=args;
       const key=JSON.stringify(options);
       let cached=this.trackingPreviewCache;
-      if(!cached||cached.source!==this.trackSource||cached.key!==key){
-        cached={source:this.trackSource,key,result:this.trackingReview(options)};
+      if(!cached||cached.source!==this.trackSource||cached.selection!==this.selection||cached.key!==key){
+        cached={source:this.trackSource,selection:this.selection,key,result:this.trackingReview(options)};
         this.trackingPreviewCache=cached;
       }
       return this.trackingReviewPlots(cached.result,{start,end});
     }
 
     trackingReviewPlots(result,{start=null,end=null}={}) {
-      const {time,x,y,state,breaks,settings,summary}=result, {x:rawX,y:rawY,step}=this.trackSource;
+      const {time,x,y,state,breaks,settings,summary,qcRuns}=result, {x:rawX,y:rawY,step}=this.trackSource;
       const scale=settings.box/settings.height;
       // Compute full-recording context once for scrubbing; only the selected
       // camera-frame range is decimated and density-colored on each redraw.
       if(!result.preview){
-        const rawBreaks=new Uint32Array(time.length), originalX=rawX.map(v=>v*scale), originalY=rawY.map(v=>v*scale);
+        const rawBreaks=new Uint32Array(time.length), originalX=rawX.map((v,i)=>state[i]===6?NaN:v*scale), originalY=rawY.map((v,i)=>state[i]===6?NaN:v*scale);
         let loX=Infinity,hiX=-Infinity,loY=Infinity,hiY=-Infinity;
         for(let i=0;i<time.length;i++){
-          if(validPosition(rawX[i],rawY[i])){
+          if(state[i]!==6&&validPosition(rawX[i],rawY[i])){
             loX=Math.min(loX,rawX[i]);hiX=Math.max(hiX,rawX[i]);loY=Math.min(loY,rawY[i]);hiY=Math.max(hiY,rawY[i]);
           }
-          if(i)rawBreaks[i]=rawBreaks[i-1]+ +(time[i]-time[i-1]>=1.5*step||!finite(rawX[i-1])||!finite(rawY[i-1])||!finite(rawX[i])||!finite(rawY[i]));
+          if(i)rawBreaks[i]=rawBreaks[i-1]+ +(qcRuns&&qcRuns[i]!==qcRuns[i-1]||time[i]-time[i-1]>=1.5*step||!finite(originalX[i-1])||!finite(originalY[i-1])||!finite(originalX[i])||!finite(originalY[i]));
         }
         const cleanX=x.map(v=>v*scale),cleanY=y.map(v=>v*scale);
         const speed=(a,b,ids)=>{const v=new Float64Array(time.length).fill(NaN);for(let i=1;i<time.length;i++)if(ids[i]===ids[i-1])v[i]=Math.hypot(a[i]-a[i-1],b[i]-b[i-1])/(time[i]-time[i-1]);return v;};
         const rawSpeed=speed(originalX,originalY,rawBreaks);
         const eligibleSpeed=rawSpeed.map((v,i)=>i&&state[i]!==5&&state[i-1]!==5&&
           !settings.regions.some(r=>trackingRegionCrosses(rawX[i-1],rawY[i-1],rawX[i],rawY[i],r))?v:NaN);
-        const d=this.trackingDensity;
+        const d=qcRuns?positionDensity(rawX.map((v,i)=>state[i]===6?NaN:v),rawY.map((v,i)=>state[i]===6?NaN:v)):this.trackingDensity;
         const density=d?{...d,x0:d.x0*scale,y0:d.y0*scale,step:d.step*scale,counts:d.counts.slice()}:null;
-        const coordMin=Math.min(loX,loY),coordMax=Math.max(hiX,hiY);
+        const coordMin=finite(loX)?Math.min(loX,loY):0,coordMax=finite(hiX)?Math.max(hiX,hiY):0;
         // Preview the same zero-phase speed filter used by movement analysis
-        // on the full original photometry clock. The raw camera-step histogram
-        // deliberately stays unfiltered so it can guide spike rejection.
-        const original=this.trackOriginal, cleaned=this.alignTrackingReview(result),rate=1/this.rawInterval;
-        const previewSpeed=aligned=>aligned&&settings.cutoff<rate/2?
-          filteredTrackingSpeed(this.raw,aligned.raw,aligned.runs,settings,rate).filtered:
-          new Float64Array(this.raw.TimeStamp_Sec.length).fill(NaN);
-        const speedTime=this.raw.TimeStamp_Sec;
+        // on retained photometry runs; reinsert gaps on the original clock.
+        // The camera-step histogram stays unfiltered to guide spike rejection.
+        const original=this.trackOriginal, cleaned=this.alignTrackingReview(result);
+        const speedData=qcRuns?this.data:this.raw,rate=1/(qcRuns?this.interval:this.rawInterval),speedTime=this.raw.TimeStamp_Sec;
+        const previewSpeed=(aligned,name,color)=>{
+          const clock=qcRuns?speedData.TimeStamp_Sec_Original:speedTime;
+          const filtered=aligned&&settings.cutoff<rate/2?
+            filteredTrackingSpeed(speedData,qcRuns?aligned.raw.map(v=>pick(v,speedData.OriginalSample)):aligned.raw,aligned.runs,settings,rate).filtered:
+            new Float64Array(clock.length).fill(NaN);
+          return qcRuns?segmentedTrace(clock,filtered,speedData.SpliceSegment,name,color,6000):
+            trace(clock,filtered,name,color,'line',6000);
+        };
         result.preview={rawBreaks,originalX,originalY,cleanX,cleanY,density,
           bounds:{x:[loX*scale,hiX*scale],y:[loY*scale,hiY*scale]},
           histograms:{
-            coordinates:{min:coordMin,max:coordMax,x:trackingHistogram(rawX,coordMin,coordMax),
-              y:trackingHistogram(rawY,coordMin,coordMax),spanX:hiX-loX,spanY:hiY-loY},
+            coordinates:{min:coordMin,max:coordMax,x:trackingHistogram(rawX.map((v,i)=>state[i]===6?NaN:v),coordMin,coordMax),
+              y:trackingHistogram(rawY.map((v,i)=>state[i]===6?NaN:v),coordMin,coordMax),spanX:finite(loX)?hiX-loX:0,spanY:finite(loY)?hiY-loY:0},
             speed:trackingSpeedHistogram(eligibleSpeed,settings.maxSpeed)
           },
-          speed:[trace(speedTime,previewSpeed(original),'Original','#ef766f','line',6000),trace(speedTime,previewSpeed(cleaned),'Cleaned','#c4a6ff','line',6000)]};
+          speed:[previewSpeed(original,'Original','#ef766f'),previewSpeed(cleaned,'Cleaned','#c4a6ff')]};
       }
       const {rawBreaks,originalX,originalY,cleanX,cleanY,density,bounds,histograms,speed}=result.preview;
       const [first,stop]=windowBounds(time,start,end);
@@ -1222,9 +1249,8 @@
         const xx=[],yy=[];for(let i=first;i<stop;i++)if(which(state[i])&&finite(coordsX[i])&&finite(coordsY[i])){xx.push(coordsX[i]);yy.push(coordsY[i]);}
         return trace(xx,yy,name,color,'markers',1200);
       };
-      const part=a=>a.subarray(first,stop);
-      const original=segmentedTrace(part(originalX),part(originalY),part(rawBreaks),'Original','#c4a6ff',6000);
-      const cleaned=segmentedTrace(part(cleanX),part(cleanY),part(breaks),'Cleaned','#c4a6ff',6000);
+      const original=retainedPositionTrace(originalX,originalY,rawBreaks,qcRuns,first,stop,'Original',6000);
+      const cleaned=retainedPositionTrace(cleanX,cleanY,breaks,qcRuns,first,stop,'Cleaned',6000);
       // Decimation can draw a chord across a rectangle even when the actual
       // camera path bends around it. Never display that false connection.
       if(settings.regions.length){
@@ -1238,7 +1264,7 @@
         cleaned.x=xx;cleaned.y=yy;
       }
       return {settings,summary,density,bounds,histograms,clock:[time[0],time.at(-1)],window:[start??time[0],end??time.at(-1)],
-        original:[original,markers(originalX,originalY,v=>v===2||v===4,'#ef766f','Flagged'),
+        qcRanges:this.settings.slice?.periods??null,original:[original,markers(originalX,originalY,v=>v===2||v===4,'#ef766f','Flagged'),
           markers(originalX,originalY,v=>v===5,'#e8b45e','Excluded area')],
         cleaned:[cleaned,markers(cleanX,cleanY,v=>v===3||v===4,'#69d2b0','Interpolated')],speed};
     }
@@ -1266,14 +1292,19 @@
       return {raw:track,runs:alignedRuns};
     }
 
-    applyTrackingReview(args) {
+    applyTrackingReview(args,strict=true) {
       const result=this.trackingReview(args),{settings,summary}=result;
-      const aligned=this.alignTrackingReview(result,true);
+      if(strict&&settings.cutoff>=1/this.interval/2)throw Error('Cutoff must be below Nyquist frequency.');
+      // Editing QC after cleanup preserves line/area settings even when the
+      // new selection contains no camera observations. Explicit Apply remains strict.
+      const aligned=this.alignTrackingReview(result,strict)??{
+        raw:[new Float64Array(this.raw.TimeStamp_Sec.length).fill(NaN),new Float64Array(this.raw.TimeStamp_Sec.length).fill(NaN)],
+        runs:new Uint32Array(this.raw.TimeStamp_Sec.length)};
       this.trackRaw=aligned.raw;this.trackRuns=aligned.runs;
       this.trackReview=result;
-      this.settings.tracking_review={...settings,...summary,protocol:settings.calibrationLines.length?'source-frame-v3':settings.regions.length?'source-frame-v2':'source-frame-v1'};
+      this.settings.tracking_review={...settings,...summary,protocol:this.selection?'source-frame-v4':settings.calibrationLines.length?'source-frame-v3':settings.regions.length?'source-frame-v2':'source-frame-v1'};
       this.clearTracking();
-      this.speed(settings);
+      if(settings.cutoff<1/this.interval/2)this.speed(settings);
       return this.settings.tracking_review;
     }
 
@@ -1290,7 +1321,7 @@
       const scale=settings.box/settings.height;
       return writeCSV({TimeStamp_Sec_Original:time,Original_X:originalX,Original_Y:originalY,
         Cleaned_X:x,Cleaned_Y:y,Cleaned_X_cm:x.map(v=>v*scale),Cleaned_Y_cm:y.map(v=>v*scale),
-        Status:Array.from(state,v=>['observed','missing','flagged','interpolated_missing','interpolated_spike','excluded_area'][v]),Run:breaks},{asBlob});
+        Status:Array.from(state,v=>['observed','missing','flagged','interpolated_missing','interpolated_spike','excluded_area','excluded_qc'][v]),Run:breaks},{asBlob});
     }
 
     trackingCoverage() {
@@ -1387,7 +1418,7 @@
       } else this.interval = this.rawInterval;
       this.log = [];
       this.clearTracking();
-      if(this.settings.tracking_review) this.speed(this.settings.tracking_review);
+      if(this.settings.tracking_review) this.applyTrackingReview(this.settings.tracking_review,false);
       this.clearProcessing();
     }
 
@@ -2594,6 +2625,17 @@
     return { ...trace(xs, ys, name, color, 'line', limit), limits };
   }
 
+  function retainedPositionTrace(x,y,runs,qcRuns,first,stop,name,limit){
+    if(!qcRuns)return segmentedTrace(x.subarray(first,stop),y.subarray(first,stop),runs.subarray(first,stop),name,'#c4a6ff',limit);
+    const xx=[],yy=[],ids=[];let segment=-1,previous=-1;
+    for(let i=first;i<stop;i++){
+      if(!qcRuns[i])continue;
+      if(previous<0||runs[i]!==runs[previous])segment++;
+      xx.push(x[i]);yy.push(y[i]);ids.push(segment);previous=i;
+    }
+    return segmentedTrace(Float64Array.from(xx),Float64Array.from(yy),Uint32Array.from(ids),name,'#c4a6ff',limit);
+  }
+
   // A trace preview contains only numeric arrays, scalar labels and
   // known range/envelope structures. Copy just those buffers instead of
   // serializing thousands of plot coordinates through structuredClone.
@@ -2652,6 +2694,7 @@
   }
 
   function plots(session, { stage, lo = null, hi = null, limit = 6000, previewBins = 0, summaryOnly = false, tracesOnly = false, regressionOnly = false, selectedTransientOnly = false }) {
+    if(stage==='tracking-retained'){const position=session.retainedTrackingPosition(limit);return position?[position]:[];}
     const d = stage === 'slice' || stage === 'load' ? session.raw : session.data;
     const [first, stop] = windowBounds(d.TimeStamp_Sec, lo, hi);
     const time = d.TimeStamp_Sec.subarray(first, stop);
@@ -2702,7 +2745,7 @@
       if (stage === 'load' && session.trackPreview) {
         previews.push({ ...P('Tracking position', [session.trackPreview], 'Y' + unit, 'X' + unit), videoCoordinates: true, density: session.trackingDensity });
       }
-      if (stage === 'slice' && session.trackRaw) {
+      if (stage === 'slice' && session.trackRaw && !tracesOnly) {
         previews.push(P('Tracking coordinates', [
           T(null, session.trackRaw[0], 'X', green), T(null, session.trackRaw[1], 'Y', blue)
         ], 'Position' + unit));

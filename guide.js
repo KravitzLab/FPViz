@@ -3,11 +3,11 @@
   const byId = id => document.getElementById('guide'+id);
   const dialog = byId(''), page = byId('Page'), nav = byId('Topics');
   const search = byId('Search'), browse = byId('Browse'), back = byId('Back');
-  const labels = {start:'Quick start', ...Object.fromEntries(tabs), batch:'Multiple recordings',
+  const labels = {start:'Quick start', ...Object.fromEntries(tabs), batch:'Multiple recordings', slice:'Review artifacts',
     plots:'Reading traces', fixes:'Troubleshooting'};
   const groups = [
     ['Getting started',['start','load','batch','plots']],
-    ['Working with signals',['tracking','slice','processing','spectral','quality','peaks']],
+    ['Working with signals',['quality','tracking','processing','spectral','peaks']],
     ['Events & results',['events','perievent','export','fixes']]
   ];
   // Fixed, local copy only. Never interpolate file names or search text into markup.
@@ -26,7 +26,7 @@
     start: ['Try a recording in three steps',
       flow(['Raw signal','Corrected','Peaks'],[raw,wave,marked],'Removing slow drift makes the peaks easier to compare.'),
       ['1. Load data','Choose Load sample data to open eight examples, then open a recording to explore it, or drop in your own CSV. Check that the duration looks right.'],
-      ['2. Preprocessing','Open this tab to run the corrections. Then open Quality Control and inspect the trace where the score drops.'],
+      ['2. Quality Control','Review the per-channel amber artifact suggestions or drag across raw traces to mark exclusions. Apply selected ranges, then open Tracking if available and Preprocessing.'],
       ['3. Peak Detection','Choose 1m and look at the marked peaks. Adjust Minimum prominence, then open Export to save your results.'],
       'You can skip filtering and event analysis on your first pass.',
       ['load','quality','batch']],
@@ -58,7 +58,7 @@
         '<rect x="251" y="20" width="49" height="68" fill="var(--warn)" opacity=".14"/>',
         'Signal above, reference below. A jump in both at once is worth checking.'),
       ['Review a flag','In Quality Control, select a suggested time. Look for a sudden step, a dropout or a disturbance in both traces. Very unusual peaks or dips in the corrected trace also get flagged. A large peak with a quiet reference may be real, so review before cutting.'],
-      ['Skip a bad interval','Uncheck anything you want to keep before choosing Exclude & rescore. Cuts apply to all channels in the recording. For a manual cut, drag across the raw trace in Exclude artifacts and choose Apply slice.'],
+      ['Skip a bad interval','Check only intervals you want to remove, or drag across each raw trace and choose Apply exclusions & rescore. Cuts apply to every channel and tracking. Opening Tracking applies any pending selected intervals after confirmation.'],
       'Keep reverses the selection. Only the periods you mark will remain.',
       ['quality','plots']],
     processing: ['What changes in the trace?',
@@ -79,7 +79,7 @@
       'Filtering affects peak detection and Z-scored perievent traces. The QC score and its trace stay unfiltered.',
       ['peaks','quality','perievent']],
     quality: ['Can I trust this recording?',
-      ['Start with the trace','Each channel gets its own score. Select a low point on the score line to inspect that part of the recording. The badge covers the full recording, while the line shows five-minute blocks.'],
+      ['Start with the trace','Review amber suggestions on the original and corrected traces. Check or manually select cuts before going to Tracking. Each channel gets its own score. Select a low point on the score line to inspect that part of the recording. The badge covers the full recording, while the line shows five-minute blocks.'],
       ['Reference overlap','Purple points occur early and orange points late. Select a signed five-minute correlation to zoom the trace. Inspect raw channels and events before excluding any span. Local r never removes data or changes the score.'],
       ['What earns points?','Four weighted checks: peak prominence (40), power below 2 Hz (40), low reference overlap (15), and peak dominance (5).'],
       ['Points lost','The score tile lists each lost point. Raw integrity and artifact burden can cap the score at 59; reference coupling and local instability can cap it at 49. The lowest applicable cap wins. Tap a ? for details.'],
@@ -95,8 +95,8 @@
       'Set a consistent rule before comparing groups. Changing filters or the baseline can change which peaks pass.',
       ['processing','spectral','export']],
     tracking: ['Calibrate and review position tracking',
-      ['Calibrate','Choose Draw calibration line to show all original tracking, drag along a measured distance, and enter its length in cm. The prior time window returns when you finish or cancel. Draw more lines to average their cm/unit ratios, or choose Already cm if positions are already calibrated.'],
-      ['Preview','The trajectory updates automatically as you edit settings. Use the raw-speed histogram to choose a speed limit. Play or scrub time with the slider and window selector. Original and cleaned filtered speed are stacked with separate scales. Auto compare alternates original and cleaned positions in one view. Select Original or Cleaned to pause. Both use the same observed-frame density colors. Both speed panels show the full recording with the current trajectory window shaded.'],
+      ['Calibrate','Choose Draw calibration line to show all retained original tracking, drag along a measured distance, and enter its length in cm. The prior time window returns when you finish or cancel. Draw more lines to average their cm/unit ratios, or choose Already cm if positions are already calibrated.'],
+      ['Preview','The trajectory, filtered speed and histogram use the retained QC time periods. The trajectory updates automatically as you edit settings. Use the raw-speed histogram to choose a speed limit. Play or scrub time with the slider and window selector. Original and cleaned filtered speed are stacked with separate scales. Auto compare alternates original and cleaned positions in one view. Select Original or Cleaned to pause. Both use the same observed-frame density colors. Both speed panels show the full recording with the current trajectory window shaded.'],
       ['Repair','Draw an Exclude area rectangle on the original path; it applies to the entire recording. Undo or clear areas before applying. Excluded frames cannot be repaired. Short, bracketed missing frames can be interpolated if explicitly enabled. Long gaps and ambiguous jumps split speed runs.'],
       ['Apply or reset','Apply cleanup updates tracking only, invalidating existing tracking events; Restore original reverses it. Export the frame-level CSV for an audit.'],
       'Use Event Detection to label movement and immobility after calibration.',

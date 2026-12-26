@@ -84,7 +84,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.38.8');
+      worker = new Worker('batch-worker.js?v=0.39.0');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -738,7 +738,7 @@ function channelOverview(row, channel, index) {
   const view = stage === 'processing' ? (batch.view === 'motion' ? 'regression' : batch.view) : stage;
   const key = stage === 'perievent' && d.info.channels.length === 1 ? 'perievent:mean' : view+':'+index;
   const plot = (series,title,options) => {
-    const box = miniChart(series,title,{...options, row, scaleKey:key, channel:channel.label});
+    const box = miniChart(series,title,{...options, row, scaleKey:options?.scaleKey??key, channel:channel.label});
     c.append(box);
     return box;
   };
@@ -747,13 +747,8 @@ function channelOverview(row, channel, index) {
   const normLabel = d.info.motionMethod==='lowess'?'LOWESS Z-score · ':'Corrected Z-score · ';
   const raw = d.raw?.[0]?.series.slice(index*2,index*2+2);
   const q = d.quality?.[index];
-  if (stage === 'load' || stage === 'slice') {
-    if (raw) plot(raw,'Raw signal (AU)',{legend:true, alignTime:stage === 'load', ranges:stage === 'slice'
-      ? [...(q?.flagged || []), ...(d.info.slice?.ranges || [])] : []});
-    if (stage === 'slice') {
-      const saved = d.info.slice?.ranges?.length || 0;
-      note((saved ? saved+' ranges' : 'Full recording')+' · '+(q?.flags ? q.flags+' flagged' : 'No flags'));
-    }
+  if (stage === 'load') {
+    if (raw) plot(raw,'Raw signal (AU)',{legend:true,alignTime:true});
   } else if (stage === 'processing') {
     if (batch.view === 'fit' && d.fit) plot(d.fit[index].series, 'Bleaching (AU)', {legend:true});
     if (batch.view === 'motion' && d.motion) {
@@ -774,8 +769,9 @@ function channelOverview(row, channel, index) {
       await inspectRecording(row);
       if(batch.active!==row)return;
       const review=$('quality-review-'+index);
-      if(review){review.open=true;review.scrollIntoView({block:'start'});}
+      if(review)review.scrollIntoView({block:'start'});
     }));
+    if(raw)plot(raw,'Raw · '+(q.flags?q.flags+' suggested':'No suggested artifacts'),{legend:true,alignTime:true,scaleKey:'qc-raw:'+index,ranges:[...q.flagged,...(d.info.slice?.ranges??[])]});
     if (norm) {
       const trace = plot([{...norm[0],color:channel.colors.signal}],
         normLabel+o.percentile+'% baseline', {ranges:q.flagged});
@@ -784,6 +780,8 @@ function channelOverview(row, channel, index) {
       c.prepend(name);
       note('Corrected trace unavailable.');
     }
+  } else if (stage === 'quality' && raw) {
+    plot(raw,'Raw signal · QC pending',{legend:true,alignTime:true});
   } else if (stage === 'peaks' && d.peakPlots) {
     const {count} = d.peaks.channels?.[index] ?? d.peaks;
     const [line,markers] = d.peakPlots[index*2].series;
@@ -818,7 +816,6 @@ function linkTrackingPreview(preview,row) {
   const button=el('button','tracking-preview-link','›');
   button.type='button';
   button.setAttribute('aria-label','Open tracking: '+row.record.path);
-  button.title='Open tracking';
   button.onclick=event=>{
     event.stopPropagation();
     return inspectRecording(row,'tracking');
@@ -842,14 +839,14 @@ function refreshBatchRow(row) {
   const folder = path.join(' / ');
   meta.append(el('div','batch-folder',String(index+1).padStart(2,'0')+(folder?'   ·   '+folder:'')),heading);
   if (data.info) {
-    const duration = ['load','slice'].includes(stage) ? data.info.raw_last-data.info.raw_first : data.info.duration;
+    const duration = ['load','quality'].includes(stage) ? data.info.raw_last-data.info.raw_first : data.info.duration;
     const {input} = data.info;
     const time = el('span','',formatPeakTime(duration)+'   ·   '+Number(data.info.rate.toFixed(2))+' Hz'+(data.info.event_file ? '   ·   Events' : ''));
     time.title = acquisitionNote(input);
     meta.append(time);
-    if (input?.periods.length > 1 && ['load','slice'].includes(stage)) {
+    if (input?.periods.length > 1 && ['load','quality'].includes(stage)) {
       const periods = el('span','',input.periods.length+' periods · '+formatPeakTime(input.recorded_s)+' recorded');
-      periods.title = 'Longest pause '+formatPeakTime(input.longest_gap_s)+'. Open Exclude artifacts to keep one period.';
+      periods.title = 'Longest pause '+formatPeakTime(input.longest_gap_s)+'. Open Quality Control to keep one period.';
       meta.append(periods);
     }
   }
@@ -862,9 +859,9 @@ function refreshBatchRow(row) {
   if (data.info && (data.raw || state === 'done')) {
     const channels = data.info.channels.map((channel,i) => channelOverview(row,channel,i));
     if(stage==='tracking'){
-      const review=data.info.tracking_review, position=data.raw?.[1];
+      const review=data.info.tracking_review, position=data.info.slice?data.trackingRetained:data.raw?.[1];
       const panel=el('div','batch-tracking-review');
-      panel.append(position ? miniChart(position.series,'Original trajectory',{video:true,density:position.density}) : el('div','batch-no-tracking','No tracking'));
+      panel.append(position ? miniChart(position.series,data.info.slice?'Retained trajectory':'Original trajectory',{video:true,density:position.density}) : el('div','batch-no-tracking',data.info.slice&&data.info.tracking?'No retained tracking':'No tracking'));
       const summary=el('div','batch-tracking-summary');
       summary.append(el('strong','',review?'Cleanup applied':data.info.tracking?'Ready for review':'No tracking data'));
       if(review)summary.append(el('span','',review.spikes+' flagged · '+review.healed+' healed'+(review.excluded?' · '+review.excluded+' area-excluded':'')),el('span','',review.coverage.toFixed(1)+'% position coverage'));
@@ -902,11 +899,10 @@ function renderBatch() {
     }
   }
   const hints = {
-    tracking: 'Open a recording to review and calibrate its tracking independently.',
-    slice: 'Open a recording to edit its ranges. Amber marks possible artifacts, red excludes and green keeps.',
+    tracking: 'QC exclusions are carried into tracking. Open a recording to calibrate and clean it up.',
     processing: 'Open a recording to adjust the fit or baseline.',
     spectral: 'Open a recording to set a filter for one or all.',
-    quality: 'Amber marks possible artifacts. Open a recording to zoom or review flags.',
+    quality: 'Amber: suggested artifacts · Red: excluded · Green: kept. Open a recording to review and apply ranges.',
     peaks: 'Open a recording to adjust peak prominence for one or all.',
     events: 'Define events in one recording, then apply its rules to matching files.',
     perievent: 'Run an alignment in one recording, then apply it to matching files.',

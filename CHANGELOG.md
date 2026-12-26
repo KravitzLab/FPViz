@@ -1,5 +1,12 @@
 # FPViz changelog
 
+## 0.39.0
+
+- Use a subtle tint for tracking preview links, retain keyboard focus feedback, and remove the hover tooltip. Start silent sample downloads at DOM readiness and resume when the page or network becomes eligible; distinguish fetching from opening cached samples.
+
+- Reorder the workflow to Load → Quality Control → Tracking → Preprocessing. Merge manual keep/remove ranges and per-channel opt-in artifact suggestions into one QC draft; apply and rescore in place, or apply selected cuts before moving to Tracking. Display the recommendations on each raw trace and preserve the existing corrected traces, score, review, PCA and batch reports.
+- Use retained QC periods in tracking trajectory previews, density, raw-speed histogram, original/cleaned filtered speeds and cleanup. Preserve original camera frames in the audit CSV with a distinct excluded_qc status; QC boundaries split tracking runs and cannot be interpolated. Preserve calibration and spatial masks when QC changes.
+
 ## 0.38.8
 
 - Click either filtered speed plot to seek the trajectory window, including between data points. Preserve its selected duration (use 5 s from All) and stop playback.
