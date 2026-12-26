@@ -57,3 +57,11 @@ test('dark theme background is true black and light theme remains unchanged',()=
   assert.match(html,/html\[data-theme=light\]\{color-scheme:light;--bg:#f5f8fc;--panel:#fff;/);
   assert.match(html,/html\[data-theme="dark"\] \.app-header \{ background: var\(--bg\); \}/);
 });
+
+test('header uses the FPViz wordmark alone, retaining the settings and source links',()=>{
+  const brand=html.match(/<div class="brand">([\s\S]*?)<\/div>/)[1];
+  assert.match(brand,/<h1>FP<span>Viz<\/span><\/h1>/);
+  assert.doesNotMatch(brand,/<svg|<img/);
+  assert.match(html,/<button id="settingsToggle"/);
+  assert.match(html,/class="repo-link"/);
+});

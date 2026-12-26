@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.40.6
+
+- Simplify the header to the FPViz wordmark without the adjacent logo.
+
 ## 0.40.5
 
 - Consolidate Spectral Analysis into the Preprocessing frequency-filtering view and expandable Noise QC power spectrum; retain all manual filtering, batch copy and comparison behavior with unchanged QC scoring.
