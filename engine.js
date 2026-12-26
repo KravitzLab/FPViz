@@ -1151,7 +1151,12 @@
       const speed=(a,b,ids)=>{const v=new Float64Array(time.length).fill(NaN);for(let i=1;i<time.length;i++)if(ids[i]===ids[i-1])v[i]=Math.hypot(a[i]-a[i-1],b[i]-b[i-1])/(time[i]-time[i-1]);return v;};
       const original=segmentedTrace(originalX,originalY,rawBreaks,'Original','#c4a6ff',6000);
       const cleaned=segmentedTrace(cleanX,cleanY,breaks,'Cleaned','#c4a6ff',6000);
-      return {settings,summary,original:[original,markers(originalX,originalY,v=>v===2||v===4,'#ef766f','Flagged')],
+      // Use the same observed-frame density field for both views. Scaling
+      // its geometry to cm avoids recoloring merely because of cleanup
+      // or calibration; estimated positions never add occupancy.
+      const d=this.trackingDensity;
+      const density=d?{...d,x0:d.x0*scale,y0:d.y0*scale,step:d.step*scale,counts:d.counts.slice()}:null;
+      return {settings,summary,density,original:[original,markers(originalX,originalY,v=>v===2||v===4,'#ef766f','Flagged')],
         cleaned:[cleaned,markers(cleanX,cleanY,v=>v===3||v===4,'#69d2b0','Interpolated')],
         speed:[trace(time,speed(originalX,originalY,rawBreaks),'Original','#ef766f','line',6000),trace(time,speed(cleanX,cleanY,breaks),'Cleaned','#c4a6ff','line',6000)]};
     }

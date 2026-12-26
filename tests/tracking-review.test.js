@@ -47,3 +47,14 @@ test('batch options replay tracking review and export its audit',async()=>{
  const exported=await Batch.process({record,options,export:true});
  assert.ok(exported.files['tracking.csv'].includes('interpolated_spike'));assert.ok(JSON.parse(exported.files['audit.json']).settings.tracking_review);
 });
+test('preview uses the original observed-frame density for both calibration and cleanup',()=>{
+ const run=load(),raw=run('plots',{stage:'load'})[1].density;
+ const a=run('preview_tracking_review',{...settings,box:2,height:5});
+ assert.deepEqual(a.density.counts,raw.counts);
+ assert.equal(a.density.total,raw.total);
+ assert.equal(a.density.step,raw.step*.4);
+ assert.equal(a.density.x0,raw.x0*.4);
+ assert.equal(a.density.y0,raw.y0*.4);
+ run('apply_tracking_review',{...settings,box:2,height:5});
+ assert.deepEqual(run('preview_tracking_review',{...settings,box:2,height:5,repair:false}).density,a.density);
+});

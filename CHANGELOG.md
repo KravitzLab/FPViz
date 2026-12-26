@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.38.2
+
+- Simplify the Tracking detail page with instant preview updates, a single shared-density trajectory plot, optional slow original/cleaned comparison, a compact always-visible settings grid, and an always-visible speed comparison. Automatic comparison pauses off-tab and respects reduced-motion preferences.
+
 ## 0.38.1
 
 - Smooth the tracking density colors along preview trajectories instead of changing color at histogram-cell edges. Keep exact observed-frame counts and preserve gaps. Use compact, responsive tracking review rows with contained canvases and wrapping status text.
