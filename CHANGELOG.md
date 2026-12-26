@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.36.2
+
+- Add seven anonymized real sample recordings with paired tracking and event files, spanning signal QC and tracking quality. Retain the original single-recording sample.
+
 ## 0.36.1
 
 - Verify and omit redundant RWD processed fluorescence copies before pairing tracking and event sidecars.
