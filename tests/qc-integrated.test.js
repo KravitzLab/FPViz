@@ -79,9 +79,12 @@ test('matched corrected peak and dip distributions preserve the integrated score
       600+70*Math.exp(-t/180)+1.8*Math.sin(t*.71)+.6*rng()].join(','));
   }
   const run=createEngine();run('load',{text:rows.join('\n'),unit:'s'});
-  const report=run('quality_data')[0],{peaks,dips}=report.plots.prominenceDistribution;
+  const report=run('quality_data')[0],{peaks,dips,display}=report.plots.prominenceDistribution;
   assert.equal(report.score.value,65);
   assert.equal(peaks.count,56);assert.equal(dips.count,56);
+  assert.equal(display.upCounts.reduce((s,v)=>s+v,0)+display.upOutside,peaks.count);
+  assert.equal(display.downCounts.reduce((s,v)=>s+v,0)+display.downOutside,dips.count);
+  assert.ok(display.max>=Math.max(7,peaks.median,dips.median));
   assert.equal(peaks.count,report.plots.amplitudeCount);
   assert.equal(peaks.median,report.metrics.transient_z);
   assert.ok(Math.abs(peaks.median-dips.median)<.1);

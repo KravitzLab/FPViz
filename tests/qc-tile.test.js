@@ -7,7 +7,8 @@ class Node {
   append(...items){this.children.push(...items);}
 }
 const el=(tag,cls,text)=>Object.assign(new Node(tag),{className:cls,textContent:text});
-const ctx=vm.createContext({el,document:{createElementNS:(_,tag)=>new Node(tag)},formatPeakTime:t=>String(t)});
+const FPVizEngine=require('../engine.js');
+const ctx=vm.createContext({el,FPVizEngine,document:{createElementNS:(_,tag)=>new Node(tag)},formatPeakTime:t=>String(t)});
 vm.runInContext(html.slice(html.indexOf('function qualityLossRows('),html.indexOf('function qualityScoreHelp('))+
   html.slice(html.indexOf('function qualityTrend('),html.indexOf('// Lightweight, static miniatures')),ctx);
 test('tile lists every check in fixed order, including zero deductions',()=>{
@@ -63,31 +64,41 @@ test('mirrored corrected peak and dip densities use the same magnitude and densi
   vm.runInContext(html.slice(html.indexOf('function qualityPeakDensities('),html.indexOf('function qualityStability(')),ctx);
   const factor={key:'peaks',value:2,weight:45,points:20,strong:6};
   const peaks={values:[1,2,4],count:3,median:2,max:4},dips={values:[2,3,8],count:3,median:3,max:8};
-  const channel={plots:{prominenceDistribution:{peaks,dips}},signal_color:'#38ad86'};
-  const density=ctx.qualityPeakDensities(peaks,dips);
-  assert.ok(density.max>8);
+  const display=FPVizEngine.qualityPeakDisplay(peaks.values,dips.values);
+  const channel={plots:{prominenceDistribution:{peaks,dips,display}},signal_color:'#38ad86'};
+  const density=ctx.qualityPeakDensities(peaks,dips,display);
+  assert.equal(density.max,8);
   assert.ok(density.peak>0 && density.bandwidth>0);
   assert.equal(density.up.length,density.grid.length);
   assert.equal(density.down.length,density.grid.length);
   const area=values=>values.reduce((sum,v,i)=>sum+(i?(v+values[i-1])*.5*(density.grid[i]-density.grid[i-1]):0),0);
   assert.ok(Math.abs(area(density.up)-1)<.01);
-  assert.ok(Math.abs(area(density.down)-1)<.01);
+  assert.ok(area(density.down)>.7 && area(density.down)<1);
+  assert.equal(density.upCounts.reduce((a,b)=>a+b,0),3);
+  assert.equal(density.downCounts.reduce((a,b)=>a+b,0),3);
+  assert.equal(density.exact,true);
   const fig=ctx.qualityMini(factor,channel),svg=fig.children.find(x=>x.tag==='svg');
   const paths=svg.children.filter(x=>x.tag==='path');
   assert.equal(paths.length,2);
   for(const [i,p] of paths.entries()) {
     assert.match(p.attrs.d,/^M4\.00,/);
-    assert.match(p.attrs.d,/V28H4Z$/);
+    assert.match(p.attrs.d,/L196\.00,[0-9.]+$/);
     const points=Array.from(p.attrs.d.matchAll(/[ML]([0-9.]+),([0-9.]+)/g),m=>[+m[1],+m[2]]);
     assert.ok(points.every(([x,y])=>x>=4&&x<=196&&(i===0?y<=28:y>=28)));
   }
-  assert.match(fig.attrs['aria-label'],/Mirrored kernel density/);
+  assert.match(fig.attrs['aria-label'],/Mirrored histograms and kernel density/);
+  const bars=svg.children.filter(x=>x.tag==='rect');
+  assert.equal(bars.length,6);
+  assert.equal(bars.filter(b=>+b.attrs.y<28).length,3);
+  assert.equal(bars.filter(b=>+b.attrs.y===28).length,3);
+  assert.ok(bars.every(b=>+b.attrs.height>0));
   assert.match(fig.attrs['aria-label'],/median 2.0 Z; 3 downward dips, median 3.0 Z/);
   const empty=ctx.qualityMini(factor,{...channel,plots:{prominenceDistribution:{peaks:{values:[],count:0,median:null,max:0},dips}}});
   assert.match(empty.attrs['aria-label'],/0 upward peaks/);
   assert.equal(empty.children.find(x=>x.tag==='svg').children.filter(x=>x.tag==='path').length,1);
   const legacy=ctx.qualityMini(factor,{...channel,plots:{amplitude:[1,2,4],amplitudeCount:3}});
   assert.match(legacy.attrs['aria-label'],/negative dip distribution unavailable/);
+  assert.match(legacy.attrs['aria-label'],/sampled legacy event subset/);
   const single={values:[0],count:1,median:0,max:0}, identical=ctx.qualityPeakDensities(single,single);
   assert.deepEqual(identical.up,identical.down);
   assert.ok(identical.up.every(Number.isFinite));
@@ -96,4 +107,18 @@ test('retired adaptive cleanup controls are absent; QC noise diagnostic remains'
   assert.doesNotMatch(html,/id="(?:adaptiveCleanup|adaptiveCutoff|spectralAdaptive|spectralAdaptiveCutoff)"/);
   assert.match(html,/plots\.adaptiveNoise/);
   assert.match(html,/id="spectralHighOn"/);
+});
+
+test('shared robust limit retains exact visible counts and reports off-scale tails',()=>{
+  const a=[...Array(100).fill(3),1000], b=[...Array(100).fill(2),999];
+  const d=FPVizEngine.qualityPeakDisplay(a,b);
+  assert.equal(d.max,7);
+  assert.equal(d.upOutside,1);assert.equal(d.downOutside,1);
+  const up={count:a.length,values:[3]},down={count:b.length,values:[2]};
+  const density=ctx.qualityPeakDensities(up,down,d);
+  for(const bars of [density.upBars,density.downBars])assert.ok(Math.abs(bars.reduce((s,v)=>s+v,0)*d.width-100/101)<1e-10);
+  assert.ok(d.up.every(Number.isFinite)&&d.down.every(Number.isFinite));
+  const none=FPVizEngine.qualityPeakDisplay([],[]);
+  assert.equal(none.max,7);assert.equal(none.up.length,0);assert.equal(none.down.length,0);
+  assert.equal(none.upCounts.reduce((a,b)=>a+b,0),0);
 });

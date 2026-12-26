@@ -3558,7 +3558,10 @@
         }
       }
     }
-    if(waveform)waveform.correctedDips=amplitudeDistribution(dips);
+    if(waveform) {
+      waveform.correctedDips=amplitudeDistribution(dips);
+      waveform.dipHeights=dips; // transient; never returned in the report
+    }
     if (waveform && events.length) waveform.meanCorrectedPeak = {
       x, y:Array.from(sum,v=>v/events.length), n:events.length
     };
@@ -3572,6 +3575,45 @@
     const step=Math.max(1,Math.ceil(heights.length/512));
     return {values:heights.filter((_,i)=>i%step===0),count:heights.length,
       median:heights.length?N.median(heights):null,max};
+  }
+
+  // Matched full-event histograms on a robust shared upper limit. Keep the total
+  // counts/medians (and tail counts) from every event, not from the display sample.
+  // A fine weighted grid estimates the KDE efficiently even for long recordings.
+  function qualityPeakDisplay(up,down) {
+    const a=up.filter(v=>finite(v)&&v>=0),b=down.filter(v=>finite(v)&&v>=0);
+    const quant=(values,p)=>values.length?N.quantileInPlace(Float64Array.from(values),p):0;
+    const max=Math.max(7,Math.ceil(quant(a,.95)),Math.ceil(quant(b,.95)));
+    const pool=a.concat(b);
+    const scale=pool.length?Math.max(0,(quant(pool,.75)-quant(pool,.25))/1.349):0;
+    const bandwidth=Math.min(max/4,Math.max(.12,max/180,.9*scale*Math.max(1,pool.length)**(-.2)));
+    const bins=24,width=max/bins,grid=Array.from({length:193},(_,i)=>max*i/192);
+    const fineWidth=max/768, fineLength=Math.ceil((max+5*bandwidth)/fineWidth);
+    function direction(values) {
+      const counts=new Array(bins).fill(0), fineCounts=new Uint32Array(fineLength), fineSum=new Float64Array(fineLength);
+      let outside=0;
+      for(const x of values) {
+        if(x>max)outside++;
+        else counts[Math.min(bins-1,Math.floor(x/width))]++;
+        const k=Math.floor(x/fineWidth);
+        if(k<fineLength){fineCounts[k]++;fineSum[k]+=x;}
+      }
+      const centers=[];
+      for(let k=0;k<fineLength;k++)if(fineCounts[k])centers.push([fineSum[k]/fineCounts[k],fineCounts[k]]);
+      const denom=values.length*bandwidth*Math.sqrt(2*Math.PI);
+      const curve=values.length?grid.map(x=>{
+        let sum=0;
+        for(const [v,n] of centers){
+          if(Math.abs(x-v)>5*bandwidth)continue;
+          sum+=n*(Math.exp(-.5*((x-v)/bandwidth)**2)+Math.exp(-.5*((x+v)/bandwidth)**2));
+        }
+        return sum/denom;
+      }):[];
+      return {counts,outside,curve};
+    }
+    const positive=direction(a),negative=direction(b);
+    return {max,bins,width,bandwidth,grid,up:positive.curve,down:negative.curve,
+      upCounts:positive.counts,downCounts:negative.counts,upOutside:positive.outside,downOutside:negative.outside};
   }
 
   function amplitudeSummary(events, start, end, preview) {
@@ -3745,7 +3787,8 @@
     const { transients, meanPeak, sizes, spectrum } = preview;
     const scatter = motion ? trace(motion.uv, motion.fl, 'Samples', '', 'markers', 1500) : null;
     const plots = { sizes, meanPeak, meanCorrectedPeak: waveform.meanCorrectedPeak ?? null, spectrum, amplitude: preview.amplitude ?? [], amplitudeCount: checks.metrics.transient_z_count,
-      prominenceDistribution:{peaks:preview.correctedPeaks??null,dips:waveform.correctedDips??null}, reference: scatter && {
+      prominenceDistribution:{peaks:preview.correctedPeaks??null,dips:waveform.correctedDips??null,
+        display:qualityPeakDisplay((amplitude??[]).map(e=>e.z),waveform.dipHeights??[])}, reference: scatter && {
       x: scatter.x, y: scatter.y, slope: motion.fit.slope, intercept: motion.fit.intercept
     }};
     if (scatter) plots.referenceTiming=referenceTiming(time,ids,rate,motion.uv,motion.fl,scatter.x.length);
@@ -4207,7 +4250,7 @@
     return {...range,start:Math.max(range.viewStart,range.start-4),end:Math.min(range.viewEnd,range.end+4)};
   }
 
-  root.FPVizEngine = { adaptiveNoise, trackingCleanupDefaults, artifactReviewRange, createEngine, positionDensity, trackingDensityBands, traceLimits, traceRange, artifactMask, amplitudeEnvelope, applyArtifactDeduction, correctedArtifactSuggestions, integratedDiagnostics, integratedQualityScore };
+  root.FPVizEngine = { qualityPeakDisplay, adaptiveNoise, trackingCleanupDefaults, artifactReviewRange, createEngine, positionDensity, trackingDensityBands, traceLimits, traceRange, artifactMask, amplitudeEnvelope, applyArtifactDeduction, correctedArtifactSuggestions, integratedDiagnostics, integratedQualityScore };
   if (typeof module !== 'undefined') module.exports = root.FPVizEngine;
 })(globalThis);
 

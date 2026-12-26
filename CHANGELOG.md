@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.40.3
+
+- Overlay full-event mirrored histograms and KDEs in Peaks QC. Tighten the magnitude scale to the larger directional 95th percentile (rounded up, minimum 7 Z), disclose off-scale event counts and retain full medians, counts and unchanged QC scoring.
+
 ## 0.40.2
 
 - Simplify the Peaks QC tile with mirrored corrected positive and negative kernel density estimates on a shared magnitude and density scale. Keep full counts, medians and existing scoring unchanged.
