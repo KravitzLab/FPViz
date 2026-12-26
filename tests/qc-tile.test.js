@@ -59,17 +59,41 @@ test('three displayed criteria preserve all component points and combine peak lo
   assert.equal(score.factors.length,4);
 });
 
-test('corrected up and down dots use the same magnitude scale and empty lanes remain valid',()=>{
-  vm.runInContext(html.slice(html.indexOf('function qualityMini('),html.indexOf('function qualityStability(')),ctx);
+test('mirrored corrected peak and dip densities use the same magnitude and density scale',()=>{
+  vm.runInContext(html.slice(html.indexOf('function qualityPeakDensities('),html.indexOf('function qualityStability(')),ctx);
   const factor={key:'peaks',value:2,weight:45,points:20,strong:6};
   const peaks={values:[1,2,4],count:3,median:2,max:4},dips={values:[2,3,8],count:3,median:3,max:8};
   const channel={plots:{prominenceDistribution:{peaks,dips}},signal_color:'#38ad86'};
+  const density=ctx.qualityPeakDensities(peaks,dips);
+  assert.ok(density.max>8);
+  assert.ok(density.peak>0 && density.bandwidth>0);
+  assert.equal(density.up.length,density.grid.length);
+  assert.equal(density.down.length,density.grid.length);
+  const area=values=>values.reduce((sum,v,i)=>sum+(i?(v+values[i-1])*.5*(density.grid[i]-density.grid[i-1]):0),0);
+  assert.ok(Math.abs(area(density.up)-1)<.01);
+  assert.ok(Math.abs(area(density.down)-1)<.01);
   const fig=ctx.qualityMini(factor,channel),svg=fig.children.find(x=>x.tag==='svg');
   const paths=svg.children.filter(x=>x.tag==='path');
   assert.equal(paths.length,2);
-  assert.ok(paths.every(x=>x.attrs.d.includes('M52.00,')));
-  assert.match(fig.attrs['aria-label'],/0–8.0 Z/);
+  for(const [i,p] of paths.entries()) {
+    assert.match(p.attrs.d,/^M4\.00,/);
+    assert.match(p.attrs.d,/V28H4Z$/);
+    const points=Array.from(p.attrs.d.matchAll(/[ML]([0-9.]+),([0-9.]+)/g),m=>[+m[1],+m[2]]);
+    assert.ok(points.every(([x,y])=>x>=4&&x<=196&&(i===0?y<=28:y>=28)));
+  }
+  assert.match(fig.attrs['aria-label'],/Mirrored kernel density/);
   assert.match(fig.attrs['aria-label'],/median 2.0 Z; 3 downward dips, median 3.0 Z/);
   const empty=ctx.qualityMini(factor,{...channel,plots:{prominenceDistribution:{peaks:{values:[],count:0,median:null,max:0},dips}}});
   assert.match(empty.attrs['aria-label'],/0 upward peaks/);
+  assert.equal(empty.children.find(x=>x.tag==='svg').children.filter(x=>x.tag==='path').length,1);
+  const legacy=ctx.qualityMini(factor,{...channel,plots:{amplitude:[1,2,4],amplitudeCount:3}});
+  assert.match(legacy.attrs['aria-label'],/negative dip distribution unavailable/);
+  const single={values:[0],count:1,median:0,max:0}, identical=ctx.qualityPeakDensities(single,single);
+  assert.deepEqual(identical.up,identical.down);
+  assert.ok(identical.up.every(Number.isFinite));
+});
+test('retired adaptive cleanup controls are absent; QC noise diagnostic remains',()=>{
+  assert.doesNotMatch(html,/id="(?:adaptiveCleanup|adaptiveCutoff|spectralAdaptive|spectralAdaptiveCutoff)"/);
+  assert.match(html,/plots\.adaptiveNoise/);
+  assert.match(html,/id="spectralHighOn"/);
 });

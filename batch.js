@@ -77,7 +77,7 @@
     if (results.norm) {
       let valid = true;
       if (options.filter) {
-        try { run('set_bandpass_filter', options.filter); }
+        try { if(run('set_bandpass_filter', options.filter).retired) warnings.push('Adaptive filtering retired; using original corrected Z-score. Local noise remains a QC diagnostic.'); }
         catch (error) { valid = false; errors.push('Filter · ' + error.message); }
       }
       // Never label an unfiltered analysis as filtered.

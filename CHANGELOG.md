@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.40.2
+
+- Simplify the Peaks QC tile with mirrored corrected positive and negative kernel density estimates on a shared magnitude and density scale. Keep full counts, medians and existing scoring unchanged.
+- Retire adaptive photometry cleanup and experimental cutoff. Retain the local noise diagnostic and unchanged QC score; manual spectral filters and tracking cleanup remain available.
+
 ## 0.40.1
 
 - Experimental adaptive cutoff option (2–12 Hz, limited by sampling rate): estimate local signal bandwidth above the spectral noise floor, smoothly interpolate zero-phase low-pass filters, and preserve the existing noise-gated blend. The original 2 Hz adaptive cleanup remains the default; QC points are unchanged.

@@ -84,7 +84,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.40.1');
+      worker = new Worker('batch-worker.js?v=0.40.2');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -285,7 +285,7 @@ function detailOptions() {
     fitMethod: $('fitMethod').value, motionMethod: $('motionMethod').value,
     endStep: $('fitEnd').value === $('fitEnd').max ? null : number('fitEnd'),
     percentile: number('percentile'), prominence: number('prominence'),
-    filter: info.bandpass_filter ? {low:info.bandpass_filter.low, high:info.bandpass_filter.high, ...(info.bandpass_filter.adaptive?{adaptive:true,adaptiveCutoff:Boolean(info.bandpass_filter.adaptive_cutoff)}:{})} : null,
+    filter: info.bandpass_filter ? {low:info.bandpass_filter.low, high:info.bandpass_filter.high} : null,
     events: batch.appliedEvents,
     trackingReview: info.tracking_review ? Object.fromEntries(['box','height','cutoff','order','maxSpeed','maxGap','removeSpikes','repair','regions','calibrationLines'].map(k=>[k,info.tracking_review[k]])) : null,
     movement: info.movement ? Object.fromEntries([...movementFields,'cutoff','order','show'].map(key=>[key,info.movement[key]])) : null,
@@ -391,7 +391,6 @@ $('batchCopy').onclick = () => task(async () => {
         (!row.data.info.tracking || source.movement.cutoff >= row.data.info.rate/2)) continue;
     if (keys.includes('channels') && row.data.info.channels.map(c=>c.id).join() !== info.channels.map(c=>c.id).join()) continue;
     if (keys.includes('filter') && source.filter && (row.data.spectra?.[0]?.jitter > .02 ||
-        (source.filter.adaptive && row.data.info.rate<5) ||
         [source.filter.low,source.filter.high].some(hz => hz >= row.data.info.rate/2))) continue;
     const options = {...row.options};
     for (const key of keys) {
@@ -762,7 +761,7 @@ function channelOverview(row, channel, index) {
     const s = d.spectra[index], filter = d.info.bandpass_filter;
     const hz = s.frequency == null ? '' : ' · peak '+s.frequency.toFixed(3)+' Hz';
     plot(s.series,'Power (dB/Hz)'+hz,{unit:' Hz'});
-    const band = filter?.adaptive ? (filter.adaptive_cutoff?'Adaptive cutoff':'Adaptive cleanup') : filter ? [filter.low && '≥ '+filter.low,filter.high && '≤ '+filter.high].filter(Boolean).join(' · ')+' Hz' : 'Filter off';
+    const band = filter ? [filter.low && '≥ '+filter.low,filter.high && '≤ '+filter.high].filter(Boolean).join(' · ')+' Hz' : 'Filter off';
     plot(s.traces,band,{legend:true});
   } else if (stage === 'quality' && q) {
     c.classList.add('batch-qc');
