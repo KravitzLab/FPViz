@@ -91,3 +91,29 @@ test('one channel matching while the reference differs is not a duplicate',async
   const result=await Files.discover([input('a.csv',raw(rows)),input('b.csv',raw(rows.map(([s,r])=>[s,r+1])))],classify);
   assert.equal(result.warnings.length,0);
 });
+test('bundled samples skip fingerprinting but preserve discovery and sidecar pairing',async()=>{
+  const one=Files.archive(), two=Files.archive(), text=raw(samples(500));
+  for(const archive of [one,two]){
+    await archive.add('record/Fluorescence.csv',text);
+    await archive.add('record/Track.csv',track);
+    await archive.add('record/Events.csv',events);
+  }
+  const entries=[input('sample-one.zip',one.finish()),input('sample-two.zip',two.finish())];
+  const phases=[],actions=[];
+  const result=await Files.discover(entries,(action,args)=>{
+    actions.push(action);assert.equal(action,'classify_csv');return classify(action,args);
+  },(_done,_total,phase)=>phases.push(phase),{checkDuplicates:false});
+  assert.equal(result.recordings.length,2);
+  assert.ok(result.recordings.every(r=>r.tracking&&r.events&&!r.warnings.length));
+  assert.equal(result.warnings.length,0);
+  assert.equal(actions.length,6);
+  assert.ok(!phases.includes('duplicates'));
+  const normal=await Files.discover(entries,classify);
+  assert.match(normal.warnings.join('\n'),/Exact duplicate CSV/);
+});
+test('only the bundled sample import disables the duplicate check',()=>{
+  const html=require('node:fs').readFileSync(require.resolve('../index.html'),'utf8');
+  assert.match(html,/importCSVs\(files,false,0,true\)/);
+  assert.match(html,/function importCSVs\(files,folder=false,skipped=0,demo=false\)/);
+  assert.match(html,/\{checkDuplicates:!demo\}/);
+});

@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.38.3
+
+- Skip content-duplicate checks when loading the eight curated bundled sample recordings. User uploads retain all existing duplicate and overlap checks.
+
 ## 0.38.2
 
 - Simplify the Tracking detail page with instant preview updates, a single shared-density trajectory plot, optional slow original/cleaned comparison, a compact always-visible settings grid, and an always-visible speed comparison. Automatic comparison pauses off-tab and respects reduced-motion preferences.

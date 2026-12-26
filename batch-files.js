@@ -298,7 +298,7 @@
     return {files:files.filter(f => !omit.has(f)), byFile, warnings};
   }
 
-  async function discover(entries, classify, progress = () => {}) {
+  async function discover(entries, classify, progress = () => {}, {checkDuplicates = true} = {}) {
     const files = [], warnings = [], candidates = [];
     let skipped = 0;
     for (const [archive, entry] of entries.entries()) {
@@ -329,7 +329,9 @@
       files.push(...group.filter(Boolean));
       progress(Math.min(i + 4, candidates.length), candidates.length);
     }
-    const checked = await duplicateCheck(files, classify, progress);
+    // Bundled, curated examples do not need expensive content fingerprinting.
+    // User-provided imports retain duplicate checks by default.
+    const checked = checkDuplicates ? await duplicateCheck(files, classify, progress) : {matches:[], warnings:[]};
     const resolved = resolveDuplicates(files, checked.matches);
     const result = pair(resolved.files);
     for (const record of result.recordings) record.warnings.push(...(resolved.byFile.get(record.photo) || []));
