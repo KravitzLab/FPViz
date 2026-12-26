@@ -2218,24 +2218,37 @@
     return {x0,y0,step,nx,ny,counts,max,total};
   }
 
-  // Split preview segments at bin boundaries. Color each piece using the
-  // density of OBSERVED camera frames in its local cell, not the endpoints
-  // of a long jump or the number of downsampled path segments.
-  function trackingDensityBands(series,d,bands=9){
+  // Smooth only the display field. The original camera-frame histogram
+  // remains exact for occupancy and is never replaced by a filled heatmap.
+  // A compact Gaussian-like kernel followed by bilinear interpolation
+  // avoids hard changes in color at the edges of the histogram bins.
+  function trackingDensityBands(series,d,bands=17){
     const out=Array.from({length:bands},()=>({x:[],y:[],px:[],py:[]}));
     if(!d?.max)return out;
+    const {nx,ny,step,x0,y0,counts}=d;
+    const kernel=[1,4,6,4,1];
+    const blur=new Float64Array(nx*ny), smooth=new Float64Array(nx*ny);
+    const clamp=(v,n)=>Math.min(n-1,Math.max(0,v));
+    for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
+      let sum=0;
+      for(let k=-2;k<=2;k++)sum+=kernel[k+2]*counts[y*nx+clamp(x+k,nx)];
+      blur[y*nx+x]=sum/16;
+    }
+    let max=0;
+    for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
+      let sum=0;
+      for(let k=-2;k<=2;k++)sum+=kernel[k+2]*blur[clamp(y+k,ny)*nx+x];
+      max=Math.max(max,smooth[y*nx+x]=sum/16);
+    }
     const level=(x,y)=>{
-      const ix=Math.max(0,Math.min(d.nx-1,Math.floor((x-d.x0)/d.step)));
-      const iy=Math.max(0,Math.min(d.ny-1,Math.floor((y-d.y0)/d.step)));
-      return Math.round((bands-1)*Math.sqrt(d.counts[iy*d.nx+ix]/d.max));
+      const u=clamp((x-x0)/step-.5,nx), v=clamp((y-y0)/step-.5,ny);
+      const ix=Math.floor(u),iy=Math.floor(v),jx=Math.min(nx-1,ix+1),jy=Math.min(ny-1,iy+1);
+      const fx=u-ix,fy=v-iy;
+      const a=smooth[iy*nx+ix]*(1-fx)+smooth[iy*nx+jx]*fx;
+      const b=smooth[jy*nx+ix]*(1-fx)+smooth[jy*nx+jx]*fx;
+      return Math.min(bands-1,Math.round((bands-1)*Math.sqrt((a*(1-fy)+b*fy)/max)));
     };
     const point=(x,y)=>{const b=out[level(x,y)];b.px.push(x);b.py.push(y);};
-    const addCuts=(cuts,a,b,origin,n)=>{
-      if(a===b)return;
-      const first=Math.max(1,Math.floor((Math.min(a,b)-origin)/d.step)+1);
-      const last=Math.min(n-1,Math.ceil((Math.max(a,b)-origin)/d.step)-1);
-      for(let k=first;k<=last;k++)cuts.push((origin+k*d.step-a)/(b-a));
-    };
     for(const {x,y,kind} of series){
       let previous=-1;
       for(let i=0;i<x.length;i++){
@@ -2245,13 +2258,18 @@
         const ax=x[previous],ay=y[previous],bx=x[i],by=y[i];
         previous=i;
         if(ax===bx&&ay===by){point(ax,ay);continue;}
-        const cuts=[0,1];addCuts(cuts,ax,bx,d.x0,d.nx);addCuts(cuts,ay,by,d.y0,d.ny);
-        cuts.sort((a,b)=>a-b);
-        for(let j=1;j<cuts.length;j++){
-          const a=cuts[j-1],b=cuts[j];if(b-a<1e-10)continue;
-          const mid=(a+b)/2, dx=bx-ax,dy=by-ay,bin=out[level(ax+dx*mid,ay+dy*mid)];
+        const dx=bx-ax,dy=by-ay;
+        // Sample evenly along the real preview segment, independently of
+        // the bin boundaries. Combine adjacent pieces of the same color.
+        const n=Math.min(144,Math.max(1,Math.ceil(Math.hypot(dx,dy)/(step*.4))));
+        let start=0,last=level(ax+dx/(2*n),ay+dy/(2*n));
+        for(let j=1;j<=n;j++){
+          const next=j===n?-1:level(ax+dx*(j+.5)/n,ay+dy*(j+.5)/n);
+          if(next===last)continue;
+          const a=start/n,b=j/n,bin=out[last];
           bin.x.push(ax+dx*a,ax+dx*b,null);
           bin.y.push(ay+dy*a,ay+dy*b,null);
+          start=j;last=next;
         }
       }
     }

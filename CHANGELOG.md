@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.38.1
+
+- Smooth the tracking density colors along preview trajectories instead of changing color at histogram-cell edges. Keep exact observed-frame counts and preserve gaps. Use compact, responsive tracking review rows with contained canvases and wrapping status text.
+
 ## 0.38.0
 
 - Add opt-in per-recording tracking calibration, source-frame jump review, conservative short-gap interpolation, before/after position and raw speed plots, reversible cleanup, and frame-level CSV audit. Tracking-derived movement uses the applied calibration; signal QC is unchanged.

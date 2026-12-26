@@ -37,9 +37,11 @@ main.batch-mode #loadStatus { margin:6px 0; }
   display:grid; grid-template-columns:clamp(165px,18vw,260px) minmax(0,1fr); align-items:center; gap:16px;
   border-radius:10px; border:1px solid var(--border); background:var(--panel); padding:10px 14px; min-width:0;
 }
+.batch-body { min-width:0; overflow-wrap:anywhere; }
 .batch-card.is-ready { cursor:pointer; }
 .batch-card.is-ready:hover, .batch-card.is-ready:focus-within { border-color:var(--accent2); }
 .batch-meta { display:grid; align-content:center; align-self:stretch; gap:3px; padding-right:12px; border-right:1px solid var(--border); min-width:0; color:var(--muted); font-size:11.5px; }
+.batch-meta > span { min-width:0; max-width:100%; overflow-wrap:anywhere; }
 .batch-meta h3 { color:var(--text); margin:0; line-height:1.35; font-size:13px; overflow-wrap:anywhere; }
 .batch-folder { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:11px; }
 .batch-open { padding:2px 0; border:0; background:none; width:fit-content; font-size:12px; color:var(--accent2); }
@@ -66,7 +68,16 @@ main.batch-mode #loadStatus { margin:6px 0; }
 .batch-key { display:inline-flex; align-items:center; gap:5px; }
 .batch-key::before { content:""; width:15px; border-top:2px solid var(--line); }
 .batch-key.dashed::before { border-top-style:dashed; }
-.batch-plot canvas { display:block; width:100%; height:84px; }
+.batch-plot canvas { display:block; width:100%; max-width:100%; min-width:0; height:84px; }
+.batch-tracking-review { display:grid; grid-template-columns:minmax(0,280px) minmax(0,1fr); align-items:center; gap:12px; min-width:0; }
+.batch-tracking-review .batch-position-plot canvas { height:110px; }
+.batch-tracking-summary { display:grid; align-content:center; gap:3px; min-width:0; font-size:12px; color:var(--muted); overflow-wrap:anywhere; }
+.batch-tracking-summary strong { color:var(--text); font-size:12px; font-weight:600; }
+@media(max-width:510px) {
+  .batch-tracking-review { grid-template-columns:minmax(0,1fr); gap:5px; }
+  .batch-tracking-review .batch-position-plot canvas { height:clamp(96px,29vw,120px); }
+  .batch-tracking-summary { font-size:11.5px; }
+}
 .batch-channel.batch-qc { display:grid; gap:8px; grid-template-columns:minmax(0,1fr); }
 .batch-qc .batch-channel-name { flex:0 1 auto; color:var(--text); }
 .batch-qc > .batch-plot canvas { height:78px; }

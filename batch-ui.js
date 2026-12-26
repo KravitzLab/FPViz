@@ -84,7 +84,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.38.0');
+      worker = new Worker('batch-worker.js?v=0.38.1');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -520,7 +520,7 @@ const batchCharts = {
 };
 
 function miniChart(series, title, options = {}) {
-  const box = el('div','batch-plot'), header = el('div','batch-caption');
+  const box = el('div',options.video?'batch-plot batch-position-plot':'batch-plot'), header = el('div','batch-caption');
   header.append(el('strong','',title));
   const canvas = el('canvas');
   const qcTrace = stage === 'quality' && options.scaleKey?.startsWith('quality:');
@@ -535,7 +535,7 @@ function miniChart(series, title, options = {}) {
     header.append(key);
   }
   canvas.setAttribute('role','img');
-  if(options.density)canvas.title='Observed position density: lavender (low) to gold (high); trajectory only.';
+  if(options.density)canvas.title='Smoothed observed position density: lavender (low) to gold (high); trajectory only.';
   canvas.setAttribute('aria-label',title+' · '+series.map(s=>s.name).filter(Boolean).join(', '));
   box.append(header, canvas);
   let densityBands=null;
@@ -626,7 +626,7 @@ function miniChart(series, title, options = {}) {
     }
     if(options.video && density?.max){
       densityBands??=FPVizEngine.trackingDensityBands(series,density);
-      ctx.globalAlpha=1;ctx.lineWidth=.85;ctx.lineCap='round';
+      ctx.globalAlpha=1;ctx.lineWidth=.72;ctx.lineCap='butt';
       for(let i=0;i<densityBands.length;i++){
         const b=densityBands[i],shade=trackingHeatColor(i/(densityBands.length-1));
         ctx.strokeStyle=ctx.fillStyle=shade;ctx.beginPath();
@@ -635,7 +635,7 @@ function miniChart(series, title, options = {}) {
         }
         ctx.stroke();ctx.beginPath();
         for(let j=0;j<b.px.length;j++){
-          const x=X(b.px[j]),y=Y(b.py[j]);ctx.moveTo(x+1.1,y);ctx.arc(x,y,1.1,0,2*Math.PI);
+          const x=X(b.px[j]),y=Y(b.py[j]);ctx.moveTo(x+.85,y);ctx.arc(x,y,.85,0,2*Math.PI);
         }
         ctx.fill();
       }
@@ -849,9 +849,14 @@ function refreshBatchRow(row) {
   if (data.info && (data.raw || state === 'done')) {
     const channels = data.info.channels.map((channel,i) => channelOverview(row,channel,i));
     if(stage==='tracking'){
-      const review=data.info.tracking_review;
-      if(data.raw?.[1])body.append(miniChart(data.raw[1].series,'Original tracking',{video:true,density:data.raw[1].density}));
-      body.append(el('div','hint',review ? review.spikes+' flagged · '+review.healed+' healed · '+review.coverage.toFixed(1)+'% coverage' : data.info.tracking ? 'Open to calibrate and review tracking' : 'No tracking'));
+      const review=data.info.tracking_review, position=data.raw?.[1];
+      const panel=el('div','batch-tracking-review');
+      panel.append(position ? miniChart(position.series,'Original trajectory',{video:true,density:position.density}) : el('div','batch-no-tracking','No tracking'));
+      const summary=el('div','batch-tracking-summary');
+      summary.append(el('strong','',review?'Cleanup applied':data.info.tracking?'Ready for review':'No tracking data'));
+      if(review)summary.append(el('span','',review.spikes+' flagged · '+review.healed+' healed'),el('span','',review.coverage.toFixed(1)+'% position coverage'));
+      else if(data.info.tracking)summary.append(el('span','','Open to calibrate and clean up tracking.'));
+      panel.append(summary);body.append(panel);
     } else if (stage === 'load' && data.raw) {
       // Position belongs to the recording, including when it has several fibers.
       const preview = el('div','batch-preview'), signals = el('div','batch-signals');
