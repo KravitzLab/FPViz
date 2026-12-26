@@ -68,3 +68,23 @@ test('batch export identifies the protocol, base, caps, and raw diagnostics',()=
   assert.equal(row.QC_protocol,'integrated-v1');assert.equal(row.QC_caps,'Raw integrity: 59');
   assert.equal(row.Raw_repeat_or_rail_fraction,'0.02');
 });
+
+test('matched corrected peak and dip distributions preserve the integrated score',()=>{
+  const {createEngine}=require('../engine.js');
+  const rows=['Time,Fluorescence,Isosbestic'];let seed=197;
+  const rng=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296-.5;};
+  for(let i=0;i<9000;i++){
+    const t=i/15,p=t%5.3,peak=(1-Math.exp(-p/.10))*Math.exp(-p/.55),sign=Math.floor(t/5.3)%2?1:-1;
+    rows.push([t,1000+180*Math.exp(-t/220)+sign*35*peak+3*Math.sin(t*.71)+.8*rng(),
+      600+70*Math.exp(-t/180)+1.8*Math.sin(t*.71)+.6*rng()].join(','));
+  }
+  const run=createEngine();run('load',{text:rows.join('\n'),unit:'s'});
+  const report=run('quality_data')[0],{peaks,dips}=report.plots.prominenceDistribution;
+  assert.equal(report.score.value,65);
+  assert.equal(peaks.count,56);assert.equal(dips.count,56);
+  assert.equal(peaks.count,report.plots.amplitudeCount);
+  assert.equal(peaks.median,report.metrics.transient_z);
+  assert.ok(Math.abs(peaks.median-dips.median)<.1);
+  assert.equal(report.score.factors.length,4);
+  assert.ok(peaks.max>=peaks.median&&dips.max>=dips.median);
+});

@@ -144,7 +144,7 @@ Each QC report includes the final Z-score after bleaching and motion correction,
 
 ### Reading the plots
 
-- **Peak dominance** shows one dot per peak or dip selected for scoring, on a shared vertical scale in signal units (AU). The horizontal lines and labels show the arithmetic means of those sets. The score uses the two medians to limit the effect of unusually large events. A dash means that direction has no qualifying events.
+- **Peaks (45 points)** combines the unchanged 40-point prominence and 5-point dominance terms in the main QC view. Its two lanes compare corrected upward and downward event magnitudes using the same detector, local baseline and shared Z scale. Dots are sampled for display; counts and median bars use every qualifying event. The dashed line at 6 Z is for upward prominence only. Dominance is still scored using the original retained raw-signal peak and dip medians, and individual terms remain available in analysis exports.
 - **Power below 2 Hz** displays power on a logarithmic scale in decibels. The dashed line marks 2 Hz. The percentage uses linear power, so the shaded area on the screen does not give the percentage.
 - **Decay / rise** shows the mean of the measurable upward peaks aligned at their tops after subtracting each local baseline. The blue and channel-colored bars below the curve show mean rise and fall times across these peaks. Each peak is timed at its own half height. Dividing the two means can give a different answer from the median of the individual ratios used for points.
 - **Reference overlap** shows a sample of the paired readings after bleaching correction and before motion subtraction. The fitted line and correlation use all retained pairs.

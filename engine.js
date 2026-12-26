@@ -3446,7 +3446,7 @@
     if(extreme)extreme.push(...correctedArtifactSuggestions(corrected,time,ids,rate));
     const {sd} = baselineStats(corrected, time, null, null, 25);
     if (!(sd > 0 && finite(sd))) return null;
-    const events = [], localMedian = localMedianWorkspace();
+    const events = [], dips = [], localMedian = localMedianWorkspace();
     // Reuse the exact positive peaks scored for prominence; compare their
     // corrected waveforms in the same fixed quiet-baseline Z units.
     const x = waveform && Array.from({length:121}, (_,i)=>(i-60)/20);
@@ -3473,11 +3473,35 @@
           }
         }
       }
+      // Match the upward detector, baseline SD, separation and flanking
+      // medians on the sign-inverted corrected trace. Display only: the
+      // legacy raw-signal dominance and all weighted scores are unchanged.
+      if (waveform) {
+        const inverted = residual.map(v=>-v);
+        for (const [i,prominence] of qualityPeaks(inverted,Math.max(noise,extent*1e-12),rate)) {
+          const t=clock[i], depth=center-residual[i];
+          if(t-3<clock[0]||t+3>clock.at(-1)||Math.min(prominence,depth)<threshold)continue;
+          const before=localMedian(signal,bound(clock,t-3),i);
+          const after=localMedian(signal,i+1,bound(clock,t+3,true));
+          const height=Math.min(prominence,depth,before-signal[i],after-signal[i]);
+          if(height>0&&height>=threshold)dips.push(height/sd);
+        }
+      }
     }
+    if(waveform)waveform.correctedDips=amplitudeDistribution(dips);
     if (waveform && events.length) waveform.meanCorrectedPeak = {
       x, y:Array.from(sum,v=>v/events.length), n:events.length
     };
     return events;
+  }
+
+  // Keep full-distribution statistics; limit the plotted dots in long sessions.
+  function amplitudeDistribution(heights) {
+    let max=0;
+    for(const value of heights)max=Math.max(max,value);
+    const step=Math.max(1,Math.ceil(heights.length/512));
+    return {values:heights.filter((_,i)=>i%step===0),count:heights.length,
+      median:heights.length?N.median(heights):null,max};
   }
 
   function amplitudeSummary(events, start, end, preview) {
@@ -3487,8 +3511,8 @@
     const heights = new Array(stop - first);
     for (let i = first; i < stop; i++) heights[i - first] = events[i].z;
     if (preview) {
-      const step = Math.max(1, Math.ceil(heights.length / 512));
-      preview.amplitude = heights.filter((_, i) => i % step === 0);
+      preview.correctedPeaks=amplitudeDistribution(heights);
+      preview.amplitude=preview.correctedPeaks.values;
     }
     return {transient_z: heights.length >= 5 ? N.median(heights) : 0, transient_z_count: heights.length};
   }
@@ -3650,7 +3674,8 @@
     const checks = qualityChecks(bySegment, detrended, timing, rate, values, reference, motion?.fit.r, amplitudeSummary(amplitude, 0, n, preview), preview);
     const { transients, meanPeak, sizes, spectrum } = preview;
     const scatter = motion ? trace(motion.uv, motion.fl, 'Samples', '', 'markers', 1500) : null;
-    const plots = { sizes, meanPeak, meanCorrectedPeak: waveform.meanCorrectedPeak ?? null, spectrum, amplitude: preview.amplitude ?? [], amplitudeCount: checks.metrics.transient_z_count, reference: scatter && {
+    const plots = { sizes, meanPeak, meanCorrectedPeak: waveform.meanCorrectedPeak ?? null, spectrum, amplitude: preview.amplitude ?? [], amplitudeCount: checks.metrics.transient_z_count,
+      prominenceDistribution:{peaks:preview.correctedPeaks??null,dips:waveform.correctedDips??null}, reference: scatter && {
       x: scatter.x, y: scatter.y, slope: motion.fit.slope, intercept: motion.fit.intercept
     }};
     if (scatter) plots.referenceTiming=referenceTiming(time,ids,rate,motion.uv,motion.fl,scatter.x.length);

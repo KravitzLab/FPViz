@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.39.3
+
+- Present three QC criteria: Peaks (45 = prominence 40 + dominance 5), Noise (40), and Reference overlap (15), including batch overview and point losses. Keep all existing score calculations, eligibility, caps, PCA features and exports unchanged.
+- Compare matched corrected upward and downward event magnitudes on one shared Z scale with counts and full-distribution medians. Negative events are descriptive only.
+
 ## 0.39.2
 
 - Remove the tracking settings/histogram/summary panel. Fixed cleanup preview and Apply defaults: 50 cm/s, 0.5 s, isolated jump removal and short-gap repair enabled. Existing applied settings are retained until cleanup is applied again.

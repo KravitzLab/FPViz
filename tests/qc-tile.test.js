@@ -2,7 +2,7 @@
 const {test}=require('node:test'), assert=require('node:assert/strict'), fs=require('node:fs'), vm=require('node:vm');
 const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
 class Node {
-  constructor(tag){this.tag=tag;this.children=[];this.attrs={};this.dataset={};this.namespaceURI='svg';}
+  constructor(tag){this.tag=tag;this.children=[];this.attrs={};this.dataset={};this.style={};this.namespaceURI='svg';}
   setAttribute(k,v){this.attrs[k]=String(v);}
   append(...items){this.children.push(...items);}
 }
@@ -12,8 +12,8 @@ vm.runInContext(html.slice(html.indexOf('function qualityLossRows('),html.indexO
   html.slice(html.indexOf('function qualityTrend('),html.indexOf('// Lightweight, static miniatures')),ctx);
 test('tile lists every check in fixed order, including zero deductions',()=>{
   const rows=ctx.qualityLossRows({value:90,losses:[{reason:'Small peaks',points:10}]});
-  assert.equal(rows.length,4);
-  assert.deepEqual(Array.from(rows,x=>x.points),[10,0,0,0]);
+  assert.equal(rows.length,3);
+  assert.deepEqual(Array.from(rows,x=>x.points),[10,0,0]);
   const list=ctx.qualityLosses({value:90,losses:[{reason:'Small peaks',points:10}]});
   assert.equal(list.children[0].dataset.severity,'high');
   assert.equal(list.children[1].children[1].textContent,'−0');
@@ -36,8 +36,40 @@ test('trend retains the numeric scale without a redundant axis label and handles
 test('overlapping caps have one concise clickable cap row',()=>{
   const score={value:49,base:90,losses:[{reason:'QC cap',points:41}],caps:[{reason:'Artifacts',limit:59},{reason:'Reference coupling',limit:49}]};
   const list=ctx.qualityLosses(score,()=>{},true);
-  assert.equal(list.children.length,5);
-  assert.equal(list.children[4].children[0].textContent,'QC cap');
-  assert.equal(list.children[4].children[0].tag,'button');
-  assert.equal(list.children[4].children[1].textContent,'−41');
+  assert.equal(list.children.length,4);
+  assert.equal(list.children[3].children[0].textContent,'QC cap');
+  assert.equal(list.children[3].children[0].tag,'button');
+  assert.equal(list.children[3].children[1].textContent,'−41');
+});
+
+test('three displayed criteria preserve all component points and combine peak losses',()=>{
+  vm.runInContext(html.slice(html.indexOf('const qualityDisplayOrder='),html.indexOf('function qualityLossRows(')),ctx);
+  const score={value:63,factors:[
+    {key:'transient_z',value:2.5,weight:40,points:12},
+    {key:'peak_dominance',value:0.12,weight:5,points:4},
+    {key:'low_fraction',weight:40,points:34},
+    {key:'reference_r',weight:15,points:13}
+  ],losses:[{reason:'Small peaks',points:28},{reason:'Peak dominance',points:1},{reason:'Fast noise',points:6},{reason:'Reference overlap',points:2}]};
+  const grouped=ctx.orderedQualityFactors(score);
+  assert.deepEqual(Array.from(grouped,f=>f.label),['Peaks','Noise','Reference overlap']);
+  assert.deepEqual(Array.from(grouped,f=>f.weight),[45,40,15]);
+  assert.equal(grouped[0].points,16);assert.equal(grouped[0].value,2.5);
+  assert.equal(grouped.reduce((n,f)=>n+f.points,0),63);
+  assert.deepEqual(Array.from(ctx.qualityLossRows(score),f=>f.points),[29,6,2]);
+  assert.equal(score.factors.length,4);
+});
+
+test('corrected up and down dots use the same magnitude scale and empty lanes remain valid',()=>{
+  vm.runInContext(html.slice(html.indexOf('function qualityMini('),html.indexOf('function qualityStability(')),ctx);
+  const factor={key:'peaks',value:2,weight:45,points:20,strong:6};
+  const peaks={values:[1,2,4],count:3,median:2,max:4},dips={values:[2,3,8],count:3,median:3,max:8};
+  const channel={plots:{prominenceDistribution:{peaks,dips}},signal_color:'#38ad86'};
+  const fig=ctx.qualityMini(factor,channel),svg=fig.children.find(x=>x.tag==='svg');
+  const paths=svg.children.filter(x=>x.tag==='path');
+  assert.equal(paths.length,2);
+  assert.ok(paths.every(x=>x.attrs.d.includes('M52.00,')));
+  assert.match(fig.attrs['aria-label'],/0–8.0 Z/);
+  assert.match(fig.attrs['aria-label'],/median 2.0 Z; 3 downward dips, median 3.0 Z/);
+  const empty=ctx.qualityMini(factor,{...channel,plots:{prominenceDistribution:{peaks:{values:[],count:0,median:null,max:0},dips}}});
+  assert.match(empty.attrs['aria-label'],/0 upward peaks/);
 });

@@ -81,7 +81,7 @@
     quality: ['Can I trust this recording?',
       ['Start with the trace','Review amber suggestions on the original and corrected traces. Check or manually select cuts before going to Tracking. Each channel gets its own score. Select a low point on the score line to inspect that part of the recording. The badge covers the full recording, while the line shows five-minute blocks.'],
       ['Reference overlap','Purple points occur early and orange points late. Select a signed five-minute correlation to zoom the trace. Inspect raw channels and events before excluding any span. Local r never removes data or changes the score.'],
-      ['What earns points?','Four weighted checks: peak prominence (40), power below 2 Hz (40), low reference overlap (15), and peak dominance (5).'],
+      ['What earns points?','Three criteria: Peaks (45 = prominence 40 + dominance 5), Noise (40 = power below 2 Hz), and Reference overlap (15). The Peaks plot compares matched corrected upward and downward events in Z units; raw dominance scoring stays unchanged.'],
       ['Points lost','The score tile lists each lost point. Raw integrity and artifact burden can cap the score at 59; reference coupling and local instability can cap it at 49. The lowest applicable cap wins. Tap a ? for details.'],
       'This experimental score favors upward signals like GCaMP and GRABDA. A quiet session or genuine dips can score low. Movement can score high.',
       ['slice','processing','plots']],

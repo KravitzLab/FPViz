@@ -565,7 +565,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .qc-trend svg { display:block; width:100%; height:48px; color:var(--grade); overflow:visible; }
 .qc-trend .marker { display:none; stroke:var(--panel); stroke-width:1.5; }
 .qc-trend.active .marker { display:block; }
-.quality-breakdown { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); align-items:end; gap:15px; }
+.quality-breakdown { display:grid; grid-template-columns:minmax(0,1.25fr) repeat(2,minmax(0,1fr)); align-items:end; gap:15px; }
 .quality-component { min-width:0; display:grid; align-content:start; gap:3px; }
 .quality-component > span { font-size:12px; color:var(--muted); }
 .quality-component strong { font-size:21px; font-weight:650; }
@@ -670,7 +670,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 }
 @container (max-width:750px) {
   .quality-overview { gap:10px; padding:10px; }
-  .quality-breakdown { grid-auto-flow:row; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .quality-breakdown { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .quality-breakdown .quality-component:first-child { grid-column:1/-1; }
 }
 @container (max-width:440px) {
   .quality-overview { grid-template-columns:minmax(0,1fr); justify-items:stretch; }
@@ -712,8 +713,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media(max-width:650px){#tr-trajectory .plot,#tr-speed .plot{height:265px}}
 
 </style>
-<link rel="stylesheet" href="guide.css?v=0.39.2">
-<link rel="stylesheet" href="batch.css?v=0.39.2">
+<link rel="stylesheet" href="guide.css?v=0.39.3">
+<link rel="stylesheet" href="batch.css?v=0.39.3">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -724,7 +725,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.39.2</span>
+      <span id="appVersion">v0.39.3</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -1256,14 +1257,14 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     <p id="qcPCAWaveformNote" class="hint"></p></aside></div>
   <p id="qcPCAMethod" class="hint"></p>
 </dialog>
-<script src="qc-pca.js?v=0.39.2"></script>
-<script src="numerics.js?v=0.39.2"></script>
-<script src="engine.js?v=0.39.2"></script>
-<script src="batch-files.js?v=0.39.2"></script>
-<script src="batch.js?v=0.39.2"></script>
-<script src="analytics.js?v=0.39.2"></script>
-<script src="sample-data.js?v=0.39.2"></script>
-<script src="tracking-view.js?v=0.39.2"></script>
+<script src="qc-pca.js?v=0.39.3"></script>
+<script src="numerics.js?v=0.39.3"></script>
+<script src="engine.js?v=0.39.3"></script>
+<script src="batch-files.js?v=0.39.3"></script>
+<script src="batch.js?v=0.39.3"></script>
+<script src="analytics.js?v=0.39.3"></script>
+<script src="sample-data.js?v=0.39.3"></script>
+<script src="tracking-view.js?v=0.39.3"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -1314,7 +1315,7 @@ function closeFitWorker(worker) {
 window.addEventListener('pagehide',()=>idleFitWorkers.forEach((_,worker)=>closeFitWorker(worker)));
 async function fitInBackground(time,values,maximum,signal,key,strategy) {
   if(signal.aborted)return null;
-  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.39.2');
+  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.39.3');
   clearTimeout(idleFitWorkers.get(worker));
   idleFitWorkers.delete(worker);
   let cancel,result;
@@ -2582,8 +2583,19 @@ function qualityLabel(tag,title,...paragraphs) {
 
 // Display signal strength and shape before noise and reference fit.
 const qualityDisplayOrder=['transient_z','low_fraction','reference_r','peak_dominance'];
-function orderedQualityFactors(score) {
+function rawQualityFactors(score) {
   return qualityDisplayOrder.map(key=>score.factors.find(f=>f.key===key)).filter(Boolean);
+}
+// Group existing weighted terms for display only. Keep the scoring protocol,
+// underlying metrics, saved QC reports and analysis exports unchanged.
+function orderedQualityFactors(score) {
+  const raw=rawQualityFactors(score), prominence=raw.find(f=>f.key==='transient_z'),
+    dominance=raw.find(f=>f.key==='peak_dominance');
+  const peaks=prominence&&dominance?{...prominence,key:'peaks',label:'Peaks',weight:prominence.weight+dominance.weight,
+    points:prominence.points===null||dominance.points===null?null:prominence.points+dominance.points,
+    prominence,dominance}:prominence||dominance;
+  const noise=raw.find(f=>f.key==='low_fraction'),reference=raw.find(f=>f.key==='reference_r');
+  return [peaks,noise&&{...noise,label:'Noise'},reference&&{...reference,label:'Reference overlap'}].filter(Boolean);
 }
 
 function qualityValue(value,key) {
@@ -2592,15 +2604,18 @@ function qualityValue(value,key) {
   if(key==='peak_dominance')return Number(value.toFixed(3)).toString();
   if(key==='decay_rise')return value.toFixed(2)+'×';
   if(key==='reference_r')return value.toFixed(3);
-  if(key==='transient_z')return value.toFixed(1)+' Z';
+  if(key==='transient_z'||key==='peaks')return value.toFixed(1)+' Z';
   return Number(value.toPrecision(3)).toString();
 }
 
 function qualityLossRows(score,compact=false) {
-  const labels=[['Small peaks','Peaks'],['Fast noise','Noise'],['Reference overlap','Ref. fit'],['Peak dominance','Dominance']];
   const losses=new Map((score.losses??[]).map(l=>[l.reason,l.points]));
   const unscored=score.value===null||losses.has('Flat signal');
-  const rows=labels.map(([reason,short])=>({reason,label:compact?short:reason,points:unscored?null:losses.get(reason)??0}));
+  const rows=[
+    {reason:'Peaks (prominence + dominance)',label:'Peaks',points:unscored?null:Math.round(((losses.get('Small peaks')??0)+(losses.get('Peak dominance')??0))*10)/10},
+    {reason:'Fast noise',label:compact?'Noise':'Noise',points:unscored?null:losses.get('Fast noise')??0},
+    {reason:'Reference overlap',label:compact?'Ref. fit':'Reference overlap',points:unscored?null:losses.get('Reference overlap')??0}
+  ];
   if(losses.has('Flat signal'))rows.push({reason:'Flat signal',label:'Flat signal',points:100});
   if(score.caps?.length)rows.push({reason:score.caps.map(c=>c.reason+' ≤ '+c.limit).join(' · '),label:'QC cap',points:unscored?null:losses.get('QC cap')??0});
   return rows;
@@ -2643,6 +2658,14 @@ function qualityScoreHelp(score) {
 function qualityFactorLabel(factor,channel) {
   const {key,label,value,weight,points,weak,strong}=factor;
   const {metrics,plots}=channel;
+  if(key==='peaks') {
+    const {prominence:p,dominance:d}=factor;
+    const pts=f=>f.points===null?'—':Number(f.points.toFixed(1))+' / '+f.weight;
+    return qualityLabel('span','Peaks',
+      'Positive corrected peak heights and negative dip depths use the same local detector, the same quietest-quarter baseline SD and a shared Z scale. White bars indicate medians. The dashed marker at 6 Z applies only to upward peaks.',
+      'Prominence: '+qualityValue(p.value,p.key)+' · '+pts(p)+' points. Raw-signal peak dominance: '+qualityValue(d.value,d.key)+' · '+pts(d)+' points. Dominance still uses the original retained raw-signal median peak and dip sizes, not the corrected Z distributions shown here.',
+      'Together these two unchanged measurements earn up to '+weight+' points. At least five qualifying upward peaks are needed for prominence points.');
+  }
   const definitions={
     peak_dominance:'Are the larger peaks taller than the dips are deep? Each dot is one event used for scoring. White lines show average sizes in signal units (AU). The score uses the middle sizes so one huge spike has less influence.',
     low_fraction:'The colored line shows slower changes below 2 Hz. Gray shows faster changes, which can include noise. The vertical scale is logarithmic (dB) so weaker frequencies are easier to see. The percentage uses the original power values.',
@@ -2665,9 +2688,9 @@ function qualityGuide(channel) {
   const guide=el('details','quality-guide');
   guide.append(el('summary','','How scoring works'),
     el('p','','This experimental score favors GCaMP- or GRABDA-like upward peaks. Quiet recordings and real dips can score low. Movement can score high. Inspect the traces before excluding data.'),
-    el('p','','Four weighted checks add up to 100 points. Partial credit is linear, and only the total is rounded.'));
+    el('p','','Three criteria add up to 100 points: Peaks (45), Noise (40), Reference overlap (15). Peaks groups the original 40-point prominence and 5-point dominance terms; partial credit and rounding are unchanged.'));
   const list=el('ul');
-  for(const {key,label,weight,weak,strong,magnitude} of orderedQualityFactors(channel.score)) {
+  for(const {key,label,weight,weak,strong,magnitude} of rawQualityFactors(channel.score)) {
     const full=(magnitude?'at or below ':'')+qualityValue(strong,key);
     list.append(el('li','',label+(magnitude?' |r|':'')+' · '+qualityValue(weak,key)+' earns 0 points, '+full+' earns '+weight+'.'));
   }
@@ -2802,7 +2825,7 @@ function qualityMini(factor, channel) {
     return span;
   }
   if(!Number.isFinite(factor.value)) {
-    const reason={peak_dominance:'No events',low_fraction:'No spectrum',decay_rise:'No timed peaks',reference_r:'No fit',transient_z:'No baseline'}[factor.key];
+    const reason={peaks:'No baseline',peak_dominance:'No events',low_fraction:'No spectrum',decay_rise:'No timed peaks',reference_r:'No fit',transient_z:'No baseline'}[factor.key];
     figure.append(el('span','qc-no-data',reason));
     figure.setAttribute('aria-label',reason);
     return figure;
@@ -2812,7 +2835,26 @@ function qualityMini(factor, channel) {
   function note(long,short=long) {
     context.append(el('span','qc-long',long),el('span','qc-short',short));
   }
-  if(factor.key==='peak_dominance') {
+  if(factor.key==='peaks') {
+    const {peaks,dips}=plots.prominenceDistribution??{};
+    // Older worker reports may not contain the new dip distribution.
+    const up=peaks??{values:plots.amplitude??[],count:plots.amplitudeCount??0,median:factor.value,max:0};
+    const down=dips??{values:[],count:0,median:null,max:0};
+    const max=Math.max(6,up.max||0,down.max||0,...up.values,...down.values);
+    const x=v=>4+192*v/max;
+    note('Corrected · 0–'+qualityValue(max,'peaks'),'0–'+qualityValue(max,'peaks'));
+    line(4,28,196,28);
+    line(x(6),2,x(6),26,'var(--muted)',1,'3 3');
+    for(const [dist,center,paint,arrow] of [[up,14,color,'↑'],[down,42,'var(--danger)','↓']]) {
+      const dots=dist.values.map((v,i)=>'M'+x(v).toFixed(2)+','+(center+((i*.618034%1)-.5)*20).toFixed(2)+'h.01').join('');
+      if(dots)path(dots,paint,3,'none',.75);
+      if(Number.isFinite(dist.median)&&dist.count)line(x(dist.median),center-11,x(dist.median),center+11,'var(--text)',1.8);
+      const n=dist.count.toLocaleString(),med=dist.count?qualityValue(dist.median,'peaks'):'—';
+      const span=label(arrow+' '+n+' · '+med,arrow+' '+n+' · '+med.replace(/ Z$/,''));
+      span.style.color=paint;
+    }
+    description='Matched corrected positive peak and negative dip magnitudes on one 0–'+qualityValue(max,'peaks')+' scale. '+up.count+' upward peaks, median '+qualityValue(up.median,'peaks')+'; '+(dips?down.count+' downward dips, median '+qualityValue(down.median,'peaks'):'negative dip distribution unavailable')+'. White bars show medians. The dashed line at 6 Z is the upward prominence full-credit threshold.';
+  } else if(factor.key==='peak_dominance') {
     const {peaks,dips,meanPeak,meanDip}=plots.sizes;
     const max=Math.max(peaks[0]||0,dips[0]||0);
     const y=v=>53-49*v/max;
@@ -2852,7 +2894,7 @@ function qualityMini(factor, channel) {
     const divide=points.findIndex(([x])=>x>=split);
     const [xr,yr]=points[divide], [xl,yl]=points[divide-1]||[0,yr];
     const edge=[split,yl+(yr-yl)*(split-xl)/(xr-xl)];
-    note('Log power · dB','Log power · dB');
+    note('Power < 2 Hz · log dB','< 2 Hz · log dB');
     for(const [segment,paint] of [[points.slice(0,divide).concat([edge]),color],[[edge,...points.slice(divide)],'var(--muted)']]) {
       const curve='M'+segment.map(([x,y])=>x.toFixed(2)+','+y.toFixed(2)).join('L');
       path(curve+'V53H'+segment[0][0]+'Z','none',0,paint,.14);
@@ -4911,9 +4953,9 @@ $('renameChannels').onclick=()=>openChannelDialog();
 update();
 render();
 </script>
-<script src="qc-report.js?v=0.39.2"></script>
-<script src="batch-ui.js?v=0.39.2"></script>
-<script src="guide.js?v=0.39.2"></script>
+<script src="qc-report.js?v=0.39.3"></script>
+<script src="batch-ui.js?v=0.39.3"></script>
+<script src="guide.js?v=0.39.3"></script>
 </body></html>
 
 
