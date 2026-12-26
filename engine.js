@@ -222,6 +222,32 @@
     return { data, layout };
   }
 
+  // A stateless fingerprint of the *acquired* readings, not a processed
+  // trace or the clock. Numeric conversion and channel ordering are exactly
+  // those used by the loader. Missing values break partial matches.
+  function duplicateFingerprint({ text, values = false }) {
+    const { data, layout } = readCSV(text, ['TimeStamp', 'Time'], 'photometry');
+    const columns = layout.found.flatMap(channel => [data[channel.signal], data[channel.reference]]);
+    if (!columns.length) throw Error('No paired fluorescence readings.');
+    const n = columns[0].length;
+    const rows = new Uint32Array(n), scratch = new DataView(new ArrayBuffer(8));
+    let fingerprint = 2166136261;
+    for (let i = 0; i < n; i++) {
+      let hash = 2166136261, valid = true;
+      for (const column of columns) {
+        const value = column[i];
+        if (!finite(value)) { valid = false; break; }
+        scratch.setFloat64(0, value === 0 ? 0 : value);
+        hash = Math.imul(hash ^ scratch.getUint32(0), 16777619);
+        hash = Math.imul(hash ^ scratch.getUint32(4), 16777619);
+      }
+      rows[i] = valid ? (hash >>> 0) || 1 : 0;
+      fingerprint = Math.imul(fingerprint ^ rows[i], 16777619);
+    }
+    const format = layout.named ? 'named' : Object.keys(data).some(key => /^CH\d+-\d{3}$/.test(key)) ? 'rwd' : 'derived';
+    return {rows, count: columns.length, key: fingerprint >>> 0, format, ...(values ? {columns} : {})};
+  }
+
   function number(value) {
     const trimmed = typeof value === 'string' ? value.trim() : String(value ?? '').trim();
     if (!trimmed) return NaN;
@@ -3601,6 +3627,7 @@
     const session = new Session();
     const operations = {
       classify_csv: classifyCSV,
+      duplicate_fingerprint: duplicateFingerprint,
       load: args => session.load(args),
       load_tracking: args => session.loadTracking(args),
       set_channels: args => session.setChannels(args),

@@ -28,7 +28,7 @@ function recording(id, n=1500, dual=false) {
 
 test('folder discovery pairs by directory, handles duplicate names and preserves processed time units', async () => {
   const {recordings,warnings,skipped} = await Files.discover([
-    input('A/Fluorescence.csv',raw), input('B/Fluorescence.csv',raw),
+    input('A/Fluorescence.csv',raw), input('B/Fluorescence.csv',raw.replace('5,10','7,12')),
     input('A/Events.csv',events),input('B/Track.csv',track),
     input('B/Outputs.csv','TimeStamp,Output1\n100,1'),
     input('C/export.csv','time,fluorescence,isosbestic\n0,2,3')
@@ -45,7 +45,7 @@ test('folder discovery pairs by directory, handles duplicate names and preserves
 
 test('loose CSVs match sidecars by stem and report ambiguous and orphaned files', async () => {
   const {recordings,warnings} = await Files.discover([
-    input('A_photo.csv',raw),input('B.csv',raw),input('a.Events.csv',events),
+    input('A_photo.csv',raw),input('B.csv',raw.replace('5,10','7,12')),input('a.Events.csv',events),
     input('Track.csv',track),input('B_Track.csv',track),input('elsewhere/Events.csv',events)
   ],classify);
   assert.equal(recordings[0].events.name,'a.Events.csv');
@@ -57,7 +57,7 @@ test('loose CSVs match sidecars by stem and report ambiguous and orphaned files'
 
 test('local ZIP import handles subfolders, UTF-8, ignored videos and unsafe or hidden paths', async () => {
   const zip = Files.archive();
-  for (const [path,text] of [['μ/A.CSV',raw],['μ/Events.csv',events],['B/A.csv',raw],
+  for (const [path,text] of [['μ/A.CSV',raw],['μ/Events.csv',events],['B/A.csv',raw.replace('5,10','7,12')],
     ['B/Movie.avi','video'],['__MACOSX/._A.csv',raw],['../extra.csv',raw],['.cache/C.csv',raw]]) await zip.add(path,text);
   const {recordings,warnings,skipped} = await Files.discover([input('run.zip',zip.finish())],classify);
   assert.deepEqual(recordings.map(r=>r.path),['run.zip/μ/A.CSV','run.zip/B/A.csv']);
@@ -73,7 +73,7 @@ test('conflicting names and same-named ZIPs never cross-pair recordings', async 
   await two.add('Events.csv',events);
   const {recordings,warnings} = await Files.discover([
     input('session.zip',one.finish()),input('session.zip',two.finish()),
-    input('M1_photo.csv',raw),input('M2_events.csv',events)
+    input('M1_photo.csv',raw.replace('5,10','7,12')),input('M2_events.csv',events)
   ],classify);
   assert.equal(recordings.length,2);
   assert.ok(recordings.every(r => !r.events));

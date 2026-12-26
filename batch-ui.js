@@ -43,8 +43,10 @@ async function startBatch(recordings, warnings, ignored) {
   batch = {rows, paused: false, workers: 0, active: null, view: 'norm', scroll: 0};
   const notices = $('batchNotices');
   notices.hidden = !warnings.length && !ignored;
+  const hasDuplicates = warnings.some(w => /^(Exact duplicate CSV|Duplicate fluorescence readings|Partial duplicate fluorescence readings):/.test(w));
+  notices.open = hasDuplicates;
   notices.querySelector('summary').textContent = [
-    warnings.length && warnings.length + ' import notes', ignored && ignored + ' other files skipped'
+    hasDuplicates && 'Review possible duplicate recordings', warnings.length && warnings.length + ' import notes', ignored && ignored + ' other files skipped'
   ].filter(Boolean).join(' · ');
   notices.querySelector('div').replaceChildren(...warnings.map(w => el('p','',w)));
   $('batchSearch').value = '';
@@ -82,7 +84,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.36.0');
+      worker = new Worker('batch-worker.js?v=0.36.1');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
