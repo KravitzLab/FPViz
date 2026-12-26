@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.40.5
+
+- Consolidate Spectral Analysis into the Preprocessing frequency-filtering view and expandable Noise QC power spectrum; retain all manual filtering, batch copy and comparison behavior with unchanged QC scoring.
+- Use a true black dark-mode background with neutral charcoal cards and unchanged light mode.
+
 ## 0.40.4
 
 - Zoom the mirrored Peaks QC distribution using a lower-tail bound and shared directional 90th-percentile upper bound, with no fixed 7 Z minimum. Expand vertical plotting space without changing normalization, bandwidth, peak counts or QC scoring.

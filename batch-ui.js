@@ -84,7 +84,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.40.4');
+      worker = new Worker('batch-worker.js?v=0.40.5');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -217,11 +217,13 @@ function navigable() {
 const batchSettings = {
   load: ['channel names and colors', 'channels'],
   processing: ['preprocessing settings','startStep','endStep','fitMethod','motionMethod','percentile','filter'],
-  spectral: ['filter','filter'],
   peaks: ['prominence','prominence'],
   events: ['event rules','events','movement'],
   perievent: ['event rules and alignment','events','movement','peri']
 };
+function batchSettingsForStage() {
+  return stage==='processing'&&processingView==='filtering'?['filter','filter']:batchSettings[stage];
+}
 function setReportDuration(value) {
   for (const button of $('batchReportDuration').querySelectorAll('button'))
     button.setAttribute('aria-pressed', String(button.dataset.reportSeconds === value));
@@ -266,12 +268,12 @@ function updateBatchControls() {
   $('batchBack').disabled = busy;
   $('batchPrev').disabled = busy || pos <= 0;
   $('batchNext').disabled = busy || pos >= available.length-1;
-  const copy = $('batchCopy'), settings = batchSettings[stage];
+  const copy = $('batchCopy'), settings = batchSettingsForStage();
   copy.hidden = !settings;
   if (settings) {
     copy.textContent = 'Apply '+settings[0]+' to all';
     copy.disabled = busy || !done || (stage === 'events' && !info?.event_types.length)
-      || (stage === 'perievent' && !info?.perievent) || (['processing','spectral','peaks'].includes(stage) && !info?.norm);
+      || (stage === 'perievent' && !info?.perievent) || (['processing','peaks'].includes(stage) && !info?.norm);
     copy.title = done ? 'Keep individual artifact exclusions' : 'Available after processing finishes';
   }
 }
@@ -323,7 +325,10 @@ async function inspectRecording(row, targetStage=stage) {
   if (row.state !== 'done' || !row.data.info || busy) return;
   await task(async () => {
     const previous = batch.active;
-    if (!previous) batch.scroll = window.scrollY;
+    if (!previous) {
+      batch.scroll = window.scrollY;
+      if(targetStage==='processing')processingView=batch.view;
+    }
     const data = await FPVizBatch.open(batchRequest(row), null, backgroundFit);
     if (previous) saveDetail();
     batch.active = row;
@@ -382,7 +387,7 @@ for (const [id, delta] of [['batchNext',1],['batchPrev',-1]]) {
   };
 }
 $('batchCopy').onclick = () => task(async () => {
-  const [label,...keys] = batchSettings[stage], source = detailOptions();
+  const [label,...keys] = batchSettingsForStage(), source = detailOptions();
   const edits = [];
   for (const row of batch.rows) {
     if (row === batch.active || !row.data.info) continue;
@@ -399,7 +404,7 @@ $('batchCopy').onclick = () => task(async () => {
       options[key] = source[key];
     }
     if (stage === 'events') options.peri = null;
-    if (stage === 'processing') {
+    if (stage === 'processing' && processingView!=='filtering') {
       try { FPVizBatch.bounds(row.data.info, options); } catch { continue; }
     }
     edits.push({row, options});
@@ -757,12 +762,13 @@ function channelOverview(row, channel, index) {
       plot(lines,lines[1].name+' · '+(channel.wave ? 'UV' : 'Isosbestic')+' vs. fluorescence',{unit:' AU'});
     }
     if (batch.view === 'norm' && norm) plot([{...norm[0],color:channel.colors.signal},...norm.slice(1)],normLabel+o.percentile+'% baseline',{legend:norm.length>1});
-  } else if (stage === 'spectral' && d.spectra) {
-    const s = d.spectra[index], filter = d.info.bandpass_filter;
-    const hz = s.frequency == null ? '' : ' · peak '+s.frequency.toFixed(3)+' Hz';
-    plot(s.series,'Power (dB/Hz)'+hz,{unit:' Hz'});
-    const band = filter ? [filter.low && '≥ '+filter.low,filter.high && '≤ '+filter.high].filter(Boolean).join(' · ')+' Hz' : 'Filter off';
-    plot(s.traces,band,{legend:true});
+    if (batch.view === 'filtering' && d.spectra) {
+      const s = d.spectra[index], filter = d.info.bandpass_filter;
+      const hz = s.frequency == null ? '' : ' · peak '+s.frequency.toFixed(3)+' Hz';
+      plot(s.series,'Power (dB/Hz)'+hz,{unit:' Hz'});
+      const band = filter ? [filter.low && '≥ '+filter.low,filter.high && '≤ '+filter.high].filter(Boolean).join(' · ')+' Hz' : 'Filter off';
+      plot(s.traces,band,{legend:true});
+    }
   } else if (stage === 'quality' && q) {
     c.classList.add('batch-qc');
     c.replaceChildren(batchScore(channel,q,async()=>{
@@ -900,9 +906,8 @@ function renderBatch() {
   }
   const hints = {
     tracking: 'QC exclusions are carried into tracking. Open a recording to calibrate and clean it up.',
-    processing: 'Open a recording to adjust the fit or baseline.',
-    spectral: 'Open a recording to set a filter for one or all.',
-    quality: 'Amber: suggested artifacts · Red: excluded · Green: kept. Open a recording to review and apply ranges.',
+    processing: 'Open a recording to adjust preprocessing or set a filter for one or all.',
+    quality: 'Amber: suggested artifacts · Red: excluded · Green: kept. Open a recording to review ranges or expand Noise · Power spectrum.',
     peaks: 'Open a recording to adjust peak prominence for one or all.',
     events: 'Define events in one recording, then apply its rules to matching files.',
     perievent: 'Run an alignment in one recording, then apply it to matching files.',

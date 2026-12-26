@@ -4,7 +4,7 @@
   const dialog = byId(''), page = byId('Page'), nav = byId('Topics');
   const search = byId('Search'), browse = byId('Browse'), back = byId('Back');
   const labels = {start:'Quick start', ...Object.fromEntries(tabs), batch:'Multiple recordings', slice:'Review artifacts',
-    plots:'Reading traces', fixes:'Troubleshooting'};
+    plots:'Reading traces', fixes:'Troubleshooting', spectral:'Frequency filtering'};
   const groups = [
     ['Getting started',['start','load','batch','plots']],
     ['Working with signals',['quality','tracking','processing','spectral','peaks']],
@@ -73,7 +73,7 @@
         line('M10 61H64Q104 61 114 22H256Q268 61 307 61H370')+
         line('M104 12V67 M266 12V67',muted,'4 4')+label(51,85,'Slower')+label(185,52,'Keep')+label(320,85,'Faster'),
         'With both cutoffs on, frequencies between them pass through most strongly.'),
-      ['Start with both off','The spectrum shows how much variation happens at each speed. One hertz (Hz) means one cycle per second.'],
+      ['Start with both off','Open Preprocessing → Frequency filtering. The spectrum shows how much variation happens at each speed. One hertz (Hz) means one cycle per second.'],
       ['Low cutoff','Check it to reduce slow drift. Set it too high and you can lose long responses.'],
       ['High cutoff','Check it to soften fast noise. Set it too low and you can flatten sharp peaks. Compare the two traces as you adjust.'],
       'Local adaptive noise is a QC diagnostic only; it does not filter the trace. Manual spectral filters still affect peak detection and Z-scored perievent traces; QC uses the unfiltered trace.',
@@ -82,6 +82,7 @@
       ['Start with the trace','Review amber suggestions on the original and corrected traces. Check or manually select cuts before going to Tracking. Each channel gets its own score. Select a low point on the score line to inspect that part of the recording. The badge covers the full recording, while the line shows five-minute blocks.'],
       ['Reference overlap','Purple points occur early and orange points late. Select a signed five-minute correlation to zoom the trace. Inspect raw channels and events before excluding any span. Local r never removes data or changes the score.'],
       ['What earns points?','Three criteria: Peaks (45 = prominence 40 + dominance 5), Noise (40 = power below 2 Hz), and Reference overlap (15). The Peaks plot compares matched corrected upward and downward events in Z units; raw dominance scoring stays unchanged.'],
+      ['Power spectrum','Expand Noise · Power spectrum to inspect the exact detrended spectrum used by QC. Manual filtering lives in Preprocessing and never changes the QC score.'],
       ['Points lost','The score tile lists each lost point. Raw integrity and artifact burden can cap the score at 59; reference coupling and local instability can cap it at 49. The lowest applicable cap wins. Tap a ? for details.'],
       'This experimental score favors upward signals like GCaMP and GRABDA. A quiet session or genuine dips can score low. Movement can score high.',
       ['slice','processing','plots']],
@@ -204,7 +205,7 @@
     dialog.showModal();
     show(id,false);
   }
-  byId('Open').onclick = () => open(stage);
+  byId('Open').onclick = () => open(stage==='processing'&&processingView==='filtering'?'spectral':stage);
   byId('Start').onclick = () => open('start');
   byId('Close').onclick = () => dialog.close();
   browse.onclick = () => expand(browse.getAttribute('aria-expanded') !== 'true');
@@ -223,7 +224,7 @@
         document.querySelector('dialog[open]') || event.target.isContentEditable ||
         event.target.closest('input,textarea,select')) return;
     event.preventDefault();
-    open(stage);
+    open(stage==='processing'&&processingView==='filtering'?'spectral':stage);
   });
 })();
 
