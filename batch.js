@@ -67,7 +67,7 @@
       fitCache = {key, parameters: results.fit.parameters, solvers: results.fit.solvers, artifactSource: record.id};
       if (reuse && cache.quality && sameParameters(reuse, fitCache.parameters) &&
           run('restore_quality_reports', {reports: cache.quality})) fitCache.quality = cache.quality;
-      run('motion');
+      run('motion', {method:options.motionMethod});
       results.norm = run('norm', {start: current.first, end: null, percentile: options.percentile});
     } catch (error) { errors.push('Preprocessing · ' + error.message); }
     if (results.norm) {
@@ -183,6 +183,8 @@
     }
     const withBouts = rows.some(row => row.data.info?.movement);
     const extra = withBouts ? ['Movement_bouts', 'Immobility_bouts', 'Speed_coverage_pct'] : [];
+    const methods = rows.some(row=>row.options.motionMethod==='lowess');
+    if (methods) extra.push('Motion_method');
     const lines = [[...columns, ...extra].join(',')];
     for (const {index, record, data, options} of rows) {
       const {info, quality, peaks, peri, warnings = [], errors = []} = data;
@@ -200,7 +202,8 @@
           score?.artifact?.deduction, score?.artifact?.flaggedFraction, score?.artifact?.referenceFraction,
           score?.artifact?.coincident, score?.artifact?.coincidence, score?.artifact?.excess,
           score?.losses?.map(l=>l.reason+': '+l.points).join(' · '), score?.artifact?.extremeRatio, score?.artifact?.extremePoints, score?.protocol, score?.base, score?.caps?.map(c=>c.reason+': '+c.limit).join(' · '), score?.diagnostics?.rawFraction, score?.diagnostics?.global?.lagged, score?.diagnostics?.global?.nonlinear, score?.diagnostics?.amplitudeRatio, score?.diagnostics?.windowCount, score?.diagnostics?.global?.zero, score?.diagnostics?.localLagFraction, score?.diagnostics?.localNonlinearFraction, score?.diagnostics?.fluorescence?.rail, score?.diagnostics?.fluorescence?.plateau, score?.diagnostics?.uv?.rail, score?.diagnostics?.uv?.plateau,
-          ...(withBouts ? [info?.movement?.movement_bouts, info?.movement?.immobility_bouts, info?.movement?.speed_coverage] : [])
+          ...(withBouts ? [info?.movement?.movement_bouts, info?.movement?.immobility_bouts, info?.movement?.speed_coverage] : []),
+          ...(methods ? [info?.motion ? (info.motionMethod ?? 'ols') : ''] : [])
         ].map(escape).join(','));
       }
     }

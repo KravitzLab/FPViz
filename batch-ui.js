@@ -84,7 +84,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.36.1');
+      worker = new Worker('batch-worker.js?v=0.37.0');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -216,7 +216,7 @@ function navigable() {
 }
 const batchSettings = {
   load: ['channel names and colors', 'channels'],
-  processing: ['fit and baseline','startStep','endStep','fitMethod','percentile'],
+  processing: ['fit, motion and baseline','startStep','endStep','fitMethod','motionMethod','percentile'],
   spectral: ['filter','filter'],
   peaks: ['prominence','prominence'],
   events: ['event rules','events','movement'],
@@ -282,7 +282,7 @@ function detailOptions() {
     channels: Object.fromEntries(info.channels.map(c => [c.id, {label:c.label, colors:c.colors}])),
     ranges: info.slice?.ranges ?? [],
     startStep: number('fitStart'),
-    fitMethod: $('fitMethod').value,
+    fitMethod: $('fitMethod').value, motionMethod: $('motionMethod').value,
     endStep: $('fitEnd').value === $('fitEnd').max ? null : number('fitEnd'),
     percentile: number('percentile'), prominence: number('prominence'),
     filter: info.bandpass_filter ? {low:info.bandpass_filter.low, high:info.bandpass_filter.high} : null,
@@ -339,6 +339,7 @@ async function inspectRecording(row) {
     sliceRanges = [];
     $('percentile').value = opt.percentile;
     $('fitMethod').value = opt.fitMethod ?? 'legacy';
+    $('motionMethod').value = opt.motionMethod ?? 'ols';
     $('prominence').value = $('prominenceValue').textContent = opt.prominence;
     batch.appliedEvents = data.eventResult ? opt.events : null;
     eventDefs = structuredClone(opt.events?.eventDefs ?? []);
@@ -614,7 +615,7 @@ function miniChart(series, title, options = {}) {
     // Combine the worker's time bins into actual canvas columns at the
     // current size. Never connect one column's high to the next one's low.
     const columns = Math.max(1,Math.round((right-left)*ratio));
-    for (const {x,y,kind,color:stroke,dash,envelope,limits} of series) {
+    for (const {x,y,kind,color:stroke,dash,envelope,limits,clock} of series) {
       const points = kind === 'markers';
       ctx.globalAlpha = options.video ? .18 : points && !options.peaks ? .38 : 1;
       ctx.strokeStyle = ctx.fillStyle = stroke || color('accent2');
@@ -648,6 +649,7 @@ function miniChart(series, title, options = {}) {
             const edge = v < top ? top : bottom, base = v < top ? top+4 : bottom-4;
             ctx.moveTo(u,edge); ctx.lineTo(u-2.5,base); ctx.lineTo(u+2.5,base);
           } else ctx.arc(u,v,options.trend?2.2:1.55,0,2*Math.PI);
+          if (clock) ctx.fillStyle=timeColor(clock,clock.times[i]);
           ctx.fill();
           if (points) continue;
           ctx.beginPath();
@@ -712,6 +714,7 @@ function channelOverview(row, channel, index) {
   };
   const note = message => c.append(el('span','batch-note',message));
   const norm = d.norm?.[index]?.series;
+  const normLabel = d.info.motionMethod==='lowess'?'LOWESS Z-score · ':'Corrected Z-score · ';
   const raw = d.raw?.[0]?.series.slice(index*2,index*2+2);
   const q = d.quality?.[index];
   if (stage === 'load' || stage === 'slice') {
@@ -724,10 +727,11 @@ function channelOverview(row, channel, index) {
   } else if (stage === 'processing') {
     if (batch.view === 'fit' && d.fit) plot(d.fit[index].series, 'Bleaching (AU)', {legend:true});
     if (batch.view === 'motion' && d.motion) {
-      const lines = d.motion[index].series;
+      const {series,referenceTiming}=d.motion[index];
+      const lines = [{...series[0],clock:referenceTiming},series[1]];
       plot(lines,lines[1].name+' · '+(channel.wave ? 'UV' : 'Isosbestic')+' vs. fluorescence',{unit:' AU'});
     }
-    if (batch.view === 'norm' && norm) plot([{...norm[0],color:channel.colors.signal}],'Corrected Z-score · '+o.percentile+'% baseline');
+    if (batch.view === 'norm' && norm) plot([{...norm[0],color:channel.colors.signal}],normLabel+o.percentile+'% baseline');
   } else if (stage === 'spectral' && d.spectra) {
     const s = d.spectra[index], filter = d.info.bandpass_filter;
     const hz = s.frequency == null ? '' : ' · peak '+s.frequency.toFixed(3)+' Hz';
@@ -744,7 +748,7 @@ function channelOverview(row, channel, index) {
     }));
     if (norm) {
       const trace = plot([{...norm[0],color:channel.colors.signal}],
-        'Corrected Z-score · '+o.percentile+'% baseline', {ranges:q.flagged});
+        normLabel+o.percentile+'% baseline', {ranges:q.flagged});
       trace.querySelector('.batch-caption').prepend(name);
     } else {
       c.prepend(name);

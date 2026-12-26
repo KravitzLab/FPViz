@@ -295,6 +295,24 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .processing-sidebar { display: grid; align-content: start; gap: 12px; padding: 8px; }
 .processing-sidebar nav { display: grid; gap: 5px; }
 .processing-controls { border-top: 1px solid var(--border); padding: 10px 4px 4px; }
+#motionMethod { width:100%; margin-bottom:5px; }
+#motionFitPlots .plot, #motionPlots .plot { height:245px; }
+.reference-time { min-width:0; font-size:12px; margin-top:12px; font-variant-numeric:tabular-nums; }
+.reference-time.card { padding:13px 16px; margin:10px 0; }
+.reference-heading,.reference-foot { display:flex; justify-content:space-between; gap:4px 12px; flex-wrap:wrap; align-items:baseline; }
+.reference-heading strong { font-size:14px; }
+.reference-heading span,.reference-help,.reference-foot span,.reference-ticks,.reference-scale { color:var(--muted); }
+.reference-foot { margin-top:5px; }
+.reference-help { margin-top:5px; line-height:1.4; }
+.reference-scale { display:flex; gap:7px; align-items:center; margin-top:6px; font-size:11px; }
+.reference-scale span:nth-child(2) { height:5px; border-radius:4px; flex:1; }
+.reference-bars { position:relative; height:74px; margin:10px 3px 0 23px; border-block:1px solid var(--border);
+  background:linear-gradient(transparent calc(50% - .5px),var(--muted) calc(50% - .5px),var(--muted) calc(50% + .5px),transparent calc(50% + .5px)); }
+.reference-ticks { position:absolute; right:calc(100% + 5px); top:-6px; bottom:-6px; display:flex; flex-direction:column; justify-content:space-between; font-size:10px; text-align:right; }
+.reference-bars .reference-bin { display:block; position:absolute; top:0; height:100%; min-width:0; padding:0; margin:0; border:0; border-radius:0; background:transparent; }
+.reference-bars .reference-bin:is(:hover,:focus-visible) { background:var(--border); outline:1px solid var(--text); z-index:1; }
+.reference-bin span { position:absolute; left:6%; width:88%; min-height:1px; border-radius:1px; }
+.reference-foot output { font-size:12px; color:var(--text); }
 .processing-controls h3 { font-size: 14px; margin: 0 0 10px; }
 .processing-control { margin: 0 0 12px; }
 .processing-control label { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; margin-bottom: 4px; }
@@ -645,8 +663,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 }
 
 .usage-footer{padding:18px 12px;text-align:center;color:var(--muted);font-size:12px}.usage-dialog{width:min(440px,calc(100vw - 48px));box-sizing:border-box}.usage-dialog p{line-height:1.5;margin:10px 0;font-size:13px}.usage-dialog .usage-toggle{display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid var(--border);padding:12px 0 4px;font-size:13px}.usage-dialog .usage-toggle .usage-switch{display:inline-flex;align-items:center;gap:8px;flex:none;position:relative;cursor:pointer}.usage-dialog .usage-toggle .usage-switch input{position:absolute;opacity:0;width:1px;height:1px;padding:0;margin:0;accent-color:#38ad86}.usage-switch-track{position:relative;width:42px;height:24px;border-radius:999px;background:#657284;transition:background .15s ease;box-shadow:inset 0 0 0 1px #0002}.usage-switch-track::before{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:white;box-shadow:0 1px 3px #0004;transition:transform .15s ease}.usage-switch input:checked+.usage-switch-track{background:#38ad86}.usage-switch input:checked+.usage-switch-track::before{transform:translateX(18px)}.usage-switch input:focus-visible+.usage-switch-track{outline:2px solid #82d5b6;outline-offset:3px}.usage-switch input:disabled+.usage-switch-track,.usage-switch input:disabled~.usage-switch-state{opacity:.55;cursor:not-allowed}.usage-switch-state{font-size:12px;min-width:20px}.usage-switch-state::before{content:"Off"}.usage-switch input:checked~.usage-switch-state::before{content:"On"}@media(prefers-reduced-motion:reduce){.usage-switch-track,.usage-switch-track::before{transition:none}}.usage-dialog .usage-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px}.usage-dialog .usage-actions form{margin:0 0 0 auto}.usage-dialog .usage-actions small{font-size:11px;color:var(--muted)}</style>
-<link rel="stylesheet" href="guide.css?v=0.36.3">
-<link rel="stylesheet" href="batch.css?v=0.36.3">
+<link rel="stylesheet" href="guide.css?v=0.37.0">
+<link rel="stylesheet" href="batch.css?v=0.37.0">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -657,7 +675,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.36.3</span>
+      <span id="appVersion">v0.37.0</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -853,6 +871,14 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
             <option value="fast">Fast</option><option value="legacy">Legacy</option>
           </select>
           <p id="fitSolverNote" class="hint" role="status" hidden></p>
+        </div>
+        <div class="processing-control">
+          <label for="motionMethod">Motion correction</label>
+          <select id="motionMethod" aria-describedby="motionNote">
+            <option value="ols">Linear (OLS)</option>
+            <option value="lowess">LOWESS (experimental)</option>
+          </select>
+          <p id="motionNote" class="hint" hidden>Fits a curve over reference amplitude using a 40% span. Check for loss of real peaks. QC always uses OLS.</p>
         </div>
         <div class="processing-control">
           <label for="percentile">Baseline percentile <output id="percentileValue">25%</output></label>
@@ -1129,12 +1155,12 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     <p id="qcPCAWaveformNote" class="hint"></p></aside></div>
   <p id="qcPCAMethod" class="hint"></p>
 </dialog>
-<script src="qc-pca.js?v=0.36.3"></script>
-<script src="numerics.js?v=0.36.3"></script>
-<script src="engine.js?v=0.36.3"></script>
-<script src="batch-files.js?v=0.36.3"></script>
-<script src="batch.js?v=0.36.3"></script>
-<script src="analytics.js?v=0.36.3"></script>
+<script src="qc-pca.js?v=0.37.0"></script>
+<script src="numerics.js?v=0.37.0"></script>
+<script src="engine.js?v=0.37.0"></script>
+<script src="batch-files.js?v=0.37.0"></script>
+<script src="batch.js?v=0.37.0"></script>
+<script src="analytics.js?v=0.37.0"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -1185,7 +1211,7 @@ function closeFitWorker(worker) {
 window.addEventListener('pagehide',()=>idleFitWorkers.forEach((_,worker)=>closeFitWorker(worker)));
 async function fitInBackground(time,values,maximum,signal,key,strategy) {
   if(signal.aborted)return null;
-  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.36.3');
+  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.37.0');
   clearTimeout(idleFitWorkers.get(worker));
   idleFitWorkers.delete(worker);
   let cancel,result;
@@ -1727,11 +1753,25 @@ function draw(chart,data,current,compact=false){let css=getComputedStyle(documen
     const range=bindTraceScale(chart,data.series);
     if(range)layout.yaxis.range=range;
   }
+  if(data.referenceTiming) {
+    const timing=data.referenceTiming, dots=data.series[0];
+    dots.pointColors=timing.times.map(t=>timeColor(timing,t));
+    dots.markerOpacity=.75;
+    dots.markerSize=4;
+    dots.name='Time';
+  }
   // A separate WebGL context for every small line chart slows tab changes.
   // Use vector paths for bounded previews, reserving WebGL for dense dots.
-  const renderer=data.series.some(s=>s.kind==='markers'&&s.x.length>1000)?'scattergl':'scatter';
+  const renderer=!data.referenceTiming && data.series.some(s=>s.kind==='markers'&&s.x.length>1000)?'scattergl':'scatter';
   const plot=chart.data?Plotly.react:Plotly.newPlot;
-  return plot(chart,[...plotSeries(data,renderer),...eventTraces(data,layout)],layout,{responsive:true,displaylogo:false,...(data.peakRaw?{doubleClick:'autosize'}:{}),toImageButtonOptions:{format:'png',filename:basename()+'_'+current,scale:2}}).then(()=>{if(current==='slice')chart.on('plotly_selected',selectSliceRange);if(data.peakRaw){chart.dataset.peakTrace='';markOffscalePeaks(chart);chart.on('plotly_afterplot',()=>markOffscalePeaks(chart));chart.on('plotly_relayout',event=>{const update=xRangeUpdate(event);if(update)syncPeakZoomFromChart(update);});}else if(current!=='spectral'&&/^Time/.test(data.x))linkTimeAxis(chart,data.x);})}
+  const lines=plotSeries(data,renderer);
+  if(data.referenceTiming) {
+    lines[0].customdata=data.referenceTiming.times.map(formatPeakTime);
+    lines[0].hovertemplate='%{customdata}<br>Reference %{x:.3f}<br>Signal %{y:.3f}<extra></extra>';
+    lines[0].showlegend=false;
+    lines[1].line.width=2.5;
+  }
+  return plot(chart,[...lines,...eventTraces(data,layout)],layout,{responsive:true,displaylogo:false,...(data.peakRaw?{doubleClick:'autosize'}:{}),toImageButtonOptions:{format:'png',filename:basename()+'_'+current,scale:2}}).then(()=>{if(current==='slice')chart.on('plotly_selected',selectSliceRange);if(data.peakRaw){chart.dataset.peakTrace='';markOffscalePeaks(chart);chart.on('plotly_afterplot',()=>markOffscalePeaks(chart));chart.on('plotly_relayout',event=>{const update=xRangeUpdate(event);if(update)syncPeakZoomFromChart(update);});}else if(current!=='spectral'&&/^Time/.test(data.x))linkTimeAxis(chart,data.x);})}
 // Draw each event type as one trace of vertical lines on a hidden 0–1 axis, so the legend can toggle it.
 function eventTraces(data,layout) {
   if (!data.eventSpace || !info?.event_types.length) return [];
@@ -2195,7 +2235,68 @@ for(const side of ['Low','High']) {
   };
 }
 
+// Keep the QC thumbnail, time strip and motion scatter on one clock and palette.
+const timePalette=['#8854cf','#526fd6','#3387dc','#189ac8','#109e9a','#26aa78','#81ad49','#c5a633','#e59032','#db633e'];
+function timeColor(clock,t) {
+  const fraction=(t-clock.first)/Math.max(.001,clock.last-clock.first);
+  return timePalette[Math.min(timePalette.length-1,Math.floor(fraction*timePalette.length))];
+}
+function referencePanel(clock,globalR,focus) {
+  const panel=el('section','reference-time'+(focus?' card':''));
+  const title=el('div','reference-heading');
+  const valid=clock.windows.filter(w=>w.r!==null);
+  const stats=el('span','', 'Global r = '+globalR.toFixed(3));
+  title.append(el('strong','','Reference overlap by minute'),stats);
+  const scale=el('div','reference-scale');
+  const stripe=el('span');
+  stripe.style.background='linear-gradient(to right,'+timePalette.join(',')+')';
+  scale.append(el('span','',formatPeakTime(clock.first)),stripe,el('span','',formatPeakTime(clock.last)));
+  panel.append(title);
+  if (!valid.length) {
+    panel.append(scale,el('div','reference-help','Local r needs a continuous minute with variation in both channels.'));
+    return panel;
+  }
+  const readout=el('output');
+  const summary=valid.filter(w=>w.r<0).length+' negative · '+valid.filter(w=>w.r>0).length+' positive';
+  readout.textContent=summary;
+  const plot=el('div','reference-bars');
+  const ticks=el('div','reference-ticks');
+  ticks.append(...['+1','0','−1'].map(t=>el('span','',t)));
+  plot.append(ticks);
+  const duration=Math.max(clock.last-clock.first,clock.windows.at(-1).end-clock.first);
+  for (const w of clock.windows) {
+    const item=el(focus?'button':'span','reference-bin');
+    const label=formatPeakTime(w.start)+'–'+formatPeakTime(w.end)+' · '+(w.r===null?'flat channel':'r = '+w.r.toFixed(3))+' · '+w.n+' pairs';
+    item.style.left=100*(w.start-clock.first)/duration+'%';
+    item.style.width=100*(w.end-w.start)/duration+'%';
+    item.title=label;
+    if (focus) {
+      item.type='button';
+      item.setAttribute('aria-label','View trace at '+label);
+      item.onclick=()=>focus(w);
+    } else {
+      item.tabIndex=0;
+      item.setAttribute('role','img');
+      item.setAttribute('aria-label',label);
+    }
+    const bar=el('span');
+    bar.style.bottom=(50+Math.min(0,w.r)*50)+'%';
+    bar.style.height=Math.abs(w.r)*50+'%';
+    bar.style.background=w.r===null?'var(--muted)':timeColor(clock,w.start+30);
+    item.append(bar);
+    item.onpointerenter=item.onfocus=()=>{readout.textContent=label};
+    item.onpointerleave=item.onblur=()=>{readout.textContent=summary};
+    plot.append(item);
+  }
+  const foot=el('div','reference-foot');
+  foot.append(readout,el('span','',focus?'Select a minute to zoom the trace.':'Colors show recording time.'));
+  panel.append(plot,scale,foot);
+  if (focus) panel.append(el('div','reference-help','Signed Pearson r before correction. Compare shared changes with raw signals and events. Selecting a minute never excludes data.'));
+  return panel;
+}
+
 async function renderPreprocessing() {
+  $('normHeading').textContent='Final Z-scored trace'+(info?.motionMethod==='lowess'?' · LOWESS':'');
   $('motionFitTitle').textContent=info?.input?'Isosbestic–fluorescence fit':'UV–fluorescence fit';
   const jobs=[];
   for (const step of processingView==='fit'?['fit','debleach']:[processingView]) {
@@ -2214,6 +2315,7 @@ async function renderPreprocessing() {
       const index=step==='motion'?Math.floor(i/2):i;
       plotScale(chart,heading,(regression?'regression':step)+':'+index,data.title);
       target.append(chart);
+      if (regression && data.referenceTiming) target.append(referencePanel(data.referenceTiming,data.referenceR));
       jobs.push(draw(chart,data,step,true));
     }
   }
@@ -2385,8 +2487,8 @@ function qualityFactorLabel(factor,channel) {
     peak_dominance:'Are the larger peaks taller than the dips are deep? Each dot is one event used for scoring. White lines show average sizes in signal units (AU). The score uses the middle sizes so one huge spike has less influence.',
     low_fraction:'The colored line shows slower changes below 2 Hz. Gray shows faster changes, which can include noise. The vertical scale is logarithmic (dB) so weaker frequencies are easier to see. The percentage uses the original power values.',
     decay_rise:'How quickly do peaks rise and fade? The curve is the average of the peaks we could time. The blue and colored bars show average times from half height to the top and back down to half height.',
-    transient_z:'How far do typical upward peaks stick out after correcting for bleaching and movement? Z units measure peak height relative to the noise in the quietest quarter of the corrected signal. The white line marks the median. The score always uses the same baseline rule, regardless of your filter or Z-score settings.',
-    reference_r:'This is the same r as the reference fit in Preprocessing. Bleaching has been removed, but motion has not been subtracted yet. Each dot pairs one reference and signal reading. They move together for positive r and in opposite directions for negative r. Either can reflect movement.'
+    transient_z:'How far do typical upward peaks stick out after bleaching and linear (OLS) motion correction? Z units measure peak height relative to the noise in the quietest quarter of the corrected signal. The white line marks the median. The score always uses the same baseline rule, regardless of your filter or Z-score settings.',
+    reference_r:'This is the same r as the reference fit in Preprocessing. Bleaching has been removed, but motion has not been subtracted yet. Each dot pairs one reference and signal reading. They move together for positive r and in opposite directions for negative r. Either can reflect movement. Color shows time from purple to orange. Local correlations are for review only and do not change the score.'
   };
   const higher=strong>weak;
   const limits=factor.magnitude?'Full points at |r| ≤ 0.05.':points===weight&&(higher?value<strong:value>strong)
@@ -2635,11 +2737,15 @@ function qualityMini(factor, channel) {
     const X=u=>3+194*(u-left)/(right-left||1),Y=v=>53-50*(v-low)/(high-low||1);
     if(left<0&&right>0)line(X(0),0,X(0),56);
     if(low<0&&high>0)line(0,Y(0),200,Y(0));
-    const dots=x.map((u,i)=>'M'+X(u).toFixed(2)+','+Y(y[i]).toFixed(2)+'h.01').join('');
-    path(dots,'var(--muted)',2,'none',.58);
+    const clock=plots.referenceTiming, groups=new Map();
+    x.forEach((u,i)=>{
+      const color=clock?timeColor(clock,clock.times[i]):'var(--muted)';
+      groups.set(color,(groups.get(color)??'')+'M'+X(u).toFixed(2)+','+Y(y[i]).toFixed(2)+'h.01');
+    });
+    for(const [color,dots] of groups) path(dots,color,2,'none',.78);
     line(X(left),Y(fit(left)),X(right),Y(fit(right)),'var(--danger)',1.8);
     label(channel.wave?'410 vs '+channel.wave+' nm':'Isosbestic vs fluorescence');
-    description='Before motion correction. Bleaching-corrected reference on x and signal on y. Fit uses every retained pair. r = '+qualityValue(factor.value,factor.key)+'.';
+    description='Color runs from purple at the start to orange at the end. Before motion correction. Bleaching-corrected reference on x and signal on y. Fit uses every retained pair. r = '+qualityValue(factor.value,factor.key)+'.';
   }
   figure.setAttribute('aria-label',description);
   figure.title=description;
@@ -2903,7 +3009,7 @@ function qualityViewer(channels) {
     const fullLimits=FPVizEngine.traceLimits(z,mask);
     const name=channel.id+' corrected trace';
     const head=el('div','qc-trace-head');
-    head.append(qualityLabel('h3','Corrected Z-score',
+    head.append(qualityLabel('h3',channel.corrected.method==='lowess'?'LOWESS trace · QC uses OLS':'Corrected Z-score',
       'This is the final preprocessed signal before any optional spectral filter. The baseline uses the lowest '+percentile+'% of corrected readings. Amber bands mark possible artifacts.',
       'Drag across the trace to zoom. Drag the overview below to scroll. Double-click for the full recording. Zooming leaves the score unchanged.'));
     const bar=el('div','peak-zoombar'),presets=el('div','peak-zoom-presets'),nav=el('div','peak-zoom-nav');
@@ -3123,7 +3229,7 @@ function qualityViewer(channels) {
       if(frame)cancelAnimationFrame(frame);
     };
   }
-  return {card,focusBlock,attach};
+  return {card,focusBlock,focusMinute:block=>show(block.start,60),attach};
 }
 
 
@@ -3178,7 +3284,10 @@ async function renderSignalQuality(area) {
     panel.append(header,qualityOverview(channel,viewer.focusBlock,flagged?()=>{
       const review=$('quality-review-'+index);
       if(review){review.open=true;review.scrollIntoView({block:'start'});}
-    }:null),viewer.card(channel,index));
+    }:null));
+    if(channel.plots.referenceTiming) panel.append(referencePanel(channel.plots.referenceTiming,
+      channel.metrics.reference_r,channel.corrected?viewer.focusMinute:null));
+    panel.append(viewer.card(channel,index));
     if(flagged) {
       const review=qualityArtifactReview(channel,index,jobs,exclusions);
       review.id='quality-review-'+index;
@@ -3269,6 +3378,7 @@ function updateUploadControls() {
 }
 
 function initializeRecording() {
+  $('motionMethod').value='ols';
   $('fitMethod').value=preferredFitMethod;
   singleScales.clear();
   results={};
@@ -3487,7 +3597,8 @@ $('demoBtn').onclick=()=>task(async()=>{
 const fitInputs=['fitStart','fitEnd'], normInputs=['percentile'];
 
 function updateProcessingInputs() {
-  for (const id of [...fitInputs,...normInputs,'fitMethod']) $(id).disabled=busy||!info;
+  $('motionNote').hidden=$('motionMethod').value!=='lowess';
+  for (const id of [...fitInputs,...normInputs,'fitMethod','motionMethod']) $(id).disabled=busy||!info;
   const note=$('fitSolverNote'), methods=Object.values(results.fit?.solvers??{});
   const legacy=methods.filter(s=>s==='legacy').length;
   note.hidden=$('fitMethod').value!=='fast'||!legacy||!info?.fit;
@@ -3533,7 +3644,7 @@ function processRecording(changedStage) {
       }
       if (!info.motion) {
         await showProcessingStep('Correcting motion…',1);
-        call('motion');
+        call('motion',{method:$('motionMethod').value});
       }
       if (!info.norm) {
         await showProcessingStep('Calculating Z-scores…',2);
@@ -3570,6 +3681,7 @@ for (const id of fitInputs) {
   };
   $(id).onchange=()=>processRecording('fit');
 }
+$('motionMethod').onchange=()=>processRecording('motion');
 $('fitMethod').onchange=()=>{
   if (!batch?.active) {
     preferredFitMethod=$('fitMethod').value;
@@ -4315,9 +4427,9 @@ $('renameChannels').onclick=()=>openChannelDialog();
 update();
 render();
 </script>
-<script src="qc-report.js?v=0.36.3"></script>
-<script src="batch-ui.js?v=0.36.3"></script>
-<script src="guide.js?v=0.36.3"></script>
+<script src="qc-report.js?v=0.37.0"></script>
+<script src="batch-ui.js?v=0.37.0"></script>
+<script src="guide.js?v=0.37.0"></script>
 </body></html>
 
 

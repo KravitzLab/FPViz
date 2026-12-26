@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.37.0
+
+- Show recording time on reference scatterplots and signed one-minute correlations. Select a minute in QC to inspect the corrected trace.
+- Add optional robust LOWESS motion subtraction for single recordings and batches. Keep linear OLS as the default and preserve the integrated QC protocol.
+
 ## 0.36.3
 
 - Load the original sample and all seven tracking samples together with one Load sample data button; exclude sample batches from usage recording counts.

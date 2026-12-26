@@ -513,6 +513,66 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
       : 1 - base * betaFraction(1 - x, b, a) / b;
   }
 
+  // LOWESS along reference amplitude, not recording time. Binned moments
+  // bound the cost of local fits while every retained pair contributes.
+  function lowess(reference, signal) {
+    const n = reference.length, span = .4, passes = 2;
+    const order = Uint32Array.from({length:n}, (_,i) => i).sort((a,b) => reference[a]-reference[b]);
+    const x = Float64Array.from(order,i=>reference[i]), y = Float64Array.from(order,i=>signal[i]);
+    const knots = [...new Set(Array.from({length:81}, (_,j)=>quantile(x,j/80)))];
+    if (knots.length < 2) throw Error('LOWESS needs a varying reference.');
+    const count = Math.min(400,n);
+    const bins = Array.from({length:count}, (_,j)=>{
+      const a=Math.floor(j*n/count), b=Math.floor((j+1)*n/count);
+      return {a,b,center:mean(x.subarray(a,b))};
+    });
+    const kernels = knots.map(k=>{
+      const distances = bins.map(b=>Math.abs(b.center-k));
+      const sorted = distances.slice().sort((a,b)=>a-b);
+      const radius = sorted[Math.floor(span*count)];
+      // Tied amplitudes can put every neighbor exactly on the tricube
+      // boundary. Give the nearest tied bins equal weight in that case.
+      if (radius===sorted[0]) return distances.map(d=>Number(d===radius));
+      return distances.map(d=>d===0 ? 1 : d>=radius ? 0 : (1-(d/radius)**3)**3);
+    });
+    const weights = new Float64Array(n).fill(1), residuals = new Float64Array(n);
+    const fitted = new Float64Array(n), curve = new Array(knots.length);
+    for (let pass=0;pass<=passes;pass++) {
+      for (const bin of bins) {
+        let w=0,sx=0,sy=0,xx=0,xy=0;
+        for (let i=bin.a;i<bin.b;i++) {
+          const v=weights[i];
+          w+=v; sx+=v*x[i]; sy+=v*y[i]; xx+=v*x[i]*x[i]; xy+=v*x[i]*y[i];
+        }
+        Object.assign(bin,{w,sx,sy,xx,xy});
+      }
+      for (const [j,k] of knots.entries()) {
+        let w=0,sx=0,sy=0,xx=0,xy=0;
+        for (let i=0;i<count;i++) {
+          const b=bins[i], v=kernels[j][i];
+          w+=v*b.w; sx+=v*b.sx; sy+=v*b.sy; xx+=v*b.xx; xy+=v*b.xy;
+        }
+        // If robust weights drop the entire neighborhood, retain its previous fit.
+        if (!w) {
+          if (pass) continue;
+          throw Error('Insufficient distinct reference values for LOWESS.');
+        }
+        const variance=xx-sx*sx/w;
+        const slope=variance>Math.max(1e-15,1e-12*xx) ? (xy-sx*sy/w)/variance : 0;
+        curve[j]=sy/w+slope*(k-sx/w);
+        if (!Number.isFinite(curve[j])) throw Error('LOWESS fit is not finite.');
+      }
+      interpolate(x,knots,curve,false,0,fitted);
+      if (pass===passes) break;
+      for (let i=0;i<n;i++) residuals[i]=Math.abs(y[i]-fitted[i]);
+      const scale=Math.max(1e-9,6*medianInPlace(residuals));
+      for (let i=0;i<n;i++) weights[i]=Math.max(0,1-((y[i]-fitted[i])/scale)**2)**2;
+    }
+    const estimated=new Float64Array(n);
+    for (let i=0;i<n;i++) estimated[order[i]]=fitted[i];
+    return {estimated, model:{method:'lowess',span, robustPasses:passes, reference:knots, prediction:curve}};
+  }
+
   function regression(x, y) {
     const xMean = mean(x), yMean = mean(y);
     let sx = 0, sy = 0, cross = 0;
@@ -658,7 +718,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   }
 
   root.FPVizNumerics = {
-    doubleExponential, fitExponential, fitExponentialResult, quantile, selectInPlace, quantileInPlace, median, medianInPlace, mean, ss, sampleSD, regression,
+    doubleExponential, fitExponential, fitExponentialResult, quantile, selectInPlace, quantileInPlace, median, medianInPlace, mean, ss, sampleSD, regression, lowess,
     interpolate, butterworth, zeroPhase, findPeaks
   };
   if (typeof module !== 'undefined') module.exports = root.FPVizNumerics;

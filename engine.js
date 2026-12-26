@@ -898,6 +898,7 @@
         rate: 1 / this.interval, unit: this.scale === 1000 ? 'ms' : 's', cuts: this.log.length,
         slice: this.settings.slice ?? null, raw_first: raw[0], raw_last: raw.at(-1), raw_n: raw.length,
         events: this.eventCount ??= d.Events?.reduce((count, value) => count + +(value !== ''), 0) ?? 0,
+        ...(this.motionModels ? {motionMethod:'lowess'} : {}),
         tracking: this.track !== null, fit: this.fit !== null, motion: this.motion !== null,
         norm: this.norm !== null, tracked: this.tracking !== null, peaks: this.peaks !== null,
         bandpass_filter: this.settings.bandpass_filter ?? null, bandpass_applied: Boolean(this.bandpass),
@@ -962,6 +963,7 @@
       } else if (stage !== 'peaks' && stage !== 'perievent') this.spectralCache = null;
       const entries = Object.entries(sections);
       for (const [key, columns] of entries.slice(entries.findIndex(([key]) => key === stage))) {
+        if (key==='motion') this.motionModels=null;
         this[key] = null;
         delete this.settings[key];
         for (const base of columns) for (const channel of this.channels) delete this.data[this.col(channel, base)];
@@ -1465,25 +1467,34 @@
       return this.channels.length === 1 ? results[this.channels[0].id] : results;
     }
 
-    correct() {
+    correct({method='ols'} = {}) {
+      if (!['ols','lowess'].includes(method)) throw Error('Unknown motion correction method.');
       if (!this.fit) throw Error('Run double-exponential fit first.');
-      const d = this.data, motion = {};
+      const d = this.data, motion = {}, alternatives = {};
       for (const channel of this.channels) {
-        motion[channel.id] = this.referenceFit(channel).fit;
+        // QC always uses the same OLS coefficients, including corrected
+        // peak prominence and artifact checks, regardless of analysis method.
+        const {uv,fl,fit} = this.referenceFit(channel);
+        motion[channel.id] = fit;
+        if (method==='lowess') alternatives[channel.id] = N.lowess(uv,fl);
       }
       this.clearProcessing('motion');
       for (const channel of this.channels) {
         const fl = d[this.col(channel, debleached[0])], uv = d[this.col(channel, debleached[1])];
         const { intercept, slope } = motion[channel.id];
-        const estimated = d[this.col(channel, 'Estimated Motion')] = new Float64Array(uv.length);
+        const alternative=alternatives[channel.id];
+        const estimated = d[this.col(channel, 'Estimated Motion')] = alternative?.estimated ?? new Float64Array(uv.length);
         const corrected = d[this.col(channel, 'CorrectedFluorescence')] = new Float64Array(fl.length);
         for (let i = 0; i < fl.length; i++) {
-          estimated[i] = intercept + slope * uv[i];
+          if (!alternative) estimated[i] = intercept + slope * uv[i];
           corrected[i] = fl[i] - estimated[i];
         }
       }
       this.motion = motion;
-      return this.settings.motion = this.perChannel(motion);
+      this.motionModels = method==='lowess'
+        ? Object.fromEntries(this.channels.map(({id})=>[id,{...alternatives[id].model,ols:motion[id]}]))
+        : null;
+      return this.settings.motion = this.perChannel(this.motionModels ?? motion);
     }
 
     normalize({ start = 0, end = null, percentile = 25 }) {
@@ -2393,10 +2404,15 @@
         // Only the dots are sampled. The line and signed r use every retained pair.
         const pairs = trace(uv, fl, 'Samples', gray, 'markers', limit);
         pairs.limits = traceLimits(fl, mask(channel));
-        const regression = { ...P(titled(channel, 'Motion regression'), [
-            pairs,
-            trace(extent, extent.map(value => intercept + slope * value), 'OLS fit · r = ' + r.toFixed(3), red)
-          ], 'Debleached fluorescence', channel.wave ? 'Debleached UV' : 'Debleached isosbestic'), panel: 'regression' };
+        const model=session.motionModels?.[channel.id];
+        const fitLine=model
+          ? trace(model.reference,model.prediction,'LOWESS · Pearson r = '+r.toFixed(3),red)
+          : trace(extent,extent.map(value=>intercept+slope*value),'OLS fit · r = '+r.toFixed(3),red);
+        const rate=1/session.interval, clock=d.TimeStamp_Sec_Original;
+        const timing=referenceTiming(clock,qualityTiming(clock,d.SpliceSegment,rate).ids,rate,uv,fl,pairs.x.length);
+        const regression = { ...P(titled(channel, 'Motion regression'), [pairs,fitLine],
+          'Debleached fluorescence', channel.wave ? 'Debleached UV' : 'Debleached isosbestic'),
+          panel: 'regression', referenceTiming:timing, referenceR:r };
         if (regressionOnly) return [regression];
         return [regression,
           P(titled(channel, 'Motion correction'), [
@@ -2686,6 +2702,24 @@
       }
     }
     return { ids, missing, irregular: intervals ? irregular / intervals : 1 };
+  }
+
+  // Use the acquisition clock even after a splice. Plot samples and time
+  // colors use the same indices. Each local r uses all pairs in its window.
+  function referenceTiming(time, ids, rate, uv, fl, dots) {
+    const first=time[0], last=time.at(-1), windows=[];
+    const times=Array.from({length:dots},(_,i)=>time[Math.floor(i*(time.length-1)/Math.max(1,dots-1))]);
+    for (const [start,end] of segments(ids)) {
+      for (let i=start, left=time[start]; i<end && left+60<=time[end-1]+1/rate+1e-6; left+=60) {
+        const a=i;
+        while (i<end && time[i]<left+60) i++;
+        if (i-a<3 || time[i-1]-time[a]<60-1.5/rate) continue;
+        const x=uv.subarray(a,i), y=fl.subarray(a,i);
+        const valid=x.some(v=>v!==x[0]) && y.some(v=>v!==y[0]);
+        windows.push({start:left,end:left+60,n:i-a,r:valid?N.regression(x,y).r:null});
+      }
+    }
+    return {first,last,times,windows};
   }
 
   function windowSkewness(block) {
@@ -3233,6 +3267,7 @@
     const plots = { sizes, meanPeak, meanCorrectedPeak: waveform.meanCorrectedPeak ?? null, spectrum, amplitude: preview.amplitude ?? [], amplitudeCount: checks.metrics.transient_z_count, reference: scatter && {
       x: scatter.x, y: scatter.y, slope: motion.fit.slope, intercept: motion.fit.intercept
     }};
+    if (scatter) plots.referenceTiming=referenceTiming(time,ids,rate,motion.uv,motion.fl,scatter.x.length);
     const frozenCount = frozen.reduce((total, value) => total + value, 0);
     const continuity = (n - frozenCount) / (n + missing);
     const metrics = {
@@ -3531,7 +3566,7 @@
     }
     return {
       time: d.TimeStamp_Sec_Original.slice(), z: z.slice(), runs: timing.ids,
-      percentile: session.norm?.percentile ?? percentile
+      ...(session.motionModels ? {method:"lowess"} : {}), percentile: session.norm?.percentile ?? percentile
     };
   }
 
@@ -3544,12 +3579,13 @@
     const [lo, hi] = windowBounds(time, fit.start === undefined ? 0 : fit.start, fit.end);
     const [first, stop] = windowBounds(time, norm?.start, norm?.end);
     const percentile = norm?.percentile ?? (args.percentile === undefined ? 25 : args.percentile);
-    return { lo, hi, method: fitMethod(fit.fitMethod), first, stop, percentile, includeTrace: !!args.includeTrace };
+    return { lo, hi, method: fitMethod(fit.fitMethod), first, stop, percentile,
+      lowess:!!session.motionModels, includeTrace: !!args.includeTrace };
   }
 
-  function hasQuality(cached, { lo, hi, method, first, stop, percentile, includeTrace }) {
+  function hasQuality(cached, { lo, hi, method, first, stop, percentile, lowess, includeTrace }) {
     return cached && cached.lo === lo && cached.hi === hi && cached.method === method && (!includeTrace ||
-      (cached.includeTrace && cached.first === first && cached.stop === stop && cached.percentile === percentile));
+      (cached.includeTrace && cached.lowess === lowess && cached.first === first && cached.stop === stop && cached.percentile === percentile));
   }
 
   // Batch.open has already checked the immutable recording, cuts, fit window
@@ -3648,7 +3684,7 @@
       prepare_fits: args => session.prepareFits(args, fitInBackground),
       restore_fit_parameters: args => session.restoreFitParameters(args),
       fit: args => session.debleach(args),
-      motion: () => session.correct(),
+      motion: args => session.correct(args),
       norm: args => session.normalize(args),
       tracking: args => session.speed(args),
       define_movement: args => session.defineMovement(args),

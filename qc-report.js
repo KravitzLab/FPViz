@@ -173,7 +173,7 @@ const FPVizReport = (() => {
       const mid=top+h/2;
       text('#'+String(index+1).padStart(2,'0')+'   '+path.join('/'),21,mid-14,7,muted,false,138);
       text(title,21,mid,9,ink,true,138);
-      if (info) text(formatPeakTime(info.duration)+'   ·   '+Number(info.rate.toFixed(2))+' Hz   ·   '+options.percentile+'% baseline',21,mid+13,7.3,muted,false,138);
+      if (info) text(formatPeakTime(info.duration)+'   ·   '+Number(info.rate.toFixed(2))+' Hz   ·   '+options.percentile+'% baseline'+(info.motionMethod==='lowess'?' · LOWESS':''),21,mid+13,7.3,muted,false,138);
       if (!info?.channels.length) text('Recording unavailable · check import notes',170,mid,9,amber);
       info?.channels.forEach((channel,k) => {
         const q=quality?.[k], score=q?.score, value=score?.value;
