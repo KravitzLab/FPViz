@@ -863,6 +863,7 @@
         const defaults = channelPalette[i % channelPalette.length];
         return { ...channel, colors: { ...defaults }, defaults };
       });
+      this.trackingDensity = null;
       this.selection = this.trackRaw = this.trackPreview = this.trackRuns = this.trackInput = null;
       this.eventSource = this.ttlTypes = this.movement = null;
       this.settings = { time_unit: unit, channels: this.channelSettings() };
@@ -882,6 +883,7 @@
             }
             this.trackPreview = trace(pick(x, rows), pick(y, rows), 'Position', '#c4a6ff', 'markers');
           } else this.trackPreview = segmentedTrace(...this.trackRaw, raw.SpliceSegment, 'Position', '#c4a6ff', 6000);
+          this.trackingDensity = positionDensity(...this.trackRaw);
           this.settings.tracking_source = 'embedded';
         }
       }
@@ -1070,6 +1072,7 @@
       this.trackRuns = alignedRuns;
       this.trackInput = { name, origin_s: origin, time_scale: scale, missing: clock.length - time.length, gaps, rate: 1 / step };
       this.trackRaw = track;
+      this.trackingDensity = positionDensity(...position);
       this.trackPreview = segmentedTrace(...position, runs.subarray(0, n), 'Position', '#c4a6ff', 6000);
       this.clearTracking();
       return { rows: time.length, rate: 1 / step, coverage: this.trackingCoverage() };
@@ -2072,6 +2075,29 @@
   }
 
   // Keep min/max values in each bucket so brief transients survive downsampling.
+  // Count original observed position frames, never the decimated path or
+  // interpolated positions. Square bins preserve spatial geometry.
+  function positionDensity(x, y, bins = 36) {
+    let loX=Infinity, hiX=-Infinity, loY=Infinity, hiY=-Infinity, total=0;
+    for (let i=0;i<x.length;i++) if(validPosition(x[i],y[i])) {
+      loX=Math.min(loX,x[i]);hiX=Math.max(hiX,x[i]);
+      loY=Math.min(loY,y[i]);hiY=Math.max(hiY,y[i]);total++;
+    }
+    if(!total)return null;
+    const step=Math.max(hiX-loX,hiY-loY)/bins || 1;
+    const nx=Math.max(1,Math.min(bins,Math.ceil((hiX-loX)/step)));
+    const ny=Math.max(1,Math.min(bins,Math.ceil((hiY-loY)/step)));
+    const x0=(loX+hiX-nx*step)/2,y0=(loY+hiY-ny*step)/2;
+    const counts=new Array(nx*ny).fill(0);
+    let max=0;
+    for(let i=0;i<x.length;i++)if(validPosition(x[i],y[i])){
+      const ix=Math.max(0,Math.min(nx-1,Math.floor((x[i]-x0)/step)));
+      const iy=Math.max(0,Math.min(ny-1,Math.floor((y[i]-y0)/step)));
+      max=Math.max(max,++counts[iy*nx+ix]);
+    }
+    return {x0,y0,step,nx,ny,counts,max,total};
+  }
+
   function trace(x, y, name, color, kind = 'line', limit = 6000) {
     const n = x.length;
     let indices;
@@ -2360,7 +2386,7 @@
       const previews = [P('Raw fluorescence and isosbestic', list.flatMap(rawSeries))];
       const unit = session.settings.tracking_source === 'embedded' ? '' : ' (px)';
       if (stage === 'load' && session.trackPreview) {
-        previews.push({ ...P('Tracking position', [session.trackPreview], 'Y' + unit, 'X' + unit), videoCoordinates: true });
+        previews.push({ ...P('Tracking position', [session.trackPreview], 'Y' + unit, 'X' + unit), videoCoordinates: true, density: session.trackingDensity });
       }
       if (stage === 'slice' && session.trackRaw) {
         previews.push(P('Tracking coordinates', [
@@ -3711,7 +3737,7 @@
     return (action, args = {}) => operations[action](args);
   }
 
-  root.FPVizEngine = { createEngine, traceLimits, traceRange, artifactMask, amplitudeEnvelope, applyArtifactDeduction, correctedArtifactSuggestions, integratedDiagnostics, integratedQualityScore };
+  root.FPVizEngine = { createEngine, positionDensity, traceLimits, traceRange, artifactMask, amplitudeEnvelope, applyArtifactDeduction, correctedArtifactSuggestions, integratedDiagnostics, integratedQualityScore };
   if (typeof module !== 'undefined') module.exports = root.FPVizEngine;
 })(globalThis);
 

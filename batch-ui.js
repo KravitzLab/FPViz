@@ -84,7 +84,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.37.2');
+      worker = new Worker('batch-worker.js?v=0.37.3');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -534,6 +534,7 @@ function miniChart(series, title, options = {}) {
     header.append(key);
   }
   canvas.setAttribute('role','img');
+  if(options.density)canvas.title='Observed frame density: purple (low) to gold (high); path shown translucently.';
   canvas.setAttribute('aria-label',title+' · '+series.map(s=>s.name).filter(Boolean).join(', '));
   box.append(header, canvas);
   canvas.draw = () => {
@@ -577,8 +578,17 @@ function miniChart(series, title, options = {}) {
       canvas.dataset.ymax = ymax;
     }
     const digits = v => String(Number(v.toPrecision(3)));
-    const left = options.video ? 3 : options.alignTime ? 44 : Math.max(24, ...[ymin,ymax].map(v=>ctx.measureText(digits(v)).width+6));
-    const right = w-4, top = 7, bottom = options.video ? h-4 : h-17;
+    let left = options.video ? 3 : options.alignTime ? 44 : Math.max(24, ...[ymin,ymax].map(v=>ctx.measureText(digits(v)).width+6));
+    let right = w-4, top = 7, bottom = options.video ? h-4 : h-17;
+    const density=options.density;
+    if(options.video&&density?.max){
+      xmin=density.x0;xmax=xmin+density.nx*density.step;
+      ymin=density.y0;ymax=ymin+density.ny*density.step;
+      const scale=Math.min((right-left)/(xmax-xmin),(bottom-top)/(ymax-ymin));
+      const cx=(left+right)/2,cy=(top+bottom)/2;
+      left=cx-(xmax-xmin)*scale/2;right=cx+(xmax-xmin)*scale/2;
+      top=cy-(ymax-ymin)*scale/2;bottom=cy+(ymax-ymin)*scale/2;
+    }
     const X = t => left+(right-left)*(xmax === xmin ? .5 : (t-xmin)/(xmax-xmin));
     const Y = v => {
       const f = ymax === ymin ? .5 : (v-ymin)/(ymax-ymin);
@@ -612,12 +622,21 @@ function miniChart(series, title, options = {}) {
       ctx.globalAlpha = .4;
       for (const t of evt.times) ctx.fillRect(X(t),top,1,bottom-top);
     }
+    if(options.video && density?.max){
+      ctx.globalAlpha=1;
+      for(let iy=0;iy<density.ny;iy++)for(let ix=0;ix<density.nx;ix++){
+        const count=density.counts[iy*density.nx+ix];if(!count)continue;
+        ctx.fillStyle=trackingHeatColor(Math.sqrt(count/density.max));
+        const x=X(density.x0+ix*density.step),y=Y(density.y0+iy*density.step);
+        ctx.fillRect(x,y,(right-left)/density.nx+.15,(bottom-top)/density.ny+.15);
+      }
+    }
     // Combine the worker's time bins into actual canvas columns at the
     // current size. Never connect one column's high to the next one's low.
     const columns = Math.max(1,Math.round((right-left)*ratio));
     for (const {x,y,kind,color:stroke,dash,envelope,limits,clock} of series) {
       const points = kind === 'markers';
-      ctx.globalAlpha = options.video ? .78 : points && !options.peaks ? .38 : 1;
+      ctx.globalAlpha = options.video ? (density?.max ? .22 : .38) : points && !options.peaks ? .38 : 1;
       ctx.strokeStyle = ctx.fillStyle = options.video ? color('tracking').trim() : stroke || color('accent2');
       if (envelope || (limits && !points && !options.video && x.length > columns)) {
         const {low,high} = envelope || FPVizEngine.amplitudeEnvelope(x,y,columns);
@@ -636,7 +655,7 @@ function miniChart(series, title, options = {}) {
         }
         continue;
       }
-      ctx.lineWidth = options.video ? .9 : dash || options.trend ? 1.8 : 1.15;
+      ctx.lineWidth = options.video ? .65 : dash || options.trend ? 1.8 : 1.15;
       ctx.setLineDash(dash ? [5,3] : []);
       ctx.beginPath();
       let move = true;
@@ -825,7 +844,7 @@ function refreshBatchRow(row) {
       signals.append(...channels);
       const position = data.raw[1];
       const tracking = position
-        ? miniChart(position.series,data.info.tracking_source === 'embedded' ? 'Position' : 'Tracking (px)',{video:true})
+        ? miniChart(position.series,data.info.tracking_source === 'embedded' ? 'Position' : 'Tracking (px)',{video:true,density:position.density})
         : el('div','batch-no-tracking','No tracking');
       preview.append(signals,tracking);
       body.append(preview);

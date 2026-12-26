@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.37.3
+
+- Show translucent tracking trajectories over a color heatmap of observed camera-frame density in recording previews; exclude missing positions and preserve equal spatial scales.
+
 ## 0.37.2
 
 - Make tracking paths brighter, with light purple in dark mode and a contrasting purple in light mode, including batch previews.
