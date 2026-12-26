@@ -26,7 +26,7 @@
     start: ['Try a recording in three steps',
       flow(['Raw signal','Corrected','Peaks'],[raw,wave,marked],'Removing slow drift makes the peaks easier to compare.'),
       ['1. Load data','Choose Load sample data to open eight examples, then open a recording to explore it, or drop in your own CSV. Check that the duration looks right.'],
-      ['2. Quality Control','Review the per-channel amber artifact suggestions or drag across raw traces to mark exclusions. Apply selected ranges, then open Tracking if available and Preprocessing.'],
+      ['2. Quality Control','Review the amber artifact suggestions in one compact panel or drag across raw traces to mark exclusions. Suggested cuts include an extra four seconds on either side where available. Apply updates the selection without a popup; undo or restore all if needed. Then open Tracking if available and Preprocessing.'],
       ['3. Peak Detection','Choose 1m and look at the marked peaks. Adjust Minimum prominence, then open Export to save your results.'],
       'You can skip filtering and event analysis on your first pass.',
       ['load','quality','batch']],

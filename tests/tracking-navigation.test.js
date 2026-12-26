@@ -121,3 +121,13 @@ test('calibration temporarily shows all data and restores the previous window on
   assert.equal(span.value,'10');assert.equal(review.offset,12);
   review.drawing=null;await ctx.startTrackingDrawing('area');assert.deepEqual(draws.at(-1),['10',12,'area','original']);
 });
+
+test('both Play and Pause transfer arrow-key focus to the timeline',()=>{
+ const controls={'tr-time':{focus(){this.focused=(this.focused??0)+1;},onkeydown:()=>{}},'tr-play':{},'tr-span':{value:'all'},'tr-rate':{}};
+ const playback={playing:false,start(){this.playing=true;},stop(){this.playing=false;},setRate(){}};
+ const ctx=vm.createContext({$:k=>controls[k],trackingPlayback:playback,trackingReview:{offset:10},trackingWindow:()=>({all:controls['tr-span'].value==='all'}),updateTrackingTime(){},scheduleTrackingWindow(){},refreshTrackingWindow:async()=>{}});
+ vm.runInContext(part(html,"$('tr-span').onchange=",'async function startTrackingDrawing('),ctx);
+ controls['tr-play'].onclick();assert.equal(controls['tr-span'].value,'5');assert.equal(controls['tr-time'].focused,1);assert.equal(playback.playing,true);
+ controls['tr-play'].onclick();assert.equal(controls['tr-time'].focused,2);assert.equal(playback.playing,false);
+ assert.equal(controls['tr-play'].onkeydown,controls['tr-time'].onkeydown);
+});

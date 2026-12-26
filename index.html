@@ -278,9 +278,21 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .qc-pane { min-width:0;border:1px solid var(--border);border-radius:8px;padding:10px; }
 .qc-pane:only-child { grid-column:1 / -1; }
 .qc-pane h3 { margin:0 0 5px; }
-.qc-pane .plot,.qc-pane .empty { height:clamp(180px,30vh,250px); }
+.qc-pane .plot,.qc-pane .empty { height:clamp(165px,26vh,210px); }
 .qc-pane .empty { display:grid;place-items:center; }
 @media(max-width:760px) { #slicePlot { grid-template-columns:minmax(0,1fr); } }
+.qc-toolbar { display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;margin-bottom:5px; }
+.qc-toolbar h2 { font-size:15px;margin:0 4px 0 0; }
+.qc-toolbar button,.qc-toolbar input[type=number] { font-size:12px;padding:4px 7px; }
+.qc-toolbar .slice-mode { border:0;padding:0;gap:7px; }
+.qc-time-range { display:flex;align-items:center;gap:4px;color:var(--muted);font-size:12px; }
+.qc-time-range input { width:76px; }
+.qc-select-all { display:flex;align-items:center;gap:5px;margin:0;color:var(--text); }
+#qcBulkActions { font-size:12px;color:var(--muted); }
+.qc-subline { display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;margin:2px 0 6px; }
+#qcArtifactReviews:empty,#qcUndoNotice:empty { display:none; }
+#qcArtifactReviews .qc-review { padding:5px 0 0; }
+#qcUndoNotice .qc-change { margin:5px 0; }
 .slice-controls {
   margin-top:8px;
   display: flex;
@@ -632,7 +644,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .qc-review-heading { color:var(--warn); font-weight:650; padding-right:22px; }
 .qc-review-heading span { color:var(--muted); font-size:12px; font-weight:400; margin-left:8px; }
 .qc-review-body { display:grid; grid-template-columns:minmax(270px,26%) minmax(0,1fr); gap:14px; align-items:center; margin-top:6px; }
-.qc-review-body .plot { height:173px; }
+.qc-review-body .plot { height:145px; }
 .qc-review-body .plot.corrected-artifact-preview { height:255px; }
 .qc-choices { display:grid; gap:3px; max-height:116px; overflow:auto; padding:2px; }
 .qc-choice { display:flex; gap:6px; align-items:center; padding:0 5px; border:1px solid transparent; border-radius:6px; }
@@ -712,8 +724,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media(max-width:360px){.track-controls{grid-template-columns:minmax(0,1fr)}}
 
 </style>
-<link rel="stylesheet" href="guide.css?v=0.39.0">
-<link rel="stylesheet" href="batch.css?v=0.39.0">
+<link rel="stylesheet" href="guide.css?v=0.39.1">
+<link rel="stylesheet" href="batch.css?v=0.39.1">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -724,7 +736,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.39.0</span>
+      <span id="appVersion">v0.39.1</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -1005,30 +1017,28 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 </section>
 <section class="section" id="quality">
   <div class="card slice-card" id="qcExclusions">
-    <div class="splithead"><h2>Quality Control</h2><button id="qcNextTracking" type="button">Tracking ›</button></div>
-    <p id="sliceHint">Amber: suggested artifacts · Drag to exclude data.</p>
-    <div id="slicePlot"></div>
-    <div id="periodPicker" class="period-picker" hidden>
-      <label for="recordingPeriod">Keep</label>
-      <select id="recordingPeriod"></select>
-      <span class="hint">One fit spans the selected periods.</span>
-    </div>
-    <div class="slice-controls">
-      <fieldset class="slice-mode">
-        <legend>Selection mode</legend>
-        <label><input type="radio" name="sliceMode" id="sliceExclude" checked> Remove</label>
+    <div class="qc-toolbar" aria-label="Artifact review controls">
+      <h2>Quality Control</h2>
+      <fieldset class="slice-mode" aria-label="Drag selection mode">
+        <label><input type="radio" name="sliceMode" id="sliceExclude" checked> Exclude</label>
         <label><input type="radio" name="sliceMode" id="sliceInclude"> Keep</label>
       </fieldset>
-      <div><label for="sliceStart">Start (s)</label><input id="sliceStart" type="number" step="any"></div>
-      <div><label for="sliceEnd">End (s)</label><input id="sliceEnd" type="number" step="any"></div>
-      <button id="addSliceRange" type="button">Add range</button>
+      <div class="qc-time-range"><input id="sliceStart" type="number" step="any" aria-label="Start (s)" title="Start (s)"><span>–</span><input id="sliceEnd" type="number" step="any" aria-label="End (s)" title="End (s)"><span>s</span><button id="addSliceRange" type="button">Add</button></div>
+      <span id="qcBulkActions"></span>
+      <button id="applySlice" class="primary" type="button">Apply exclusions</button>
+      <button id="resetSlice" type="button">Restore all</button>
+      <span id="qcViewActions"></span>
+      <button id="qcNextTracking" type="button">Tracking ›</button>
     </div>
+    <div class="qc-subline"><span id="sliceHint" class="hint">Amber: suggested artifacts · Drag to exclude data.</span><span id="sliceSummary" class="hint" role="status"></span></div>
+    <div id="periodPicker" class="period-picker" hidden>
+      <label for="recordingPeriod">Keep</label><select id="recordingPeriod"></select>
+    </div>
+    <div id="qcUndoNotice"></div>
+    <div id="slicePlot"></div>
+    <div id="qcArtifactReviews"></div>
     <ul id="sliceRanges" class="slice-ranges" aria-label="Selected ranges" hidden></ul>
-    <div class="actions qc-apply">
-      <button id="applySlice" class="primary" type="button">Apply exclusions &amp; rescore</button>
-      <button id="resetSlice" type="button">Restore full recording</button>
-      <span id="sliceSummary" class="hint" role="status"></span>
-    </div>
+
   </div>
   <div id="qualityPanels"></div>
 </section>
@@ -1273,14 +1283,14 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     <p id="qcPCAWaveformNote" class="hint"></p></aside></div>
   <p id="qcPCAMethod" class="hint"></p>
 </dialog>
-<script src="qc-pca.js?v=0.39.0"></script>
-<script src="numerics.js?v=0.39.0"></script>
-<script src="engine.js?v=0.39.0"></script>
-<script src="batch-files.js?v=0.39.0"></script>
-<script src="batch.js?v=0.39.0"></script>
-<script src="analytics.js?v=0.39.0"></script>
-<script src="sample-data.js?v=0.39.0"></script>
-<script src="tracking-view.js?v=0.39.0"></script>
+<script src="qc-pca.js?v=0.39.1"></script>
+<script src="numerics.js?v=0.39.1"></script>
+<script src="engine.js?v=0.39.1"></script>
+<script src="batch-files.js?v=0.39.1"></script>
+<script src="batch.js?v=0.39.1"></script>
+<script src="analytics.js?v=0.39.1"></script>
+<script src="sample-data.js?v=0.39.1"></script>
+<script src="tracking-view.js?v=0.39.1"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -1331,7 +1341,7 @@ function closeFitWorker(worker) {
 window.addEventListener('pagehide',()=>idleFitWorkers.forEach((_,worker)=>closeFitWorker(worker)));
 async function fitInBackground(time,values,maximum,signal,key,strategy) {
   if(signal.aborted)return null;
-  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.39.0');
+  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.39.1');
   clearTimeout(idleFitWorkers.get(worker));
   idleFitWorkers.delete(worker);
   let cancel,result;
@@ -1648,13 +1658,11 @@ function updateSliceControls() {
   $('applySlice').disabled=busy||!dirty||preview.samples<6;
   $('resetSlice').disabled=busy||!(info?.slice||sliceRanges.length);
   $('qcNextTracking').disabled=busy||!info||!info.tracking;
-  const lower=$('qcApplySuggestions');
-  if(lower)lower.disabled=$('applySlice').disabled;
   for (const button of $('sliceRanges').querySelectorAll('button')) button.disabled=busy;
   for(const sync of qualitySuggestionControls)sync();
   $('sliceHint').textContent=$('sliceInclude').checked
-    ? 'Amber: suggested artifacts · Drag to keep a period.'
-    : 'Amber: suggested artifacts · Drag to exclude data.';
+    ? 'Amber: suggested · Drag to keep.'
+    : 'Amber: suggested · Drag to exclude · Red: selected.';
   const summary=$('sliceSummary');
   if (!preview) summary.textContent='Load a recording to select time ranges.';
   else if (preview.samples<6) summary.textContent='Keep at least six samples to apply this slice.';
@@ -1745,8 +1753,7 @@ function rangesAdded(before,after){
 }
 async function applySlice(ranges, qualityChange=null, nextStage=null) {
   const preview=call('preview_slice',{ranges});
-  if (preview.changed && (info.fit || info.tracked) &&
-      !confirm('Changing the QC selection resets processing and clears tracking events. Continue?')) return false;
+  if(preview.samples<6)throw Error('Keep at least six samples to apply exclusions.');
   const changed=call('set_slice',{ranges,keepQuality:stage==='quality'});
   qualityUndo=qualityChange;
   await refreshInfo();
@@ -1754,7 +1761,7 @@ async function applySlice(ranges, qualityChange=null, nextStage=null) {
   if (changed){setInitialTimes();resetTrackingInputs(true);}
   if(nextStage)showStage(nextStage);
   await render();
-  status(stage==='quality' ? '' : info.slice ? 'QC exclusions applied.' : 'Full recording selected.','ok');
+  status(info.slice ? 'QC exclusions applied.'+(changed?' Processing and tracking events reset.':'') : 'Full recording selected.','ok');
   return true;
 }
 
@@ -3051,85 +3058,62 @@ function drawArtifactPreview(chart,range,channelIndex,corrected) {
 // The channels share one timeline. Collect checked ranges from every report
 // before applying a slice so a rescore can't discard another report's choices.
 function qualityExclusions(channels) {
-  const actions=el('div','actions qc-apply');
-  const apply=el('button','primary','Apply exclusions & rescore');
-  apply.id='qcApplySuggestions';
-  apply.disabled=$('applySlice').disabled;
-  apply.onclick=()=>task(()=>applySlice(sliceRanges,qualityDraftChange()));
-  actions.append(apply,el('span','hint','Checked and manually selected times apply to every channel.'));
   const selected=(range,channel)=>sliceRanges.some(r=>r.mode==='exclude'&&r.source==='quality'&&r.channel===channel.id&&r.start===range.start&&r.end===range.end);
-  function check(ranges,channel,checked){
+  function check(ranges,channel,checked,redraw=true){
     if(busy)return;
     const matches=r=>r.mode==='exclude'&&r.source==='quality'&&r.channel===channel.id&&ranges.some(v=>v.start===r.start&&v.end===r.end);
     sliceRanges=sliceRanges.filter(r=>!matches(r));
     if(checked)sliceRanges.push(...ranges.map(({start,end})=>({start,end,mode:'exclude',source:'quality',channel:channel.id})));
-    drawSliceRanges();redrawSliceSelections();
+    if(redraw){drawSliceRanges();redrawSliceSelections();}
   }
-  return {actions,check,selected};
+  return {check,selected};
 }
 
-function qualityArtifactReview(channel,channelIndex,jobs,exclusions) {
-  const ranges=channel.suggestions;
-  const review=el('section','card qc-review');
-  const heading=el('h3','qc-review-heading',ranges.length+' possible artifact'+(ranges.length===1?'':'s'));
-  heading.append(el('span','',ranges.length>1?'Largest first · Select a time to preview':'Review the shaded interval'));
-  review.append(heading);
-  const body=el('div','qc-review-body'),controls=el('div'),chart=el('div','plot');
-  const list=el('div','qc-choices'),all=el('input');
-  const allLabel=el('label');
-  all.type='checkbox';
-  allLabel.append(all,'Select all');
+function qualityArtifactReview(channels,exclusions) {
+  const review=el('section','qc-review');
+  const body=el('div','qc-review-body'),list=el('div','qc-choices'),chart=el('div','plot');
+  const entries=channels.flatMap((channel,index)=>channel.suggestions.map(range=>({channel,index,range})));
+  const all=el('input');all.type='checkbox';
+  const allLabel=el('label','qc-select-all');allLabel.append(all,'Select all '+entries.length);
+  $('qcBulkActions').append(allLabel);
   let active=-1;
-  function inspect(index) {
-    if(active===index)return previewDraws.get(chart);
-    active=index;
-    list.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
-    if(window.Plotly) {
-      const draw=()=>{
-        if(chart.isConnected&&active===index)return drawArtifactPreview(chart,ranges[index],channelIndex,channel.corrected);
-      };
-      const pending=previewDraws.get(chart);
-      const next=pending?pending.then(draw,draw):draw();
-      previewDraws.set(chart,next);
-      return next;
+  const buttons=[],boxes=[];
+  function inspect(i) {
+    if(active===i)return previewDraws.get(chart);
+    active=i;buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+    const {range,index,channel}=entries[i];
+    if(window.Plotly){
+      const draw=()=>{if(chart.isConnected&&active===i)return drawArtifactPreview(chart,range,index,channel.corrected);};
+      const pending=previewDraws.get(chart),next=pending?pending.then(draw,draw):draw();
+      previewDraws.set(chart,next);return next;
     }
-    chart.replaceChildren(el('div','empty','Trace preview unavailable. Check your internet connection.'));
+    chart.replaceChildren(el('div','empty','Trace preview unavailable.'));
   }
-  const boxes=ranges.map((range,index)=>{
-    const row=el('div','qc-choice'),box=el('input');
-    const span=formatPeakTime(range.start)+'–'+formatPeakTime(range.end);
-    const source=range.corrected?'Corrected · '+range.extremeRatio.toFixed(1)+'×':range.fluorescence?(range.reference?'Both':signalLabel(channel)):referenceLabel(channel);
-    const preview=el('button','',span);
-    preview.title='Preview '+sliceTime(range.start)+'–'+sliceTime(range.end)+' s';
-    preview.append(el('small','',source));
-    preview.onclick=()=>inspect(index);
-    box.type='checkbox';
-    box.checked=exclusions.selected(range,channel);
-    box.disabled=busy;
-    box.setAttribute('aria-label','Select '+span+' for exclusion');
-    box.onchange=()=>{
-      exclusions.check([range],channel,box.checked);
-      inspect(index);
-    };
-    row.append(box,preview);
-    list.append(row);
-    return box;
+  let prior=-1;
+  entries.forEach(({channel,index,range},i)=>{
+    const row=el('div','qc-choice'),box=el('input'),preview=el('button','',formatPeakTime(range.start)+'–'+formatPeakTime(range.end));
+    if(index!==prior){row.id='quality-review-'+index;prior=index;}
+    const source=range.corrected?'Corrected':range.fluorescence?(range.reference?'Both':signalLabel(channel)):referenceLabel(channel);
+    preview.append(el('small','',(channels.length>1?channel.label+' · ':'')+source));
+    preview.type='button';preview.onclick=()=>inspect(i);buttons.push(preview);
+    box.type='checkbox';box.setAttribute('aria-label','Exclude '+channel.label+' '+sliceTime(range.start)+'–'+sliceTime(range.end)+' s');
+    box.onchange=()=>{exclusions.check([range],channel,box.checked);inspect(i);};
+    boxes.push(box);row.append(box,preview);list.append(row);
   });
-  all.onchange=()=>exclusions.check(ranges,channel,all.checked);
+  all.onchange=()=>{
+    const checked=all.checked;
+    // Update every channel in one pass, not once per checkbox.
+    for(const channel of channels)exclusions.check(channel.suggestions,channel,checked,false);
+    drawSliceRanges();redrawSliceSelections();
+  };
   function sync(){
-    boxes.forEach((box,i)=>{box.checked=exclusions.selected(ranges[i],channel);box.disabled=busy;});
+    boxes.forEach((box,i)=>{const {range,channel}=entries[i];box.checked=exclusions.selected(range,channel);box.disabled=busy;});
     all.checked=boxes.every(b=>b.checked);all.disabled=busy;
     all.indeterminate=!all.checked&&boxes.some(b=>b.checked);
   }
   qualitySuggestionControls.push(sync);sync();
-  controls.append(list);
-  if(ranges.length>1)controls.append(allLabel);
-  body.append(controls,chart);
-  review.append(qualityHelp('Artifact preview',
-    'Pick a time to see the signal on top and the reference below. The shaded band shows what you would skip.',
-    'A tall signal peak can be real. Look for a matching jump in the reference, a one-sample spike, a deep drop or a sudden lasting shift. A large reference change can also trigger a flag. For an extreme corrected signal flag, the corrected trace appears below the raw traces.'),body);
-  jobs.push(()=>inspect(0));
-  return review;
+  body.append(list,chart);review.append(body);
+  return {review,draw:()=>inspect(0),chart};
 }
 
 // All channel views share one time range on the original clock. Zooming
@@ -3408,24 +3392,24 @@ async function renderSignalQuality(area) {
   await call('prepare_fits',{...options,forQuality:true});
   if(!progress.isConnected)return;
   progress.remove();
-  const channels=call('quality_data',options);
+  const channels=call('quality_data',options).map(c=>({...c,suggestions:c.suggestions.map(FPVizEngine.artifactReviewRange)}));
   qualityReports=channels;showQCSuggestions(channels);
   if(channels.length)recordAnalysis();
-  const toolbar=el('div','qc-pca-toolbar');
   const pca=el('button','','PCA plot');
   pca.type='button';pca.setAttribute('aria-haspopup','dialog');
   pca.onclick=()=>{
     if(batch?.active)openBatchPCA(channels);
     else FPVizQCPCA.open(channels.map(c=>({name:info.name+' · '+c.label,score:c.score,waveform:c.plots?.meanCorrectedPeak,preview:FPVizQCPCA.correctedPreview(c,info.raw_first)})),'Current recording');
   };
-  toolbar.append(pca);area.append(toolbar);
+  $('qcViewActions').append(pca);
   const viewer=qualityViewer(channels);
   const multi=channels.length>1;
   const reports=el('div',multi?'quality-reports multi':'quality-reports');
-  const jobs=[];
-  const reviewCount=channels.filter(c=>c.suggestions.length).length;
-  const exclusions=reviewCount?qualityExclusions(channels):null;
-  if(qualityUndo)area.append(qualityChangeNotice(channels));
+  const reviewCount=channels.reduce((n,c)=>n+c.suggestions.length,0);
+  const artifact=reviewCount?qualityArtifactReview(channels,qualityExclusions(channels)):null;
+  if(artifact)$('qcArtifactReviews').append(artifact.review);
+  else $('qcBulkActions').textContent='No suggested artifacts';
+  if(qualityUndo)$('qcUndoNotice').append(qualityChangeNotice(channels));
   for(const [index,channel] of channels.entries()) {
     const panel=el('section','quality-channel');
     const header=el('header','quality-header');
@@ -3454,24 +3438,16 @@ async function renderSignalQuality(area) {
     if(channel.plots.referenceTiming) panel.append(referencePanel(channel.plots.referenceTiming,
       channel.metrics.reference_r,channel.corrected?viewer.focusReferenceBin:null));
     panel.append(viewer.card(channel,index));
-    if(flagged) {
-      const review=qualityArtifactReview(channel,index,jobs,exclusions);
-      review.id='quality-review-'+index;
-      if(reviewCount===1)review.append(exclusions.actions);
-      panel.append(review);
-    }
     panel.append(qualityGuide(channel));
     reports.append(panel);
   }
   area.append(reports);
   releaseQualityViewer=viewer.attach();
-  if(reviewCount>1)area.append(exclusions.actions);
-
-  if(!jobs.length)return;
+  if(!artifact)return;
   // Measure artifact previews only after the grid is in the document.
   await new Promise(resolve=>requestAnimationFrame(resolve));
   if(!reports.isConnected)return;
-  await Promise.all(jobs.map(drawChart=>drawChart()));
+  await artifact.draw();
   if(!reports.isConnected)return;
   qualityResizeObserver=new ResizeObserver(entries=>{
     for(const {target,contentRect:{width,height}} of entries) {
@@ -3481,7 +3457,7 @@ async function renderSignalQuality(area) {
       }
     }
   });
-  for(const chart of reports.querySelectorAll('.plot'))qualityResizeObserver.observe(chart);
+  qualityResizeObserver.observe(artifact.chart);
 }
 
 function qualityPlotLayout(chart,x,y,top) {
@@ -3498,7 +3474,7 @@ qualitySuggestionControls=[];qualityReports=[];
 const photo=$('photoPreview'),tracking=$('trackingPreview');
 // The single-channel processing headings and load preview survive plot teardown.
 document.querySelectorAll('.processing-pane .trace-scale,#photoPreviewTitle .trace-scale').forEach(node=>node.remove());
-for (const container of [plotArea,slicePlot,peakPlot,peakSummaryPlot,qualityPanels,$('spectralPlots'),photo,tracking,$('motionFitPlots'),$('perieventPlots'),...processingPlots.map(step=>$(step+'Plots'))]) clearPlots(container);
+for (const container of [plotArea,slicePlot,$('qcArtifactReviews'),$('qcBulkActions'),$('qcViewActions'),$('qcUndoNotice'),peakPlot,peakSummaryPlot,qualityPanels,$('spectralPlots'),photo,tracking,$('motionFitPlots'),$('perieventPlots'),...processingPlots.map(step=>$(step+'Plots'))]) clearPlots(container);
 clearPlots($('movementPlot'));
 clearTrackingPreview();
 if(batch && !batch.active) { renderBatch(); return; }
@@ -4285,10 +4261,12 @@ $('tr-time').onkeydown=event=>{
 $('tr-span').onchange=scheduleTrackingWindow;
 $('tr-rate').onchange=()=>trackingPlayback.setRate($('tr-rate').value);
 $('tr-play').onclick=()=>{
-  if(trackingPlayback.playing){trackingPlayback.stop();return;}
+  if(trackingPlayback.playing){trackingPlayback.stop();$('tr-time').focus({preventScroll:true});return;}
   if(trackingWindow().all){$('tr-span').value='5';trackingReview.offset=0;updateTrackingTime();}
+  $('tr-time').focus({preventScroll:true});
   trackingPlayback.start();void refreshTrackingWindow();
 };
+$('tr-play').onkeydown=$('tr-time').onkeydown;
 async function startTrackingDrawing(mode){
   if(busy||trackingReview.pending||trackingReview.scrubbing||!trackingReview.ready||!trackingReview.chart)return;
   trackingPlayback.stop();
@@ -5004,9 +4982,9 @@ $('renameChannels').onclick=()=>openChannelDialog();
 update();
 render();
 </script>
-<script src="qc-report.js?v=0.39.0"></script>
-<script src="batch-ui.js?v=0.39.0"></script>
-<script src="guide.js?v=0.39.0"></script>
+<script src="qc-report.js?v=0.39.1"></script>
+<script src="batch-ui.js?v=0.39.1"></script>
+<script src="guide.js?v=0.39.1"></script>
 </body></html>
 
 

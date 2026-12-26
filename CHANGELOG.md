@@ -1,5 +1,11 @@
 # FPViz changelog
 
+## 0.39.1
+
+- Consolidate artifact selection, preview, apply, restore, undo and navigation in one compact QC panel. Use a single artifact preview across channels, and apply selections without a confirmation popup.
+- Extend suggested exclusions by 4 s on each side, clipped to uninterrupted retained periods. Keep the existing QC detection and scoring bounds unchanged.
+- Focus the tracking timeline after play or pause so arrow keys immediately seek.
+
 ## 0.39.0
 
 - Use a subtle tint for tracking preview links, retain keyboard focus feedback, and remove the hover tooltip. Start silent sample downloads at DOM readiness and resume when the page or network becomes eligible; distinguish fetching from opening cached samples.

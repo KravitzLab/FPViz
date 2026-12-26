@@ -30,3 +30,44 @@ test('moving from QC to Tracking applies only the explicit draft before changing
  vm.runInContext(part('async function go(k)','async function openTrackingPreview()'),ctx);
  await ctx.go('tracking');assert.equal(calls.length,1);assert.equal(calls[0][0],draft);assert.equal(calls[0][2],'tracking');
 });
+
+test('suggested exclusion margins extend four seconds per side without changing detector bounds',()=>{
+ const {artifactReviewRange}=require('../engine.js');
+ const raw={start:10,end:12,viewStart:0,viewEnd:22,reference:true};
+ assert.deepEqual(artifactReviewRange(raw),{...raw,start:6,end:16});
+ assert.deepEqual(raw,{start:10,end:12,viewStart:0,viewEnd:22,reference:true});
+ assert.deepEqual(artifactReviewRange({...raw,viewStart:9,viewEnd:13}),{...raw,viewStart:9,viewEnd:13,start:9,end:13});
+});
+test('Apply never prompts even for already processed and tracked recordings, but validates retained samples',async()=>{
+ const calls=[],ctx=vm.createContext({info:{fit:true,tracked:true,slice:{}},stage:'quality',qualityUndo:null,
+ call:(op,args)=>{calls.push(op);return op==='preview_slice'?{samples:8,changed:true}:true;},
+ confirm:()=>assert.fail('No confirmation after explicit Apply'),refreshInfo:async()=>{},resetSliceFields(){},setInitialTimes(){},resetTrackingInputs(){},render:async()=>{},status(){}});
+ vm.runInContext(part('async function applySlice(','$(\'sliceInclude\').onchange'),ctx);
+ await ctx.applySlice([{mode:'exclude',start:1,end:2}]);
+ assert.deepEqual(calls,['preview_slice','set_slice']);
+ ctx.call=()=>({samples:2});await assert.rejects(ctx.applySlice([]),/at least six/);
+});
+test('all artifact actions live in the single QC toolbar and share one preview',()=>{
+ const toolbar=part('<div class="qc-toolbar"','<div class="qc-subline"');
+ for(const id of ['qcBulkActions','applySlice','resetSlice','qcNextTracking','qcViewActions','addSliceRange'])assert.ok(toolbar.includes('id="'+id+'"'));
+ assert.doesNotMatch(html,/qcApplySuggestions/);
+ assert.match(html,/const artifact=reviewCount\?qualityArtifactReview\(channels,qualityExclusions\(channels\)\)/);
+});
+
+test('one shared artifact list selects every channel in one redraw and previews the selected channel',async()=>{
+ const manual={mode:'exclude',start:1,end:2},channels=[{id:'A',label:'A',suggestions:[{start:5,end:6,reference:true}]},{id:'B',label:'B',suggestions:[{start:9,end:10,corrected:true}]}];
+ const el=(tag,cls,text)=>({tag,cls,text,children:[],isConnected:true,append(...children){this.children.push(...children);},setAttribute(k,v){this[k]=v;}});
+ const bulk=el('span');const previews=[],sync=[];let changes=0;
+ const ctx=vm.createContext({sliceRanges:[manual],busy:false,el,$:()=>bulk,qualitySuggestionControls:sync,window:{Plotly:{}},previewDraws:new WeakMap(),formatPeakTime:String,sliceTime:String,signalLabel:()=>'',referenceLabel:()=>'Ref',
+ drawSliceRanges(){changes++;sync.forEach(fn=>fn());},redrawSliceSelections(){},drawArtifactPreview:async(chart,range,index)=>previews.push(index)});
+ vm.runInContext(part('function qualityExclusions(','// All channel views'),ctx);
+ const shared=ctx.qualityArtifactReview(channels,ctx.qualityExclusions(channels));
+ const [list]=shared.review.children[0].children;
+ const all=bulk.children[0].children[0];assert.equal(all.checked,false);
+ await shared.draw();assert.deepEqual(previews,[0]);
+ all.checked=true;all.onchange();assert.equal(changes,1);assert.equal(ctx.sliceRanges.length,3);
+ const [box,button]=list.children[1].children;
+ await button.onclick();assert.deepEqual(previews,[0,1]);
+ box.checked=false;box.onchange();assert.equal(ctx.sliceRanges.length,2);assert.equal(all.indeterminate,true);
+ all.checked=false;all.onchange();assert.equal(ctx.sliceRanges.length,1);assert.equal(ctx.sliceRanges[0],manual);
+});

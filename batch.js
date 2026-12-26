@@ -110,7 +110,7 @@
       // The compact overview still uses its existing unfiltered norm preview.
       const reports = cache?.quality ?? run('quality_data', fitWindow ?? {});
       const quality = reports.map(({id, score, plots, suggestions, windows}) => ({
-        id, score, plots, flags: suggestions.length, flagged: suggestions.map(({start,end}) => ({start,end,mode:'flag'})),
+        id, score, plots, flags: suggestions.length, flagged: suggestions.map(root.FPVizEngine.artifactReviewRange).map(({start,end}) => ({start,end,mode:'flag'})),
         times: windows.map(w => w.start / 60), trend: windows.map(w => w.score.value),
         breaks: windows.map(w => w.newRun)
       }));
