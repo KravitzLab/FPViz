@@ -49,7 +49,7 @@ const fpAnalytics = (() => {
   // Local file metadata is used only to avoid counting the same file repeatedly
   // during a page session, including when opening a batch row for inspection.
   function record(event,photo,info) {
-    if (!enabled() || !photo?.file || !info || !Object.hasOwn(seen,event)) return;
+    if (!enabled() || photo?.demo || !photo?.file || !info || !Object.hasOwn(seen,event)) return;
     try {
       const file = photo.file;
       const key = JSON.stringify([photo.path, file.name, file.size, file.lastModified]);

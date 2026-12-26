@@ -25,7 +25,7 @@
   const topics = {
     start: ['Try a recording in three steps',
       flow(['Raw signal','Corrected','Peaks'],[raw,wave,marked],'Removing slow drift makes the peaks easier to compare.'),
-      ['1. Load data','Choose Load sample data or drop in your own CSV. Check that the duration looks right.'],
+      ['1. Load data','Choose Load sample data to open eight examples, then open a recording to explore it, or drop in your own CSV. Check that the duration looks right.'],
       ['2. Preprocessing','Open this tab to run the corrections. Then open Quality Control and inspect the trace where the score drops.'],
       ['3. Peak Detection','Choose 1m and look at the marked peaks. Adjust Minimum prominence, then open Export to save your results.'],
       'You can skip filtering and event analysis on your first pass.',

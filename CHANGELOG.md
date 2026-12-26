@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.36.3
+
+- Load the original sample and all seven tracking samples together with one Load sample data button; exclude sample batches from usage recording counts.
+
 ## 0.36.2
 
 - Add seven anonymized real sample recordings with paired tracking and event files, spanning signal QC and tracking quality. Retain the original single-recording sample.
