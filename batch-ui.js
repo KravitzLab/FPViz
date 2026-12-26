@@ -84,7 +84,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.38.6');
+      worker = new Worker('batch-worker.js?v=0.38.7');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -319,7 +319,7 @@ async function batchOverview() {
   await render();
   window.scrollTo(0, batch.scroll);
 }
-async function inspectRecording(row) {
+async function inspectRecording(row, targetStage=stage) {
   if (row.state !== 'done' || !row.data.info || busy) return;
   await task(async () => {
     const previous = batch.active;
@@ -365,6 +365,7 @@ async function inspectRecording(row) {
     $('periBaseline').value = p?.baseline ?? 'none';
     $('periSignal').value = p?.column ?? 'Corrected_Fluorescence_Z_25';
     if (p) $('perieventResult').replaceChildren(metric(p.events,'Events'),metric(p.complete,'Complete windows'),metric(p.excluded,'Excluded'));
+    if (targetStage!==stage) showStage(targetStage);
     batch.initial = JSON.stringify(detailOptions());
     status([...data.errors,...data.warnings].join('\n'),data.errors.length?'error':'warn');
     await render();
@@ -812,6 +813,18 @@ function recordingName(record) {
   return generic && parent && !/\.zip$/i.test(parent) ? parent : record.photo.name;
 }
 
+function linkTrackingPreview(preview,row) {
+  preview.classList.add('tracking-preview-target');
+  const button=el('button','tracking-preview-link','›');
+  button.type='button';
+  button.setAttribute('aria-label','Open tracking: '+row.record.path);
+  button.title='Open tracking';
+  button.onclick=event=>{
+    event.stopPropagation();
+    return inspectRecording(row,'tracking');
+  };
+  preview.append(button);
+}
 function refreshBatchRow(row) {
   if (!batch || batch.active) return;
   const {card,record,index,data,state} = row;
@@ -865,6 +878,7 @@ function refreshBatchRow(row) {
       const tracking = position
         ? miniChart(position.series,data.info.tracking_source === 'embedded' ? 'Position' : 'Tracking (px)',{video:true,density:position.density})
         : el('div','batch-no-tracking','No tracking');
+      if(position && ready) linkTrackingPreview(tracking,row);
       preview.append(signals,tracking);
       body.append(preview);
     } else body.append(...channels);

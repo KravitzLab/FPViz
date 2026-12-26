@@ -1,5 +1,12 @@
 # FPViz changelog
 
+## 0.38.7
+
+- Click or tap a tracking preview in the recording list or individual Load view to open that recording directly in Tracking. Keep the photometry preview and recording Open actions unchanged.
+- Start timeline playback at 10×, with an inline 1×–50× rate selector that can be changed during playback. Remove the density key and redundant speed heading; retain the same colors and filtered speed traces.
+- Lock Tracking plot axes, hide Plotly modebars and disable ordinary plot gestures. Only the explicit calibration and exclusion drawing modes interact with the trajectory; speed panels are read-only.
+- Make the timeline keyboard-navigable after clicking it: arrows move 10% of the selected window (minimum 1 s), Shift + arrow moves a full window.
+
 ## 0.38.6
 
 - Calibrate directly on the trajectory: draw a line and enter its measured length in cm. Average the cm/unit factors across multiple lines, preserve camera coordinates and save line measurements in the recording audit. Remove the coordinate histogram and manual coordinate-unit fields from Tracking.

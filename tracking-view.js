@@ -61,21 +61,32 @@
     offset=Math.max(0,Math.min(maxOffset,Number(offset)||0));
     return {start:first+offset,end:first+offset+width,span:width,offset,maxOffset,all:maxOffset===0};
   }
-  // Play at real recording time, dropping intermediate redraws if necessary.
+  // Play at the selected multiple of recording time, dropping intermediate redraws if necessary.
   // Timers never continue after hiding the tab or leaving a recording.
-  function createPlayback({active,getWindow,onFrame,onChange=()=>{},now=()=>performance.now(),setTimer=setTimeout,clearTimer=clearTimeout,interval=250}){
+  function createPlayback({active,getWindow,onFrame,onChange=()=>{},now=()=>performance.now(),setTimer=setTimeout,clearTimer=clearTimeout,interval=250,rate=1}){
     let playing=false,timer=null,last=0;
+    if(!Number.isFinite(rate)||rate<=0)rate=1;
     function stop(){
       if(timer!==null){clearTimer(timer);timer=null;}
       if(playing){playing=false;onChange(false);}
     }
     function refresh(){if(playing&&!active())stop();}
+    function advance(){
+      const t=now(),w=getWindow(),offset=Math.min(w.maxOffset,w.offset+Math.max(0,t-last)*rate/1000);last=t;
+      if(offset!==w.offset)onFrame(offset);
+      if(offset>=w.maxOffset)stop();
+    }
     function tick(){
       timer=null;if(!playing||!active()){stop();return;}
-      const t=now(),w=getWindow(),offset=Math.min(w.maxOffset,w.offset+Math.max(0,t-last)/1000);last=t;
-      onFrame(offset);
-      if(offset>=w.maxOffset)stop();
-      else if(playing)timer=setTimer(tick,interval);
+      advance();
+      if(playing)timer=setTimer(tick,interval);
+    }
+    function setRate(value){
+      const next=Number(value);
+      if(!Number.isFinite(next)||next<=0||next===rate)return;
+      // Account for elapsed time at the old rate before switching.
+      if(playing){if(active())advance();else stop();}
+      rate=next;
     }
     function start(){
       if(playing||!active())return;
@@ -84,7 +95,7 @@
       if(w.offset>=w.maxOffset)onFrame(0);
       timer=setTimer(tick,interval);
     }
-    return {start,stop,refresh,get playing(){return playing;}};
+    return {start,stop,refresh,setRate,get rate(){return rate;},get playing(){return playing;}};
   }
   const api={create,createPlayback,regionFromShape,calibrationFromShape,timeWindow};
   if(typeof module==='object'&&module.exports)module.exports=api;

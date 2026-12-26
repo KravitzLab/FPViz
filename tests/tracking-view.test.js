@@ -76,7 +76,7 @@ test('short windows, stacked filtered panels, and 50 cm/s default are wired',()=
  const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
  for(const value of [5,10,15,30])assert.match(html,new RegExp('<option value="'+value+'">'+value+' s</option>'));
  assert.match(html,/id="tr-maxSpeed"[^>]+value="50"/);
- assert.match(html,/Speed \(filtered\)/);assert.match(html,/yaxis:i\?'y2':'y'/);
+ assert.doesNotMatch(html,/tr-speed-title|track-density-key/);assert.match(html,/aria-label="Filtered speed"/);assert.match(html,/yaxis:i\?'y2':'y'/);
  assert.match(html,/createPlayback\(/);
 });
 
@@ -93,4 +93,41 @@ test('tracking calibration no longer requires typing coordinate units',()=>{
  assert.match(section,/Draw calibration line/);assert.match(section,/Measured length \(cm\)/);
  assert.match(html,/calibration\?'drawline':'drawrect'/);
  assert.match(html,/calibrationLines:trackingReview.calibrationLines/);
+});
+
+test('timeline speed changes preserve elapsed recording time and stop at the end',()=>{
+ const jobs=new Map();let t=0,offset=0,id=0;const frames=[],changes=[];
+ const playback=createPlayback({rate:10,active:()=>true,getWindow:()=>timeWindow([100,160],5,offset),
+   onFrame:v=>{offset=v;frames.push(v);},onChange:v=>changes.push(v),now:()=>t,
+   setTimer:fn=>{jobs.set(++id,fn);return id;},clearTimer:key=>jobs.delete(key)});
+ const tick=ms=>{t+=ms;const [key,fn]=jobs.entries().next().value;jobs.delete(key);fn();};
+ playback.start();tick(250);assert.equal(offset,2.5);
+ t+=100;playback.setRate(20);assert.equal(offset,3.5);assert.equal(playback.rate,20);
+ tick(150);assert.equal(offset,6.5);playback.setRate(0);assert.equal(playback.rate,20);
+ playback.setRate(50);tick(1000);assert.equal(offset,55);assert.equal(playback.playing,false);
+ assert.deepEqual(frames,[2.5,3.5,6.5,55]);assert.deepEqual(changes,[true,false]);assert.equal(jobs.size,0);
+});
+test('tracking timeline offers compact 1×–50× playback controls with 10× default',()=>{
+ const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
+ assert.match(html,/id="tr-rate" aria-label="Playback speed"/);
+ const select=html.split('id="tr-rate"')[1].split('</select>')[0];
+ for(const rate of [1,2,5,10,20,50])assert.match(select,new RegExp('value="'+rate+'"'));
+ assert.match(select,/value="10" selected/);
+ assert.match(html,/rate:Number\(\$\('tr-rate'\)\.value\)/);
+ assert.match(html,/trackingPlayback\.setRate\(\$\('tr-rate'\)\.value\)/);
+});
+
+test('Tracking plot interactions are locked except for explicit calibration and exclusion drawing',()=>{
+ const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
+ const trajectory=html.split('async function drawTrackingTrajectory(')[1].split('async function renderTrackingReview(')[0];
+ const speed=html.split('async function renderTrackingSpeed(')[1].split('function receiveTrackingShape(')[0];
+ const drawing=html.split('async function startTrackingDrawing(')[1].split("$('tr-exclude').onclick")[0];
+ assert.match(trajectory,/layout\.xaxis\.fixedrange=layout\.yaxis\.fixedrange=true/);
+ assert.match(trajectory,/drawing==='area'\?'drawrect':trackingReview\.drawing==='calibration'\?'drawline':false/);
+ for(const setting of ['displayModeBar:false','scrollZoom:false','doubleClick:false','showAxisDragHandles:false','showAxisRangeEntryBoxes:false'])
+   assert.ok(trajectory.includes(setting),setting);
+ assert.match(speed,/staticPlot:true/);
+ assert.match(drawing,/dragmode:calibration\?'drawline':'drawrect'/);
+ assert.match(html,/void Plotly\.relayout\(chart,\{dragmode:false\}\)/);
+ assert.match(html,/#tr-trajectory:not\(\[data-drawing="true"\]\) \.plot\{pointer-events:none\}/);
 });
