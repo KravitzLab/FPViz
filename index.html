@@ -713,8 +713,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media(max-width:650px){#tr-trajectory .plot,#tr-speed .plot{height:265px}}
 
 </style>
-<link rel="stylesheet" href="guide.css?v=0.40.0">
-<link rel="stylesheet" href="batch.css?v=0.40.0">
+<link rel="stylesheet" href="guide.css?v=0.40.1">
+<link rel="stylesheet" href="batch.css?v=0.40.1">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -725,7 +725,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.40.0</span>
+      <span id="appVersion">v0.40.1</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -904,7 +904,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
         <input id="spectralHigh" type="range" min="1" max="10" step="0.5" value="5" aria-label="High cutoff in Hz">
         <output id="spectralHighValue" for="spectralHigh">5 Hz</output>
       </div>
-      <label><input id="spectralAdaptive" type="checkbox"> Adaptive cleanup</label>
+      <label><input id="spectralAdaptive" type="checkbox"> Adaptive cleanup</label> <select id="spectralAdaptiveCutoff" aria-label="Adaptive cleanup cutoff" disabled><option value="fixed">2 Hz cutoff</option><option value="auto">Adaptive cutoff (experimental)</option></select>
       <span id="spectralFilterState" class="badge">Filter off</span>
     </div>
     <p id="spectralWarning" class="hint spectral-warning" hidden></p>
@@ -967,7 +967,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
           <p class="hint">Z-scoring uses the lowest values across the full trace.</p>
         </div>
         <div class="processing-control">
-          <label><input id="adaptiveCleanup" type="checkbox"> Adaptive noise cleanup</label>
+          <label><input id="adaptiveCleanup" type="checkbox"> Adaptive noise cleanup</label> <select id="adaptiveCutoff" aria-label="Adaptive cleanup cutoff" disabled><option value="fixed">2 Hz cutoff</option><option value="auto">Adaptive cutoff (experimental)</option></select>
           <p class="hint">Smooths noisy periods; leaves quiet periods intact. Original Z-score stays available.</p>
         </div>
       </div>
@@ -1262,14 +1262,14 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     <p id="qcPCAWaveformNote" class="hint"></p></aside></div>
   <p id="qcPCAMethod" class="hint"></p>
 </dialog>
-<script src="qc-pca.js?v=0.40.0"></script>
-<script src="numerics.js?v=0.40.0"></script>
-<script src="engine.js?v=0.40.0"></script>
-<script src="batch-files.js?v=0.40.0"></script>
-<script src="batch.js?v=0.40.0"></script>
-<script src="analytics.js?v=0.40.0"></script>
-<script src="sample-data.js?v=0.40.0"></script>
-<script src="tracking-view.js?v=0.40.0"></script>
+<script src="qc-pca.js?v=0.40.1"></script>
+<script src="numerics.js?v=0.40.1"></script>
+<script src="engine.js?v=0.40.1"></script>
+<script src="batch-files.js?v=0.40.1"></script>
+<script src="batch.js?v=0.40.1"></script>
+<script src="analytics.js?v=0.40.1"></script>
+<script src="sample-data.js?v=0.40.1"></script>
+<script src="tracking-view.js?v=0.40.1"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -1320,7 +1320,7 @@ function closeFitWorker(worker) {
 window.addEventListener('pagehide',()=>idleFitWorkers.forEach((_,worker)=>closeFitWorker(worker)));
 async function fitInBackground(time,values,maximum,signal,key,strategy) {
   if(signal.aborted)return null;
-  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.40.0');
+  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.40.1');
   clearTimeout(idleFitWorkers.get(worker));
   idleFitWorkers.delete(worker);
   let cancel,result;
@@ -2373,8 +2373,12 @@ function updateSpectralFilterControls() {
     $(id).checked=Boolean(filter?.adaptive);
     $(id).disabled=busy||!info?.norm||info.rate<5;
   }
+  for(const id of ['adaptiveCutoff','spectralAdaptiveCutoff']){
+    $(id).value=filter?.adaptive_cutoff?'auto':'fixed';
+    $(id).disabled=busy||!filter?.adaptive;
+  }
   $('spectralFilterState').textContent=filter
-    ? filter.adaptive?'Adaptive cleanup':filter.low===null?'Low-pass':filter.high===null?'High-pass':'Bandpass'
+    ? filter.adaptive?(filter.adaptive_cutoff?'Adaptive cutoff':'Adaptive cleanup'):filter.low===null?'Low-pass':filter.high===null?'High-pass':'Bandpass'
     : 'Filter off';
 }
 
@@ -2402,6 +2406,12 @@ for(const id of ['adaptiveCleanup','spectralAdaptive']) $(id).onchange=()=>{
     await render();
   });
 };
+for(const id of ['adaptiveCutoff','spectralAdaptiveCutoff']) $(id).onchange=()=>task(async()=>{
+  status('');
+  call('set_bandpass_filter',{adaptive:true,adaptiveCutoff:$(id).value==='auto'});
+  await refreshInfo();
+  await render();
+});
 for(const side of ['Low','High']) {
   $('spectral'+side).oninput=()=>updateSpectralSliderLabel(side);
   $('spectral'+side).onchange=updateSpectralFilter;
@@ -4989,9 +4999,9 @@ $('renameChannels').onclick=()=>openChannelDialog();
 update();
 render();
 </script>
-<script src="qc-report.js?v=0.40.0"></script>
-<script src="batch-ui.js?v=0.40.0"></script>
-<script src="guide.js?v=0.40.0"></script>
+<script src="qc-report.js?v=0.40.1"></script>
+<script src="batch-ui.js?v=0.40.1"></script>
+<script src="guide.js?v=0.40.1"></script>
 </body></html>
 
 

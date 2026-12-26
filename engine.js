@@ -1438,10 +1438,10 @@
         throw Error('Adaptive cleanup requires regular sampling at 5 Hz or higher.');
       }
       for (const channel of this.channels) {
-        const local = adaptive ? adaptiveNoise(d[this.col(channel, zColumns[1])], ids, rate, true) : null;
+        const local = adaptive ? adaptiveNoise(d[this.col(channel, zColumns[1])], ids, rate, true, Boolean(settings.adaptive_cutoff)) : null;
         for (let i = 0; i < zColumns.length; i++) {
           const original = d[this.col(channel, zColumns[i])];
-          const result = bandpassSeries(original, ids, rate, settings.low, adaptive ? Math.min(2,.4*rate) : settings.high);
+          const result = settings.adaptive_cutoff ? adaptiveBandwidthSeries(original, ids, rate, local.cutoffs) : bandpassSeries(original, ids, rate, settings.low, adaptive ? Math.min(2,.4*rate) : settings.high);
           if (adaptive) for (let j=0;j<original.length;j++) {
             const a = local.weights[j];
             result.values[j] = original[j] + a * (result.values[j] - original[j]);
@@ -1464,7 +1464,7 @@
       return this.jitterCache.value;
     }
 
-    setBandpassFilter({ enabled = true, low = 0.1, high = 5, adaptive = false } = {}) {
+    setBandpassFilter({ enabled = true, low = 0.1, high = 5, adaptive = false, adaptiveCutoff = false } = {}) {
       if (!this.norm) throw Error('Run Preprocessing before filtering.');
       adaptive = Boolean(enabled && adaptive);
       const lower = enabled && !adaptive && low !== 0 ? low : null;
@@ -1482,7 +1482,7 @@
         if (jitter > .02) throw Error('Filtering requires evenly sampled data. Median interval jitter is ' + (100 * jitter).toFixed(2) + '%.');
         if (adaptive && (1/this.interval < 5 || qualityTiming(this.data.TimeStamp_Sec,this.data.SpliceSegment,1/this.interval).irregular > .05)) throw Error('Adaptive cleanup requires regular sampling at 5 Hz or higher.');
         this.settings.bandpass_filter = { low: lower, high: upper, order: 2, phase: 'zero-phase', ...(adaptive ? {
-          adaptive: true, algorithm:'local-blend-v1', window_s:12, hop_s:3, activation_start:.035, activation_full:.18, adaptive_lowpass_hz:2
+          adaptive: true, window_s:12, hop_s:3, activation_start:.035, activation_full:.18, ...(adaptiveCutoff ? {algorithm:'local-bandwidth-v1', adaptive_cutoff:true, cutoff_min_hz:2, cutoff_max_hz:12, cutoff_signal_fraction:.9, cutoff_headroom:1.5, cutoff_noise_floor_multiplier:2} : {algorithm:'local-blend-v1', adaptive_lowpass_hz:2})
         } : {}) };
       } else {
         delete this.settings.bandpass_filter;
@@ -3014,8 +3014,9 @@
 
   // Local noise index: geometric mean of the Welch high-frequency floor and
   // robust second-difference roughness. This is a proxy, not a noise fraction.
-  function adaptiveNoise(values, ids, rate, includeWeights = false) {
+  function adaptiveNoise(values, ids, rate, includeWeights = false, includeCutoffs = false) {
     const n=values.length, weights=includeWeights?new Float64Array(n):null;
+    const cutoffs=includeCutoffs?new Float64Array(n).fill(Math.min(2,.4*rate)):null;
     const binCount=Math.min(200,n), plotSum=new Float64Array(binCount), plotCount=new Uint32Array(binCount);
     let count=0, total=0, noisy=0, skipped=0;
     const win=Math.floor(12*rate), hop=Math.floor(3*rate);
@@ -3023,19 +3024,22 @@
       const size=2**Math.floor(Math.log2(Math.min(win,4*rate,32768))), bins=size>>1, plan=fftPlan(size);
       const hann=Float64Array.from({length:win},(_,i)=>.5-.5*Math.cos(2*Math.PI*i/(win-1)));
       const real=new Float64Array(size), imag=new Float64Array(size), power=new Float64Array(bins);
+      const gaussian=includeCutoffs?Float64Array.from({length:9},(_,i)=>Math.exp(-.5*(i-4)**2)):null;
+      const gaussNorm=gaussian?.reduce((a,b)=>a+b,0);
+      const excess=includeCutoffs?new Float64Array(bins):null;
       const sub=new Float64Array(win), diff=new Float64Array(win-2), dev=new Float64Array(win-2);
       for (const [start,end] of segments(ids)) {
         const len=end-start;
         if (len<win) { skipped++; continue; }
         const residual=qualityResidual(values.subarray(start,end),Math.max(1,Math.round(rate*2.5)));
         const pad=(win>>1)+hop, padded=len+2*pad;
-        const norm=new Float64Array(len), qs=new Float64Array(len), as=new Float64Array(len);
+        const norm=new Float64Array(len), qs=new Float64Array(len), as=new Float64Array(len), cs=includeCutoffs?new Float64Array(len):null;
         for(let offset=0;offset+win<=padded;offset+=hop) {
           for(let i=0;i<win;i++) {
             const j=offset+i-pad;
             sub[i]=residual[j<0?-j:j>=len?2*len-2-j:j];
           }
-          let q=0;
+          let q=0,fc=Math.min(2,.4*rate);
           const v=N.ss(sub,N.mean(sub))/win;
           if(v>1e-12) {
             power.fill(0);
@@ -3048,7 +3052,27 @@
             }
             const sum=power.reduce((a,b)=>a+b,0);
             if(sum>1e-20) {
-              const floor=Math.min(1,N.medianInPlace(power.slice(Math.ceil(.75*bins)-1))*bins/sum);
+              const noiseFloor=N.medianInPlace(power.slice(Math.ceil(.75*bins)-1));
+              const floor=Math.min(1,noiseFloor*bins/sum);
+              if(includeCutoffs) {
+                const maxCutoff=Math.min(12,.4*rate), last=Math.min(bins,Math.floor(maxCutoff*size/rate));
+                let signalPower=0;
+                for(let j=0;j<last;j++) {
+                  let smooth=0;
+                  for(let k=-4;k<=4;k++)smooth+=gaussian[k+4]*power[Math.max(0,Math.min(bins-1,j+k))];
+                  excess[j]=Math.max(0,smooth/gaussNorm-2*noiseFloor);
+                  signalPower+=excess[j];
+                }
+                if(signalPower>1e-20) {
+                  let cumulative=0;
+                  for(let j=0;j<last;j++) {
+                    cumulative+=excess[j];
+                    if(cumulative>=.9*signalPower) {
+                      fc=Math.max(.75,Math.min(maxCutoff,1.5*(j+1)*rate/size));break;
+                    }
+                  }
+                }
+              }
               for(let j=0;j<diff.length;j++)diff[j]=sub[j+2]-2*sub[j+1]+sub[j];
               const med=N.medianInPlace(diff);
               for(let j=0;j<diff.length;j++)dev[j]=Math.abs(diff[j]-med);
@@ -3058,13 +3082,14 @@
           }
           const t=Math.max(0,Math.min(1,(q-.035)/(.18-.035))), a=t*t*(3-2*t);
           for(let i=Math.max(0,pad-offset);i<Math.min(win,pad+len-offset);i++) {
-            const j=offset+i-pad,w=hann[i]; norm[j]+=w;qs[j]+=q*w;as[j]+=a*w;
+            const j=offset+i-pad,w=hann[i]; norm[j]+=w;qs[j]+=q*w;as[j]+=a*w;if(cs)cs[j]+=Math.log(fc)*w;
           }
         }
         for(let j=0;j<len;j++) {
           const q=qs[j]/norm[j],a=as[j]/norm[j];
           if(!Number.isFinite(q)||!Number.isFinite(a))continue;
           if(weights)weights[start+j]=a;
+          if(cutoffs)cutoffs[start+j]=Math.max(Math.min(2,.4*rate),Math.exp(cs[j]/norm[j]));
           total+=q;count++;if(a>=.5)noisy++;
           const b=Math.min(binCount-1,Math.floor((start+j)*binCount/n));
           plotSum[b]+=q;plotCount[b]++;
@@ -3072,7 +3097,7 @@
       }
     }
     return {index:count?total/count:null,noisyFraction:count?noisy/count:null,coverage:n?count/n:0,
-      timeline:Array.from(plotSum,(v,i)=>plotCount[i]?v/plotCount[i]:null),weights,skipped};
+      timeline:Array.from(plotSum,(v,i)=>plotCount[i]?v/plotCount[i]:null),weights,skipped,cutoffs};
   }
 
   function butterworthSection(cutoff, rate, highpass) {
@@ -3086,7 +3111,7 @@
 
   function filteredTraceName(filter) {
     if (!filter) return 'Z-score';
-    if (filter.adaptive) return 'Adaptive denoised Z-score';
+    if (filter.adaptive) return filter.adaptive_cutoff?'Adaptive cutoff Z-score':'Adaptive denoised Z-score';
     if (filter.low === null) return 'Low-pass Z-score';
     if (filter.high === null) return 'High-pass Z-score';
     return 'Bandpass Z-score';
@@ -3105,6 +3130,30 @@
       if (lowpass) N.zeroPhase(highpass ? target : part, lowpass, target);
     }
     return { values: output, skipped };
+  }
+
+  // Interpolate zero-phase filter-bank outputs in log-cutoff space.
+  function adaptiveBandwidthSeries(values, ids, rate, cutoffs) {
+    const output=new Float64Array(values.length), grid=[...new Set([2,2.5,3,4,5,6,8,10,12].map(f=>Math.min(f,.4*rate)))];
+    const logs=grid.map(Math.log);
+    let skipped=0;
+    for(const [start,end] of segments(ids)) {
+      const part=values.subarray(start,end);
+      if(part.length<12){output.set(part,start);skipped++;continue;}
+      const bank=grid.map(f=>{
+        const out=new Float64Array(part.length);
+        N.zeroPhase(part,butterworthSection(f,rate,false),out);
+        return out;
+      });
+      for(let j=0;j<part.length;j++) {
+        const fc=Math.log(cutoffs[start+j]);
+        let k=0;while(k+1<grid.length&&fc>logs[k+1])k++;
+        if(k===grid.length-1){output[start+j]=bank[k][j];continue;}
+        const w=Math.max(0,Math.min(1,(fc-logs[k])/(logs[k+1]-logs[k])));
+        output[start+j]=bank[k][j]+w*(bank[k+1][j]-bank[k][j]);
+      }
+    }
+    return {values:output,skipped};
   }
 
   function samplingJitter(time, ids, interval) {
@@ -4220,7 +4269,7 @@
     return {...range,start:Math.max(range.viewStart,range.start-4),end:Math.min(range.viewEnd,range.end+4)};
   }
 
-  root.FPVizEngine = { adaptiveNoise, trackingCleanupDefaults, artifactReviewRange, createEngine, positionDensity, trackingDensityBands, traceLimits, traceRange, artifactMask, amplitudeEnvelope, applyArtifactDeduction, correctedArtifactSuggestions, integratedDiagnostics, integratedQualityScore };
+  root.FPVizEngine = { adaptiveNoise, adaptiveBandwidthSeries, trackingCleanupDefaults, artifactReviewRange, createEngine, positionDensity, trackingDensityBands, traceLimits, traceRange, artifactMask, amplitudeEnvelope, applyArtifactDeduction, correctedArtifactSuggestions, integratedDiagnostics, integratedQualityScore };
   if (typeof module !== 'undefined') module.exports = root.FPVizEngine;
 })(globalThis);
 

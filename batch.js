@@ -180,7 +180,7 @@
     'Tracking', 'Events', 'Perievent_type', 'Complete_trials', 'Notes',
     'Source_rows', 'Alternating', 'Source_recorded_s', 'Longest_pause_s', 'Unpaired_rows',
     'Artifact_deduction', 'Flagged_sample_fraction', 'UV_flagged_sample_fraction', 'Peaks_in_UV_flags',
-    'UV_peak_coincidence_fraction', 'UV_peak_excess_fraction', 'QC_points_lost', 'Extreme_excursion_ratio', 'Extreme_excursion_points', 'QC_protocol', 'QC_base', 'QC_caps', 'Raw_repeat_or_rail_fraction', 'Lagged_reference_r', 'Squared_reference_r', 'Local_SD_ratio', 'Local_window_count', 'Raw_zero_lag_r', 'Local_lag_flag_fraction', 'Local_nonlinear_flag_fraction', 'Fluorescence_rail_fraction', 'Fluorescence_plateau_fraction', 'UV_rail_fraction', 'UV_plateau_fraction', 'Adaptive_noise_index', 'Adaptive_noisy_fraction', 'Adaptive_noise_coverage', 'Adaptive_cleanup'];
+    'UV_peak_coincidence_fraction', 'UV_peak_excess_fraction', 'QC_points_lost', 'Extreme_excursion_ratio', 'Extreme_excursion_points', 'QC_protocol', 'QC_base', 'QC_caps', 'Raw_repeat_or_rail_fraction', 'Lagged_reference_r', 'Squared_reference_r', 'Local_SD_ratio', 'Local_window_count', 'Raw_zero_lag_r', 'Local_lag_flag_fraction', 'Local_nonlinear_flag_fraction', 'Fluorescence_rail_fraction', 'Fluorescence_plateau_fraction', 'UV_rail_fraction', 'UV_plateau_fraction', 'Adaptive_noise_index', 'Adaptive_noisy_fraction', 'Adaptive_noise_coverage', 'Adaptive_cleanup', 'Adaptive_cutoff'];
   function summaryCSV(rows) {
     function escape(value) {
       let s = String(value ?? '');
@@ -208,7 +208,7 @@
           score?.artifact?.deduction, score?.artifact?.flaggedFraction, score?.artifact?.referenceFraction,
           score?.artifact?.coincident, score?.artifact?.coincidence, score?.artifact?.excess,
           score?.losses?.map(l=>l.reason+': '+l.points).join(' · '), score?.artifact?.extremeRatio, score?.artifact?.extremePoints, score?.protocol, score?.base, score?.caps?.map(c=>c.reason+': '+c.limit).join(' · '), score?.diagnostics?.rawFraction, score?.diagnostics?.global?.lagged, score?.diagnostics?.global?.nonlinear, score?.diagnostics?.amplitudeRatio, score?.diagnostics?.windowCount, score?.diagnostics?.global?.zero, score?.diagnostics?.localLagFraction, score?.diagnostics?.localNonlinearFraction, score?.diagnostics?.fluorescence?.rail, score?.diagnostics?.fluorescence?.plateau, score?.diagnostics?.uv?.rail, score?.diagnostics?.uv?.plateau,
-          q?.plots?.adaptiveNoise?.index, q?.plots?.adaptiveNoise?.noisyFraction, q?.plots?.adaptiveNoise?.coverage, info?.bandpass_filter?.adaptive ? true : false,
+          q?.plots?.adaptiveNoise?.index, q?.plots?.adaptiveNoise?.noisyFraction, q?.plots?.adaptiveNoise?.coverage, info?.bandpass_filter?.adaptive ? true : false, Boolean(info?.bandpass_filter?.adaptive_cutoff),
           ...(withBouts ? [info?.movement?.movement_bouts, info?.movement?.immobility_bouts, info?.movement?.speed_coverage] : []),
           ...(methods ? [info?.motion ? (info.motionMethod ?? 'ols') : ''] : [])
         ].map(escape).join(','));

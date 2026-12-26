@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.40.1
+
+- Experimental adaptive cutoff option (2–12 Hz, limited by sampling rate): estimate local signal bandwidth above the spectral noise floor, smoothly interpolate zero-phase low-pass filters, and preserve the existing noise-gated blend. The original 2 Hz adaptive cleanup remains the default; QC points are unchanged.
+
 ## 0.40.0
 
 - Add a local, pre-cleanup noise diagnostic to QC: mean index, noisy-time percentage and retained-time timeline. Existing QC points and caps are unchanged.
