@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.40.7
+
+- Simplify the Peaks QC thumbnail: positive and negative count/median labels sit above and below their corresponding distributions; retain the range and off-screen counts in the accessible tooltip.
+
 ## 0.40.6
 
 - Simplify the header to the FPViz wordmark without the adjacent logo.

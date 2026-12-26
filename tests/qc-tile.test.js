@@ -2,7 +2,7 @@
 const {test}=require('node:test'), assert=require('node:assert/strict'), fs=require('node:fs'), vm=require('node:vm');
 const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
 class Node {
-  constructor(tag){this.tag=tag;this.children=[];this.attrs={};this.dataset={};this.style={};this.namespaceURI='svg';}
+  constructor(tag){this.tag=tag;this.children=[];this.attrs={};this.dataset={};this.style={setProperty(k,v){this[k]=v;}};this.namespaceURI='svg';}
   setAttribute(k,v){this.attrs[k]=String(v);}
   append(...items){this.children.push(...items);}
 }
@@ -78,6 +78,20 @@ test('mirrored corrected peak and dip densities use the same magnitude and densi
   assert.equal(density.downCounts.reduce((a,b)=>a+b,0),3);
   assert.equal(density.exact,true);
   const fig=ctx.qualityMini(factor,channel),svg=fig.children.find(x=>x.tag==='svg');
+  const [positive,chart,negative]=fig.children;
+  assert.equal(chart,svg);
+  assert.match(positive.className,/qc-peak-label/);
+  assert.equal(negative.tag,'figcaption');
+  assert.equal(negative.className,'qc-peak-label');
+  assert.equal(positive.children.length,1);
+  assert.equal(negative.children.length,1);
+  assert.equal(positive.children[0].children[0].textContent,'↑ 3 · 2.0 Z');
+  assert.equal(negative.children[0].children[0].textContent,'↓ 3 · 3.0 Z');
+  assert.equal(positive.children[0].style.color,'#38ad86');
+  assert.equal(negative.children[0].style.color,'var(--danger)');
+  assert.ok(Number(positive.style['--peak-anchor'])<Number(negative.style['--peak-anchor']));
+  assert.match(fig.title,/outside the visible range/);
+  assert.match(fig.title,/0–8 Z/);
   const paths=svg.children.filter(x=>x.tag==='path');
   assert.equal(paths.length,2);
   for(const [i,p] of paths.entries()) {
