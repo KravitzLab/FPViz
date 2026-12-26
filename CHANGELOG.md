@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.37.5
+
+- Color the translucent tracking trajectory by local observed position density, from lavender to pink to gold. Remove the filled density heatmap; preserve missing-frame breaks and spatial aspect ratio.
+
 ## 0.37.4
 
 - Silently prefetch bundled sample files after initial page load, with two low-priority requests at a time. Reuse pending/completed downloads when the sample button is clicked; skip data-saving and very slow connections. Do not import, analyze or report sample usage until clicked.

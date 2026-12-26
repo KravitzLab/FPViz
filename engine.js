@@ -2098,6 +2098,46 @@
     return {x0,y0,step,nx,ny,counts,max,total};
   }
 
+  // Split preview segments at bin boundaries. Color each piece using the
+  // density of OBSERVED camera frames in its local cell, not the endpoints
+  // of a long jump or the number of downsampled path segments.
+  function trackingDensityBands(series,d,bands=9){
+    const out=Array.from({length:bands},()=>({x:[],y:[],px:[],py:[]}));
+    if(!d?.max)return out;
+    const level=(x,y)=>{
+      const ix=Math.max(0,Math.min(d.nx-1,Math.floor((x-d.x0)/d.step)));
+      const iy=Math.max(0,Math.min(d.ny-1,Math.floor((y-d.y0)/d.step)));
+      return Math.round((bands-1)*Math.sqrt(d.counts[iy*d.nx+ix]/d.max));
+    };
+    const point=(x,y)=>{const b=out[level(x,y)];b.px.push(x);b.py.push(y);};
+    const addCuts=(cuts,a,b,origin,n)=>{
+      if(a===b)return;
+      const first=Math.max(1,Math.floor((Math.min(a,b)-origin)/d.step)+1);
+      const last=Math.min(n-1,Math.ceil((Math.max(a,b)-origin)/d.step)-1);
+      for(let k=first;k<=last;k++)cuts.push((origin+k*d.step-a)/(b-a));
+    };
+    for(const {x,y,kind} of series){
+      let previous=-1;
+      for(let i=0;i<x.length;i++){
+        if(!finite(x[i])||!finite(y[i])){previous=-1;continue;}
+        if(kind==='markers'){point(x[i],y[i]);continue;}
+        if(previous<0){if(i===x.length-1||!finite(x[i+1])||!finite(y[i+1]))point(x[i],y[i]);previous=i;continue;}
+        const ax=x[previous],ay=y[previous],bx=x[i],by=y[i];
+        previous=i;
+        if(ax===bx&&ay===by){point(ax,ay);continue;}
+        const cuts=[0,1];addCuts(cuts,ax,bx,d.x0,d.nx);addCuts(cuts,ay,by,d.y0,d.ny);
+        cuts.sort((a,b)=>a-b);
+        for(let j=1;j<cuts.length;j++){
+          const a=cuts[j-1],b=cuts[j];if(b-a<1e-10)continue;
+          const mid=(a+b)/2, dx=bx-ax,dy=by-ay,bin=out[level(ax+dx*mid,ay+dy*mid)];
+          bin.x.push(ax+dx*a,ax+dx*b,null);
+          bin.y.push(ay+dy*a,ay+dy*b,null);
+        }
+      }
+    }
+    return out;
+  }
+
   function trace(x, y, name, color, kind = 'line', limit = 6000) {
     const n = x.length;
     let indices;
@@ -3737,7 +3777,7 @@
     return (action, args = {}) => operations[action](args);
   }
 
-  root.FPVizEngine = { createEngine, positionDensity, traceLimits, traceRange, artifactMask, amplitudeEnvelope, applyArtifactDeduction, correctedArtifactSuggestions, integratedDiagnostics, integratedQualityScore };
+  root.FPVizEngine = { createEngine, positionDensity, trackingDensityBands, traceLimits, traceRange, artifactMask, amplitudeEnvelope, applyArtifactDeduction, correctedArtifactSuggestions, integratedDiagnostics, integratedQualityScore };
   if (typeof module !== 'undefined') module.exports = root.FPVizEngine;
 })(globalThis);
 

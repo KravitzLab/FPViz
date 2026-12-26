@@ -663,8 +663,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 }
 
 .usage-footer{padding:18px 12px;text-align:center;color:var(--muted);font-size:12px}.usage-dialog{width:min(440px,calc(100vw - 48px));box-sizing:border-box}.usage-dialog p{line-height:1.5;margin:10px 0;font-size:13px}.usage-dialog .usage-toggle{display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid var(--border);padding:12px 0 4px;font-size:13px}.usage-dialog .usage-toggle .usage-switch{display:inline-flex;align-items:center;gap:8px;flex:none;position:relative;cursor:pointer}.usage-dialog .usage-toggle .usage-switch input{position:absolute;opacity:0;width:1px;height:1px;padding:0;margin:0;accent-color:#38ad86}.usage-switch-track{position:relative;width:42px;height:24px;border-radius:999px;background:#657284;transition:background .15s ease;box-shadow:inset 0 0 0 1px #0002}.usage-switch-track::before{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:white;box-shadow:0 1px 3px #0004;transition:transform .15s ease}.usage-switch input:checked+.usage-switch-track{background:#38ad86}.usage-switch input:checked+.usage-switch-track::before{transform:translateX(18px)}.usage-switch input:focus-visible+.usage-switch-track{outline:2px solid #82d5b6;outline-offset:3px}.usage-switch input:disabled+.usage-switch-track,.usage-switch input:disabled~.usage-switch-state{opacity:.55;cursor:not-allowed}.usage-switch-state{font-size:12px;min-width:20px}.usage-switch-state::before{content:"Off"}.usage-switch input:checked~.usage-switch-state::before{content:"On"}@media(prefers-reduced-motion:reduce){.usage-switch-track,.usage-switch-track::before{transition:none}}.usage-dialog .usage-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px}.usage-dialog .usage-actions form{margin:0 0 0 auto}.usage-dialog .usage-actions small{font-size:11px;color:var(--muted)}</style>
-<link rel="stylesheet" href="guide.css?v=0.37.4">
-<link rel="stylesheet" href="batch.css?v=0.37.4">
+<link rel="stylesheet" href="guide.css?v=0.37.5">
+<link rel="stylesheet" href="batch.css?v=0.37.5">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -675,7 +675,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.37.4</span>
+      <span id="appVersion">v0.37.5</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -1155,13 +1155,13 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     <p id="qcPCAWaveformNote" class="hint"></p></aside></div>
   <p id="qcPCAMethod" class="hint"></p>
 </dialog>
-<script src="qc-pca.js?v=0.37.4"></script>
-<script src="numerics.js?v=0.37.4"></script>
-<script src="engine.js?v=0.37.4"></script>
-<script src="batch-files.js?v=0.37.4"></script>
-<script src="batch.js?v=0.37.4"></script>
-<script src="analytics.js?v=0.37.4"></script>
-<script src="sample-data.js?v=0.37.4"></script>
+<script src="qc-pca.js?v=0.37.5"></script>
+<script src="numerics.js?v=0.37.5"></script>
+<script src="engine.js?v=0.37.5"></script>
+<script src="batch-files.js?v=0.37.5"></script>
+<script src="batch.js?v=0.37.5"></script>
+<script src="analytics.js?v=0.37.5"></script>
+<script src="sample-data.js?v=0.37.5"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -1212,7 +1212,7 @@ function closeFitWorker(worker) {
 window.addEventListener('pagehide',()=>idleFitWorkers.forEach((_,worker)=>closeFitWorker(worker)));
 async function fitInBackground(time,values,maximum,signal,key,strategy) {
   if(signal.aborted)return null;
-  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.37.4');
+  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.37.5');
   clearTimeout(idleFitWorkers.get(worker));
   idleFitWorkers.delete(worker);
   let cancel,result;
@@ -1749,22 +1749,25 @@ function plotCard(data,subtitle='',area=$('plotArea'),index=0) {
   area.append(wrap);
   return [chart,data];
 }
-// Purple → magenta → amber, with low-density bins translucent.
-const trackingHeatStops=[[0,117,82,199,.24],[.35,174,113,237,.50],[.7,237,128,170,.75],[1,255,220,121,.95]];
+// Low-density lavender → pink → gold, applied only to the trajectory.
+const trackingHeatStops=[[0,196,166,255,.20],[.35,196,166,255,.43],[.7,237,128,170,.68],[1,255,220,121,.88]];
 function trackingHeatColor(f){
   const i=Math.max(1,trackingHeatStops.findIndex(s=>s[0]>=f)),a=trackingHeatStops[i-1],b=trackingHeatStops[i];
   const t=Math.max(0,Math.min(1,(f-a[0])/(b[0]-a[0])));
   const m=a.slice(1).map((v,j)=>v+(b[j+1]-v)*t);
   return 'rgba('+m.slice(0,3).map(Math.round).join(',')+','+m[3].toFixed(3)+')';
 }
-function trackingHeatTrace(d,estimated=false){
-  if(!d?.max)return null;
-  const x=Array.from({length:d.nx+1},(_,i)=>d.x0+i*d.step);
-  const y=Array.from({length:d.ny+1},(_,i)=>d.y0+i*d.step);
-  const counts=Array.from({length:d.ny},(_,i)=>d.counts.slice(i*d.nx,(i+1)*d.nx));
-  return {type:'heatmap',x,y,z:counts.map(row=>row.map(v=>v?Math.sqrt(v/d.max):null)),customdata:counts,
-    zmin:0,zmax:1,colorscale:trackingHeatStops.map(s=>[s[0],trackingHeatColor(s[0])]),
-    showscale:false,showlegend:false,hoverongaps:false,hovertemplate:(estimated?'Position frames (including estimates): ':'Observed frames: ')+'%{customdata}<extra></extra>'};
+function trackingDensityTraces(series,d){
+  const bands=FPVizEngine.trackingDensityBands(series,d);
+  const size=bands.reduce((n,b)=>n+b.x.length+b.px.length,0);
+  const type=size>20000?'scattergl':'scatter';
+  return bands.flatMap((b,i)=>{
+    const color=trackingHeatColor(i/(bands.length-1)),traces=[];
+    const shared={type,showlegend:false,hovertemplate:'%{x:.1f}, %{y:.1f}<extra>Position</extra>'};
+    if(b.x.length)traces.push({...shared,x:b.x,y:b.y,mode:'lines',line:{color,width:1},connectgaps:false});
+    if(b.px.length)traces.push({...shared,x:b.px,y:b.py,mode:'markers',marker:{color,size:2.7}});
+    return traces;
+  });
 }
 function draw(chart,data,current,compact=false){let css=getComputedStyle(document.documentElement),bg=css.getPropertyValue('--panel').trim(),ink=css.getPropertyValue('--text').trim(),border=css.getPropertyValue('--border').trim();let shapes=current==='slice'?sliceShapes():[];if(current==='fit'&&results.fit){let r=results.fit;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(current==='norm'&&results.norm&&data.y==='Z-score'){let r=results.norm;shapes.push({type:'rect',xref:'x',yref:'paper',x0:r.start,x1:r.end??info.last,y0:0,y1:1,fillcolor:'rgba(56,173,134,.1)',line:{width:0},layer:'below'})}if(data.transient||data.x.includes('relative'))shapes.push({type:'line',x0:0,x1:0,y0:0,y1:1,yref:'paper',line:{color:'#ef766f',dash:'dot'}});if(current==='spectral'&&data.x==='Frequency (Hz)'){for(const [key,color] of [['low','#e8b45e'],['high','#ef766f']]){const value=info?.bandpass_filter?.[key];if(value>0)shapes.push({type:'line',x0:value,x1:value,y0:0,y1:1,yref:'paper',line:{color,dash:'dot',width:1}})}}let layout={paper_bgcolor:bg,plot_bgcolor:bg,font:{color:ink,size:11},margin:data.transient?{l:48,r:10,t:12,b:42}:['fit','debleach','motion','norm'].includes(current)?{l:46,r:8,t:8,b:34}:(current==='peaks'&&data.x==='Time relative to peak (s)')?(data.multiChannel?{l:58,r:14,t:32,b:48}:{l:62,r:190,t:13,b:53}):compact?{l:52,r:12,t:16,b:42}:{l:62,r:20,t:13,b:53},xaxis:{title:data.x,gridcolor:['fit','debleach','motion','norm'].includes(current)?'rgba(169,184,202,.10)':border,zeroline:false,tickfont:{size:['fit','debleach','motion','norm'].includes(current)?9:11},titlefont:{size:['fit','debleach','motion','norm'].includes(current)?10:12}},yaxis:{title:data.y,gridcolor:['fit','debleach','motion','norm'].includes(current)?'rgba(169,184,202,.10)':border,zerolinecolor:border,tickfont:{size:['fit','debleach','motion','norm'].includes(current)?9:11},titlefont:{size:['fit','debleach','motion','norm'].includes(current)?10:12}},legend:(current==='peaks'&&data.x==='Time relative to peak (s)')?(data.multiChannel?{orientation:'h',x:0,xanchor:'left',y:1.12,yanchor:'bottom',font:{size:10},traceorder:'normal'}:{orientation:'v',x:1.02,xanchor:'left',y:1,yanchor:'top',font:{size:9},traceorder:'normal'}):{orientation:'h',y:compact?1.04:1.14,x:0,font:{size:compact?9:11}},showlegend:data.transient?false:data.series.length>1,shapes,dragmode:current==='slice'?'select':'zoom',selectdirection:current==='slice'?'h':undefined,hovermode:'closest'};if(data.panel==='regression'){layout.margin.t=30;Object.assign(layout.legend,{y:1.02,yanchor:'bottom',xanchor:'left'})}if(data.peakRaw)layout.xaxis.range=[peakZoomStart,peakZoomEnd];if(data.xRange)layout.xaxis.range=data.xRange;if(current==='slice')layout.xaxis.range=[info.raw_first,info.raw_last];if(data.videoCoordinates){layout.yaxis.autorange='reversed';layout.yaxis.scaleanchor='x';layout.yaxis.scaleratio=1}
   if(!data.videoCoordinates) {
@@ -1782,14 +1785,18 @@ function draw(chart,data,current,compact=false){let css=getComputedStyle(documen
   // Use vector paths for bounded previews, reserving WebGL for dense dots.
   const renderer=!data.referenceTiming && data.series.some(s=>s.kind==='markers'&&s.x.length>1000)?'scattergl':'scatter';
   const plot=chart.data?Plotly.react:Plotly.newPlot;
-  const lines=plotSeries(data,renderer);
+  let lines=plotSeries(data,renderer);
   if(data.videoCoordinates) {
     const trackingColor=css.getPropertyValue('--tracking').trim();
     for(const line of lines) {
       line.line.color=trackingColor;
       line.marker.color=trackingColor;
-      line.marker.opacity=data.density?.max ? .32 : .85;
-      if(data.density?.max){line.opacity=.24;line.line.width=.7;}
+      line.marker.opacity=.85;
+      line.opacity=.38;
+    }
+    if(data.density?.max){
+      lines=trackingDensityTraces(data.series,data.density);
+      chart.title='Observed position density: lavender (low) to gold (high)';
     }
   }
   if(data.referenceTiming) {
@@ -1798,8 +1805,7 @@ function draw(chart,data,current,compact=false){let css=getComputedStyle(documen
     lines[0].showlegend=false;
     lines[1].line.width=2.5;
   }
-  const heat=trackingHeatTrace(data.density);
-  return plot(chart,[...(heat?[heat]:[]),...lines,...eventTraces(data,layout)],layout,{responsive:true,displaylogo:false,...(data.peakRaw?{doubleClick:'autosize'}:{}),toImageButtonOptions:{format:'png',filename:basename()+'_'+current,scale:2}}).then(()=>{if(current==='slice')chart.on('plotly_selected',selectSliceRange);if(data.peakRaw){chart.dataset.peakTrace='';markOffscalePeaks(chart);chart.on('plotly_afterplot',()=>markOffscalePeaks(chart));chart.on('plotly_relayout',event=>{const update=xRangeUpdate(event);if(update)syncPeakZoomFromChart(update);});}else if(current!=='spectral'&&/^Time/.test(data.x))linkTimeAxis(chart,data.x);})}
+  return plot(chart,[...lines,...eventTraces(data,layout)],layout,{responsive:true,displaylogo:false,...(data.peakRaw?{doubleClick:'autosize'}:{}),toImageButtonOptions:{format:'png',filename:basename()+'_'+current,scale:2}}).then(()=>{if(current==='slice')chart.on('plotly_selected',selectSliceRange);if(data.peakRaw){chart.dataset.peakTrace='';markOffscalePeaks(chart);chart.on('plotly_afterplot',()=>markOffscalePeaks(chart));chart.on('plotly_relayout',event=>{const update=xRangeUpdate(event);if(update)syncPeakZoomFromChart(update);});}else if(current!=='spectral'&&/^Time/.test(data.x))linkTimeAxis(chart,data.x);})}
 // Draw each event type as one trace of vertical lines on a hidden 0–1 axis, so the legend can toggle it.
 function eventTraces(data,layout) {
   if (!data.eventSpace || !info?.event_types.length) return [];
@@ -4458,9 +4464,9 @@ $('renameChannels').onclick=()=>openChannelDialog();
 update();
 render();
 </script>
-<script src="qc-report.js?v=0.37.4"></script>
-<script src="batch-ui.js?v=0.37.4"></script>
-<script src="guide.js?v=0.37.4"></script>
+<script src="qc-report.js?v=0.37.5"></script>
+<script src="batch-ui.js?v=0.37.5"></script>
+<script src="guide.js?v=0.37.5"></script>
 </body></html>
 
 

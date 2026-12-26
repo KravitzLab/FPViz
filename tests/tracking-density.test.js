@@ -21,3 +21,19 @@ test('load preview counts camera frames, not aligned or sampled path points',()=
  run('load',{text:photo.join('\n'),unit:'ms'});
  assert.equal(run('plots',{stage:'load'}).length,1);
 });
+test('trajectory is colored by each crossed local bin, not dense endpoints',()=>{
+ const {trackingDensityBands}=require('../engine.js');
+ const d={x0:0,y0:0,step:1,nx:3,ny:1,counts:[100,0,25],max:100};
+ const b=trackingDensityBands([{x:[.5,2.5],y:[.5,.5]}],d);
+ assert.deepEqual(b[8].x,[.5,1,null]);assert.deepEqual(b[0].x,[1,2,null]);assert.deepEqual(b[4].x,[2,2.5,null]);
+ const reverse=trackingDensityBands([{x:[2.5,.5],y:[.5,.5]}],d);
+ assert.deepEqual(reverse[0].x,[2,1,null]);
+});
+test('no lines bridge missing coordinates; sparse and stationary positions remain visible',()=>{
+ const {trackingDensityBands}=require('../engine.js');
+ const d={x0:0,y0:0,step:1,nx:3,ny:1,counts:[100,0,25],max:100};
+ const b=trackingDensityBands([{x:[.5,null,2.5,2.5],y:[.5,null,.5,.5]}],d);
+ assert.equal(b.reduce((n,c)=>n+c.x.length,0),0);assert.deepEqual(b[8].px,[.5]);assert.deepEqual(b[4].px,[2.5]);
+ const markers=trackingDensityBands([{x:[.5,2.5],y:[.5,.5],kind:'markers'}],d);
+ assert.deepEqual(markers[8].px,[.5]);assert.deepEqual(markers[4].px,[2.5]);
+});

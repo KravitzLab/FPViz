@@ -84,7 +84,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.37.4');
+      worker = new Worker('batch-worker.js?v=0.37.5');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -534,9 +534,10 @@ function miniChart(series, title, options = {}) {
     header.append(key);
   }
   canvas.setAttribute('role','img');
-  if(options.density)canvas.title='Observed frame density: purple (low) to gold (high); path shown translucently.';
+  if(options.density)canvas.title='Observed position density: lavender (low) to gold (high); trajectory only.';
   canvas.setAttribute('aria-label',title+' · '+series.map(s=>s.name).filter(Boolean).join(', '));
   box.append(header, canvas);
+  let densityBands=null;
   canvas.draw = () => {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (w < 20 || h < 10) return;
@@ -623,20 +624,28 @@ function miniChart(series, title, options = {}) {
       for (const t of evt.times) ctx.fillRect(X(t),top,1,bottom-top);
     }
     if(options.video && density?.max){
-      ctx.globalAlpha=1;
-      for(let iy=0;iy<density.ny;iy++)for(let ix=0;ix<density.nx;ix++){
-        const count=density.counts[iy*density.nx+ix];if(!count)continue;
-        ctx.fillStyle=trackingHeatColor(Math.sqrt(count/density.max));
-        const x=X(density.x0+ix*density.step),y=Y(density.y0+iy*density.step);
-        ctx.fillRect(x,y,(right-left)/density.nx+.15,(bottom-top)/density.ny+.15);
+      densityBands??=FPVizEngine.trackingDensityBands(series,density);
+      ctx.globalAlpha=1;ctx.lineWidth=.85;ctx.lineCap='round';
+      for(let i=0;i<densityBands.length;i++){
+        const b=densityBands[i],shade=trackingHeatColor(i/(densityBands.length-1));
+        ctx.strokeStyle=ctx.fillStyle=shade;ctx.beginPath();
+        for(let j=0;j<b.x.length;j+=3){
+          ctx.moveTo(X(b.x[j]),Y(b.y[j]));ctx.lineTo(X(b.x[j+1]),Y(b.y[j+1]));
+        }
+        ctx.stroke();ctx.beginPath();
+        for(let j=0;j<b.px.length;j++){
+          const x=X(b.px[j]),y=Y(b.py[j]);ctx.moveTo(x+1.1,y);ctx.arc(x,y,1.1,0,2*Math.PI);
+        }
+        ctx.fill();
       }
+      ctx.restore();return;
     }
     // Combine the worker's time bins into actual canvas columns at the
     // current size. Never connect one column's high to the next one's low.
     const columns = Math.max(1,Math.round((right-left)*ratio));
     for (const {x,y,kind,color:stroke,dash,envelope,limits,clock} of series) {
       const points = kind === 'markers';
-      ctx.globalAlpha = options.video ? (density?.max ? .22 : .38) : points && !options.peaks ? .38 : 1;
+      ctx.globalAlpha = options.video ? .38 : points && !options.peaks ? .38 : 1;
       ctx.strokeStyle = ctx.fillStyle = options.video ? color('tracking').trim() : stroke || color('accent2');
       if (envelope || (limits && !points && !options.video && x.length > columns)) {
         const {low,high} = envelope || FPVizEngine.amplitudeEnvelope(x,y,columns);
