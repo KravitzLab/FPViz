@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.37.4
+
+- Silently prefetch bundled sample files after initial page load, with two low-priority requests at a time. Reuse pending/completed downloads when the sample button is clicked; skip data-saving and very slow connections. Do not import, analyze or report sample usage until clicked.
+
 ## 0.37.3
 
 - Show translucent tracking trajectories over a color heatmap of observed camera-frame density in recording previews; exclude missing positions and preserve equal spatial scales.
