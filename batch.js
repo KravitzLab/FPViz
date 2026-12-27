@@ -72,12 +72,16 @@
       if (reuse && cache.quality && sameParameters(reuse, fitCache.parameters) &&
           run('restore_quality_reports', {reports: cache.quality})) fitCache.quality = cache.quality;
       run('motion', {method:options.motionMethod});
-      results.norm = run('norm', {start: current.first, end: null, percentile: options.percentile});
+      results.norm = run('norm', {start: current.first, end: null, percentile: options.percentile,
+        defaultFilter: options.filter?.mode==='default'});
     } catch (error) { errors.push('Preprocessing · ' + error.message); }
     if (results.norm) {
       let valid = true;
-      if (options.filter) {
-        try { if(run('set_bandpass_filter', options.filter).retired) warnings.push('Adaptive filtering retired; using original corrected Z-score. Local noise remains a QC diagnostic.'); }
+      if (options.filter?.mode==='default') {
+        const state=run('info').photometry_filter;
+        if(state?.reason) warnings.push('Default 2 Hz filter unavailable · '+state.reason+' Using unfiltered analysis.');
+      } else if (options.filter !== undefined) {
+        try { if(run('set_bandpass_filter', options.filter ?? {enabled:false}).retired) warnings.push('Historical adaptive filter retired; using original corrected Z-score. Local noise remains a QC diagnostic.'); }
         catch (error) { valid = false; errors.push('Filter · ' + error.message); }
       }
       // Never label an unfiltered analysis as filtered.
@@ -180,7 +184,7 @@
     'Tracking', 'Events', 'Perievent_type', 'Complete_trials', 'Notes',
     'Source_rows', 'Alternating', 'Source_recorded_s', 'Longest_pause_s', 'Unpaired_rows',
     'Artifact_deduction', 'Flagged_sample_fraction', 'UV_flagged_sample_fraction', 'Peaks_in_UV_flags',
-    'UV_peak_coincidence_fraction', 'UV_peak_excess_fraction', 'QC_points_lost', 'Extreme_excursion_ratio', 'Extreme_excursion_points', 'QC_protocol', 'QC_base', 'QC_caps', 'Raw_repeat_or_rail_fraction', 'Lagged_reference_r', 'Squared_reference_r', 'Local_SD_ratio', 'Local_window_count', 'Raw_zero_lag_r', 'Local_lag_flag_fraction', 'Local_nonlinear_flag_fraction', 'Fluorescence_rail_fraction', 'Fluorescence_plateau_fraction', 'UV_rail_fraction', 'UV_plateau_fraction', 'Adaptive_noise_index', 'Adaptive_noisy_fraction', 'Adaptive_noise_coverage', 'Adaptive_cleanup', 'Adaptive_cutoff'];
+    'UV_peak_coincidence_fraction', 'UV_peak_excess_fraction', 'QC_points_lost', 'Extreme_excursion_ratio', 'Extreme_excursion_points', 'QC_protocol', 'QC_base', 'QC_caps', 'Raw_repeat_or_rail_fraction', 'Lagged_reference_r', 'Squared_reference_r', 'Local_SD_ratio', 'Local_window_count', 'Raw_zero_lag_r', 'Local_lag_flag_fraction', 'Local_nonlinear_flag_fraction', 'Fluorescence_rail_fraction', 'Fluorescence_plateau_fraction', 'UV_rail_fraction', 'UV_plateau_fraction', 'Local_noise_index', 'Local_noisy_fraction', 'Local_noise_coverage', 'Photometry_filter_mode', 'Photometry_filter_note'];
   function summaryCSV(rows) {
     function escape(value) {
       let s = String(value ?? '');
@@ -208,7 +212,7 @@
           score?.artifact?.deduction, score?.artifact?.flaggedFraction, score?.artifact?.referenceFraction,
           score?.artifact?.coincident, score?.artifact?.coincidence, score?.artifact?.excess,
           score?.losses?.map(l=>l.reason+': '+l.points).join(' · '), score?.artifact?.extremeRatio, score?.artifact?.extremePoints, score?.protocol, score?.base, score?.caps?.map(c=>c.reason+': '+c.limit).join(' · '), score?.diagnostics?.rawFraction, score?.diagnostics?.global?.lagged, score?.diagnostics?.global?.nonlinear, score?.diagnostics?.amplitudeRatio, score?.diagnostics?.windowCount, score?.diagnostics?.global?.zero, score?.diagnostics?.localLagFraction, score?.diagnostics?.localNonlinearFraction, score?.diagnostics?.fluorescence?.rail, score?.diagnostics?.fluorescence?.plateau, score?.diagnostics?.uv?.rail, score?.diagnostics?.uv?.plateau,
-          q?.plots?.adaptiveNoise?.index, q?.plots?.adaptiveNoise?.noisyFraction, q?.plots?.adaptiveNoise?.coverage, info?.bandpass_filter?.adaptive ? true : false, Boolean(info?.bandpass_filter?.adaptive_cutoff),
+          q?.plots?.adaptiveNoise?.index, q?.plots?.adaptiveNoise?.noisyFraction, q?.plots?.adaptiveNoise?.coverage, info?.photometry_filter?.mode, info?.photometry_filter?.reason,
           ...(withBouts ? [info?.movement?.movement_bouts, info?.movement?.immobility_bouts, info?.movement?.speed_coverage] : []),
           ...(methods ? [info?.motion ? (info.motionMethod ?? 'ols') : ''] : [])
         ].map(escape).join(','));

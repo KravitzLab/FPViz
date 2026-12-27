@@ -4,10 +4,10 @@
   const dialog = byId(''), page = byId('Page'), nav = byId('Topics');
   const search = byId('Search'), browse = byId('Browse'), back = byId('Back');
   const labels = {start:'Quick start', ...Object.fromEntries(tabs), batch:'Multiple recordings', slice:'Review artifacts',
-    plots:'Reading traces', fixes:'Troubleshooting', spectral:'Frequency filtering'};
+    plots:'Reading traces', fixes:'Troubleshooting', spectral:'Frequency filtering', methods:'Why simple QC and filtering?'};
   const groups = [
     ['Getting started',['start','load','batch','plots']],
-    ['Working with signals',['quality','tracking','processing','spectral','peaks']],
+    ['Working with signals',['quality','methods','tracking','processing','spectral','peaks']],
     ['Events & results',['events','perievent','export','fixes']]
   ];
   // Fixed, local copy only. Never interpolate file names or search text into markup.
@@ -28,7 +28,7 @@
       ['1. Load data','Choose Load sample data to open eight examples, then open a recording to explore it, or drop in your own CSV. Check that the duration looks right.'],
       ['2. Quality Control','Review the amber artifact suggestions in one compact panel or drag across raw traces to mark exclusions. Suggested cuts include an extra four seconds on either side where available. Apply updates the selection without a popup; undo or restore all if needed. Then open Tracking if available and Preprocessing.'],
       ['3. Peak Detection','Choose 1m and look at the marked peaks. Adjust Minimum prominence, then open Export to save your results.'],
-      'You can skip filtering and event analysis on your first pass.',
+      'A fixed 2 Hz low-pass is used for analysis by default; you can skip the filter controls and event analysis on your first pass.',
       ['load','quality','batch']],
     load: ['Which files do I need?',
       ['Photometry','Drop a CSV on Load data. The signal is the light you want to measure. The reference helps estimate how much of it came from movement.'],
@@ -73,19 +73,28 @@
         line('M10 61H64Q104 61 114 22H256Q268 61 307 61H370')+
         line('M104 12V67 M266 12V67',muted,'4 4')+label(51,85,'Slower')+label(185,52,'Keep')+label(320,85,'Faster'),
         'With both cutoffs on, frequencies between them pass through most strongly.'),
-      ['Start with both off','Open Preprocessing → Frequency filtering. The spectrum shows how much variation happens at each speed. One hertz (Hz) means one cycle per second.'],
+      ['Default: fixed 2 Hz low-pass','Open Preprocessing → Frequency filtering to compare the original corrected trace and the filtered trace. FPViz uses a second-order Butterworth section forward and backward (zero phase), independently in each uninterrupted retained segment. No high-pass by default. If the clock is too slow or uneven, the default is unavailable and analysis remains unfiltered with a note. Segments shorter than 12 samples are not filtered.'],
       ['Low cutoff','Check it to reduce slow drift. Set it too high and you can lose long responses.'],
-      ['High cutoff','Check it to soften fast noise. Set it too low and you can flatten sharp peaks. Compare the two traces as you adjust.'],
-      'Local adaptive noise is a QC diagnostic only; it does not filter the trace. Manual spectral filters still affect peak detection and Z-scored perievent traces; QC uses the unfiltered trace.',
-      ['peaks','quality','perievent']],
+      ['High cutoff','The default is 2 Hz. For fast sensors or other scientifically justified analysis, choose a different fixed cutoff or turn both checkboxes off. Use the same predefined settings for all comparison groups. Filtering can flatten sharp peaks and acausal filtering can smear responses around events.'],
+      'The local noise estimate and UV/reference diagnostics are for review, not for automatic smoothing. Filters affect peak detection and Z-scored perievent traces; QC uses the unfiltered trace. Original corrected Z values are preserved in exports.',
+      ['methods','peaks','quality','perievent']],
     quality: ['Can I trust this recording?',
       ['Start with the trace','Review amber suggestions on the original and corrected traces. Check or manually select cuts before going to Tracking. Each channel gets its own score. Select a low point on the score line to inspect that part of the recording. The badge covers the full recording, while the line shows five-minute blocks.'],
       ['Reference overlap','Purple points occur early and orange points late. Select a signed five-minute correlation to zoom the trace. Inspect raw channels and events before excluding any span. Local r never removes data or changes the score.'],
-      ['What earns points?','Three criteria: Peaks (45 = prominence 40 + dominance 5), Noise (40 = power below 2 Hz), and Reference overlap (15). The Peaks plot compares matched corrected upward and downward events in Z units; raw dominance scoring stays unchanged.'],
-      ['Power spectrum','Expand Noise · Power spectrum to inspect the exact detrended spectrum used by QC. Manual filtering lives in Preprocessing and never changes the QC score.'],
+      ['What earns points?','The fixed integrated-v1 protocol is Peaks (45 = prominence 40 + raw peak dominance 5), Noise (40 = power below 2 Hz), and Reference overlap (15). Prominence uses a fixed quietest-quarter baseline and linear OLS correction. The Peaks plot compares corrected upward and downward events in Z units; raw dominance scoring stays unchanged.'],
+      ['Power spectrum','Expand Noise · Power spectrum to inspect the exact unfiltered detrended spectrum used by QC. Changing the analysis filter, baseline percentile, interactive peak threshold or OLS/LOWESS analysis choice does not change the QC scoring rule. Retaining different samples or changing the bleaching fit window can change the input and therefore the score.'],
       ['Points lost','The score tile lists each lost point. Raw integrity and artifact burden can cap the score at 59; reference coupling and local instability can cap it at 49. The lowest applicable cap wins. Tap a ? for details.'],
-      'This experimental score favors upward signals like GCaMP and GRABDA. A quiet session or genuine dips can score low. Movement can score high.',
-      ['slice','processing','plots']],
+      'This experimental score favors upward signals like GCaMP and GRABDA. A quiet session or genuine dips can score low. Movement can score high. Do not use a score alone as an exclusion rule, especially for experimental conditions that change signaling.',
+      ['methods','slice','processing','plots']],
+    methods: ['Why choose simple, fixed metrics?',
+      ['Separate quality from analysis','QC must be comparable across recordings without choosing a smoothing method or detection threshold for each file. The fixed integrated-v1 score measures unfiltered peak prominence (40), raw peak dominance (5), power below 2 Hz (40) and absolute reference correlation (15). Each measurement answers a distinct, interpretable question about signal salience, direction, fast variation or shared reference activity. The four caps guard against severe raw defects, reference coupling, unstable blocks and artifact burden. No controls change the scoring weights, thresholds or caps. The local noise timeline and UV/reference overlap help explain a possible problem; they do not drive filtering.'],
+      ['What we tested','Exploratory comparisons included conventional 1, 2, 4 and 5 Hz low-pass filters, high-pass/bandpass filtering, gated spectral subtraction, Wiener-type filtering, wavelet shrinkage, locally varying smoothing strength and bandwidth, UV-informed smoothing, and kinetic inversion. We compared continuous traces, simulated known signals with noise, and event-aligned means. An adaptive filter can preserve small fast events in quieter intervals, but requires selection and validation of window lengths, noise estimates, gain/cutoff rules and sensor kinetics. None provided a sufficiently established general advantage to justify those extra assumptions as the standard.'],
+      ['Real cue comparison','Nine Tuna et al. (2025) GCaMP6f mice at 20 Hz (405 cues) and four Jeong et al. (2022) dLight1.3b mice at 130 Hz (200 first sounds) were compared using the same original Z units, full-trace filters and equal animal weighting. The mean initial response was 2.242 Z unfiltered vs 2.229 Z at 2 Hz for Tuna, and 4.028 vs 4.029 Z for Jeong. The former local adaptive blend gave 2.241 and 4.034 Z; using UV to alter smoothing changed those averages negligibly. Fast extrema were not always preserved: median retention of observed per-animal event-averaged peak amplitudes at 2 Hz was 98.2% for Tuna and 68.1% for Jeong in this comparison. Observed extrema may include noise. These are descriptive convenience samples, not true-signal validation.'],
+      ['Simulation tradeoff','In 192 synthetic 15 Hz local-filter test traces, very fast clean events retained about 55% of their true peak amplitude with 2 Hz versus about 100% with the local blend; in intermittent white-noise bursts both methods retained about 56% for fast kinetics and removed about 76% of error power across all kinetics. The UV-informed filter provided a small additional improvement in a shared-noise simulation, but fixed 2 Hz had the lowest median burst error of those three methods. Kinetic inversion sharpened some real calcium responses but depended on assumed sensor decay and could amplify noise or distort timing. Simulations illustrate tradeoffs, not in-vivo ground truth.'],
+      ['A fixed peak-shape guardrail','On 147 unique real recordings (113 lab/bundled, 22 Jeong, 12 Tuna; seven duplicate examples removed), varying the raw detrended peak height requirement for measuring rise/decay from 1 to 1.5 SD left all QC scores and eligibility identical. At 2 SD, four additional recordings became unscored, two scores changed and common-recording rank correlation was 0.9997. The median shape-eligible event count was 502, 309 and 185, respectively. The protocol retains 1.5 SD and at least five timed peaks. This is not the threshold for corrected prominence detection or the full-credit 6 Z median marker.'],
+      ['Why not optimize the score per dataset?','A tunable score can hide real group differences or favor a preferred result. Simple fixed thresholds make the score auditable, not universally correct. The protocol is experimental and favors upward transients. A true slow or downward signal, pharmacological suppression or quiet physiology can score poorly; shared biological activity in the reference may also affect the score. Review raw traces, event responses, conditions and QC distributions before setting an exclusion policy.'],
+      'The documented choice is a fixed 2 Hz low-pass for downstream analysis, not proof that 2 Hz is ideal for every sensor. Keep the original corrected trace, use a prespecified alternative if appropriate, and export the settings and protocol together. Study sources: Tuna et al., Communications Biology (2025), DOI 10.1038/s42003-025-08580-0; Jeong et al., Science (2022), DOI 10.1126/science.abq6740.',
+      ['quality','spectral','processing','export']],
     peaks: ['Which bumps count?',
       diagram(line('M9 75L35 73 51 51 62 72 89 74 117 11Q129 61 164 63L183 50 205 61 238 60 247 62H369')+
         line('M117 11H229M164 63H229',muted,'4 4')+
@@ -156,7 +165,7 @@
     start:'tutorial example beginner demo', load:'import file formats wavelengths 410 470 560 nm',
     batch:'bulk multiple files folders', slice:'remove trim delete cut spikes artifacts',
     processing:'bleaching drift movement baseline normalization fit', spectral:'frequency power noise smoothing bandpass',
-    quality:'qc metrics noise stability correlation r', peaks:'threshold transients', tracking:'calibration repair position speed gaps jumping camera frames', events:'ttl triggers markers movement tracking onset offset immobility speed hysteresis',
+    quality:'qc metrics noise stability correlation r', methods:'method validation reproducibility adaptive Wiener wavelet threshold noise sensor bandwidth deconvolution benchmark filter simple metrics', peaks:'threshold transients', tracking:'calibration repair position speed gaps jumping camera frames', events:'ttl triggers markers movement tracking onset offset immobility speed hysteresis',
     perievent:'peth psth alignment trials', export:'save results downloads', plots:'zoom scale y axis clipping sampling'
   };
   const index = {};

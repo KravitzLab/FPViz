@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.41.0
+
+- Standardize new downstream photometry analyses on a fixed 2 Hz zero-phase low-pass (no high-pass). Keep manual fixed cutoffs and filter-off for prespecified analysis, preserve original corrected data and show explicit fallback for incompatible clocks. The integrated-v1 QC score and local-noise/reference diagnostics remain unchanged, independent of analysis filtering.
+- Remove retired adaptive-cleanup/cutoff export columns and label local-noise diagnostics explicitly. Document real cue, synthetic denoising and 147-recording shape-threshold sensitivity comparisons in Help and the README, including sensor-specific limitations and the rationale for simple fixed metrics.
+
 ## 0.40.8
 
 - Simplify batch QC headers with a single recording identity, no visible duration or sample rate, and retained event/gap status. Clarify the 6 Z full-credit prominence marker in the Peaks help.

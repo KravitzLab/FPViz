@@ -723,8 +723,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media(max-width:650px){#tr-trajectory .plot,#tr-speed .plot{height:265px}}
 
 </style>
-<link rel="stylesheet" href="guide.css?v=0.40.8">
-<link rel="stylesheet" href="batch.css?v=0.40.8">
+<link rel="stylesheet" href="guide.css?v=0.41.0">
+<link rel="stylesheet" href="batch.css?v=0.41.0">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -734,7 +734,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.40.8</span>
+      <span id="appVersion">v0.41.0</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -942,6 +942,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     <div class="card processing-pane">
       <section id="norm" aria-labelledby="normHeading">
         <h2 id="normHeading">Final Z-scored trace</h2>
+        <p id="photometryFilterNote" class="hint" role="status"></p>
         <div id="normPlots"></div>
       </section>
       <section id="fit" aria-labelledby="fitHeading" hidden>
@@ -969,13 +970,13 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
       </div>
       <div class="spectral-cutoff">
         <label><input id="spectralHighOn" type="checkbox"> High cutoff</label>
-        <input id="spectralHigh" type="range" min="1" max="10" step="0.5" value="5" aria-label="High cutoff in Hz">
-        <output id="spectralHighValue" for="spectralHigh">5 Hz</output>
+        <input id="spectralHigh" type="range" min="1" max="10" step="0.5" value="2" aria-label="High cutoff in Hz">
+        <output id="spectralHighValue" for="spectralHigh">2 Hz</output>
       </div>
 
       <span id="spectralFilterState" class="badge">Filter off</span>
     </div>
-    <p class="hint spectral-warning">Optional filter for downstream analysis. QC scores use unfiltered data.</p>
+    <p class="hint spectral-warning">Default: fixed 2 Hz low-pass for analysis. Changes here never affect the QC score.</p>
     <p id="spectralWarning" class="hint spectral-warning" hidden></p>
   </div>
   <div class="spectral-toolbar" id="spectralToolbar" hidden>
@@ -1268,14 +1269,14 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     <p id="qcPCAWaveformNote" class="hint"></p></aside></div>
   <p id="qcPCAMethod" class="hint"></p>
 </dialog>
-<script src="qc-pca.js?v=0.40.8"></script>
-<script src="numerics.js?v=0.40.8"></script>
-<script src="engine.js?v=0.40.8"></script>
-<script src="batch-files.js?v=0.40.8"></script>
-<script src="batch.js?v=0.40.8"></script>
-<script src="analytics.js?v=0.40.8"></script>
-<script src="sample-data.js?v=0.40.8"></script>
-<script src="tracking-view.js?v=0.40.8"></script>
+<script src="qc-pca.js?v=0.41.0"></script>
+<script src="numerics.js?v=0.41.0"></script>
+<script src="engine.js?v=0.41.0"></script>
+<script src="batch-files.js?v=0.41.0"></script>
+<script src="batch.js?v=0.41.0"></script>
+<script src="analytics.js?v=0.41.0"></script>
+<script src="sample-data.js?v=0.41.0"></script>
+<script src="tracking-view.js?v=0.41.0"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -1326,7 +1327,7 @@ function closeFitWorker(worker) {
 window.addEventListener('pagehide',()=>idleFitWorkers.forEach((_,worker)=>closeFitWorker(worker)));
 async function fitInBackground(time,values,maximum,signal,key,strategy) {
   if(signal.aborted)return null;
-  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.40.8');
+  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.41.0');
   clearTimeout(idleFitWorkers.get(worker));
   idleFitWorkers.delete(worker);
   let cancel,result;
@@ -2310,7 +2311,10 @@ async function renderSpectral(area) {
   const sampling=spectra[0];
   if(sampling){
     $('spectralFilterState').title='Sample rate '+sampling.rate.toFixed(3)+' Hz · Nyquist '+sampling.nyquist.toFixed(3)+' Hz';
-    warning.textContent=sampling.jitter>.02?'Filtering unavailable: uneven sampling.':'';
+    warning.textContent=info.photometry_filter?.reason
+      ? (info.photometry_filter.mode==='default'?'Default 2 Hz filter unavailable: ':'')+info.photometry_filter.reason+' Analysis is unfiltered.'
+      : sampling.jitter>.02?'Filtering unavailable: uneven sampling.':
+        (info.bandpass_filter?.skipped_short_segments??0)>0?'Short retained segments (fewer than 12 samples) remain unfiltered.':'';
     warning.hidden=!warning.textContent;
   }
   // When only the cutoffs changed, retain the cards, axes and plot nodes.
@@ -2379,6 +2383,13 @@ function updateSpectralFilterControls() {
   $('spectralFilterState').textContent=filter
     ? filter.low===null?'Low-pass':filter.high===null?'High-pass':'Bandpass'
     : 'Filter off';
+  const state=info?.photometry_filter;
+  $('photometryFilterNote').textContent=!info?.norm?'':state?.reason
+    ? (state.mode==='default'?'Default 2 Hz filter unavailable: ':'')+state.reason+' Analysis is unfiltered.'
+    : filter?'Shown before filtering. Peak and Z-scored perievent analysis use '+
+      [filter.low!==null?'≥ '+filter.low:null,filter.high!==null?'≤ '+filter.high:null].filter(Boolean).join(' · ')+' Hz.'+
+      ((filter.skipped_short_segments??0)>0?' Short retained segments remain unfiltered.':'')
+      : 'Peak and Z-scored perievent analysis use the unfiltered trace.';
 }
 
 function updateSpectralFilter() {
@@ -2681,7 +2692,7 @@ function qualityFactorLabel(factor,channel) {
   }
   const definitions={
     peak_dominance:'Are the larger peaks taller than the dips are deep? Each dot is one event used for scoring. White lines show average sizes in signal units (AU). The score uses the middle sizes so one huge spike has less influence.',
-    low_fraction:'Local noise is estimated from the spectral floor and robust sample-to-sample roughness after linear motion correction, in 12-second windows. Amber marks elevated noise; the reported percentage is assessed time at an elevated local noise proxy (the existing half-strength threshold), not a literal noise fraction. The points still use power below 2 Hz until the new metric is calibrated.',
+    low_fraction:'Local noise is estimated from the spectral floor and robust sample-to-sample roughness after linear motion correction, in 12-second windows. Amber marks elevated noise; the reported percentage is assessed time at an elevated local noise proxy (the existing half-strength threshold), not a literal noise fraction. The points use the fixed fraction of power below 2 Hz. The local noise proxy is descriptive only and never filters the trace or changes the score.',
     decay_rise:'How quickly do peaks rise and fade? The curve is the average of the peaks we could time. The blue and colored bars show average times from half height to the top and back down to half height.',
     transient_z:'How far do typical upward peaks stick out after bleaching and linear (OLS) motion correction? Z units measure peak height relative to the noise in the quietest quarter of the corrected signal. The white line marks the median. The score always uses the same baseline rule, regardless of your filter or Z-score settings.',
     reference_r:'This is the same r as the reference fit in Preprocessing. Bleaching has been removed, but motion has not been subtracted yet. Each dot pairs one reference and signal reading. They move together for positive r and in opposite directions for negative r. Either can reflect movement. Color shows time from purple to orange. Local correlations are for review only and do not change the score.'
@@ -3903,7 +3914,7 @@ function processRecording(changedStage) {
       if (!info.norm) {
         await showProcessingStep('Calculating Z-scores…',2);
         results.norm=call('norm',{
-          start:info.first,end:null,percentile:number('percentile')
+          start:info.first,end:null,percentile:number('percentile'),defaultFilter:true
         });
       }
     } finally {
@@ -5035,9 +5046,9 @@ $('renameChannels').onclick=()=>openChannelDialog();
 update();
 render();
 </script>
-<script src="qc-report.js?v=0.40.8"></script>
-<script src="batch-ui.js?v=0.40.8"></script>
-<script src="guide.js?v=0.40.8"></script>
+<script src="qc-report.js?v=0.41.0"></script>
+<script src="batch-ui.js?v=0.41.0"></script>
+<script src="guide.js?v=0.41.0"></script>
 </body></html>
 
 

@@ -37,7 +37,7 @@ async function startBatch(recordings, warnings, ignored) {
   call = newEngine();
   const rows = recordings.map((record, index) => ({
     index, record: {...record, id: ++nextRecording}, state: 'waiting',
-    options: {percentile: number('percentile'), prominence: number('prominence'), fitMethod: preferredFitMethod},
+    options: {percentile: number('percentile'), prominence: number('prominence'), fitMethod: preferredFitMethod, filter:{mode:'default'}},
     data: {}, scales: new Map(), card: el('article', 'batch-card')
   }));
   batch = {rows, paused: false, workers: 0, active: null, view: 'norm', scroll: 0};
@@ -84,7 +84,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.40.8');
+      worker = new Worker('batch-worker.js?v=0.41.0');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -287,7 +287,7 @@ function detailOptions() {
     fitMethod: $('fitMethod').value, motionMethod: $('motionMethod').value,
     endStep: $('fitEnd').value === $('fitEnd').max ? null : number('fitEnd'),
     percentile: number('percentile'), prominence: number('prominence'),
-    filter: info.bandpass_filter ? {low:info.bandpass_filter.low, high:info.bandpass_filter.high} : null,
+    filter: info.photometry_filter?.mode==='default' ? {mode:'default'} : info.bandpass_filter ? {low:info.bandpass_filter.low, high:info.bandpass_filter.high} : null,
     events: batch.appliedEvents,
     trackingReview: info.tracking_review ? Object.fromEntries(['box','height','cutoff','order','maxSpeed','maxGap','removeSpikes','repair','regions','calibrationLines'].map(k=>[k,info.tracking_review[k]])) : null,
     movement: info.movement ? Object.fromEntries([...movementFields,'cutoff','order','show'].map(key=>[key,info.movement[key]])) : null,
@@ -395,7 +395,7 @@ $('batchCopy').onclick = () => task(async () => {
     if (keys.includes('movement') && source.movement &&
         (!row.data.info.tracking || source.movement.cutoff >= row.data.info.rate/2)) continue;
     if (keys.includes('channels') && row.data.info.channels.map(c=>c.id).join() !== info.channels.map(c=>c.id).join()) continue;
-    if (keys.includes('filter') && source.filter && (row.data.spectra?.[0]?.jitter > .02 ||
+    if (keys.includes('filter') && source.filter && source.filter.mode!=='default' && (row.data.spectra?.[0]?.jitter > .02 ||
         [source.filter.low,source.filter.high].some(hz => hz >= row.data.info.rate/2))) continue;
     const options = {...row.options};
     for (const key of keys) {
@@ -761,7 +761,12 @@ function channelOverview(row, channel, index) {
       const lines = [{...series[0],clock:referenceTiming},series[1]];
       plot(lines,lines[1].name+' · '+(channel.wave ? 'UV' : 'Isosbestic')+' vs. fluorescence',{unit:' AU'});
     }
-    if (batch.view === 'norm' && norm) plot([{...norm[0],color:channel.colors.signal},...norm.slice(1)],normLabel+o.percentile+'% baseline',{legend:norm.length>1});
+    if (batch.view === 'norm' && norm) {
+      plot([{...norm[0],color:channel.colors.signal},...norm.slice(1)],normLabel+o.percentile+'% baseline · before filter',{legend:norm.length>1});
+      const selected=d.info.bandpass_filter;
+      if(d.info.photometry_filter?.reason)note('Default filter unavailable · '+d.info.photometry_filter.reason+' Analysis unfiltered.');
+      else note(selected?'Analysis filter: '+[selected.low!==null?'≥ '+selected.low:null,selected.high!==null?'≤ '+selected.high:null].filter(Boolean).join(' · ')+' Hz':'Analysis unfiltered');
+    }
     if (batch.view === 'filtering' && d.spectra) {
       const s = d.spectra[index], filter = d.info.bandpass_filter;
       const hz = s.frequency == null ? '' : ' · peak '+s.frequency.toFixed(3)+' Hz';

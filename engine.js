@@ -911,6 +911,7 @@
         tracking: this.track !== null, tracking_review:this.settings.tracking_review ?? null, fit: this.fit !== null, motion: this.motion !== null,
         norm: this.norm !== null, tracked: this.tracking !== null, peaks: this.peaks !== null,
         bandpass_filter: this.settings.bandpass_filter ?? null, bandpass_applied: Boolean(this.bandpass),
+        photometry_filter: this.settings.photometry_filter ?? null,
         movement: this.settings.movement ? { ...this.settings.movement } : null,
         event_file: this.eventSource?.name ?? null, event_rows: this.eventSource?.rows ?? 0,
         event_types: this.eventTypes?.map(({ name, color, times, show }) => ({ name, color, show, count: times.length })) ?? [],
@@ -1452,6 +1453,18 @@
       return this.jitterCache.value;
     }
 
+    // A documented, fixed default for the application workflow. Never guess
+    // a different cutoff for a slow or irregular clock.
+    setDefaultPhotometryFilter() {
+      if (!this.norm) throw Error('Run Preprocessing before filtering.');
+      const reason = !(2 < 0.5 / this.interval)
+        ? '2 Hz is not below Nyquist at this sampling rate.'
+        : this.samplingJitter() > .02 ? 'Sampling is uneven (median interval jitter exceeds 2%).' : null;
+      const result = reason ? this.setBandpassFilter({enabled:false}) : this.setBandpassFilter({low:null,high:2});
+      this.settings.photometry_filter = {mode:'default',requested_high_hz:2,applied:result.enabled,...(reason?{reason}: {})};
+      return result;
+    }
+
     setBandpassFilter({ enabled = true, low = 0.1, high = 5, adaptive = false, adaptiveCutoff = false } = {}) {
       if (!this.norm) throw Error('Run Preprocessing before filtering.');
       // Retired adaptive filtering: old calls turn filtering off, never substitute a bandpass.
@@ -1476,6 +1489,8 @@
       }
       this.clearProcessing('bandpass');
       if (active) this.applyBandpassFilter();
+      this.settings.photometry_filter = {mode:retired?'retired':active?'manual':'off',applied:active,
+        ...(retired?{reason:'Historical adaptive filter request is no longer supported.'}:{})};
       return { enabled: active, ...(this.settings.bandpass_filter ?? {}), ...(retired?{retired:true}:{}) };
     }
 
@@ -1756,7 +1771,7 @@
       return this.settings.motion = this.perChannel(this.motionModels ?? motion);
     }
 
-    normalize({ start = 0, end = null, percentile = 25 }) {
+    normalize({ start = 0, end = null, percentile = 25, defaultFilter = false }) {
       if (!this.motion) throw Error('Run motion correction first.');
       if (!(percentile > 0 && percentile <= 100)) throw Error('Percentile must be > 0 and <= 100.');
       const d = this.data, stats = {}, scores = {};
@@ -1781,7 +1796,11 @@
         ? { start, end, percentile, ...stats[this.channels[0].id] }
         : { start, end, percentile, channels: stats };
       this.settings.norm = this.norm;
-      if (this.settings.bandpass_filter) this.applyBandpassFilter();
+      // Retain explicit manual/off choices during reprocessing. Reassess the
+      // fixed default after cuts, which may alter the clock.
+      const mode=this.settings.photometry_filter?.mode;
+      if (mode==='default' || (defaultFilter && !mode)) this.setDefaultPhotometryFilter();
+      else if (this.settings.bandpass_filter) this.applyBandpassFilter();
       return this.norm;
     }
 
