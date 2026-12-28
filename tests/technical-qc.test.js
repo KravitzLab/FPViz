@@ -58,6 +58,13 @@ test('graphics are actual scored values; polarity matters and quiet recordings a
  assert.equal(q.peakReference.x.length,160);
  const f=q.peakFeatures;close(f.excess,Math.max(0,f.positive-f.negative)/Math.max(1e-12,f.noise));
  close(q.factors[0].points,.5*f.peakQuality);
+ assert.equal(f.waveforms.time.length,31);
+ assert.equal(f.waveforms.time[15],0);
+ close(f.waveforms.positive[15],f.positive);
+ close(f.waveforms.negative[15],-f.negative);
+ assert(f.waveforms.positive.every(Number.isFinite));
+ assert(f.waveforms.negative.every(Number.isFinite));
+ assert.equal(load(r)('quality_data')[0].windows[0].score.peakFeatures.waveforms,undefined);
  close(q.factors[1].value,1-q.peakSpectrum.fraction);
  assert(Number.isFinite(q.factors[2].value));
  const up=fixture(10,180,0.001,.05),down={...up,y:up.y.map(v=>2.2-v)};
