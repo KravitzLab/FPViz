@@ -3862,14 +3862,14 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
     const integrity=SharedPeakQC.inspect(time,signal,reference);
     integrity.retainedFraction=(stop-first)/Math.max(1,time.length);
     const r={t:time.subarray(first,stop),y:signal.subarray(first,stop),x:reference.subarray(first,stop),rate,irregular:timing.irregular,integrity};
-    const q=SharedPeakQC.score(r,{y:processed?.subarray(first,stop),qcGain:1},display);
+    const q=SharedPeakQC.score(r,{y:processed?.subarray(first,stop),qcGain:1},display,display);
     const value=q.value===null?null:Math.round(q.value);
-    const factors=[{key:'peak_quality',label:'Peak quality',weight:50},{key:'low_frequency',label:'Low-frequency power',weight:30},{key:'reference_overlap',label:'Residual reference overlap',weight:20}].map(f=>{
+    const factors=[{key:'peak_quality',label:'Peak quality',weight:70},{key:'reference_overlap',label:'Residual reference overlap',weight:30}].map(f=>{
       const c=q.components.find(c=>c.key===f.key);return {...f,value:c?.raw??null,quality:c?.quality??null,points:c?.points??null};
     });
     return {...previous,protocol:QC_PROTOCOL,value,base:value,label:value===null?'Unscored':qualityLevel(value),reason:q.reason??null,
       factors,diagnosticFactors:previous.factors,historicalScore:previous,peakRawValue:q.value,peakFeatures:q.features??null,
-      peakSpectrum:q.spectrum??null,peakReference:q.reference??null,technicalWarnings:q.warnings??[],technicalIntegrity:integrity,
+      review:q.review??null,peakSpectrum:q.spectrum??null,peakReference:q.reference??null,technicalWarnings:q.warnings??[],technicalIntegrity:integrity,
       technicalDuration:q.duration??null,technicalCoverage:integrity.retainedFraction,caps:[],losses:[]};
   }
 

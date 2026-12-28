@@ -3,7 +3,6 @@
   'use strict';
   const factors = [
     ['peak_quality','Peak quality'],
-    ['low_frequency','Low-frequency power'],
     ['reference_overlap','Reference overlap quality']
   ];
   const finite = Number.isFinite;
@@ -320,7 +319,7 @@
     doc.getElementById('qcPCAWait').hidden=true;
     const details=doc.getElementById('qcPCAMethod');
     details.hidden=false;
-    details.textContent='Each dot is one channel. Three Peak QC component qualities are standardized. Overall QC is not used to compute PCs. Arrows are correlation loadings, scaled together to fit the plot.'+(pca.dropped.length?' Constant factors omitted: '+pca.dropped.join(', ')+'.':'');
+    details.textContent='Each dot is one channel. Two Peak QC component qualities are standardized. Overall QC is not used to compute PCs. Arrows are correlation loadings, scaled together to fit the plot.'+(pca.dropped.length?' Constant factors omitted: '+pca.dropped.join(', ')+'.':'');
     const plotly=root.Plotly;
     if(plotly){plotly.purge(chart);plotly.purge(waveChart);}
     table.replaceChildren();

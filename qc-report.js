@@ -4,7 +4,7 @@ const FPVizReport = (() => {
   'use strict';
   const width = 612, height = 792, perPage = 10;
   const ink = '#182e44', muted = '#496274', green = '#087568', amber = '#995008';
-  const metrics = [['peak_quality','Peaks'],['low_frequency','Power'],['reference_overlap','Ref.']];
+  const metrics = [['peak_quality','Peaks'],['reference_overlap','Ref.']];
 
   // Small image-only PDF container. Byte offsets include the binary JPEG streams.
   function pdf(images) {
@@ -206,12 +206,12 @@ const FPVizReport = (() => {
         const short=reason.includes('five upward')?'Few peaks':reason.includes('five peaks')?'Few timed peaks':reason.includes('60 seconds')?'Short trace':reason.includes('5 Hz')?'Low rate':reason.includes('Uneven')?'Uneven time':reason.includes('reference is flat')?'Flat reference':reason.includes('Reference fit')?'No ref. fit':reason.includes('baseline')?'No baseline':q?'Low variation':'No QC';
         text(good?value:'N/A',565,center+(good?1:-4),good?13:11,color,true,50,'center');
         if(!good)text(short,565,center+4,6,muted,false,50,'center');
-        text(q ? q.flags+' flag'+(q.flags===1?'':'s') : 'No QC',565,center+(good?10:11),good?7:6,q?.flags?amber:muted,false,50,'center');
+        text(q ? (score?.review?.flags?.length??0)+' review' : 'No QC',565,center+(good?10:11),good?7:6,score?.review?.flags?.length?amber:muted,false,50,'center');
       });
       top+=h;
     });
     box(20,bottom-39,572,.6,'#bfd0d8');
-    text('Processed · Adaptive 5/10/20 Z ranges (clipped for display) · Amber: flags · Peak QC (50/30/20).',20,bottom-23,8,muted);
+    text('Processed · Adaptive 5/10/20 Z ranges (clipped for display) · Amber: flags · Peak QC (70/30); review flags do not deduct points.',20,bottom-23,8,muted);
     text('QC / 100',592,bottom-23,8,ink,true,55,'right');
   }
 

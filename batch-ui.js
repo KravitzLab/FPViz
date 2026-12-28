@@ -84,7 +84,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.43.5');
+      worker = new Worker('batch-worker.js?v=0.44.0');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -722,6 +722,12 @@ function batchScore(channel, quality, reviewArtifacts) {
     item.title = factor.points == null ? 'Unscored' : factor.points.toFixed(1)+' / '+factor.weight+' points';
     area.append(item);
   }
+  if(score.review?.spectrum){
+    const item=el('div','batch-factor'),heading=el('div','batch-factor-head'),figure=el('div','batch-figure');
+    const factor={key:'raw_spectrum',value:score.review.highFraction};
+    heading.append(el('span','','Raw high-frequency power'),el('strong','',(100*factor.value).toFixed(1)+'%'));
+    figure.figure=()=>qualityMini(factor,report);metricVisibility.observe(figure);item.append(heading,figure);item.title='Review diagnostic, not scored';area.append(item);
+  }
   const badge = el('div','batch-score');
   badge.dataset.level = score.label;
   const total = el('div','batch-total');
@@ -730,7 +736,7 @@ function batchScore(channel, quality, reviewArtifacts) {
   head.append(total,qualityTrend(times.map((time,i)=>({start:time*60,end:time*60+300,
     score:{value:trend[i]},newRun:quality.breaks?.[i]}))));
   badge.append(head,qualityLosses(score,flags?reviewArtifacts:null,true));
-  badge.title = score.value == null ? score.reason : 'Peak QC · fixed 50/30/20 · higher is better';
+  badge.title = score.value == null ? score.reason : 'Peak QC · fixed 70/30 · higher is better';
   area.append(badge);
   return area;
 }

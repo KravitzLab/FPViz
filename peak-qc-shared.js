@@ -92,7 +92,7 @@ function score(record){
 
 return {inspect,score,resample5};
 })();
-const PROTOCOL='peak-quality-workflow-50-30-20-v1',clamp=x=>Math.max(0,Math.min(1,x));
+const PROTOCOL='peak-quality-workflow-70-30-v1',clamp=x=>Math.max(0,Math.min(1,x));
 const med=x=>N.quantileInPlace(Float64Array.from(x),.5);
 const quant=(x,p)=>N.quantileInPlace(Float64Array.from(x),p);
 function detrend(x){
@@ -250,34 +250,82 @@ function peakFeatures(z,noise,display){
   }
 
 
+// Review diagnostics operate on acquisition channels, independent of score.
+function reviewMetrics(record, includeSpectrum=false){
+ const rate=record.rate;
+ const y=record.y,x=record.x;
+ const spectrum=qualityPSD(qualityResidual(y,Math.max(1,Math.round(rate*2.5))),null,rate,includeSpectrum);
+ const sy=detrend(TechnicalQC.resample5(y,rate)),sx=detrend(TechnicalQC.resample5(x,rate));
+ const diff=Float64Array.from({length:sy.length-1},(_,i)=>sy[i+1]-sy[i]);
+ const m=med(diff),sigma=Math.max(1e-12,1.4826*med(diff.map(v=>Math.abs(v-m))));
+ const extrema=[];
+ for(let i=3;i<sy.length-3;i++){
+  const a=sy[i]-sy[i-1],b=sy[i+1]-sy[i];
+  if(a*b<0)extrema.push({time:record.t[0]+i/5,value:Math.min(Math.abs(a),Math.abs(b))/sigma});
+ }
+ const sharp=extrema.sort((a,b)=>b.value-a.value);
+ const local=[];
+ for(let i=0;i+50<=sy.length;i+=25){
+  let best=0;
+  for(let lag=-3;lag<=3;lag++){
+   const a=Math.max(i,i-lag),b=Math.min(i+50,i+50-lag);
+   const r=N.regression(sx.subarray(a+lag,b+lag),sy.subarray(a,b)).r;
+   if(Number.isFinite(r))best=Math.max(best,Math.abs(r));
+  }
+  local.push({time:record.t[0]+(i+25)/5,value:best});
+ }
+ const motion=local.length?quant(local.map(v=>v.value),.9):null;
+ return {highFraction:spectrum.fraction,cutoff:spectrum.cutoff,sharpMax:sharp[0]?.value||0,sharpSecond:sharp[1]?.value||0,sharpThird:sharp[2]?.value||0,motion,sharp,local,...(includeSpectrum?{spectrum}: {})};
+}
+
+
+// Fixed review thresholds, calibrated on 87 unmodified windows and 2,088
+// controlled artifact injections. Review never changes score or excludes data.
+const REVIEW_THRESHOLDS=Object.freeze({highFraction:.40,sharpMax:12,motion:.85});
+function review(record,includeSpectrum=false){
+ const m=reviewMetrics(record,includeSpectrum),flags=[];
+ // Two thirds of flat-spectrum power above the cutoff, capped at 40%.
+ // At 5 Hz only 20% of white-noise bandwidth is above 2 Hz.
+ const highThreshold=Math.min(REVIEW_THRESHOLDS.highFraction,(2/3)*Math.max(0,1-2*m.cutoff/record.rate));
+ if(Number.isFinite(m.highFraction)&&m.highFraction>=highThreshold)
+  flags.push({key:'high_frequency',label:'High-frequency noise',detail:(100*m.highFraction).toFixed(1)+'% of raw power ≥ '+Number(m.cutoff.toPrecision(3))+' Hz',value:m.highFraction});
+ const sharp=m.sharp.filter(v=>v.value>=REVIEW_THRESHOLDS.sharpMax);
+ if(sharp.length)flags.push({key:'sharp_artifact',label:'Possible sharp artifacts',detail:sharp.length+' abrupt '+(sharp.length===1?'extremum':'extrema')+' · strongest '+m.sharpMax.toFixed(1)+'× robust difference SD',value:m.sharpMax,time:sharp[0].time,count:sharp.length});
+ if(Number.isFinite(m.motion)&&m.motion>=REVIEW_THRESHOLDS.motion){
+  const strongest=m.local.reduce((a,b)=>a.value>b.value?a:b);
+  flags.push({key:'motion',label:'Strong local signal/reference coupling',detail:'90th percentile |r| = '+m.motion.toFixed(2)+' (10 s windows, lags ±0.6 s)',value:m.motion,time:strongest.time});
+ }
+ return {flags,highFraction:m.highFraction,highThreshold,cutoff:m.cutoff,sharpMax:m.sharpMax,motion:m.motion,...(includeSpectrum?{spectrum:m.spectrum}:{})};
+}
+
 const rawCache=new WeakMap();
-function score(record,out,display=false){
+function score(record,out,display=false,includeReview=true){
  const result={protocol:PROTOCOL,value:null,components:[]};
  const rate=Math.abs(record.rate-Math.round(record.rate))/record.rate<.001?Math.round(record.rate):record.rate;
  try{
   let raw=rawCache.get(record);
   if(!raw){
    const guard=TechnicalQC.score({...record,rate});
-   raw={guard,noise:guard.value===null?null:quietNoise(TechnicalQC.resample5(record.y,rate)),ref:guard.value===null?null:detrend(TechnicalQC.resample5(record.x,rate))};
+   raw={guard,ref:guard.value===null?null:detrend(TechnicalQC.resample5(record.x,rate))};
    rawCache.set(record,raw);
   }
   result.warnings=raw.guard.warnings;result.integrity=raw.guard.integrity;result.duration=raw.guard.duration??null;
   if(raw.guard.value===null)throw Error(raw.guard.reason);
+  if(includeReview){try{if(!raw.review||display&&!raw.review.spectrum)raw.review=review({...record,rate},true);result.review=raw.review;}catch(e){result.review={flags:[],reason:'Review diagnostics unavailable: '+e.message};}}
   const gain=out.qcGain;
   if(!(gain>0)||!Number.isFinite(gain))throw Error('Processed noise scale unavailable');
   if(!out.y||out.y.length!==record.y.length||out.y.some(v=>!Number.isFinite(v)))throw Error('Processed trace unavailable or nonfinite');
   const center=med(out.y),v=out.y.map(y=>(y-center)/gain);
   if(!v.some(y=>y!==v[0]))throw Error('Processed trace is flat');
-  const z=TechnicalQC.resample5(v,rate),noise=Math.max(raw.noise,quietNoise(z)),f=peakFeatures(z,noise,display);
-  const psd=qualityPSD(qualityResidual(v,Math.max(1,Math.round(rate*2.5))),null,rate,display);
-  const residual=detrend(z),r=N.regression(raw.ref,residual).r,power=rate>=5&&Number.isFinite(psd.fraction)?1-psd.fraction:null;
-  if(!Number.isFinite(power)||!Number.isFinite(r))throw Error('Power or residual reference overlap not estimable');
-  const components=[{key:'peak_quality',name:'Peak quality',max:50,quality:f.peakQuality,raw:f.excess},{key:'low_frequency',name:'Low-frequency power',max:30,quality:100*clamp((power-.5)/.4),raw:power},{key:'reference_overlap',name:'Residual reference overlap',max:20,quality:100*clamp((.85-Math.abs(r))/.8),raw:r}].map(c=>({...c,points:c.max*c.quality/100}));
+  const z=TechnicalQC.resample5(v,rate),noise=quietNoise(z),f=peakFeatures(z,noise,display);
+  const residual=detrend(z),r=N.regression(raw.ref,residual).r;
+  if(!Number.isFinite(r))throw Error('Residual reference overlap not estimable');
+  const components=[{key:'peak_quality',name:'Peak quality',max:70,quality:f.peakQuality,raw:f.excess},{key:'reference_overlap',name:'Residual reference overlap',max:30,quality:100*clamp((.85-Math.abs(r))/.8),raw:r}].map(c=>({...c,points:c.max*c.quality/100}));
   let reference=null;
   if(display){const n=Math.min(160,residual.length);reference={x:[],y:[]};for(let i=0;i<n;i++){const j=Math.floor(i*(residual.length-1)/Math.max(1,n-1));reference.x.push(raw.ref[j]);reference.y.push(residual[j]);}}
-  return {...result,features:f,components,value:components.reduce((sum,c)=>sum+c.points,0),...(display?{spectrum:psd,reference}: {})};
+  return {...result,features:f,components,value:components.reduce((sum,c)=>sum+c.points,0),...(display?{spectrum:result.review?.spectrum??null,reference}: {})};
  }catch(e){return {...result,reason:e.message};}
 }
-const api={PROTOCOL,inspect:TechnicalQC.inspect,score};
+const api={PROTOCOL,REVIEW_THRESHOLDS,inspect:TechnicalQC.inspect,score,review};
 root.FPSharedPeakQC=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {compute,values,eigen}=require('../qc-pca.js');
-const keys=['peak_quality','low_frequency','reference_overlap'];
+const keys=['peak_quality','reference_overlap'];
 function entry(name,x,total=90,stability=0,artifact=0) {
   return {name,score:{value:total,factors:keys.map((key,i)=>({key,quality:x[i]})),
     stability:{deduction:stability},artifact:{deduction:artifact}}};
@@ -20,7 +20,7 @@ test('Jacobi eigensolver returns orthogonal eigenvectors and reconstructs covari
 test('PCA standardizes factors, drops constants, and returns explained variance and correlation loadings',()=>{
   const rows=[entry('a',[1,10,0,.8,-.1]),entry('b',[2,10,0,.8,.1]),entry('c',[3,40,0,.8,-.1]),entry('d',[4,30,0,.8,.1])];
   const p=compute(rows);
-  assert.equal(p.error,undefined);assert.equal(p.n,4);assert.equal(p.dropped.length,1);
+  assert.equal(p.error,undefined);assert.equal(p.n,4);assert.equal(p.dropped.length,0);
   near(p.variance[0]+p.variance[1],1);
   const pc1=p.points.map(x=>x.pc1),pc2=p.points.map(x=>x.pc2);
   near(avg(pc1),0);near(avg(pc2),0);near(covariance(pc1,pc2),0);
@@ -35,8 +35,8 @@ test('PCA standardizes factors, drops constants, and returns explained variance 
 test('Peak QC component qualities are used, but total only colors dots',()=>{
   const rows=Array.from({length:12},(_,i)=>entry('r'+i,[1+i%4,.5+i%3,i*.02,.5+(i%2)*.2,-.01*(i%5)],90,i%5,i%7));
   const p=compute(rows);
-  assert.equal(p.loadings.length,3);
-  assert.equal(values(rows[1].score)[2],.02);
+  assert.equal(p.loadings.length,2);
+  assert.equal(values(rows[1].score)[1],1.5);
   const q=compute(rows.map(r=>({...r,score:{...r.score,value:12}})));
   assert.deepEqual(q.loadings,p.loadings);
   assert.deepEqual(q.points.map(x=>[x.pc1,x.pc2]),p.points.map(x=>[x.pc1,x.pc2]));

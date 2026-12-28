@@ -33,10 +33,10 @@ test('technical score decreases with severe added noise, remains defined without
  assert.equal(T.score(fixture(2)).value,null);
  assert.equal(T.score(fixture(10,30)).value,null);
 });
-test('production Peak QC uses shared post-processing 50/30/20 calculation',()=>{
+test('production Peak QC uses shared post-processing 70/30 calculation',()=>{
  const r=fixture(10,600),e=load(r),q=e('quality_data')[0];
- assert.equal(q.score.protocol,'peak-quality-workflow-50-30-20-v1');
- assert.deepEqual(q.score.factors.map(f=>f.weight),[50,30,20]);
+ assert.equal(q.score.protocol,'peak-quality-workflow-70-30-v1');
+ assert.deepEqual(q.score.factors.map(f=>f.weight),[70,30]);
  close(q.score.peakRawValue,q.score.factors.reduce((a,f)=>a+f.points,0));
  assert.equal(q.score.value,Math.round(q.score.peakRawValue));
  assert.deepEqual(q.score.caps,[]);assert.equal(q.windows.length,2);
@@ -58,7 +58,7 @@ test('graphics are actual scored values; polarity matters and quiet recordings a
  const r=fixture(10,600),q=load(r)('quality_data')[0].score;
  assert.equal(q.peakReference.x.length,160);
  const f=q.peakFeatures;close(f.excess,Math.max(0,f.positive-f.negative)/Math.max(1e-12,f.noise));
- close(q.factors[0].points,.5*f.peakQuality);
+ close(q.factors[0].points,.7*f.peakQuality);
  assert.equal(f.waveforms.time.length,31);
  assert.equal(f.waveforms.time[15],0);
  close(f.waveforms.positive[15],f.positive);
@@ -66,8 +66,9 @@ test('graphics are actual scored values; polarity matters and quiet recordings a
  assert(f.waveforms.positive.every(Number.isFinite));
  assert(f.waveforms.negative.every(Number.isFinite));
  assert.equal(load(r)('quality_data')[0].windows[0].score.peakFeatures.waveforms,undefined);
- close(q.factors[1].value,1-q.peakSpectrum.fraction);
- assert(Number.isFinite(q.factors[2].value));
+ close(q.review.highFraction,q.peakSpectrum.fraction);
+ assert(Number.isFinite(q.factors[1].value));
+ assert(Array.isArray(q.review.flags));
  const up=fixture(10,180,0.001,.05),down={...up,y:up.y.map(v=>2.2-v)};
  assert(load(up)('quality_data')[0].score.factors[0].points>load(down)('quality_data')[0].score.factors[0].points);
 });

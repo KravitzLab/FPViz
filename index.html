@@ -729,8 +729,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media(max-width:650px){#tr-trajectory .plot,#tr-speed .plot{height:265px}}
 
 </style>
-<link rel="stylesheet" href="guide.css?v=0.43.7">
-<link rel="stylesheet" href="batch.css?v=0.43.7">
+<link rel="stylesheet" href="guide.css?v=0.44.0">
+<link rel="stylesheet" href="batch.css?v=0.44.0">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -740,7 +740,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.43.7</span>
+      <span id="appVersion">v0.44.0</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -1275,15 +1275,15 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     <p id="qcPCAWaveformNote" class="hint"></p></aside></div>
   <p id="qcPCAMethod" class="hint"></p>
 </dialog>
-<script src="qc-pca.js?v=0.43.7"></script>
-<script src="numerics.js?v=0.43.7"></script>
-<script src="peak-qc-shared.js?v=0.43.7"></script>
-<script src="engine.js?v=0.43.7"></script>
-<script src="batch-files.js?v=0.43.7"></script>
-<script src="batch.js?v=0.43.7"></script>
-<script src="analytics.js?v=0.43.7"></script>
-<script src="sample-data.js?v=0.43.7"></script>
-<script src="tracking-view.js?v=0.43.7"></script>
+<script src="qc-pca.js?v=0.44.0"></script>
+<script src="numerics.js?v=0.44.0"></script>
+<script src="peak-qc-shared.js?v=0.44.0"></script>
+<script src="engine.js?v=0.44.0"></script>
+<script src="batch-files.js?v=0.44.0"></script>
+<script src="batch.js?v=0.44.0"></script>
+<script src="analytics.js?v=0.44.0"></script>
+<script src="sample-data.js?v=0.44.0"></script>
+<script src="tracking-view.js?v=0.44.0"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -1334,7 +1334,7 @@ function closeFitWorker(worker) {
 window.addEventListener('pagehide',()=>idleFitWorkers.forEach((_,worker)=>closeFitWorker(worker)));
 async function fitInBackground(time,values,maximum,signal,key,strategy) {
   if(signal.aborted)return null;
-  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.43.7');
+  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.44.0');
   clearTimeout(idleFitWorkers.get(worker));
   idleFitWorkers.delete(worker);
   let cancel,result;
@@ -2632,13 +2632,18 @@ function qualityLosses(score) {
   list.setAttribute('aria-label','Peak QC context');
   if(score.value===null)list.append(el('li','qc-loss-note',score.reason||'Unscored'));
   list.append(el('li','qc-loss-note','Peak QC · 0–100'));
+  for(const flag of score.review?.flags??[]){
+    const time=Number.isFinite(flag.time)?' · '+Math.floor(flag.time/60)+':'+String(Math.floor(flag.time%60)).padStart(2,'0'):'';
+    const item=el('li','qc-loss-note','⚠ '+flag.label+time);item.style.color='var(--warn)';item.title=flag.detail+' · Review only; no score deduction.';list.append(item);
+  }
+  if(score.review?.reason)list.append(el('li','qc-loss-note',score.review.reason));
   for(const warning of score.technicalWarnings??[])list.append(el('li','qc-loss-note',warning));
   return list;
 }
 
 function qualityScoreHelp(score) {
   return qualityHelp('Peak QC',score.reason||'Does the recording contain positive biological-looking transients that stand out from noise and the reference channel?',
-    '50 points peak quality · 30 low-frequency power · 20 reference overlap.',
+    '70 points peak quality · 30 residual reference overlap. Review flags do not deduct points.',
     'Higher is better; no automatic caps. A genuinely quiet or negative-going biological recording can score poorly. Do not exclude recordings solely by QC.',
     'Fixed recording analysis on the longest continuous retained segment; minimum 60 seconds, primarily tested at 5–20 Hz.');
 }
@@ -2647,7 +2652,7 @@ function qualityFactorLabel(factor,channel) {
   const {metrics,plots}=channel;
   if(['peak_quality','low_frequency','reference_overlap'].includes(key)) {
     const definitions={
-      peak_quality:'Compare equally ranked positive and negative excursions. Positive excess is normalized by absolute quiet-pair noise; fast-rise/slow-decay shape contributes a modest bonus.',
+      peak_quality:'Compare equally ranked positive and negative excursions. Positive excess is normalized by post-processing quiet-pair noise; fast-rise/slow-decay shape contributes a modest bonus.',
       low_frequency:'Fraction of processed detrended fluorescence power below 2 Hz. Quality increases linearly from 50% to 90% low-frequency power.',
       reference_overlap:'Pearson correlation between processed signal and original reference after 30-second detrending. Quality decreases with absolute correlation from 0.05 to 0.85.'
     };
@@ -2682,7 +2687,7 @@ function qualityFactorLabel(factor,channel) {
 function qualityGuide(channel) {
   const guide=el('details','quality-guide');
   guide.append(el('summary','','How Peak QC works'),
-    el('p','','Peak QC rewards positive-going biological-looking transients that stand out from noise (50%), low-frequency power (30%) and little overlap with the reference (20%). Scores are fixed, additive and have no automatic caps.'),
+    el('p','','Peak QC rewards positive-going biological-looking transients that stand out from processed noise (70%) and little residual overlap with the reference (30%). Scores are fixed, additive and have no automatic caps.'),
     el('p','','The longest continuous retained run of the processed signal is scored. Minimum 60 seconds; under three minutes is provisional. Quiet or negative-going biology may score poorly, so inspect traces and experimental groups before excluding data.'));
   return guide;
 }
@@ -2806,10 +2811,10 @@ function qualityPeakDensities(up,down,display) {
 
 function qualityMini(factor, channel) {
   const {plots, signal_color:color}=channel;
-  if(['peak_quality','low_frequency','reference_overlap'].includes(factor.key)){
+  if(['peak_quality','raw_spectrum','reference_overlap'].includes(factor.key)){
     const figure=el('figure','qc-mini qc-risk-mini qc-measurement'),score=channel.score;
     const caption=el('figcaption','',Number.isFinite(factor.points)?factor.points.toFixed(1)+' / '+factor.weight+' points':'Unscored');
-    if(!Number.isFinite(factor.points)){figure.append(caption);return figure;}
+    if(factor.key!=='raw_spectrum'&&!Number.isFinite(factor.points)){figure.append(caption);return figure;}
     const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
     svg.setAttribute('viewBox','0 0 200 75');svg.setAttribute('role','img');svg.style.width='100%';
     const draw=(tag,attrs,text)=>{const mark=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))mark.setAttribute(k,v);if(text!=null)mark.textContent=text;svg.append(mark);};
@@ -2840,12 +2845,12 @@ function qualityMini(factor, channel) {
         txt(R,10,'±1 noise SD','end');
         txt(R,105,'Time (s)','end');
         caption.textContent='Peak / dip medians · fall/rise '+(Number.isFinite(f.ratio)?f.ratio.toFixed(2)+'×':'—')+' · '+factor.points.toFixed(1)+' / '+factor.weight+' points';
-        svg.setAttribute('aria-label','Scored positive and negative median aligned excursions over minus three to plus three seconds, shaded plus or minus one quiet-pair noise SD. Median peak '+f.positive+', median dip '+f.negative+', noise '+f.noise+' raw fluorescence units.');
+        svg.setAttribute('aria-label','Scored positive and negative median aligned excursions over minus three to plus three seconds, shaded plus or minus one quiet-pair noise SD. Median peak '+f.positive+', median dip '+f.negative+', noise '+f.noise+' processed fluorescence units.');
         figure.title='Median waveforms of the exact top-ranked excursions, aligned at 0 s to each extremum relative to its scored local baseline. Missing ranked events contribute zero, just as in QC. Green = positive; red = negative; gray band = one robust quiet-pair noise SD, not a confidence interval. Positive excess '+f.excess.toFixed(2)+'× noise; decay/rise '+(Number.isFinite(f.ratio)?f.ratio.toFixed(2):'unavailable')+'.';
       }else{txt(130,52,'Waveforms unavailable','middle');}
-    }else if(factor.key==='low_frequency'){
+    }else if(factor.key==='raw_spectrum'){
       svg.setAttribute('viewBox','0 0 260 108');
-      const d=score.peakSpectrum,low=Math.max(0,Math.min(1,factor.value));
+      const d=score.peakSpectrum,low=1-Math.max(0,Math.min(1,factor.value));
       const first=.1,last=5,source=(d?.frequency||[]).map((f,i)=>[f,d.power[i]]).filter(([f,p])=>f>0&&Number.isFinite(f)&&Number.isFinite(p));
       const pts=source.filter(([f])=>f>=first&&f<=last);
       // Clip the displayed spectrum at a consistent frequency range. Interpolate
@@ -2876,11 +2881,11 @@ function qualityMini(factor, channel) {
         const ticks=[.1,1,cut,5].filter((f,i,a)=>f>=first&&f<=last&&a.indexOf(f)===i).sort((a,b)=>a-b);
         let prev=-Infinity;
         for(const f of ticks){const xx=x(f);if(Math.abs(f-cut)>1e-8&&(xx-prev<19||Math.abs(xx-XC)<19))continue;line(xx,B,xx,B+3);txt(xx,B+12,Number(f.toPrecision(2)).toString(),'middle');prev=xx;}
-        txt(L,10,'Power (dB/Hz)');txt(R,10,(100*low).toFixed(1)+'% < '+Number(cut.toPrecision(3))+' Hz','end');
+        txt(L,10,'Power (dB/Hz)');txt(R,10,(100*(1-low)).toFixed(1)+'% ≥ '+Number(cut.toPrecision(3))+' Hz','end');
         txt(R,105,'Frequency (Hz, log)','end');
-        caption.textContent='Low vs high frequency · '+factor.points.toFixed(1)+' / '+factor.weight+' points';
+        caption.textContent='Raw power · review only (≥'+(100*score.review.highThreshold).toFixed(1)+'% flags review)';
         svg.setAttribute('aria-label','Actual detrended Welch power spectrum, log frequency axis, with cutoff '+cut+' Hz and '+(100*low).toFixed(1)+' percent of linear spectral power below cutoff.');
-        figure.title='The Welch spectrum used in QC, displayed on a fixed 0.1–5 Hz axis (unmeasured frequencies remain blank). Green and translucent red shaded regions divide low and high frequencies at '+cut+' Hz. Percentage is calculated from summed linear (not decibel) power, excluding DC; the plotted dB height is logarithmic.';
+        figure.title='Raw detrended Welch spectrum for manual review, displayed on a fixed 0.1–5 Hz axis (unmeasured frequencies remain blank). Green and translucent red shaded regions divide low and high frequencies at '+cut+' Hz. Percentage is calculated from summed linear (not decibel) power, excluding DC; the plotted dB height is logarithmic.';
       }else{txt(130,52,'Spectrum unavailable','middle');}
     }else{
       const d=score.peakReference;
@@ -3164,7 +3169,17 @@ function qualityOverview(channel,focusBlock,reviewArtifacts) {
     component.append(qualityFactorLabel(factor,channel),el('strong','',qualityMetricValue(factor,channel)),qualityMini(factor,channel),meter,el('small','',caption));
     breakdown.append(component);
   }
+  if(score.review?.spectrum){
+    const factor={key:'raw_spectrum',value:score.review.highFraction}, component=el('div','quality-component');
+    component.append(qualityLabel('span','Raw high-frequency power','Diagnostic only. Raw detrended power at or above 2 Hz; the threshold adjusts for measured bandwidth (13.3% at 5 Hz, 40% at ≥10 Hz). No QC deduction.'),el('strong','',(100*factor.value).toFixed(1)+'%'),qualityMini(factor,channel));breakdown.append(component);
+  }
   const checks=el('div','qc-checks');
+  if(score.review?.flags?.length){
+    const reviews=el('details','quality-guide');
+    reviews.append(el('summary','','Suggested review · not scored'));
+    for(const flag of score.review.flags)reviews.append(el('p','',flag.label+' — '+flag.detail+(Number.isFinite(flag.time)?' · strongest at '+Math.floor(flag.time/60)+':'+String(Math.floor(flag.time%60)).padStart(2,'0'):'')+'.'));
+    checks.append(reviews);
+  }
   const diagnostics=el('details','quality-guide');
   diagnostics.append(el('summary','','Peak and reference diagnostics (not scored)'));
   const diagnosticPlots=el('div','quality-breakdown');
@@ -5108,9 +5123,9 @@ $('renameChannels').onclick=()=>openChannelDialog();
 update();
 render();
 </script>
-<script src="qc-report.js?v=0.43.7"></script>
-<script src="batch-ui.js?v=0.43.7"></script>
-<script src="guide.js?v=0.43.7"></script>
+<script src="qc-report.js?v=0.44.0"></script>
+<script src="batch-ui.js?v=0.44.0"></script>
+<script src="guide.js?v=0.44.0"></script>
 </body></html>
 
 
