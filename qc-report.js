@@ -46,7 +46,7 @@ const FPVizReport = (() => {
   }
 
   function trace(ctx, series, mode, flags, start, end, x, y, w, h, shared) {
-    const range = series && [-5,15];
+    const range = series && [-10,30];
     if (!series?.limits) return false;
     if (!range) return false;
     const env = series.envelope;
@@ -107,8 +107,8 @@ const FPVizReport = (() => {
     }
     ctx.stroke();
     ctx.restore();
-    // Identical 20-Z display scale for all report traces.
-    const size=20,barHeight=h;
+    // Identical 20-Z scale bar within a 40-Z trace range.
+    const size=20,barHeight=h*size/(range[1]-range[0]);
     const bx=x-5, by=y+h/2-barHeight/2;
     ctx.strokeStyle=ink;
     ctx.lineWidth=.6;
@@ -203,7 +203,7 @@ const FPVizReport = (() => {
       top+=h;
     });
     box(20,bottom-39,572,.6,'#bfd0d8');
-    text('Unfiltered · Fixed 20 Z (−5 to +15; clipped for display) · Amber: flags · Peak QC (50/30/20).',20,bottom-23,8,muted);
+    text('Unfiltered · Fixed Z range −10 to +30 (clipped for display) · Amber: flags · Peak QC (50/30/20).',20,bottom-23,8,muted);
     text('QC / 100',592,bottom-23,8,ink,true,55,'right');
   }
 
