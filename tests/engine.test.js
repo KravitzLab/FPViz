@@ -2,7 +2,18 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createEngine } = require('../engine.js');
+const { createEngine: createTechnicalEngine } = require('../engine.js');
+// Existing assertions test the retained historical integrated score and its
+// diagnostics. The production technical score has its own separate test suite.
+function createEngine(options) {
+  const run=createTechnicalEngine(options);
+  return (action,args)=>{
+    const result=run(action,args);
+    if(action!=='quality_data')return result;
+    return result.map(r=>({...r,score:r.score.historicalScore,
+      windows:r.windows.map(w=>({...w,score:w.score.historicalScore}))}));
+  };
+}
 const { findPeaks, butterworth, zeroPhase, regression, median, quantile, quantileInPlace, selectInPlace, fitExponential } = require('../numerics.js');
 
 function near(actual, expected, tolerance) {
