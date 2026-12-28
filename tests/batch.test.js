@@ -238,3 +238,27 @@ test('bounded shared rank summaries weight long recordings by their sample count
   const range=Batch.sharedQCScale([row,short]);
   assert.ok(range[0]>-.6 && range[0]<-.4 && range[1]>10.4 && range[1]<10.6);
 });
+
+test('batch summaries retain raw and corrected views around timed review flags', async () => {
+  const rows=['TimeStamp,CH1-470,CH1-410'];
+  for(let i=0;i<3600;i++){
+    const t=i/10,uv=200+3*Math.sin(t*2)+4*Math.exp(-t/50)+.13*Math.sin(i*1.9);
+    const fl=400+8*Math.exp(-t/90)+3*Math.sin(t*2)+4*Math.sin(i*2.6)+5*Math.exp(-(((i%180-60)/7)**2))+(i===1800?200:0);
+    rows.push([i*100,fl,uv].join(','));
+  }
+  const photo={...input('review.csv',rows.join('\n')),name:'review.csv',type:'photometry'};
+  const {quality,errors}=await Batch.process({record:{id:'review',path:'review.csv',warnings:[],photo},options});
+  assert.deepEqual(errors,[]);
+  const q=quality[0];
+  assert.deepEqual(q.score.review.flags.map(f=>f.key),['high_frequency','sharp_artifact','motion']);
+  assert.deepEqual(q.reviewViews.map(v=>v.key),['sharp_artifact','motion']);
+  for(const v of q.reviewViews){
+    const f=q.score.review.flags.find(f=>f.key===v.key);
+    assert.ok(v.start<f.time&&v.end>f.time);
+    assert.equal(v.raw.length,2);
+    for(const s of [...v.raw,v.corrected]){
+      assert.ok(s.x.length>0&&s.x.length<=1200);
+      assert.ok(s.x[0]>=v.start&&s.x.at(-1)<=v.end);
+    }
+  }
+});
