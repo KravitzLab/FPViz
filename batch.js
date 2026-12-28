@@ -120,6 +120,19 @@
       }));
       out.quality = typeof structuredClone === 'function' ? structuredClone(quality) : quality;
       if (cache) cache.quality = reports;
+      // Preserve small, time-local review windows before the worker releases
+      // the full acquisition. Flag clock is the original recording clock.
+      out.quality.forEach((q,k) => {
+        q.reviewViews=(q.score?.review?.flags??[]).filter(f=>Number.isFinite(f.time)).map(flag=>{
+          const radius=flag.key==='motion'?10:6;
+          const start=Math.max(info.first,flag.time-radius),end=Math.min(info.last,flag.time+radius);
+          try {
+            const raw=run('plots',{stage:'artifact',lo:start,hi:end,limit:1200})[0]?.series.slice(k*2,k*2+2)??[];
+            const corrected=info.norm?run('plots',{stage:'norm',lo:start,hi:end,limit:1200,processed:true})[k]?.series[0]:null;
+            return {key:flag.key,start,end,raw,corrected};
+          } catch(error) { return {key:flag.key,start,end,error:error.message}; }
+        });
+      });
     } catch (error) { errors.push('QC · ' + error.message); }
     if (info.norm) {
       out.norm = run('plots',{stage:'norm',limit,previewBins,processed:true});
