@@ -2,6 +2,7 @@
 
 (function (root) {
   const N = typeof module !== 'undefined' ? require('./numerics.js') : root.FPVizNumerics;
+  const SharedPeakQC=typeof module !== 'undefined'?require('./peak-qc-shared.js'):root.FPSharedPeakQC;
   // Fixed acquisition-based technical QC, ported from the FPX validation engine.
   const TechnicalQC = (() => {
 const PROTOCOL='technical-rms-v1',ANCHORS=Object.freeze({noise:0.00658942508402577,referenceLow:0.0020332891091302805,referenceHigh:0.2260202705920978,coincidenceLow:.1,coincidenceHigh:.6});
@@ -112,72 +113,6 @@ function score(record){
 
 return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
   })();
-  const PeakQC = (()=>{
-const PROTOCOL='peak-quality-50-30-20-v1',clamp=x=>Math.max(0,Math.min(1,x));
-const med=x=>N.quantileInPlace(Float64Array.from(x),.5);
-const quant=(x,p)=>N.quantileInPlace(Float64Array.from(x),p);
-function detrend(x){
- const n=x.length,half=75,at=i=>x[i<0?-i-1:i>=n?2*n-i-1:i];let sum=0;
- for(let i=-half;i<=half;i++)sum+=at(i);
- return Float64Array.from(x,(v,i)=>{const y=v-sum/151;sum+=at(i+half+1)-at(i-half);return y;});
-}
-function excursions(z,k){
- const center=med(z),peaks=[];
- for(const [i,p] of N.findPeaks(z,0,z.length,1e-12)){
-  if(i<15||i+15>=z.length)continue;
-  const h=Math.min(p,z[i]-center,z[i]-med(z.subarray(i-15,i)),z[i]-med(z.subarray(i+1,i+16)));
-  if(h<1e-12)continue;
-  const cut=z[i]-.5*h;let l=i-1,r=i+1,ratio=null;
-  while(l>=i-15&&z[l]>cut)l--;
-  while(r<=i+15&&z[r]>cut)r++;
-  if(l>=i-15&&r<=i+15){
-   const rise=i-(l+(cut-z[l])/Math.max(z[l+1]-z[l],1e-15)),decay=r-1+(z[r-1]-cut)/Math.max(z[r-1]-z[r],1e-15)-i;
-   if(rise>0&&decay>0)ratio=decay/rise;
-  }
-  peaks.push({h,ratio,i});
- }
- const top=peaks.sort((a,b)=>b.h-a.h||(b.ratio??0)-(a.ratio??0)).slice(0,k);
- const heights=Float64Array.from({length:k},(_,i)=>top[i]?.h||0);
- return {height:med(heights),top};
-}
-function features(record,display=false){
- const y=TechnicalQC.resample5(record.y,record.rate),x=TechnicalQC.resample5(record.x,record.rate);
- const d=Float64Array.from({length:y.length-1},(_,i)=>y[i+1]-y[i]);
- const flank=Float64Array.from({length:d.length-4},(_,i)=>(Math.abs(d[i])+Math.abs(d[i+4]))/2),cut=quant(flank,.25);
- const selected=[];for(let i=0;i<flank.length;i++)if(flank[i]<=cut)selected.push(d[i+2]);
- const middle=med(selected),noise=1.4826*med(selected.map(v=>Math.abs(v-middle)))/Math.SQRT2;
- const a=detrend(y),b=detrend(x);let xy=0,xx=0;
- for(let i=0;i<a.length;i++){xy+=a[i]*b[i];xx+=b[i]*b[i];}
- const slope=xy/Math.max(xx,1e-24),z=N.zeroPhase(a.map((v,i)=>v-slope*b[i]),N.butterworth(2,2,5));
- const count=z.length/90,floor=Math.floor(count),k=Math.max(5,count-floor===.5?floor+floor%2:Math.round(count));
- const pos=excursions(z,k),neg=excursions(z.map(v=>-v),k);
- const ratios=pos.top.map(p=>p.ratio).filter(v=>v!==null);
- const ratio=ratios.length>=5?Math.exp(med(ratios.map(Math.log))):null;
- const excess=Math.max(0,pos.height-neg.height)/Math.max(noise,1e-12);
- const shape=ratio===null?0:clamp(Math.log(ratio)/Math.log(1.2));
- // Display the median of the exact ranked excursions. Align the extremum at
- // t=0 and subtract its local excursion floor (peak height minus scored h).
- // Pad missing ranks with zeros, just as the scalar amplitude estimator does.
- // Only 31 points per sign are kept; window scores do not store waveforms.
- const waveforms=display?(()=>{
-  const medianWave=(v,top,sign)=>{
-   const work=new Float64Array(k);
-   return Array.from({length:31},(_,j)=>{
-    work.fill(0);
-    for(let i=0;i<top.length;i++){const p=top[i];work[i]=v[p.i+j-15]-v[p.i]+p.h;}
-    return sign*N.quantileInPlace(work,.5);
-   });
-  };
-  return {time:Array.from({length:31},(_,i)=>(i-15)/5),
-   positive:medianWave(z,pos.top,1),negative:medianWave(z.map(v=>-v),neg.top,-1),
-   positiveCount:pos.top.length,negativeCount:neg.top.length};
- })():null;
-
- return {positive:pos.height,negative:neg.height,noise,excess,ratio,shape,shapeCount:ratios.length,k,...(display?{waveforms,positiveHeights:pos.top.slice(0,300).map(p=>p.h),negativeHeights:neg.top.slice(0,300).map(p=>p.h)}:{}),peakQuality:100*clamp(excess/6)*(.8+.2*shape)};
-}
-
-return {PROTOCOL,features};
-})();
   const channels = ['Fluorescence', 'UV'];
   const debleached = ['Debleached Fluorescence', 'Debleached UV'];
   const zColumns = ['CorrectedFluorescence_Z', 'Corrected_Fluorescence_Z_25'];
@@ -1922,8 +1857,8 @@ return {PROTOCOL,features};
       if (!this.fit) throw Error('Run double-exponential fit first.');
       const d = this.data, motion = {}, alternatives = {};
       for (const channel of this.channels) {
-        // QC always uses the same OLS coefficients, including corrected
-        // peak prominence and artifact checks, regardless of analysis method.
+        // OLS coefficients remain available for historical diagnostics;
+        // the current Peak QC uses the actual corrected output.
         const {uv,fl,fit} = this.referenceFit(channel);
         motion[channel.id] = fit;
         if (method==='lowess') alternatives[channel.id] = N.lowess(uv,fl);
@@ -2896,7 +2831,7 @@ return {PROTOCOL,features};
     return plot;
   }
 
-  function plots(session, { stage, lo = null, hi = null, limit = 6000, previewBins = 0, summaryOnly = false, tracesOnly = false, regressionOnly = false, selectedTransientOnly = false }) {
+  function plots(session, { stage, lo = null, hi = null, limit = 6000, previewBins = 0, summaryOnly = false, tracesOnly = false, regressionOnly = false, selectedTransientOnly = false, processed = false }) {
     if(stage==='tracking-retained'){const position=session.retainedTrackingPosition(limit);return position?[position]:[];}
     const d = stage === 'slice' || stage === 'load' ? session.raw : session.data;
     const [first, stop] = windowBounds(d.TimeStamp_Sec, lo, hi);
@@ -3010,7 +2945,7 @@ return {PROTOCOL,features};
     }
     if (stage === 'norm' && session.norm) {
       return perChannel(channel => P(titled(channel, 'Normalized fluorescence'),
-        [T(channel, d[K(channel, zColumns[1])], 'Z-score', many ? signalColor(channel) : red)], 'Z-score'));
+        [T(channel, d[K(channel, processed && session.bandpass ? bandpassColumns[1] : zColumns[1])], 'Z-score', many ? signalColor(channel) : red)], 'Z-score'));
     }
     if (stage === 'tracking' && session.tracking) {
       return [
@@ -3920,45 +3855,25 @@ return {PROTOCOL,features};
   // Compute on the longest uninterrupted retained paired run, as validated in FPX.
   // Never concatenate samples across exclusions or gaps. Whole-retained integrity
   // warnings remain visible even when the longest run alone is scored.
-  // Fixed recording branch, independent of the user's preprocessing. Use the
-  // same fast/legacy fit strategy and raw spectrum as the FPX benchmark.
-  function peakQCReport(signal, reference, time, timing, rate, previous, display=true) {
+  // Same post-processing scorer as FPX; never bridge cuts or gaps.
+  function peakQCReport(signal, reference, time, timing, rate, previous, processed, display=true) {
     let first=0,stop=0;
     for(const [a,b] of segments(timing.ids))if(b-a>stop-first){first=a;stop=b;}
-    const integrity=TechnicalQC.inspect(time,signal,reference);
+    const integrity=SharedPeakQC.inspect(time,signal,reference);
     integrity.retainedFraction=(stop-first)/Math.max(1,time.length);
     const r={t:time.subarray(first,stop),y:signal.subarray(first,stop),x:reference.subarray(first,stop),rate,irregular:timing.irregular,integrity};
-    const guard=TechnicalQC.score(r);
-    let reason=guard.reason??null,value=null,rawValue=null,features=null,spectrum=null,referencePlot=null;
-    const factors=[{key:'peak_quality',label:'Peak quality',weight:50,value:null,quality:null,points:null},
-      {key:'low_frequency',label:'Low-frequency power',weight:30,value:null,quality:null,points:null},
-      {key:'reference_overlap',label:'Reference overlap',weight:20,value:null,quality:null,points:null}];
-    if(!reason)try{
-      features=PeakQC.features(r,display);
-      const t=r.t.map(v=>v-r.t[0]),strategy=fitStrategy('fast',0,t.length,t.length);
-      const detrend=values=>{
-        const maximum=maximumValue(values);if(!(maximum>0))throw Error('Reference fit unavailable');
-        const p=strategy==='legacy'?N.fitExponential(t,values,maximum):N.fitExponentialResult(t,values,maximum,strategy).parameters;
-        return values.map((v,i)=>v-N.doubleExponential(t[i],p));
-      };
-      const fl=detrend(r.y),uv=detrend(r.x),corr=N.regression(uv,fl).r;
-      const psd=qualityPSD(qualityResidual(r.y,Math.max(1,Math.round(rate*2.5))),new Uint32Array(r.y.length),rate,display);
-      const low=1-psd.fraction;
-      if(!finite(psd.fraction)||!finite(corr))throw Error('Power or reference overlap not estimable');
-      const unit=v=>Math.max(0,Math.min(1,v));
-      const qualities=[features.peakQuality,100*unit((low-.5)/.4),100*unit((.85-Math.abs(corr))/.8)];
-      const values=[features.excess,low,corr];
-      for(let i=0;i<3;i++)Object.assign(factors[i],{value:values[i],quality:qualities[i],points:factors[i].weight*qualities[i]/100});
-      rawValue=factors.reduce((sum,f)=>sum+f.points,0);value=Math.round(rawValue);
-      if(display){spectrum=psd;const n=Math.min(160,fl.length);referencePlot={x:[],y:[]};for(let i=0;i<n;i++){const j=Math.floor(i*(fl.length-1)/Math.max(1,n-1));referencePlot.x.push(uv[j]);referencePlot.y.push(fl[j]);}}
-    }catch(e){reason=e.message;}
-    return {...previous,protocol:QC_PROTOCOL,value,base:value,label:value===null?'Unscored':qualityLevel(value),reason,
-      factors,diagnosticFactors:previous.factors,historicalScore:previous,peakRawValue:rawValue,peakFeatures:features,
-      peakSpectrum:spectrum,peakReference:referencePlot,technicalWarnings:guard.warnings,technicalIntegrity:integrity,
-      technicalDuration:guard.duration??null,technicalCoverage:integrity.retainedFraction,caps:[],losses:[]};
+    const q=SharedPeakQC.score(r,{y:processed?.subarray(first,stop),qcGain:1},display);
+    const value=q.value===null?null:Math.round(q.value);
+    const factors=[{key:'peak_quality',label:'Peak quality',weight:50},{key:'low_frequency',label:'Low-frequency power',weight:30},{key:'reference_overlap',label:'Residual reference overlap',weight:20}].map(f=>{
+      const c=q.components.find(c=>c.key===f.key);return {...f,value:c?.raw??null,quality:c?.quality??null,points:c?.points??null};
+    });
+    return {...previous,protocol:QC_PROTOCOL,value,base:value,label:value===null?'Unscored':qualityLevel(value),reason:q.reason??null,
+      factors,diagnosticFactors:previous.factors,historicalScore:previous,peakRawValue:q.value,peakFeatures:q.features??null,
+      peakSpectrum:q.spectrum??null,peakReference:q.reference??null,technicalWarnings:q.warnings??[],technicalIntegrity:integrity,
+      technicalDuration:q.duration??null,technicalCoverage:integrity.retainedFraction,caps:[],losses:[]};
   }
 
-  function qualityStats(values, reference, time, timing, rate, suggestions, motion) {
+  function qualityStats(values, reference, time, timing, rate, suggestions, motion, processed) {
     const { ids, missing } = timing;
     const n = values.length, work = values.slice();
     const mean = N.mean(values), sd = Math.sqrt(N.ss(values, mean) / n);
@@ -4021,7 +3936,7 @@ return {PROTOCOL,features};
         const legacy=applyArtifactDeduction(applyStability(score,[]),localTime,localSuggestions,localEvents);
         const diagnostics=integratedDiagnostics(local.signal,reference.subarray(i,stop),localTime,clock.ids,rate);
         windows.push({ start: time[i], end: time[stop - 1] + 1 / rate, newRun: i === start, skewness: skew,
-          legacyScore:score.value, score:peakQCReport(local.signal,reference.subarray(i,stop),localTime,clock,rate,integratedQualityScore(metrics,guards,diagnostics,legacy),false) });
+          legacyScore:score.value, score:peakQCReport(local.signal,reference.subarray(i,stop),localTime,clock,rate,integratedQualityScore(metrics,guards,diagnostics,legacy),processed?.subarray(i,stop),false) });
       }
     }
     // Retain signed skewness for descriptive comparisons with earlier reports.
@@ -4050,12 +3965,12 @@ return {PROTOCOL,features};
     };
     return {
       metrics, score: peakQCReport(values,reference,time,timing,rate,integratedQualityScore(metrics,checks.guards,integratedDiagnostics(values,reference,time,ids,rate),
-        applyArtifactDeduction(applyStability(checks.score,windows.map(w=>({score:{value:w.legacyScore}}))),time,suggestions,amplitude))), suggestions, windows, windowCount: estimates.length, missing, frozenCount, transients, plots,
+        applyArtifactDeduction(applyStability(checks.score,windows.map(w=>({score:{value:w.legacyScore}}))),time,suggestions,amplitude)),processed), suggestions, windows, windowCount: estimates.length, missing, frozenCount, transients, plots,
       cutoff: checks.cutoff, percentiles: { p01, p50, p99 }
     };
   }
 
-  const QC_PROTOCOL = PeakQC.PROTOCOL;
+  const QC_PROTOCOL = SharedPeakQC.PROTOCOL;
   const LEGACY_QC_PROTOCOL = 'integrated-v1';
   const integratedFactors = [
     {key:'peak_dominance',label:'Peak dominance',weight:5,weak:0,strong:.15},
@@ -4324,7 +4239,7 @@ return {PROTOCOL,features};
     return session.spectralData(args);
   }
 
-  // QC can be the first tab opened. Preview the same unfiltered Z-score
+  // QC can be the first tab opened. Preview the same processed Z-score
   // without publishing processing results or modifying the recording.
   function qualityTrace(session, channel, motion, timing, percentile) {
     if (!motion || !finite(motion.fit.r)) return null;
@@ -4339,6 +4254,8 @@ return {PROTOCOL,features};
       z = new Float64Array(y.length);
       for (let i = 0; i < y.length; i++) z[i] = (y[i] - mean) / sd;
     }
+    if(session.bandpass)z=d[session.col(channel,bandpassColumns[1])]??z;
+    else if(!session.norm&&!session.settings.photometry_filter&&1/session.interval>4&&session.samplingJitter()<=.02)z=bandpassSeries(z,d.SpliceSegment,1/session.interval,null,2).values;
     return {
       time: d.TimeStamp_Sec_Original.slice(), z: z.slice(), runs: timing.ids,
       ...(session.motionModels ? {method:"lowess"} : {}), percentile: session.norm?.percentile ?? percentile
@@ -4346,8 +4263,8 @@ return {PROTOCOL,features};
   }
 
 
-  // The same checks guard the worker warmup and the report, including
-  // reports restored by Undo. Peak and filter settings are downstream.
+  // QC depends on fitting, motion correction and the active filter. Peak
+  // thresholds and constant Z normalization do not affect the numerical score.
   function qualityKey(session, args) {
     const time = session.data.TimeStamp_Sec;
     const fit = session.settings.fit ?? args, norm = session.norm;
@@ -4355,12 +4272,12 @@ return {PROTOCOL,features};
     const [first, stop] = windowBounds(time, norm?.start, norm?.end);
     const percentile = norm?.percentile ?? (args.percentile === undefined ? 25 : args.percentile);
     return { lo, hi, method: fitMethod(fit.fitMethod), first, stop, percentile,
-      lowess:!!session.motionModels, includeTrace: !!args.includeTrace };
+      lowess:!!session.motionModels, processed:!!session.norm, filter:JSON.stringify(session.bandpass??session.settings.bandpass_filter??session.settings.photometry_filter??null), includeTrace: !!args.includeTrace };
   }
 
-  function hasQuality(cached, { lo, hi, method, first, stop, percentile, lowess, includeTrace }) {
-    return cached && cached.lo === lo && cached.hi === hi && cached.method === method && (!includeTrace ||
-      (cached.includeTrace && cached.lowess === lowess && cached.first === first && cached.stop === stop && cached.percentile === percentile));
+  function hasQuality(cached, key) {
+    return cached && ['lo','hi','method','lowess','processed','filter'].every(k=>cached[k]===key[k]) &&
+      (!key.includeTrace || (cached.includeTrace && cached.first===key.first && cached.stop===key.stop && cached.percentile===key.percentile));
   }
 
   // Batch.open has already checked the immutable recording, cuts, fit window
@@ -4371,19 +4288,15 @@ return {PROTOCOL,features};
         reports.length !== session.channels.length ||
         !reports.every((r, i) => r?.id === session.channels[i].id &&
           r.metrics && Object.hasOwn(r.metrics,"adaptive_noise_index") && r.score?.protocol === QC_PROTOCOL && Object.hasOwn(r.score,"peakFeatures") && (r.score.value===null||r.score.peakFeatures?.waveforms) && r.score?.artifact && Array.isArray(r.score.losses) && r.plots && Array.isArray(r.windows) && r.windows.every(w=>w.score?.protocol===QC_PROTOCOL) && !r.corrected)) return false;
-    session.qualityCache = { reports: structuredClone(reports), ...qualityKey(session, {}) };
-    return true;
+    return false; // score depends on the actual current processing
   }
 
   function qualityData(session, args) {
     if (!session.data) throw Error('Load photometry first.');
     const key = qualityKey(session, args);
     if (!hasQuality(session.qualityCache, key)) {
-      // The baseline affects the corrected trace only. For the same
-      // bleaching fit, reuse the checks, plots and five-minute scores.
-      const cached = session.qualityCache;
-      const reports = computeQuality(session, args,
-        cached?.lo === key.lo && cached.hi === key.hi && cached.method === key.method ? cached.reports : null);
+      // Recompute after any change to the actual processed signal.
+      const reports = computeQuality(session, args, null);
       if (typeof structuredClone !== 'function') return reports;
       session.qualityCache = { reports, ...key };
     }
@@ -4396,6 +4309,19 @@ return {PROTOCOL,features};
       if (key.includeTrace) report.corrected = corrected;
       return structuredClone(report);
     });
+  }
+
+  function qcProcessed(session, channel, motion) {
+    if(!motion||!finite(motion.fit.r))return null;
+    const d=session.data, rate=1/session.interval;
+    const {intercept,slope}=motion.fit;
+    const corrected=d[session.col(channel,'CorrectedFluorescence')] ?? motion.fl.map((v,i)=>v-intercept-slope*motion.uv[i]);
+    const filter=session.bandpass ?? session.settings.bandpass_filter;
+    if(filter&&(filter.low!==null||filter.high!==null))return bandpassSeries(corrected,d.SpliceSegment,rate,filter.low,filter.high).values;
+    // Before processing has been run, preview the normal 2 Hz default.
+    if(!session.norm&&!session.settings.photometry_filter&&rate>4&&session.samplingJitter()<=.02)
+      return bandpassSeries(corrected,d.SpliceSegment,rate,null,2).values;
+    return corrected;
   }
 
   function computeQuality(session, { includeTrace = false, percentile = 25, ...fitWindow }, previous) {
@@ -4420,7 +4346,7 @@ return {PROTOCOL,features};
         output.push({ ...previous[output.length], corrected: qualityTrace(session, channel, motion, timing, percentile) });
         continue;
       }
-      const summary = qualityStats(signal, reference, d.TimeStamp_Sec_Original, timing, rate, channelArtifacts(session, channel, d, timing).suggestions, motion);
+      const summary = qualityStats(signal, reference, d.TimeStamp_Sec_Original, timing, rate, channelArtifacts(session, channel, d, timing).suggestions, motion, qcProcessed(session,channel,motion));
       output.push({
         id: channel.id, label: channel.label, wave: channel.wave, signal_color: channel.colors.signal,
         metrics: summary.metrics, score: summary.score, cutoff: summary.cutoff,
@@ -4496,7 +4422,7 @@ return {PROTOCOL,features};
     return {...range,start:Math.max(range.viewStart,range.start-4),end:Math.min(range.viewEnd,range.end+4)};
   }
 
-  root.FPVizEngine = { TechnicalQC, PeakQC, qualityPeakDisplay, adaptiveNoise, trackingCleanupDefaults, artifactReviewRange, createEngine, positionDensity, trackingDensityBands, traceLimits, traceRange, artifactMask, amplitudeEnvelope, applyArtifactDeduction, correctedArtifactSuggestions, integratedDiagnostics, integratedQualityScore };
+  root.FPVizEngine = { TechnicalQC, PeakQC: SharedPeakQC, qualityPeakDisplay, adaptiveNoise, trackingCleanupDefaults, artifactReviewRange, createEngine, positionDensity, trackingDensityBands, traceLimits, traceRange, artifactMask, amplitudeEnvelope, applyArtifactDeduction, correctedArtifactSuggestions, integratedDiagnostics, integratedQualityScore };
   if (typeof module !== 'undefined') module.exports = root.FPVizEngine;
 })(globalThis);
 
