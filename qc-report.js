@@ -45,8 +45,16 @@ const FPVizReport = (() => {
     return new Blob(parts,{type:'application/pdf'});
   }
 
+  function reportRange(series) {
+    const bounds=series?.limits?.middle999??series?.limits?.auto;
+    if(!bounds||!bounds.every(Number.isFinite))return null;
+    const [lo,hi]=bounds,span=hi-lo,mid=(lo+hi)/2;
+    const size=[5,10,20].find(v=>v>=span*1.08)??20;
+    return [mid-size/2,mid+size/2];
+  }
+
   function trace(ctx, series, mode, flags, start, end, x, y, w, h, shared) {
-    const range = series && [-10,30];
+    const range = reportRange(series);
     if (!series?.limits) return false;
     if (!range) return false;
     const env = series.envelope;
@@ -107,8 +115,8 @@ const FPVizReport = (() => {
     }
     ctx.stroke();
     ctx.restore();
-    // Identical 20-Z scale bar within a 40-Z trace range.
-    const size=20,barHeight=h*size/(range[1]-range[0]);
+    // The scale bar labels the selected 5, 10, or 20 Z display span.
+    const size=Math.round(range[1]-range[0]),barHeight=h;
     const bx=x-5, by=y+h/2-barHeight/2;
     ctx.strokeStyle=ink;
     ctx.lineWidth=.6;
@@ -203,7 +211,7 @@ const FPVizReport = (() => {
       top+=h;
     });
     box(20,bottom-39,572,.6,'#bfd0d8');
-    text('Unfiltered · Fixed Z range −10 to +30 (clipped for display) · Amber: flags · Peak QC (50/30/20).',20,bottom-23,8,muted);
+    text('Processed · Adaptive 5/10/20 Z ranges (clipped for display) · Amber: flags · Peak QC (50/30/20).',20,bottom-23,8,muted);
     text('QC / 100',592,bottom-23,8,ink,true,55,'right');
   }
 
