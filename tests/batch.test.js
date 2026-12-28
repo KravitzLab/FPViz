@@ -112,8 +112,8 @@ test('a two-fiber batch reproduces independent full-resolution processing, QC, p
   const reports=run('quality_data');
   assert.deepEqual(summary.quality.map(q=>q.score),reports.map(q=>q.score));
   assert.deepEqual(summary.quality.map(q=>q.plots),reports.map(q=>q.plots));
-  // QC reuses the corrected preview before spectral filtering, for each fiber.
-  assert.deepEqual(summary.norm,run('plots',{stage:'norm',limit:1000,previewBins:4096}));
+  // QC shows the actual processed preview, including the selected spectral filter.
+  assert.deepEqual(summary.norm,run('plots',{stage:'norm',limit:1000,previewBins:4096,processed:true}));
   assert.equal(summary.reportWindows[900], undefined); // Short recording needs no extra preview.
   for (const plot of summary.norm) assert.ok(plot.series[0].limits.central.length===2);
   for (const {series} of summary.norm) {
