@@ -112,7 +112,7 @@
       // Keep the full diagnostics (but not the corrected sample arrays) so
       // both batch reruns and interactive inspection can restore them.
       // The compact overview still uses its existing unfiltered norm preview.
-      const reports = (cache?.quality?.every(r=>r.score?.protocol==="technical-rms-v1" && Object.hasOwn(r.score,"technicalDiagnostics") && Object.hasOwn(r.metrics??{}, "adaptive_noise_index")) ? cache.quality : null) ?? run('quality_data', fitWindow ?? {});
+      const reports = (cache?.quality?.every(r=>r.score?.protocol==="peak-quality-50-30-20-v1" && Object.hasOwn(r.score,"peakFeatures") && Object.hasOwn(r.metrics??{}, "adaptive_noise_index")) ? cache.quality : null) ?? run('quality_data', fitWindow ?? {});
       const quality = reports.map(({id, score, plots, suggestions, windows}) => ({
         id, score, plots, flags: suggestions.length, flagged: suggestions.map(root.FPVizEngine.artifactReviewRange).map(({start,end}) => ({start,end,mode:'flag'})),
         times: windows.map(w => w.start / 60), trend: windows.map(w => w.score.value),
@@ -184,7 +184,7 @@
     'Tracking', 'Events', 'Perievent_type', 'Complete_trials', 'Notes',
     'Source_rows', 'Alternating', 'Source_recorded_s', 'Longest_pause_s', 'Unpaired_rows',
     'Artifact_deduction', 'Flagged_sample_fraction', 'UV_flagged_sample_fraction', 'Peaks_in_UV_flags',
-    'UV_peak_coincidence_fraction', 'UV_peak_excess_fraction', 'QC_points_lost', 'Extreme_excursion_ratio', 'Extreme_excursion_points', 'QC_protocol', 'QC_base', 'QC_caps', 'Raw_repeat_or_rail_fraction', 'Lagged_reference_r', 'Squared_reference_r', 'Local_SD_ratio', 'Local_window_count', 'Raw_zero_lag_r', 'Local_lag_flag_fraction', 'Local_nonlinear_flag_fraction', 'Fluorescence_rail_fraction', 'Fluorescence_plateau_fraction', 'UV_rail_fraction', 'UV_plateau_fraction', 'Local_noise_index', 'Local_noisy_fraction', 'Local_noise_coverage', 'Photometry_filter_mode', 'Photometry_filter_note', 'Technical_QC_unrounded', 'Technical_additive_QC', 'Previous_integrated_QC', 'Quiet_pair_noise_fraction', 'Reference_activity_fraction', 'Signal_reference_coincidence', 'Quiet_pair_noise_risk', 'Reference_activity_risk', 'Coincidence_risk', 'Technical_QC_retained_fraction', 'Technical_QC_duration_s', 'Technical_QC_warnings'];
+    'UV_peak_coincidence_fraction', 'UV_peak_excess_fraction', 'QC_points_lost', 'Extreme_excursion_ratio', 'Extreme_excursion_points', 'QC_protocol', 'QC_base', 'QC_caps', 'Raw_repeat_or_rail_fraction', 'Lagged_reference_r', 'Squared_reference_r', 'Local_SD_ratio', 'Local_window_count', 'Raw_zero_lag_r', 'Local_lag_flag_fraction', 'Local_nonlinear_flag_fraction', 'Fluorescence_rail_fraction', 'Fluorescence_plateau_fraction', 'UV_rail_fraction', 'UV_plateau_fraction', 'Local_noise_index', 'Local_noisy_fraction', 'Local_noise_coverage', 'Photometry_filter_mode', 'Photometry_filter_note', 'Peak_QC_unrounded', 'Peak_positive_excursion_AU', 'Peak_negative_excursion_AU', 'Quiet_pair_noise_AU', 'Positive_excess_over_noise', 'Decay_rise_ratio', 'Peak_quality_points', 'Low_frequency_points', 'Reference_overlap_points', 'QC_retained_fraction', 'QC_duration_s', 'QC_warnings'];
   function summaryCSV(rows) {
     function escape(value) {
       let s = String(value ?? '');
@@ -213,9 +213,8 @@
           score?.artifact?.coincident, score?.artifact?.coincidence, score?.artifact?.excess,
           score?.losses?.map(l=>l.reason+': '+l.points).join(' · '), score?.artifact?.extremeRatio, score?.artifact?.extremePoints, score?.protocol, score?.base, score?.caps?.map(c=>c.reason+': '+c.limit).join(' · '), score?.diagnostics?.rawFraction, score?.diagnostics?.global?.lagged, score?.diagnostics?.global?.nonlinear, score?.diagnostics?.amplitudeRatio, score?.diagnostics?.windowCount, score?.diagnostics?.global?.zero, score?.diagnostics?.localLagFraction, score?.diagnostics?.localNonlinearFraction, score?.diagnostics?.fluorescence?.rail, score?.diagnostics?.fluorescence?.plateau, score?.diagnostics?.uv?.rail, score?.diagnostics?.uv?.plateau,
           q?.plots?.adaptiveNoise?.index, q?.plots?.adaptiveNoise?.noisyFraction, q?.plots?.adaptiveNoise?.coverage, info?.photometry_filter?.mode, info?.photometry_filter?.reason,
-          score?.technicalRawValue, score?.technicalAdditiveValue, score?.legacyIntegratedValue,
-          ...['quiet_noise','reference_activity','coincidence'].map(key=>score?.factors?.find(f=>f.key===key)?.value),
-          ...['quiet_noise','reference_activity','coincidence'].map(key=>score?.factors?.find(f=>f.key===key)?.risk),
+          score?.peakRawValue, score?.peakFeatures?.positive, score?.peakFeatures?.negative, score?.peakFeatures?.noise, score?.peakFeatures?.excess, score?.peakFeatures?.ratio,
+          ...['peak_quality','low_frequency','reference_overlap'].map(key=>score?.factors?.find(f=>f.key===key)?.points),
           score?.technicalCoverage, score?.technicalDuration, score?.technicalWarnings?.join(' · '),
           ...(withBouts ? [info?.movement?.movement_bouts, info?.movement?.immobility_bouts, info?.movement?.speed_coverage] : []),
           ...(methods ? [info?.motion ? (info.motionMethod ?? 'ols') : ''] : [])
