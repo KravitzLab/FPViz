@@ -46,7 +46,7 @@ const FPVizReport = (() => {
   }
 
   function trace(ctx, series, mode, flags, start, end, x, y, w, h, shared) {
-    const range = series && (shared || FPVizEngine.traceRange([series], mode));
+    const range = series && [-5,15];
     if (!series?.limits) return false;
     if (!range) return false;
     const env = series.envelope;
@@ -107,11 +107,8 @@ const FPVizReport = (() => {
     }
     ctx.stroke();
     ctx.restore();
-    // Pick a readable 1/2/5 increment from the actual plotted Z-score span.
-    const target=(range[1]-range[0])*.65;
-    const magnitude=10**Math.floor(Math.log10(target));
-    const size=[5,2,1].map(v=>v*magnitude).find(v=>v<=target) ?? magnitude;
-    const barHeight=h*size/(range[1]-range[0]);
+    // Identical 20-Z display scale for all report traces.
+    const size=20,barHeight=h;
     const bx=x-5, by=y+h/2-barHeight/2;
     ctx.strokeStyle=ink;
     ctx.lineWidth=.6;
@@ -189,7 +186,7 @@ const FPVizReport = (() => {
         const mode=scales.get('quality:'+k) || 'auto';
         const series=plots[k]?.series[0];
         const start=info.raw_first, end=start+span;
-        if (!trace(ctx,series,mode,q?.flagged || [],start,end,203,y+15,328,block-20,shared))
+        if (!trace(ctx,series,mode,q?.flagged || [],start,end,203,y+15+(block-34.5)/2,328,14.5,shared))
           text(info.norm?'No retained samples in this window':'Corrected trace unavailable',203,y+block-6,7,muted);
         if (i===0 && k===0) {
           text('0',203,y+block-.5,6,muted);
@@ -206,7 +203,7 @@ const FPVizReport = (() => {
       top+=h;
     });
     box(20,bottom-39,572,.6,'#bfd0d8');
-    text('Unfiltered · '+(shared?'Shared Z (middle 99%)':'Individual Z scales')+' · Amber: flags · Peak QC (50/30/20); review bands provisional.',20,bottom-23,8,muted);
+    text('Unfiltered · Fixed 20 Z (−5 to +15; clipped for display) · Amber: flags · Peak QC (50/30/20).',20,bottom-23,8,muted);
     text('QC / 100',592,bottom-23,8,ink,true,55,'right');
   }
 
@@ -224,7 +221,7 @@ const FPVizReport = (() => {
     // the same horizontal time scale.
     const span=seconds ?? Math.max(1,...rows.map(({data}) =>
       data.info ? data.info.raw_last-data.info.raw_first : 0));
-    const shared=shareY ? FPVizBatch.sharedQCScale(rows,seconds) : null;
+    const shared=null; // PDF always uses the same Z scale.
     for (let i=0;i<rows.length;i+=perPage) {
       progress(images.length+1,Math.ceil(rows.length/perPage));
       const group=rows.slice(i,i+perPage);
