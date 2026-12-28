@@ -1,168 +1,92 @@
-# FPViz
+# FPViz — Fiber Photometry Visualization
 
-Free, open-source, browser-based preprocessing and visualization for fiber photometry recordings. No installation required.
+**[Launch FPViz →](https://kravitzlab.github.io/FPViz/)**
 
-**[Launch FPViz](https://kravitzlab.github.io/FPViz/)** · [Report a bug or suggest a feature](https://github.com/KravitzLab/FPViz/issues)
+Free, open-source software for exploring and analyzing fiber photometry recordings. FPViz works entirely in your browser: no coding, installation or account required.
 
-- Open a recording, a whole folder of recordings, multiple CSVs or a ZIP. FPViz pairs tracking and events with the corresponding photometry files. Choose **Load sample data** to open all eight bundled recordings together (the original RWD example and seven with tracking and events).
-- In **Quality Control** (the first tab after Load), each channel has a raw signal/reference preview with amber suggested artifacts, a corrected trace, a separate score, and diagnostics. Check only the suggested cuts you want to make, drag across any raw trace, or enter exact ranges. The compact review toolbar includes Select all, **Apply exclusions**, Undo and Restore all. Suggestions add four seconds to either side of the detector interval, bounded by retained runs; the QC score itself is unchanged. Apply or move to Tracking to commit selected cuts without an extra prompt; unselected suggestions never cut data. Cuts reset dependent processing and tracking events.
-- Click a tracking preview in the recording list or Load view to go straight to that recording’s **Tracking** tab. In **Tracking**, choose **Draw calibration line**, the full retained original trajectory appears regardless of the current time window. Drag along a known distance and enter its measured length in cm; adding or canceling returns to the previous window. Each line contributes an independent cm/coordinate-unit ratio; FPViz uses their arithmetic mean. Undo the most recent line or choose **Already cm** for pre-calibrated coordinates. Calibration lines are stored in original camera coordinates and saved in the recording audit. Preview cleanup with isolated-jump removal and short, bracketed gap repair enabled. Tracking plots have fixed axes and no Plotly controls; the trajectory only accepts drawing when calibrating or excluding areas. The live preview alternates original and cleaned trajectories using the same observed-frame density colors; choose either view to pause. The filtered original and cleaned speed traces are stacked on independent y scales with a shared time axis. They show retained QC periods on the original clock, with gaps over rejected intervals, using the same filter implementation as movement analysis. QC-excluded camera frames cannot be repaired and are marked in the tracking CSV. Draw exclusion boxes on the trajectory (stored in source coordinates); excluded frames are never interpolated and crossing transitions split speed runs. Play or scrub time using the window selector (5 s to All) and slider; change playback speed from 1× to 200× (default 20×). Click anywhere on either speed plot to jump to that time (5 s window if previously All). Click the slider or Play/Pause to activate the timeline and use the arrow keys to move 10% of the window (at least 1 s), or Shift + arrow to move one window; exclusions apply to the entire recording, not just the visible interval. The cleanup settings are fixed at 50 cm/s maximum speed and 0.5 s maximum gap. Holding an arrow key updates the preview continuously. Previously applied cleanup settings are preserved until Apply cleanup is clicked again. The UI uses a fixed 1 Hz, second-order low-pass filter. Apply cleanup or Restore original. Ambiguous fast transitions and long gaps break speed runs. The tracking CSV records original and cleaned positions, frame status and run boundaries. Cleanup is recording-specific, optional, and does not alter photometry QC. The starting speed scale is an estimate until calibrated.
-- Fit double-exponential bleaching curves to the signal and reference channels, then use the debleached reference to estimate and subtract motion artifacts.
-- Process recordings with several fibers or sensors. FPViz detects each channel, asks you to name it (for example by brain region) and choose its colors, and processes and plots each channel separately. Plots of simultaneous channels zoom and pan together.
-- **Local noise QC:** QC estimates local noise from a robust roughness and upper-frequency spectral-floor proxy on the OLS-corrected signal in overlapping 12 s windows every 3 s. Noise index (0–1), elevated-noise time and assessed coverage are diagnostics only; the existing QC score remains unchanged. Gaps/cuts are assessed independently, and runs shorter than 12 s are not assessed. Requires regular sampling at 5 Hz or above. Adaptive cleanup and adaptive cutoff are retired; the standard 2 Hz low-pass and optional fixed analysis filters are available in Preprocessing → Frequency filtering, with before/after traces and spectra. Open Noise · Power spectrum in Quality Control to inspect the unfiltered QC scoring spectrum. The Peaks QC tile overlays mirrored histograms of all detected peaks/dips with smoothed density curves on shared scales. The visible Z range zooms around the main distributions, ending at the larger directional 90th percentile (maximum if fewer than 20 events), rounded up to 0.5 Z, and beginning just below the smaller directional first percentile; off-scale event counts, medians, and total counts are retained.
-- Calculate Z-scores using either the lowest percentile of a selected baseline window (25% by default) or the full corrected trace. Inspect full and zoomed traces at each step.
-- Load an RWD Events.csv and decode TTL pulses on up to four digital inputs into named event types by pulse width (for example, a 100 ms nose poke and a 300 ms pellet drop on the same input). Events appear as colored lines on the photometry traces.
-- Build **derived events** from the order and timing of other events: a tone followed (or not followed) by a pellet within a window, a lever press with no earlier press, or bursts of licks grouped by the gap between them. Rules can build on each other, and events whose outcome depends on time outside the recording are counted as unmatched rather than guessed.
-- Choose **measures** for any event type, such as event number, time since the previous event, latency to the linked event, licks per bout and bout duration, or the count and latency of another event type in a window. They are summarized beside the event types and exported per event in the events CSV.
-- Average the processed signal around any event type in **Perievent Analysis** and view the mean ± SEM with a per-trial heatmap. Click a heatmap row or enter a trial number to see that trial on its own, with any other events in its window marked.
-- Process optional tracking data to estimate speed. In **Peak Detection**, drag the prominence slider to compare mean traces and view how threshold relates to spike count and amplitude-normalized rise and fall slopes from half height to the peak (% peak/s). Each channel has a wide raw trace beside its own compact mean transient; prominence count and slope summaries sit below. Quick windows from 1m to 1h or All and back/forward controls apply to all channels; new recordings start at 5m. The first two channels use green and purple.
-- Download processed data, peak times, decoded events, and perievent traces as CSV, and slice bounds and processing settings as an audit JSON, all from the **Export** tab. Save any plot as PNG from its toolbar.
+Developed by the Kravitz Lab at Washington University in St. Louis.
 
-Recordings and results stay in your browser. FPViz imports and analyzes recordings in JavaScript. An internet connection is needed to load Plotly for the interactive plots. Refreshing clears the current recording and results.
+## Try it in three steps
 
-For fit windows with at least 8,000 samples, FPViz can start fitting each fiber’s signal and reference while the raw preview loads. It uses up to four local browser workers. Opening Preprocessing runs the remaining steps. If workers are unavailable, FPViz calculates the same fits on demand.
+1. **[Open FPViz](https://kravitzlab.github.io/FPViz/)** and click **Load sample data**. Eight real example recordings are included, so you can explore without having data of your own.
+2. **Open Quality Control.** Look at the recording, its quality score and any suggested artifacts. Select an individual recording to inspect it closely.
+3. **Explore your data.** Open Preprocessing to see the corrected signal, Peak Detection to find transients, or Perievent Analysis to see the average response around an event.
 
-FPViz remembers the fit parameters for the last eight windows on the current samples. Returning to a window reuses its parameters only when the exact sample range matches. A new recording or a change to retained samples starts a new fit history. Undoing a QC exclusion restores the matching history.
+When you are ready, drop in your own recording, a folder of recordings or a ZIP. For help at any point, choose **Settings → Help** or press **?**.
 
-## Optional usage tracking
+## From raw fluorescence to biological responses
 
-Like FEDViz, hosted FPViz reports optional usage statistics to the Kravitz Lab Cloudflare analytics service: visits, app version, random browser/session IDs, successful recording imports and analyses, and hours represented by their retained samples. The same recording is counted at most once per event type per page session (using local file metadata). Sample data are excluded. No recording contents, filenames, paths, coordinates, experimental metadata or analysis results are transmitted. Turn reporting off in the Usage tracking link at the bottom of the page; Global Privacy Control and Do Not Track are honored. Local copies do not report. The analytics dashboard is restricted to authorized users.
+```mermaid
+flowchart LR
+    A["Load data<br/>Signal + reference"] --> B["Quality control<br/>Review artifacts"]
+    B --> C["Preprocessing<br/>Correct + normalize"]
+    C --> D["Peak detection<br/>Spontaneous activity"]
+    C --> E["Perievent analysis<br/>Event responses"]
+    D --> F["Export results"]
+    E --> F
+    classDef input fill:#dce9f5,stroke:#537ea5,color:#172e44
+    classDef qc fill:#fdebd2,stroke:#be9553,color:#604319
+    classDef process fill:#d5eee6,stroke:#34987d,color:#173b34
+    classDef output fill:#eee5f8,stroke:#9172b5,color:#35284a
+    class A input
+    class B qc
+    class C process
+    class D,E,F output
+```
 
-## Working with multiple recordings
-
-Choose **Browse folder** for a directory tree, or **CSV or ZIP** for a ZIP or multiple files. You can also drop them on **Load data**. With two or more photometry CSVs, FPViz automatically preprocesses each recording and calculates its spectra, channel QC and peaks. Each file has its own time axis and fit. Dense batch traces show the minimum and maximum in each display column. For long recordings, workers first collect those ranges in 4,096 time bins. The preview leaves gaps blank and does not connect alternating highs and lows. Analysis uses the original samples.
-
-- For RWD exports, keep each session's `Fluorescence.csv`, `Track.csv` and `Events.csv` together in its own folder. If several recordings share a folder, use matching names such as `Mouse1.csv`, `Mouse1_track.csv` and `Mouse1_events.csv`. Check import notes for unmatched files. Videos are ignored.
-- In **Quality Control**, each channel has two scored components, the raw power spectrum, suggested review flags, integrity warnings, its score, and a corrected Z-score trace for the entire retained recording. Amber shading marks possible artifacts. Open a recording to zoom in or review the suggested exclusions.
-- Switch tabs to compare results across recordings. Search by path or sort by the lowest channel QC score or flag count. **Pause** lets the current files finish. Open a completed row for its interactive plots, use the arrows to move between results, or choose **All recordings** to return.
-- Adjust the settings for one recording, then use **Apply … to all** to copy the current tab's settings to compatible recordings. Exclusions stay specific to each recording. Event decoding and perievent alignment require event files and your event definitions.
-- In batch **Quality Control**, choose **Download Report** to save the current search results in the selected order. Each page holds up to ten channel traces, keeping a recording together. Choose 1m, 5m, 15m (default), 30m or All for a common time axis from the original recording start. Every overview trace has the same −10 to +30 Z axis and a 20 Z ruler; amber edge marks indicate clipped excursions. Click a score box with a Review label to jump to its linked review page, including raw power for spectral flags or time-local raw and processed traces for timed flags. Review pages link back to the overview. These flags do not deduct points or remove samples. **Shared Y scale** affects the interactive QC list only. QC metrics cover the full retained recording. Use the CSV for editable values.
-- **Summary CSV** has one row per channel. **Download ZIP** includes that summary and a numbered folder for each successful recording, with processed data, peaks, an audit and any decoded events or perievent results. The search box filters the view only. The ZIP lists failed recordings in `skipped.txt`.
-- ZIP import supports ordinary stored and deflated CSVs. For encrypted, split or ZIP64 archives, or more than 512 MiB per CSV or 2 GiB of CSVs in one archive, extract the files first and use **Browse folder**. Opening a different batch replaces the current one.
-
-## Choosing the Y scale
-
-Select **Y Auto** next to a trace title to adjust that plot alone. FPViz remembers the scale for each plot while the recording is loaded. Matching batch and detail plots share the setting. A plot that combines several channels has its own scale.
-
-- **Auto** uses the full extent outside suspected QC artifacts on that channel. It keeps the highest unflagged peak. In windows with at least 200 finite samples, the lower limit also ignores dips more than one middle-99% span below the 0.5th percentile. This display heuristic can hide real dips. A fully flagged window shows the full range.
-- **All peaks** keeps the Auto lower limit and shows the highest sample, even inside a flagged interval. Use this if you suspect QC flagged a real transient.
-- **Middle 99.9%** uses the 0.05th and 99.95th percentiles of signal amplitude.
-- **Middle 99%** uses the 0.5th and 99.5th percentiles.
-- **Middle 90%** uses the 5th and 95th percentiles for a closer look at smaller fluctuations.
-- **Trim ends** uses the lowest and highest readings after skipping the first and last 5% of samples in time. This keeps large peaks in the middle visible when the extremes are at startup or shutdown.
-- **Full range** shows the entire amplitude range. Use it to inspect unusually tall peaks or deep dips. In Peak Detection, triangles at the edges mark peaks outside the current view.
-
-FPViz calculates limits before reducing the number of points for display. It combines the ranges of the traces on a shared axis and adds 6% padding at each end. A time-window preset uses the samples in that window. Percentile modes use the full range for fewer than 20 finite readings or a flat middle. Spectra, score graphics, spatial maps and trial numbers keep their own scales. Changing the display leaves all samples, fits, scores, peak detection and exports unchanged.
-
-## CSVs with named signal and reference columns
-
-Use `Time` in seconds, `Fluorescence` and `Isosbestic` (also spelled `Isobestic`). Column order and capitalization do not matter. Include `Y_position` and `X_position` for tracking. FPViz displays tracking when at least two rows have both coordinates. Blanks and NaNs stay missing. A separately attached tracking CSV takes priority if it loads successfully. These headers specify no wavelengths or position units.
-
-- **Sampling.** Ordinary measurements keep every row. Some systems update one channel per row while holding the other channel's last reading. For files with only the columns above and at least 64 rows, FPViz checks for opposite, consistent update rows with frequent changes in both channels. When it detects this pattern, it pairs adjacent measurements within each uninterrupted run and uses the fluorescence time. For example, 39.06 rows/s gives roughly 19.53 pairs/s. Position comes from the fluorescence row or, if incomplete, the reference row. Files with extra annotation columns retain every row.
-- **Pauses.** The plot starts at zero and keeps gaps in elapsed time. Intervals at least 1.5 times the median row interval break pairing, filtering and peak windows. Pauses of at least one minute also create shortcuts in **Quality Control → Keep**. Choose a period and **Apply exclusions & rescore** to fit and score it separately. By default, one bleaching fit, motion correction and normalization use all retained samples. Compare the separate periods if the baseline shifts after a pause.
-- **Exports.** `TimeStamp_Original` holds the fluorescence clock and paired files also include `ReferenceTime_Original`. The audit records the clock origin, source row count, pairing, unmatched rows, gaps and position coverage. The batch summary distinguishes the duration of the retained span from the source recording time excluding gaps.
-
-## Quick start
-
-Choose **Help** or press **?** for the current tab. Search across topics or select **Quick start** to follow the sample recording. On a phone, tap **Topics** to browse. Press **Esc** or use the close button to return to your recording.
-
-1. Drop a recording folder or choose **Browse folder**. You can also drop individual files or choose **CSV or ZIP**. FPViz recognizes CSVs by their columns. Your browser may ask to confirm a folder upload. The recordings stay on your computer. Use the named columns above or an RWD photometry CSV with `Time` or `TimeStamp`, `CH1-470` and `CH1-410`. Put headers on row 1 or 2. If the file has more channels (`CH2-470`, `CH2-410`, and so on, or `CHn-560`), FPViz asks you to name each one. You can also pick the colors of each channel's traces. The names label the plots and prefix the exported columns, and you can change names and colors later with **Edit names and colors**. Choose **Load sample data** to open all eight examples as a batch, including the original [RWD photometry recording](Sampledata/example/Fluorescence.csv) and seven recordings with tracking and events. Open any recording to explore its individual workflow.
-   **Duplicate checks.** FPViz compares photometry content across user-uploaded files in a single import, including across ZIPs and folders. The curated bundled sample recordings skip this check. It flags identical CSVs (where browser SHA-256 is available), identical informative raw signal/reference sequences, and exact contiguous overlaps of at least 128 valid samples, even with different filenames or reset timestamps. The import notes and recording cards identify overlapping files and the longest matching segment; both recordings are kept for review. This does not detect all resampled, re-normalized, rounded or otherwise altered duplicates. Repetitive patterns and missing readings are not reliable overlap evidence. If an RWD folder contains a unique `Fluorescence.csv` and a `Fluorescence_processed.csv` whose acquired readings are verified to be fully contained in the original, FPViz imports only the original, pairs tracking and events normally, and reports the omitted derived copy. Original files are never changed.
-2. Drop an optional tracking CSV into the same box, either together with photometry or separately. It needs `TimeStamp` and `Position` (formatted as `X;Y` in pixels). Raw RWD photometry and tracking use milliseconds. Imported Z-scores and event columns are preserved as source columns in processed exports. FPViz identifies and loads the files automatically and shows both previews.
-3. In **Quality Control**, review per-channel amber suggestions and check those you wish to remove. Drag horizontally on any original photometry trace to exclude a period or choose **Keep** and enter exact start and end times. Choose **Apply exclusions & rescore** to use the retained periods for preprocessing. Removed periods keep their original position on the time axis as gaps.
-4. Open **Preprocessing** to run the pipeline and see the final Z-scored trace. Use the sidebar to view bleaching or motion correction and adjust the fit window in 300-second steps. The baseline percentile adjusts in 5% steps, and the pipeline updates automatically. **Exponential fit** selects Fast (default) or Legacy (the original solver). Fast initializes the bounded model from 2,048 sample-bin means and refines it on every original sample in the fit window; each signal and reference has its own fit. Short or late-start windows and poorly constrained prefix fits may use Legacy automatically. The audit records the requested method and actual solver for each channel. Choose Legacy to reproduce the previous algorithm exactly. Small numerical differences can affect downstream results; the selected fit is still extrapolated across all retained samples.
-5. Revisit **Quality Control** after fitting if needed. Open **Peak Detection** to detect peaks automatically and adjust the prominence slider to update the plots.
-6. To label behavioral events, drop the recording's `Events.csv` (columns `TimeStamp`, `Name`, `State`) with the photometry file, or load it in **Event Detection**. Enter how many event types are labeled, then pick each type's input (`Input1`–`Input4`), pulse width in ms, and tolerance. The table of inputs shows the pulse widths found in the file. Leave the width blank to label every pulse on an input. Choose **Apply event types** to draw the events on the traces. Under **Derived events**, choose **Add derived event** and read each row as a sentence, for example *Tone followed by Pellet from 0 to 10 s after, marked at Tone*, or *Lick in bouts with gaps of at most 0.5 s and 3 to any events, marked at bout start*. A rule can use the pulse types and the derived types above it. Open **Measures** on any row to pick what is worked out for each event; clear **Plot** to keep a type off the traces while still using it in rules.
-7. Use **Perievent Analysis** to average the signal around an event type (mean ± SEM).
-8. Open **Export** to download results. Each export has its own button and becomes available once its step has run: the processed recording, detected peaks, decoded events, and perievent traces as CSV, plus the audit log as JSON.
-
-## Movement and immobility from tracking
-
-Open **Event Detection → Tracking events** with embedded X/Y positions or a matching tracking CSV. No TTL file is required. Check **Calibrate speed** against a measured distance in the video. The starting values are 17.5 cm per 720 coordinate units, with a zero-phase, second-order 1 Hz Butterworth low-pass filter. For coordinates in cm use 1 and 1. Check the thresholds against video before comparing recordings.
-
-Choose **Apply tracking events**. Detection uses filtered speed in cm/s and elapsed seconds, with separate start and stop thresholds for hysteresis.
-
-- **Movement onset** requires a confirmed low-speed period, then a crossing to at least 3 cm/s. Speed must remain above 1 cm/s for at least 0.5 s. The marker goes at the original crossing.
-- **Movement offset** marks the first sample at or below 1 cm/s once speed stays there for at least 0.25 s. Shorter stops within confirmed movement are merged.
-- **Immobility** marks the start of a continuous period at or below 1 cm/s lasting at least 2 s, ending at the first higher sample. It can coincide with an offset and can also follow slower activity. Its minimum duration must be at least the minimum stop duration.
-
-All thresholds and durations are editable. Durations for confirmation use the time from the first to the last qualifying sample. The exported bout ends at the first sample of the next state. The preview shows the applied settings, counts, speed coverage and individual bouts. **Plot on traces** controls overlays independently of analysis and export.
-
-Only complete bouts with observed boundaries are labeled. Missing pairs, including `-1;-1`, and timestamp intervals at least 1.5 times the median interval on either clock interrupt tracking. Interpolation is confined to neighboring valid observations. Speed, filtering and detection restart after each interruption or cut. External runs with fewer than three positions and speed runs too short for filter padding are omitted. Edge bouts and trials near gaps may therefore be underrepresented. Reapply tracking events after changing exclusions or replacing tracking.
-
-In **Perievent Analysis**, select any of the three labels. The entire sampled trial window must have uninterrupted speed and retained photometry. In **Export**, the events CSV includes the duration for tracking events, the bouts CSV gives both clocks, the processed CSV includes calibrated speed and markers, and the audit stores calibration, thresholds, durations and coverage. Batch exports include the same files. Copy event settings only across recordings with matching calibration. TTL rules and their measures remain independent.
-
-## Fixed filtering and reproducible QC
-
-New browser recordings default to a fixed **2 Hz zero-phase low-pass** (second-order Butterworth section applied forward and backward after Z-scoring, separately in each uninterrupted retained segment). There is no high-pass by default and no adaptive/UV-dependent smoothing. Original corrected Z-score columns remain intact. Peak detection and Z-scored perievent analysis use the selected filtered columns. The Preprocessing frequency-filtering view compares original and filtered traces; users can choose another *fixed* cutoff or turn filtering off for a prespecified analysis. Peak QC uses the final processed trace and its remaining noise. If 2 Hz is at or above Nyquist or median interval jitter exceeds 2%, the default is unavailable and analysis is unfiltered with an explicit note; segments with fewer than 12 samples pass through unchanged. Audit JSON and batch summary report the selected cutoffs, photometry-filter mode and any fallback reason. Older adaptive requests are rejected as retired and do not enable smoothing. Old adaptive cleanup/cutoff columns are removed from the summary; local-noise diagnostic columns are now labeled `Local_noise_*` / `Local_noisy_fraction`.
-
-### Why a fixed filter and one score?
-
-A fixed 2 Hz low-pass provides reproducible analysis without adaptive tuning. Fast sensors or a prespecified experimental analysis may require a different cutoff. Earlier comparisons of conventional filters, adaptive smoothing, spectral suppression and kinetic inversion did not establish a universally superior method. For example, 2 Hz preserved average cue responses well in the tested Tuna et al. (2025) and Jeong et al. (2022) recordings, but attenuated some fast observed extrema. Keep the unfiltered corrected trace and report the chosen filter. Source studies: [Tuna et al.](https://doi.org/10.1038/s42003-025-08580-0), [Jeong et al.](https://doi.org/10.1126/science.abq6740).
-
-## Peak QC (v0.44.0)
-
-A single 0–100 score describes the **processed signal**, not raw acquisition cleanliness. FPViz and FPX use the same fixed scorer (`peak-quality-workflow-70-30-v1`). Higher is better.
-
-| Component | Points | What it measures |
-| --- | ---: | --- |
-| Peak quality | 70 | Positive excursions exceeding equally ranked negative excursions, relative to quiet-pair noise remaining after processing. A modest fast-rise/slow-decay shape bonus favors biological-looking transients. |
-| Residual reference overlap | 30 | Absolute Pearson correlation between the processed signal and the original reference after 30 s detrending. |
-
-**Calculation:** Resample both signals to 5 Hz with an anti-aliasing filter. Rank positive and negative excursions by local height (limited by prominence and 3 s flank medians); take the median of the top 10 per 180 s, at least five, zero-padded. Quiet-pair noise is 1.4826 × MAD of central differences / √2, selected by the quietest quarter of flanking differences four intervals apart. Peak points are 70 × clamp(positive excess / (6 × noise)) × (0.8 + 0.2 × shape), where shape is clamped log(median half-height decay/rise) / log(1.2) with at least five timed peaks, otherwise zero. Reference points are 30 × clamp((0.85 − |r|) / 0.8). Clamp limits values to 0–1. Constant positive affine normalization does not change the score.
-
-**Interpretation:** The score requires at least 60 s of continuous paired data, uses the longest retained run and is provisional below 3 min. Five-minute trend points score continuous blocks. There are no automatic point deductions or caps. Quiet, inhibited, negative-going or unusually fast biology can score poorly; artifacts that mimic biology can score well. Regression can remove reference correlation without preserving every biological event. Do not exclude recordings solely by QC.
-
-### Suggested review (not scored)
-
-| Flag | Fixed threshold |
+| What would you like to do? | Where to go |
 | --- | --- |
-| High-frequency noise | Raw detrended Welch power at or above 2 Hz ≥ min(0.40, (2/3) × (1 − 4 / sampling rate)); 13.3% at 5 Hz, 40% at ≥10 Hz |
-| Possible sharp artifacts | Reversing adjacent slopes both ≥12 robust difference SD on the 5 Hz resampled raw signal |
-| Strong local signal/reference coupling | 90th percentile of maximum absolute lagged correlation ≥0.85 in overlapping 10 s windows, 5 s stride, lags ±0.6 s |
+| Check recording quality and review possible artifacts | **Quality Control** |
+| Correct photobleaching and estimate motion-related fluorescence using the reference channel | **Preprocessing** |
+| Calculate Z-scores and adjust frequency filtering | **Preprocessing** |
+| Find spontaneous peaks and compare their average shape | **Peak Detection** |
+| Calibrate position tracking and estimate speed | **Tracking** |
+| Label TTL pulses, movement and behavioral events | **Event Detection** |
+| Plot average responses around events and inspect individual trials | **Perievent Analysis** |
+| Save processed recordings, plots and analysis settings | **Export** |
 
-Raw power spectrum, strongest local timestamps, and existing clipping, flat-channel and timestamp warnings assist inspection. Flags do not alter data, reduce the score, or automatically reject recordings. A genuinely invalid or missing channel may be unscorable.
+By default, FPViz subtracts slow bleaching drift, estimates motion-related fluorescence using a linear reference fit, Z-scores the corrected signal relative to its quieter values, and applies a fixed 2 Hz low-pass filter when supported by the sampling rate. You can inspect every processing step and change settings.
 
-**Benchmark:** 87 three-minute real windows from 12 datasets, 2,088 controlled artifact injections, 0.5–4× original processed robust SD. Relative to the old 50/30/20 score, the 70/30 score nearly doubled the median score loss at 4× white noise, slow noise and mismatched motion; successfully corrected matched motion caused almost no change. Correlation with residual distortion improved from 0.35 to 0.41 (Spearman, excluding biological-looking injections), while original recording rankings were preserved (ρ=0.98). At 4×, the three flags detected 95% of white noise, 100% of glitches, and 100% of matched/mismatched motion. At least one flag appeared in 28% of unmodified windows, which were not verified artifact-free. At 5 Hz (same 87 windows anti-aliased and resampled before injection), the bandwidth-adjusted threshold detected 93% of strong white noise and flagged 5% of unmodified windows. This is calibration rather than independent validation, and does not establish sensor-specific or animal-level biological ground truth.
+Want to see how other preprocessing methods compare on the same data? Try the companion app **[FPX — Fiber Photometry Explorer](https://kravitzlab.github.io/FPX/)**.
 
-### Inspecting the corrected trace
+## Understand recording quality
 
-Each QC report includes the final Z-score after bleaching and motion correction, using the baseline percentile and active filter from Preprocessing. Opening QC first previews this calculation without changing processing state. The two channels share the visible time range. Choose 1m, 5m, 15m, 30m, 1h or All. The default is five minutes. Step with the arrows, drag the overview to scroll, drag across the trace to zoom, or double-click to show everything. Hover to read a sample. Amber shading shows possible artifacts. Gaps and cuts break the line. Dense views preserve the lowest and highest samples per screen column. Zooming leaves scores unchanged.
+<a name="peak-qc-v0440"></a>
 
-### Reading the plots
+**Peak QC** is a 0–100 score of the processed signal:
 
-- **Peak quality (70 points):** median scored positive peaks and negative dips, aligned at their extrema. The gray band is ±1 processed quiet-pair noise SD, not a confidence interval.
-- **Residual reference overlap (30 points):** sampled detrended processed-signal versus original-reference pairs. All retained pairs determine Pearson r.
-- **Raw high-frequency power (review only):** the spectrum is plotted in dB/Hz with a logarithmic 0.1–5 Hz frequency axis. The red band marks frequencies at or above 2 Hz; the reported fraction uses all measured linear power, including frequencies outside the display. This diagnostic does not earn or deduct points.
-- **Additional diagnostics:** historical peak/dip prominence, local noise, kinetics and before-correction reference relationships remain descriptive. They are not inputs to the current score.
+| Component | Points | What it rewards |
+| --- | ---: | --- |
+| Peak quality | 70 | Positive-going peaks that stand out from negative fluctuations and quiet noise, with a modest transient-shape contribution. |
+| Residual reference overlap | 30 | Low remaining correlation between the processed signal and the reference. |
 
-### Reviewing possible artifacts
+Separate review flags identify high-frequency noise, possible sharp artifacts and strong local signal/reference coupling. They do not deduct points or automatically remove samples. Use the quality plots to understand what contributes to a score.
 
-In **Quality Control**, select a suggested time to see that channel’s original fluorescence and reference together. Check intervals in one or more reports, then choose **Apply exclusions & rescore**. All channels share a timeline, so this removes the checked intervals from every channel and resets downstream processing. Compare each channel’s previous and new scores, use **Undo**, or adjust the intervals in **Quality Control**. The audit JSON records the selected times and the channel that prompted each cut.
+**A low score is not necessarily a failed recording, and a high score does not prove a biological response is real.** Quiet or negative-going signals can score poorly. Review the traces, recording context and comparison groups before setting exclusion rules. [Read the QC calculation and calibration details](METHODS.md#peak-qc-v0440).
 
-FPViz screens the original detrended traces for unusually large changes. The threshold is 24 times the scaled median absolute deviation (1.4826 × MAD) for changes in both channels within about 0.25 seconds. A change confined to one channel must reach 36 times that scale. A fluorescence-only change also needs evidence of a sharp single-sample spike, a deep drop or an abrupt sustained shift. Peak height alone cannot trigger a raw fluorescence-only flag. The separate corrected-excursion screen can flag rare, exceptionally large peaks or dips after motion correction; it may also flag true biological events, so review before excluding.
+## Work with a single recording or an entire experiment
 
-FPViz groups hits up to two seconds apart, joins edges of sustained shifts up to a minute apart and adds about one second of padding on either side. Suggestions stop at gaps. The screen can miss artifacts or flag real events. Review each interval before excluding it. All intervals remain in the analysis until you approve their removal.
+Load several recordings together to compare the same metrics and settings across your dataset. Sort by QC, inspect individual traces, and export a summary CSV or a ZIP of results.
 
-## Validation
+**Download Report** creates a shareable QC PDF with the same 20 Z scale bar on every trace. Click a flagged score box to see why the recording was flagged, then return to the overview.
 
-The JavaScript port was compared against FPViz v0.2.0 using its original Pyodide environment. Six simulated workflows covered full and sliced recordings, artifact cuts, custom fit and baseline windows, irregular timestamps, tracking, and exports. All peak sample IDs and complete peak windows matched. The largest observed differences were 0.00141 signal units in the corrected trace and 0.00966 in percentile Z-scores. Individual fit parameters can differ when multiple parameter combinations produce nearly the same fitted curve.
+## What files do I need?
 
-For the v0.27.1 speed update, the engine was compared with v0.27.0 on 135 recordings. Corrected traces, QC reports, peak CSVs and spectral results matched across 4,126,999 samples.
+- RWD photometry CSV files, optionally with matching `Track.csv` and `Events.csv`.
+- Generic CSV files with `Time` (seconds), `Fluorescence` and `Isosbestic` columns.
+- Optional position data in `X_position` and `Y_position` columns.
+- Multiple optical channels, folder trees and ZIPs are supported.
 
-For v0.27.2, the same 135 recordings matched v0.27.1, including the processed CSVs. Eight bundled recordings also matched on event timing, trial alignment and perievent exports before and after exclusions. The comparison covered all three trial baseline options and included tracking where available.
+Keep matching files together in the same recording folder. See the [detailed file format and import guide](GUIDE.md#csvs-with-named-signal-and-reference-columns).
 
-For v0.27.3, all 135 recordings matched v0.27.2 on fits, QC reports, corrected traces, spectral results, peak outputs and processed CSVs. The comparison included a second Z-score baseline and filtered exports. Event, tracking and trial outputs also matched across the eight bundled recordings.
+## Your data stays yours
 
-For v0.27.4, all 135 recordings (4,126,999 samples) matched v0.27.3 on bleaching fits and plots, corrected traces, QC reports, spectral results, peak outputs and processed CSVs. The comparison also checked changing and restoring fit windows on a subset. Event and trial results matched on all eight bundled recordings.
+Recording files and analysis results stay on your device. FPViz's optional aggregate usage reporting can be disabled under **Settings → Usage tracking**; it does not collect your experimental data, filenames or results. Save your exports before refreshing the page.
 
-For v0.28.0, importing a 135-recording ZIP reproduced the individual QC scores across 4,126,999 samples. The exported archive passed integrity checks and contained 135 processed CSVs, 135 peak CSVs, 135 audits and a channel summary. A separate folder test covered nine bundled recordings with 11 channels. Two recordings were also tested with individual exclusions, shared settings, event rules and perievent analysis.
+## Learn more
 
-For v0.29.0, the 135 recordings reproduced the previous QC scores across all 4,126,999 samples. Browser checks covered switching scales, preserving zoom, marking off-scale peaks, scrolling the full batch and reviewing separate reports for two fibers.
+- [Detailed user guide](GUIDE.md) — file formats, batch processing, tracking, event rules and exports.
+- [Methods and validation](METHODS.md) — processing algorithms, the QC formula, review thresholds and benchmark limitations.
+- [Report a bug or suggest a feature](https://github.com/KravitzLab/FPViz/issues).
 
-Run the regression tests with `node --test tests/*.test.js`.
-
-FPViz is a research preview. Compare its output with your RWD preprocessing notebook before relying on it for research analysis.
-
-Developed by the Kravitz Lab at Washington University in St. Louis. [GNU GPL v3](LICENSE).
-
+FPViz is released under the [GNU GPL v3 license](LICENSE).
