@@ -579,9 +579,9 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 }
 .qc-mini.qc-risk-mini { height:auto; display:block; margin:0; }
 .qc-mini.qc-risk-mini figcaption { white-space:normal; justify-content:flex-start; }
-.qc-mini.qc-risk-mini.qc-measurement svg { height:82px; }
+.qc-mini.qc-risk-mini.qc-measurement svg { height:116px; }
 .qc-mini.qc-risk-mini .qc-measure-label { color:var(--muted); font-size:10px; line-height:1.2; }
-.batch-factor .batch-figure .qc-mini.qc-risk-mini.qc-measurement svg { height:78px; }
+.batch-factor .batch-figure .qc-mini.qc-risk-mini.qc-measurement svg { height:103px; }
 .batch-factor .batch-figure .qc-mini.qc-risk-mini { height:auto; display:block; }
 .qc-mini[data-metric="peaks"] { height:clamp(155px,15cqw,205px); }
 .qc-mini .qc-context { font-size:11px; white-space:nowrap; }
@@ -729,8 +729,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media(max-width:650px){#tr-trajectory .plot,#tr-speed .plot{height:265px}}
 
 </style>
-<link rel="stylesheet" href="guide.css?v=0.43.0">
-<link rel="stylesheet" href="batch.css?v=0.43.0">
+<link rel="stylesheet" href="guide.css?v=0.43.1">
+<link rel="stylesheet" href="batch.css?v=0.43.1">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -740,7 +740,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.43.0</span>
+      <span id="appVersion">v0.43.1</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -1275,14 +1275,14 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     <p id="qcPCAWaveformNote" class="hint"></p></aside></div>
   <p id="qcPCAMethod" class="hint"></p>
 </dialog>
-<script src="qc-pca.js?v=0.43.0"></script>
-<script src="numerics.js?v=0.43.0"></script>
-<script src="engine.js?v=0.43.0"></script>
-<script src="batch-files.js?v=0.43.0"></script>
-<script src="batch.js?v=0.43.0"></script>
-<script src="analytics.js?v=0.43.0"></script>
-<script src="sample-data.js?v=0.43.0"></script>
-<script src="tracking-view.js?v=0.43.0"></script>
+<script src="qc-pca.js?v=0.43.1"></script>
+<script src="numerics.js?v=0.43.1"></script>
+<script src="engine.js?v=0.43.1"></script>
+<script src="batch-files.js?v=0.43.1"></script>
+<script src="batch.js?v=0.43.1"></script>
+<script src="analytics.js?v=0.43.1"></script>
+<script src="sample-data.js?v=0.43.1"></script>
+<script src="tracking-view.js?v=0.43.1"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -1333,7 +1333,7 @@ function closeFitWorker(worker) {
 window.addEventListener('pagehide',()=>idleFitWorkers.forEach((_,worker)=>closeFitWorker(worker)));
 async function fitInBackground(time,values,maximum,signal,key,strategy) {
   if(signal.aborted)return null;
-  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.43.0');
+  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.43.1');
   clearTimeout(idleFitWorkers.get(worker));
   idleFitWorkers.delete(worker);
   let cancel,result;
@@ -2811,20 +2811,58 @@ function qualityMini(factor, channel) {
     const txt=(x,y,t,anchor='start')=>draw('text',{x,y,'font-size':9,fill:'var(--muted)','text-anchor':anchor},t);
     const bar=(x,y,w,h,fill)=>draw('rect',{x,y,width:Math.max(0,w),height:h,rx:2,fill});
     if(factor.key==='peak_quality'){
-      const f=score.peakFeatures;
-      if(f){
-        const vals=[f.positive,f.negative,f.noise],max=Math.max(1e-12,...vals);
-        ['Positive','Negative','Noise'].forEach((name,i)=>{const y=4+i*18;txt(2,y+9,name);bar(52,y,112*vals[i]/max,11,[color,'var(--danger)','var(--muted)'][i]);txt(198,y+9,vals[i].toPrecision(3),'end');});
-        txt(2,70,'Excess '+f.excess.toFixed(2)+'× noise · fall/rise '+(Number.isFinite(f.ratio)?f.ratio.toFixed(2)+'×':'—'));
-        svg.setAttribute('aria-label','Actual ranked median positive '+f.positive+', negative '+f.negative+', quiet-pair noise '+f.noise+' in raw fluorescence units.');
-        figure.title='Median top-ranked positive and negative local excursions and absolute quiet-pair noise, on the same raw fluorescence scale. Positive excess divided by noise is '+f.excess.toFixed(2)+'. Shape multiplier '+(.8+.2*f.shape).toFixed(2)+'.';
-      }
+      svg.setAttribute('viewBox','0 0 260 108');
+      const f=score.peakFeatures,w=f?.waveforms;
+      if(w){
+        const unit=f.noise>1e-12?f.noise:1,scaled=f.noise>1e-12;
+        const P=w.positive.map(v=>v/unit),D=w.negative.map(v=>v/unit),noise=f.noise/unit;
+        const L=32,R=253,T=16,B=85,x=v=>L+(v+3)/6*(R-L);
+        const rawLo=Math.min(-noise,0,...P,...D),rawHi=Math.max(noise,0,...P,...D),pad=Math.max(1e-12,(rawHi-rawLo)*.09);
+        const lo=rawLo-pad,hi=rawHi+pad,y=v=>B-(v-lo)/(hi-lo)*(B-T);
+        const line=(x1,y1,x2,y2,stroke='var(--border)',dash='')=>draw('line',{x1,y1,x2,y2,stroke,'stroke-dasharray':dash,'stroke-width':.8});
+        // Noise is a scale reference (one robust quiet-pair SD), not a CI.
+        draw('rect',{x:L,y:y(noise),width:R-L,height:Math.max(0,y(-noise)-y(noise)),fill:'var(--muted)',opacity:.19});
+        line(L,y(0),R,y(0),'var(--muted)','3 3');line(x(0),T,x(0),B,'var(--border)','3 3');
+        line(L,T,L,B);line(L,B,R,B);
+        const Ylabel=v=>Math.abs(v)>=10?v.toFixed(0):Math.abs(v)>=1?v.toFixed(1):Number(v.toPrecision(2)).toString();
+        for(const v of [0,rawHi,rawLo].filter((v,i,a)=>a.indexOf(v)===i)){line(L-3,y(v),L,y(v));txt(L-5,y(v)+3,Ylabel(v),'end');}
+        for(const v of [-3,0,3]){line(x(v),B,x(v),B+3);txt(x(v),B+12,v===0?'0':String(v),'middle');}
+        const series=(values,stroke)=>draw('polyline',{points:values.map((v,i)=>x(w.time[i])+','+y(v)).join(' '),fill:'none',stroke,'stroke-width':1.65,'stroke-linecap':'round','stroke-linejoin':'round'});
+        series(P,color);series(D,'var(--danger)');
+        draw('circle',{cx:x(0),cy:y(P[15]),r:2.5,fill:color});
+        draw('circle',{cx:x(0),cy:y(D[15]),r:2.5,fill:'var(--danger)'});
+        txt(L,10,scaled?'Amplitude / quiet noise':'Amplitude (AU)');
+        txt(R,10,'±1 noise SD','end');
+        txt(R,105,'Time (s)','end');
+        caption.textContent='Peak / dip medians · fall/rise '+(Number.isFinite(f.ratio)?f.ratio.toFixed(2)+'×':'—')+' · '+factor.points.toFixed(1)+' / '+factor.weight+' points';
+        svg.setAttribute('aria-label','Scored positive and negative median aligned excursions over minus three to plus three seconds, shaded plus or minus one quiet-pair noise SD. Median peak '+f.positive+', median dip '+f.negative+', noise '+f.noise+' raw fluorescence units.');
+        figure.title='Median waveforms of the exact top-ranked excursions, aligned at 0 s to each extremum relative to its scored local baseline. Missing ranked events contribute zero, just as in QC. Green = positive; red = negative; gray band = one robust quiet-pair noise SD, not a confidence interval. Positive excess '+f.excess.toFixed(2)+'× noise; decay/rise '+(Number.isFinite(f.ratio)?f.ratio.toFixed(2):'unavailable')+'.';
+      }else{txt(130,52,'Waveforms unavailable','middle');}
     }else if(factor.key==='low_frequency'){
-      const low=Math.max(0,Math.min(1,factor.value));bar(5,16,190*low,18,color);bar(5+190*low,16,190*(1-low),18,'var(--muted)');
-      txt(5,12,'Below 2 Hz');txt(195,12,'≥ 2 Hz','end');txt(5,49,(100*low).toFixed(1)+'%');txt(195,49,(100*(1-low)).toFixed(1)+'%','end');
-      for(const k of [.5,.9])draw('line',{x1:5+190*k,x2:5+190*k,y1:14,y2:38,stroke:'var(--text)','stroke-dasharray':'2 2'});
-      txt(5,68,'50–90% low power maps to 0–30 points');
-      svg.setAttribute('aria-label','Actual scored spectral power fraction below 2 Hz '+(100*low).toFixed(1)+' percent.');
+      svg.setAttribute('viewBox','0 0 260 108');
+      const d=score.peakSpectrum,low=Math.max(0,Math.min(1,factor.value));
+      const pts=(d?.frequency||[]).map((f,i)=>[f,d.power[i]]).filter(([f,p])=>f>0&&Number.isFinite(p));
+      if(pts.length>1){
+        const L=37,R=253,T=16,B=85,first=pts[0][0],last=pts.at(-1)[0],cut=d.cutoff;
+        const logLo=Math.log10(first),logHi=Math.log10(last),x=f=>L+(Math.log10(f)-logLo)/(logHi-logLo)*(R-L);
+        const ymin=Math.floor(Math.min(...pts.map(p=>p[1]))/10)*10,ymax=Math.ceil(Math.max(...pts.map(p=>p[1]))/10)*10,y=v=>B-(v-ymin)/Math.max(10,ymax-ymin)*(B-T);
+        const XC=Math.max(L,Math.min(R,x(cut)));
+        draw('rect',{x:L,y:T,width:XC-L,height:B-T,fill:color,opacity:.10});draw('rect',{x:XC,y:T,width:R-XC,height:B-T,fill:'var(--muted)',opacity:.10});
+        const line=(x1,y1,x2,y2,stroke='var(--border)',dash='')=>draw('line',{x1,y1,x2,y2,stroke,'stroke-dasharray':dash,'stroke-width':.8});
+        line(L,T,L,B);line(L,B,R,B);
+        const yTicks=[ymin,Math.round((ymin+ymax)/20)*10,ymax].filter((v,i,a)=>a.indexOf(v)===i);
+        for(const v of yTicks){line(L-3,y(v),L,y(v));txt(L-5,y(v)+3,String(v),'end');}
+        draw('polyline',{points:pts.map(([f,p])=>x(f)+','+y(p)).join(' '),fill:'none',stroke:color,'stroke-width':1.4,'stroke-linejoin':'round'});
+        line(XC,T,XC,B,'var(--text)','3 2');
+        const ticks=[.01,.1,1,cut,10,100].filter((f,i,a)=>f>=first&&f<=last&&a.indexOf(f)===i).sort((a,b)=>a-b);
+        let prev=-Infinity;
+        for(const f of ticks){const xx=x(f);if(Math.abs(f-cut)>1e-8&&(xx-prev<19||Math.abs(xx-XC)<19))continue;line(xx,B,xx,B+3);txt(xx,B+12,Number(f.toPrecision(2)).toString(),'middle');prev=xx;}
+        txt(L,10,'Power (dB/Hz)');txt(R,10,(100*low).toFixed(1)+'% < '+Number(cut.toPrecision(3))+' Hz','end');
+        txt(R,105,'Frequency (Hz, log)','end');
+        caption.textContent='Low vs high frequency · '+factor.points.toFixed(1)+' / '+factor.weight+' points';
+        svg.setAttribute('aria-label','Actual detrended Welch power spectrum, log frequency axis, with cutoff '+cut+' Hz and '+(100*low).toFixed(1)+' percent of linear spectral power below cutoff.');
+        figure.title='The exact Welch spectrum used in QC. The shaded regions divide low and high frequencies at '+cut+' Hz. Percentage is calculated from summed linear (not decibel) power, excluding DC; the plotted dB height is logarithmic.';
+      }else{txt(130,52,'Spectrum unavailable','middle');}
     }else{
       const d=score.peakReference;
       if(d?.x?.length){
@@ -5051,9 +5089,9 @@ $('renameChannels').onclick=()=>openChannelDialog();
 update();
 render();
 </script>
-<script src="qc-report.js?v=0.43.0"></script>
-<script src="batch-ui.js?v=0.43.0"></script>
-<script src="guide.js?v=0.43.0"></script>
+<script src="qc-report.js?v=0.43.1"></script>
+<script src="batch-ui.js?v=0.43.1"></script>
+<script src="guide.js?v=0.43.1"></script>
 </body></html>
 
 
