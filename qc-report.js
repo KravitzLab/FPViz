@@ -4,7 +4,7 @@ const FPVizReport = (() => {
   'use strict';
   const width = 612, height = 792, perPage = 10;
   const ink = '#182e44', muted = '#496274', green = '#087568', amber = '#995008';
-  const metrics = [['quiet_noise','Noise'],['reference_activity','Ref.'],['coincidence','Coinc.']];
+  const metrics = [['peak_quality','Peaks'],['low_frequency','Power'],['reference_overlap','Ref.']];
 
   // Small image-only PDF container. Byte offsets include the binary JPEG streams.
   function pdf(images) {
@@ -184,7 +184,7 @@ const FPVizReport = (() => {
         const starts=[248,342,436,535];
         metrics.forEach(([key,label],j) => {
           const factor=score?.factors?.find(f=>f.key===key) ?? (key==='decay_rise'?{value:score?.decay_rise}:null);
-          text(label+'  '+qualityValue(factor?.value,key).replace(/ Z$/,''),starts[j],y+11,7.5,ink,false,starts[j+1]-starts[j]-3);
+          text(label+'  '+(Number.isFinite(factor?.points)?factor.points.toFixed(1)+'/'+factor.weight:'—'),starts[j],y+11,7.5,ink,false,starts[j+1]-starts[j]-3);
         });
         const mode=scales.get('quality:'+k) || 'auto';
         const series=plots[k]?.series[0];
@@ -206,7 +206,7 @@ const FPVizReport = (() => {
       top+=h;
     });
     box(20,bottom-39,572,.6,'#bfd0d8');
-    text('Unfiltered · '+(shared?'Shared Z (middle 99%)':'Individual Z scales')+' · Amber: flags · Technical QC (weighted RMS); review bands provisional.',20,bottom-23,8,muted);
+    text('Unfiltered · '+(shared?'Shared Z (middle 99%)':'Individual Z scales')+' · Amber: flags · Peak QC (50/30/20); review bands provisional.',20,bottom-23,8,muted);
     text('QC / 100',592,bottom-23,8,ink,true,55,'right');
   }
 
