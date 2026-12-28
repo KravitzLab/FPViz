@@ -10,8 +10,8 @@
   }
 
   // The source ID and retained samples/fit window must match, as must
-  // all actual fitted coefficients. Downstream baseline, filter, peak and
-  // event settings do not enter the QC calculation.
+  // all actual fitted coefficients. Peak QC is recomputed on the current
+  // motion correction and filter; immutable fit parameters may be reused.
   function sameParameters(a, b) {
     if (!a || !b) return false;
     const keys = Object.keys(a);
@@ -111,8 +111,8 @@
     try {
       // Keep the full diagnostics (but not the corrected sample arrays) so
       // both batch reruns and interactive inspection can restore them.
-      // The compact overview still uses its existing unfiltered norm preview.
-      const reports = (cache?.quality?.every(r=>r.score?.protocol==="peak-quality-50-30-20-v1" && Object.hasOwn(r.score,"peakFeatures") && (r.score.value===null||r.score.peakFeatures?.waveforms) && Object.hasOwn(r.metrics??{}, "adaptive_noise_index")) ? cache.quality : null) ?? run('quality_data', fitWindow ?? {});
+      // The compact overview uses the actual processed norm preview.
+      const reports = run('quality_data', fitWindow ?? {});
       const quality = reports.map(({id, score, plots, suggestions, windows}) => ({
         id, score, plots, flags: suggestions.length, flagged: suggestions.map(root.FPVizEngine.artifactReviewRange).map(({start,end}) => ({start,end,mode:'flag'})),
         times: windows.map(w => w.start / 60), trend: windows.map(w => w.score.value),
@@ -122,7 +122,7 @@
       if (cache) cache.quality = reports;
     } catch (error) { errors.push('QC · ' + error.message); }
     if (info.norm) {
-      out.norm = plots('norm');
+      out.norm = run('plots',{stage:'norm',limit,previewBins,processed:true});
       // Summarize only windows shorter than the retained span. A fixed
       // bin count keeps the report previews small, even for long recordings.
       out.reportWindows = {};
@@ -130,7 +130,7 @@
         const end = info.raw_first + seconds;
         if (info.last > end) {
           out.reportWindows[seconds] = info.first <= end
-            ? run('plots', {stage:'norm', lo:info.raw_first, hi:end, limit, previewBins:2048})
+            ? run('plots', {stage:'norm', lo:info.raw_first, hi:end, limit, previewBins:2048,processed:true})
             : [];
         }
       }
