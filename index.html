@@ -729,8 +729,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media(max-width:650px){#tr-trajectory .plot,#tr-speed .plot{height:265px}}
 
 </style>
-<link rel="stylesheet" href="guide.css?v=0.43.6">
-<link rel="stylesheet" href="batch.css?v=0.43.6">
+<link rel="stylesheet" href="guide.css?v=0.43.7">
+<link rel="stylesheet" href="batch.css?v=0.43.7">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -740,7 +740,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.43.6</span>
+      <span id="appVersion">v0.43.7</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -1275,15 +1275,15 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     <p id="qcPCAWaveformNote" class="hint"></p></aside></div>
   <p id="qcPCAMethod" class="hint"></p>
 </dialog>
-<script src="qc-pca.js?v=0.43.6"></script>
-<script src="numerics.js?v=0.43.6"></script>
-<script src="peak-qc-shared.js?v=0.43.6"></script>
-<script src="engine.js?v=0.43.6"></script>
-<script src="batch-files.js?v=0.43.6"></script>
-<script src="batch.js?v=0.43.6"></script>
-<script src="analytics.js?v=0.43.6"></script>
-<script src="sample-data.js?v=0.43.6"></script>
-<script src="tracking-view.js?v=0.43.6"></script>
+<script src="qc-pca.js?v=0.43.7"></script>
+<script src="numerics.js?v=0.43.7"></script>
+<script src="peak-qc-shared.js?v=0.43.7"></script>
+<script src="engine.js?v=0.43.7"></script>
+<script src="batch-files.js?v=0.43.7"></script>
+<script src="batch.js?v=0.43.7"></script>
+<script src="analytics.js?v=0.43.7"></script>
+<script src="sample-data.js?v=0.43.7"></script>
+<script src="tracking-view.js?v=0.43.7"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -1334,7 +1334,7 @@ function closeFitWorker(worker) {
 window.addEventListener('pagehide',()=>idleFitWorkers.forEach((_,worker)=>closeFitWorker(worker)));
 async function fitInBackground(time,values,maximum,signal,key,strategy) {
   if(signal.aborted)return null;
-  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.43.6');
+  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.43.7');
   clearTimeout(idleFitWorkers.get(worker));
   idleFitWorkers.delete(worker);
   let cancel,result;
@@ -2866,7 +2866,7 @@ function qualityMini(factor, channel) {
         // Leave frequencies outside the measured bandwidth blank (e.g. above
         // 2.5 Hz for a 5 Hz recording), rather than extrapolating the spectrum.
         const dataL=x(pts[0][0]),dataR=x(pts.at(-1)[0]),split=Math.min(dataR,Math.max(dataL,XC));
-        draw('rect',{x:dataL,y:T,width:split-dataL,height:B-T,fill:color,opacity:.10});draw('rect',{x:split,y:T,width:dataR-split,height:B-T,fill:'var(--danger)',opacity:.14});
+        draw('rect',{x:dataL,y:T,width:split-dataL,height:B-T,fill:color,opacity:.10});draw('rect',{x:split,y:T,width:dataR-split,height:B-T,fill:'var(--danger)',opacity:.32});
         const line=(x1,y1,x2,y2,stroke='var(--border)',dash='')=>draw('line',{x1,y1,x2,y2,stroke,'stroke-dasharray':dash,'stroke-width':.8});
         line(L,T,L,B);line(L,B,R,B);
         const yTicks=[ymin,Math.round((ymin+ymax)/20)*10,ymax].filter((v,i,a)=>a.indexOf(v)===i);
@@ -5108,9 +5108,9 @@ $('renameChannels').onclick=()=>openChannelDialog();
 update();
 render();
 </script>
-<script src="qc-report.js?v=0.43.6"></script>
-<script src="batch-ui.js?v=0.43.6"></script>
-<script src="guide.js?v=0.43.6"></script>
+<script src="qc-report.js?v=0.43.7"></script>
+<script src="batch-ui.js?v=0.43.7"></script>
+<script src="guide.js?v=0.43.7"></script>
 </body></html>
 
 
