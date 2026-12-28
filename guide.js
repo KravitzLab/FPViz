@@ -82,7 +82,7 @@
       ['Start with the trace','Review amber suggestions on the original and corrected traces. Check or manually select cuts before going to Tracking. Each channel gets its own score. Select a low point on the score line to inspect that part of the recording. The badge covers the longest retained continuous run, while the line shows five-minute blocks.'],
       ['Reference overlap','The scored scatter shows samples from the processed fluorescence and original reference after 30-second detrending. A strong positive or negative correlation earns fewer points. Inspect raw channels before excluding any span.'],
       ['Peak QC','Peak QC combines positive transient quality relative to processed quiet-pair noise (70%) and low residual reference overlap (30%). It rewards positive asymmetric biological-looking peaks, not symmetric fluctuations.'],
-      ['Power spectrum','The scored power fraction comes from the detrended processed signal; the peak analysis uses 5 Hz resampling. Both reflect the user analysis filter and motion correction.'],
+      ['Power spectrum','The raw detrended spectrum is an unscored review diagnostic. The high-frequency flag uses the measured bandwidth; the scored peak analysis instead uses the final processed trace resampled to 5 Hz.'],
       ['Integrity warnings','Inspect gaps, repeated samples, rails and artifacts. These are warnings, not automatic caps. Quiet or negative-going biology may score poorly; never exclude recordings solely on QC.'],
       'Peak QC explicitly rewards observable positive-going biological activity. Review bands are illustrative, and external validation remains necessary. Do not exclude data solely on the score.',
       ['methods','slice','processing','plots']],
