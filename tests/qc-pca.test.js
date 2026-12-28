@@ -1,9 +1,9 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {compute,values,eigen}=require('../qc-pca.js');
-const keys=['quiet_noise','reference_activity','coincidence'];
+const keys=['peak_quality','low_frequency','reference_overlap'];
 function entry(name,x,total=90,stability=0,artifact=0) {
-  return {name,score:{value:total,factors:keys.map((key,i)=>({key,risk:x[i]})),
+  return {name,score:{value:total,factors:keys.map((key,i)=>({key,quality:x[i]})),
     stability:{deduction:stability},artifact:{deduction:artifact}}};
 }
 const near=(a,b,tol=1e-9)=>assert.ok(Math.abs(a-b)<tol,a+' != '+b);
@@ -27,12 +27,12 @@ test('PCA standardizes factors, drops constants, and returns explained variance 
   near(covariance(pc1,pc1),p.variance[0]*2);
   near(covariance(pc2,pc2),p.variance[1]*2);
   for(const l of p.loadings){
-    const raw=rows.map(r=>r.score.factors.find(f=>f.key===l.key).risk);
+    const raw=rows.map(r=>r.score.factors.find(f=>f.key===l.key).quality);
     near(l.pc1,covariance(raw,pc1)/Math.sqrt(covariance(raw,raw)*covariance(pc1,pc1)));
     near(l.pc2,covariance(raw,pc2)/Math.sqrt(covariance(raw,raw)*covariance(pc2,pc2)));
   }
 });
-test('technical risks are used, but total only colors dots',()=>{
+test('Peak QC component qualities are used, but total only colors dots',()=>{
   const rows=Array.from({length:12},(_,i)=>entry('r'+i,[1+i%4,.5+i%3,i*.02,.5+(i%2)*.2,-.01*(i%5)],90,i%5,i%7));
   const p=compute(rows);
   assert.equal(p.loadings.length,3);
