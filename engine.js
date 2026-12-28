@@ -134,7 +134,7 @@ function excursions(z,k){
    const rise=i-(l+(cut-z[l])/Math.max(z[l+1]-z[l],1e-15)),decay=r-1+(z[r-1]-cut)/Math.max(z[r-1]-z[r],1e-15)-i;
    if(rise>0&&decay>0)ratio=decay/rise;
   }
-  peaks.push({h,ratio});
+  peaks.push({h,ratio,i});
  }
  const top=peaks.sort((a,b)=>b.h-a.h||(b.ratio??0)-(a.ratio??0)).slice(0,k);
  const heights=Float64Array.from({length:k},(_,i)=>top[i]?.h||0);
@@ -155,7 +155,25 @@ function features(record,display=false){
  const ratio=ratios.length>=5?Math.exp(med(ratios.map(Math.log))):null;
  const excess=Math.max(0,pos.height-neg.height)/Math.max(noise,1e-12);
  const shape=ratio===null?0:clamp(Math.log(ratio)/Math.log(1.2));
- return {positive:pos.height,negative:neg.height,noise,excess,ratio,shape,shapeCount:ratios.length,k,...(display?{positiveHeights:pos.top.slice(0,300).map(p=>p.h),negativeHeights:neg.top.slice(0,300).map(p=>p.h)}:{}),peakQuality:100*clamp(excess/6)*(.8+.2*shape)};
+ // Display the median of the exact ranked excursions. Align the extremum at
+ // t=0 and subtract its local excursion floor (peak height minus scored h).
+ // Pad missing ranks with zeros, just as the scalar amplitude estimator does.
+ // Only 31 points per sign are kept; window scores do not store waveforms.
+ const waveforms=display?(()=>{
+  const medianWave=(v,top,sign)=>{
+   const work=new Float64Array(k);
+   return Array.from({length:31},(_,j)=>{
+    work.fill(0);
+    for(let i=0;i<top.length;i++){const p=top[i];work[i]=v[p.i+j-15]-v[p.i]+p.h;}
+    return sign*N.quantileInPlace(work,.5);
+   });
+  };
+  return {time:Array.from({length:31},(_,i)=>(i-15)/5),
+   positive:medianWave(z,pos.top,1),negative:medianWave(z.map(v=>-v),neg.top,-1),
+   positiveCount:pos.top.length,negativeCount:neg.top.length};
+ })():null;
+
+ return {positive:pos.height,negative:neg.height,noise,excess,ratio,shape,shapeCount:ratios.length,k,...(display?{waveforms,positiveHeights:pos.top.slice(0,300).map(p=>p.h),negativeHeights:neg.top.slice(0,300).map(p=>p.h)}:{}),peakQuality:100*clamp(excess/6)*(.8+.2*shape)};
 }
 
 return {PROTOCOL,features};
@@ -4352,7 +4370,7 @@ return {PROTOCOL,features};
     if (typeof structuredClone !== 'function' || !session.fit || !Array.isArray(reports) ||
         reports.length !== session.channels.length ||
         !reports.every((r, i) => r?.id === session.channels[i].id &&
-          r.metrics && Object.hasOwn(r.metrics,"adaptive_noise_index") && r.score?.protocol === QC_PROTOCOL && Object.hasOwn(r.score,"peakFeatures") && r.score?.artifact && Array.isArray(r.score.losses) && r.plots && Array.isArray(r.windows) && r.windows.every(w=>w.score?.protocol===QC_PROTOCOL) && !r.corrected)) return false;
+          r.metrics && Object.hasOwn(r.metrics,"adaptive_noise_index") && r.score?.protocol === QC_PROTOCOL && Object.hasOwn(r.score,"peakFeatures") && (r.score.value===null||r.score.peakFeatures?.waveforms) && r.score?.artifact && Array.isArray(r.score.losses) && r.plots && Array.isArray(r.windows) && r.windows.every(w=>w.score?.protocol===QC_PROTOCOL) && !r.corrected)) return false;
     session.qualityCache = { reports: structuredClone(reports), ...qualityKey(session, {}) };
     return true;
   }
