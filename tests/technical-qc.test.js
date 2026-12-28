@@ -52,3 +52,20 @@ test('gaps/exclusions use longest uninterrupted run and warn, never bridge',()=>
  assert(q.score.technicalWarnings.some(w=>w.includes('longest continuous segment')));
  assert.equal(q.score.value,Math.round(T.score({t:r.t.slice(900),y:r.y.slice(900),x:r.x.slice(900),rate:10}).value));
 });
+test('technical QC graphics use the exact score inputs without changing scoring',()=>{
+ const r=fixture(10,600),a=T.score(r),b=T.score({...r,diagnostics:true});
+ assert.equal(a.value,b.value);
+ assert.deepEqual(a.components,b.components);
+ const d=b.diagnostics;
+ for(const key of ['quiet_noise','reference_activity']){
+  const h=d[key];
+  assert.equal(h.counts.reduce((s,v)=>s+v,0)+h.overflow,h.n);
+  close(h.marker,b.components.find(c=>c.key===key).value);
+  assert(h.max>=h.marker);
+ }
+ assert.equal(d.coincidence.lags.length,7);
+ close(Math.max(...d.coincidence.lags.map(v=>v.excess)),b.components[2].value);
+ const q=load(r)('quality_data')[0];
+ assert.deepEqual(q.score.technicalDiagnostics,d);
+ assert(q.windows.every(w=>w.score.technicalDiagnostics===null));
+});
