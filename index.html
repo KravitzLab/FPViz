@@ -579,9 +579,9 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 }
 .qc-mini.qc-risk-mini { height:auto; display:block; margin:0; }
 .qc-mini.qc-risk-mini figcaption { white-space:normal; justify-content:flex-start; }
-.qc-mini.qc-risk-mini.qc-measurement svg { height:64px; }
+.qc-mini.qc-risk-mini.qc-measurement svg { height:82px; }
 .qc-mini.qc-risk-mini .qc-measure-label { color:var(--muted); font-size:10px; line-height:1.2; }
-.batch-factor .batch-figure .qc-mini.qc-risk-mini.qc-measurement svg { height:61px; }
+.batch-factor .batch-figure .qc-mini.qc-risk-mini.qc-measurement svg { height:78px; }
 .batch-factor .batch-figure .qc-mini.qc-risk-mini { height:auto; display:block; }
 .qc-mini[data-metric="peaks"] { height:clamp(155px,15cqw,205px); }
 .qc-mini .qc-context { font-size:11px; white-space:nowrap; }
@@ -2802,7 +2802,7 @@ function qualityPeakDensities(up,down,display) {
 function qualityMini(factor, channel) {
   const {plots, signal_color:color}=channel;
   if(['peak_quality','low_frequency','reference_overlap'].includes(factor.key)){
-    const figure=el('figure','qc-mini qc-measurement'),score=channel.score;
+    const figure=el('figure','qc-mini qc-risk-mini qc-measurement'),score=channel.score;
     const caption=el('figcaption','',Number.isFinite(factor.points)?factor.points.toFixed(1)+' / '+factor.weight+' points':'Unscored');
     if(!Number.isFinite(factor.points)){figure.append(caption);return figure;}
     const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
