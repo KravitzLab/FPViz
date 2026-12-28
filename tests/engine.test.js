@@ -567,8 +567,9 @@ test('QC suggestions are opt-in, channel-specific and reversible on the original
   assert.equal(first.suggestions.length, 2);
   assert.deepEqual(second.suggestions, []);
   // Scale on the retained samples using the original clock, even after the cut.
-  const reports = call('quality_data', {includeTrace:true});
   call('fit'); call('motion'); call('norm');
+  // Compare the report and plot after the same explicit unfiltered processing.
+  const reports = call('quality_data', {includeTrace:true});
   const plots = call('plots',{stage:'norm',limit:80});
   for (const [i, report] of reports.entries()) {
     const {time,z} = report.corrected;
