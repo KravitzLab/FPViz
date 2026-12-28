@@ -51,7 +51,14 @@ function detrend(x){const half=75,w=151,out=new Float64Array(x.length),last=x.le
  for(let i=0;i<x.length;i++){out[i]=x[i]-s/w;s+=x[Math.min(last,i+half+1)]-x[Math.max(0,i-half)];}
  return out;
 }
-function features(y,x){
+// Compact exact-count histograms of the same data used by the score.
+function technicalHistogram(values,marker){
+ const max=Math.max(1e-9,marker*1.2,quant(values,.99)),bins=24,counts=Array(bins).fill(0);
+ let overflow=0;
+ for(const v of values){if(v>max)overflow++;else counts[Math.min(bins-1,Math.floor(v/max*bins))]++;}
+ return {counts,max,marker,overflow,n:values.length};
+}
+function features(y,x,display=false){
  const ly=med(y),lx=med(x);if(!(ly>0&&lx>0))throw Error('Nonpositive fluorescence baseline in retained recording');
  const d=diff(y),quiet=Float64Array.from({length:d.length-4},(_,i)=>(Math.abs(d[i])+Math.abs(d[i+4]))/2),cut=quant(quiet,.25),selected=[];
  for(let i=0;i<quiet.length;i++)if(quiet[i]<=cut)selected.push(d[i+2]);
@@ -59,9 +66,18 @@ function features(y,x){
  const fl=detrend(N.zeroPhase(y,lp).map(v=>v/ly)),fr=detrend(N.zeroPhase(x,lp).map(v=>v/lx));
  const refamp=quant(fr.map(Math.abs),.95),dx=diff(fl),dr=diff(fr),refCut=quant(dr.map(Math.abs),.85),signalCut=quant(dx.map(Math.abs),.85),indices=[];
  for(let i=6;i<dr.length-6;i++)if(Math.abs(dr[i])>=refCut&&Math.abs(dr[i])>1e-12)indices.push(i);
- let coinc=0;
- if(indices.length>=10)for(let lag=-3;lag<=3;lag++){let hits=0;for(const i of indices)if(Math.abs(dx[i+lag])>=signalCut)hits++;coinc=Math.max(coinc,Math.max(0,(hits/indices.length-.15)/.85));}
- return {noise,refamp,coinc};
+ let coinc=0;const lags=[];
+ if(indices.length>=10)for(let lag=-3;lag<=3;lag++){let hits=0;for(const i of indices)if(Math.abs(dx[i+lag])>=signalCut)hits++;const excess=Math.max(0,(hits/indices.length-.15)/.85);coinc=Math.max(coinc,excess);if(display)lags.push({lag:lag/5,excess});}
+ let diagnostics=null;
+ if(display){
+  const center=med(selected);
+  diagnostics={
+   quiet_noise:technicalHistogram(selected.map(v=>1.4826*Math.abs(v-center)/Math.SQRT2/ly),noise),
+   reference_activity:technicalHistogram(fr.map(Math.abs),refamp),
+   coincidence:{lags,marker:coinc,n:indices.length}
+  };
+ }
+ return {noise,refamp,coinc,diagnostics};
 }
 function score(record){
  const integrity=record.integrity||{...inspect(record.t,record.y,record.x),source:record.source==='synthetic'?'generated samples':'original aligned samples'},warnings=[];
@@ -82,7 +98,7 @@ function score(record){
  if(record.y.every(v=>v===record.y[0])||record.x.every(v=>v===record.x[0]))return {...result,reason:'Constant channel in retained continuous segment'};
  if(duration<179.5)warnings.push('Less than 3 minutes; provisional estimate');
  try{
-  const y=resample5(record.y,record.rate),x=resample5(record.x,record.rate),f=features(y,x);
+  const y=resample5(record.y,record.rate),x=resample5(record.x,record.rate),f=features(y,x,record.diagnostics===true);
   const penalties=[50*f.noise/(f.noise+ANCHORS.noise),30*clamp(Math.log10(Math.max(f.refamp,1e-12)/ANCHORS.referenceLow)/Math.log10(ANCHORS.referenceHigh/ANCHORS.referenceLow)),20*clamp((f.coinc-ANCHORS.coincidenceLow)/(ANCHORS.coincidenceHigh-ANCHORS.coincidenceLow))];
   const values=[f.noise,f.refamp,f.coinc],labels=['Quiet-pair noise','Reference activity','Signal/reference coincidence'],max=[50,30,20];
   if(!penalties.every(Number.isFinite))throw Error('Nonfinite QC estimate');
@@ -90,7 +106,7 @@ function score(record){
   const components=labels.map((label,i)=>({key:keys[i],label,weight:max[i],risk:penalties[i]/max[i],value:values[i]}));
   const additiveValue=100-penalties.reduce((s,v)=>s+v,0);
   const value=100*(1-Math.sqrt(components.reduce((s,c)=>s+c.weight/100*c.risk**2,0)));
-  return {...result,components,value,additiveValue,duration};
+  return {...result,components,value,additiveValue,duration,diagnostics:f.diagnostics};
  }catch(e){return {...result,reason:e.message};}
 }
 
@@ -3838,13 +3854,13 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
   // Compute on the longest uninterrupted retained paired run, as validated in FPX.
   // Never concatenate samples across exclusions or gaps. Whole-retained integrity
   // warnings remain visible even when the longest run alone is scored.
-  function technicalReport(signal, reference, time, timing, rate, previous) {
+  function technicalReport(signal, reference, time, timing, rate, previous, diagnostics=true) {
     let first=0, stop=0;
     for (const [a,b] of segments(timing.ids)) if(b-a>stop-first){first=a;stop=b;}
     const integrity=TechnicalQC.inspect(time,signal,reference);
     integrity.retainedFraction=(stop-first)/Math.max(1,time.length);
     const result=TechnicalQC.score({t:time.subarray(first,stop),y:signal.subarray(first,stop),
-      x:reference.subarray(first,stop),rate,irregular:timing.irregular,integrity});
+      x:reference.subarray(first,stop),rate,irregular:timing.irregular,integrity,diagnostics});
     const value=result.value===null?null:Math.round(result.value);
     const factors=result.components.length?result.components:[
       {key:'quiet_noise',label:'Quiet-pair noise',weight:50,risk:null,value:null},
@@ -3855,7 +3871,7 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
       reason:result.reason??null,factors,diagnosticFactors:previous.factors,
       historicalScore:previous,legacyIntegratedValue:previous.value,technicalAdditiveValue:result.additiveValue??null,
       technicalRawValue:result.value,technicalWarnings:result.warnings,technicalIntegrity:result.integrity,
-      technicalDuration:result.duration??null,technicalCoverage:integrity.retainedFraction,
+      technicalDuration:result.duration??null,technicalCoverage:integrity.retainedFraction,technicalDiagnostics:result.diagnostics??null,
       caps:[],losses:[]};
   }
 
@@ -3922,7 +3938,7 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
         const legacy=applyArtifactDeduction(applyStability(score,[]),localTime,localSuggestions,localEvents);
         const diagnostics=integratedDiagnostics(local.signal,reference.subarray(i,stop),localTime,clock.ids,rate);
         windows.push({ start: time[i], end: time[stop - 1] + 1 / rate, newRun: i === start, skewness: skew,
-          legacyScore:score.value, score:technicalReport(local.signal,reference.subarray(i,stop),localTime,clock,rate,integratedQualityScore(metrics,guards,diagnostics,legacy)) });
+          legacyScore:score.value, score:technicalReport(local.signal,reference.subarray(i,stop),localTime,clock,rate,integratedQualityScore(metrics,guards,diagnostics,legacy),false) });
       }
     }
     // Retain signed skewness for descriptive comparisons with earlier reports.
@@ -4271,7 +4287,7 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
     if (typeof structuredClone !== 'function' || !session.fit || !Array.isArray(reports) ||
         reports.length !== session.channels.length ||
         !reports.every((r, i) => r?.id === session.channels[i].id &&
-          r.metrics && Object.hasOwn(r.metrics,"adaptive_noise_index") && r.score?.protocol === QC_PROTOCOL && r.score?.artifact && Array.isArray(r.score.losses) && r.plots && Array.isArray(r.windows) && r.windows.every(w=>w.score?.protocol===QC_PROTOCOL) && !r.corrected)) return false;
+          r.metrics && Object.hasOwn(r.metrics,"adaptive_noise_index") && r.score?.protocol === QC_PROTOCOL && Object.hasOwn(r.score,"technicalDiagnostics") && r.score?.artifact && Array.isArray(r.score.losses) && r.plots && Array.isArray(r.windows) && r.windows.every(w=>w.score?.protocol===QC_PROTOCOL) && !r.corrected)) return false;
     session.qualityCache = { reports: structuredClone(reports), ...qualityKey(session, {}) };
     return true;
   }
