@@ -45,16 +45,17 @@ const FPVizReport = (() => {
     return new Blob(parts,{type:'application/pdf'});
   }
 
-  function reportRange(series) {
-    const bounds=series?.limits?.middle999??series?.limits?.auto;
+  function reportRange(series, shared) {
+    const bounds=shared??series?.limits?.middle999??series?.limits?.auto;
     if(!bounds||!bounds.every(Number.isFinite))return null;
     const [lo,hi]=bounds,span=hi-lo,mid=(lo+hi)/2;
-    const size=[5,10,20].find(v=>v>=span*1.08)??20;
+    // Preserve the actual robust amplitude range; the scale bar is a separate ruler.
+    const size=Math.max(5,span*1.08);
     return [mid-size/2,mid+size/2];
   }
 
-  function trace(ctx, series, mode, flags, start, end, x, y, w, h, shared) {
-    const range = reportRange(series);
+  function trace(ctx, series, flags, start, end, x, y, w, h, shared) {
+    const range = reportRange(series, shared);
     if (!series?.limits) return false;
     if (!range) return false;
     const env = series.envelope;
@@ -64,10 +65,9 @@ const FPVizReport = (() => {
     ctx.beginPath();
     ctx.rect(x,y,w,h);
     ctx.clip();
-    ctx.fillStyle = '#eaf2f4';
-    ctx.fillRect(x,y,w,h);
-    ctx.fillStyle = '#ffce7d';
-    for (const f of flags) ctx.fillRect(timeX(f.start),y,Math.max(1.6,timeX(f.end)-timeX(f.start)),h);
+    // Artifact intervals are small amber markers, not a shaded plot background.
+    ctx.fillStyle = amber;
+    for (const f of flags) ctx.fillRect(timeX(f.start),y,Math.max(1.6,timeX(f.end)-timeX(f.start)),1.2);
     ctx.fillStyle = green;
     ctx.lineWidth=.45;
     ctx.strokeStyle=green;
@@ -115,8 +115,9 @@ const FPVizReport = (() => {
     }
     ctx.stroke();
     ctx.restore();
-    // The scale bar labels the selected 5, 10, or 20 Z display span.
-    const size=Math.round(range[1]-range[0]),barHeight=h;
+    // A labelled ruler, independent of the plot limits and proportional to the trace.
+    const span=range[1]-range[0];
+    const size=[20,10,5].find(v=>v<=span*.75)??5,barHeight=h*size/span;
     const bx=x-5, by=y+h/2-barHeight/2;
     ctx.strokeStyle=ink;
     ctx.lineWidth=.6;
@@ -165,7 +166,7 @@ const FPVizReport = (() => {
     const step = 69/2;
     let top=55;
     rows.forEach((row,i) => {
-      const {data,record,index,options,scales}=row;
+      const {data,record,index,options}=row;
       const {info,quality}=data;
       const plots=FPVizBatch.reportPlots(data,seconds);
       const h=units[i]*step;
@@ -191,10 +192,10 @@ const FPVizReport = (() => {
           const factor=score?.factors?.find(f=>f.key===key) ?? (key==='decay_rise'?{value:score?.decay_rise}:null);
           text(label+'  '+(Number.isFinite(factor?.points)?factor.points.toFixed(1)+'/'+factor.weight:'—'),starts[j],y+11,7.5,ink,false,starts[j+1]-starts[j]-3);
         });
-        const mode=scales.get('quality:'+k) || 'auto';
         const series=plots[k]?.series[0];
         const start=info.raw_first, end=start+span;
-        if (!trace(ctx,series,mode,q?.flagged || [],start,end,203,y+15+(block-34.5)/2,328,14.5,shared))
+        const plotTop=y+15, plotHeight=block-15-(i===0&&k===0?9:4);
+        if (!trace(ctx,series,q?.flagged || [],start,end,203,plotTop,328,plotHeight,shared))
           text(info.norm?'No retained samples in this window':'Corrected trace unavailable',203,y+block-6,7,muted);
         if (i===0 && k===0) {
           text('0',203,y+block-.5,6,muted);
@@ -211,7 +212,7 @@ const FPVizReport = (() => {
       top+=h;
     });
     box(20,bottom-39,572,.6,'#bfd0d8');
-    text('Processed · Adaptive 5/10/20 Z ranges (clipped for display) · Amber: flags · Peak QC (70/30); review flags do not deduct points.',20,bottom-23,8,muted);
+    text('Processed · '+(shared?'Shared Y limits':'Independent Y limits')+' · 5/10/20 Z scale bars · Amber: artifact markers · Peak QC (70/30)',20,bottom-23,8,muted,false,510);
     text('QC / 100',592,bottom-23,8,ink,true,55,'right');
   }
 
@@ -229,7 +230,7 @@ const FPVizReport = (() => {
     // the same horizontal time scale.
     const span=seconds ?? Math.max(1,...rows.map(({data}) =>
       data.info ? data.info.raw_last-data.info.raw_first : 0));
-    const shared=null; // PDF always uses the same Z scale.
+    const shared=shareY ? FPVizBatch.sharedQCScale(rows,seconds) : null;
     for (let i=0;i<rows.length;i+=perPage) {
       progress(images.length+1,Math.ceil(rows.length/perPage));
       const group=rows.slice(i,i+perPage);
