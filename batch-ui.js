@@ -84,7 +84,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.42.0');
+      worker = new Worker('batch-worker.js?v=0.42.1');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -705,7 +705,7 @@ function miniChart(series, title, options = {}) {
 function batchScore(channel, quality, reviewArtifacts) {
   const area = el('div','batch-score-row');
   const {score,trend,flags,times,plots} = quality;
-  const report = {plots,wave:channel.wave,signal_color:channel.colors.signal};
+  const report = {plots,score,wave:channel.wave,signal_color:channel.colors.signal};
   for (const factor of orderedQualityFactors(score)) {
     const item = el('div','batch-factor');
     const track = el('div','batch-factor-track'), fill = el('div');
@@ -782,7 +782,6 @@ function channelOverview(row, channel, index) {
       const review=$('quality-review-'+index);
       if(review)review.scrollIntoView({block:'start'});
     }));
-    if(raw)plot(raw,'Raw · '+(q.flags?q.flags+' suggested':'No suggested artifacts'),{legend:true,alignTime:true,scaleKey:'qc-raw:'+index,ranges:[...q.flagged,...(d.info.slice?.ranges??[])]});
     if (norm) {
       const trace = plot([{...norm[0],color:channel.colors.signal}],
         normLabel+o.percentile+'% baseline', {ranges:q.flagged});
