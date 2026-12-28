@@ -1,5 +1,5 @@
 'use strict';
-for (const file of ['numerics.js', 'engine.js', 'batch.js']) importScripts(file + self.location.search);
+for (const file of ['numerics.js', 'peak-qc-shared.js', 'engine.js', 'batch.js']) importScripts(file + self.location.search);
 self.onmessage = async ({data}) => {
   try {
     const preview = data.export ? null : value => self.postMessage({preview: value});
