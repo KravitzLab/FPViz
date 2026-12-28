@@ -84,7 +84,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.42.1');
+      worker = new Worker('batch-worker.js?v=0.43.0');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -709,7 +709,7 @@ function batchScore(channel, quality, reviewArtifacts) {
   for (const factor of orderedQualityFactors(score)) {
     const item = el('div','batch-factor');
     const track = el('div','batch-factor-track'), fill = el('div');
-    const fraction = score.value == null || score.reason ? 0 : (Number.isFinite(factor.risk)?1-factor.risk:0);
+    const fraction = score.value == null || score.reason ? 0 : (Number.isFinite(factor.quality)?factor.quality/100:0);
     fill.style.width = 100*fraction+'%';
     fill.style.background = fraction>=.8 ? 'var(--accent)' : fraction>=.5 ? 'var(--warn)' : 'var(--danger)';
     track.append(fill);
@@ -719,7 +719,7 @@ function batchScore(channel, quality, reviewArtifacts) {
     figure.figure = () => qualityMini(factor,report);
     metricVisibility.observe(figure);
     item.append(heading,figure,track);
-    item.title = factor.risk == null ? 'Unscored' : Math.round(100*factor.risk)+'% risk · '+factor.weight+'% weight';
+    item.title = factor.points == null ? 'Unscored' : factor.points.toFixed(1)+' / '+factor.weight+' points';
     area.append(item);
   }
   const badge = el('div','batch-score');
@@ -730,7 +730,7 @@ function batchScore(channel, quality, reviewArtifacts) {
   head.append(total,qualityTrend(times.map((time,i)=>({start:time*60,end:time*60+300,
     score:{value:trend[i]},newRun:quality.breaks?.[i]}))));
   badge.append(head,qualityLosses(score,flags?reviewArtifacts:null,true));
-  badge.title = score.value == null ? score.reason : 'Technical QC · fixed weighted RMS · higher is better';
+  badge.title = score.value == null ? score.reason : 'Peak QC · fixed 50/30/20 · higher is better';
   area.append(badge);
   return area;
 }
