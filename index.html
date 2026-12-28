@@ -729,8 +729,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media(max-width:650px){#tr-trajectory .plot,#tr-speed .plot{height:265px}}
 
 </style>
-<link rel="stylesheet" href="guide.css?v=0.43.4">
-<link rel="stylesheet" href="batch.css?v=0.43.4">
+<link rel="stylesheet" href="guide.css?v=0.43.5">
+<link rel="stylesheet" href="batch.css?v=0.43.5">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -740,7 +740,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.43.4</span>
+      <span id="appVersion">v0.43.5</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -936,7 +936,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
             <option value="ols">Linear (OLS)</option>
             <option value="lowess">LOWESS (experimental)</option>
           </select>
-          <p id="motionNote" class="hint" hidden>Fits a curve over reference amplitude using a 40% span. Check for loss of real peaks. Peak QC is independent of motion correction.</p>
+          <p id="motionNote" class="hint" hidden>Fits a curve over reference amplitude using a 40% span. Check for loss of real peaks. Peak QC is calculated on the corrected output.</p>
         </div>
         <div class="processing-control">
           <label for="percentile">Baseline percentile <output id="percentileValue">25%</output></label>
@@ -982,7 +982,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 
       <span id="spectralFilterState" class="badge">Filter off</span>
     </div>
-    <p class="hint spectral-warning">Default: fixed 2 Hz low-pass for analysis. Changes here never affect the QC score.</p>
+    <p class="hint spectral-warning">Default: fixed 2 Hz low-pass for analysis. Changing the filter also updates Peak QC.</p>
     <p id="spectralWarning" class="hint spectral-warning" hidden></p>
   </div>
   <div class="spectral-toolbar" id="spectralToolbar" hidden>
@@ -1275,14 +1275,15 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     <p id="qcPCAWaveformNote" class="hint"></p></aside></div>
   <p id="qcPCAMethod" class="hint"></p>
 </dialog>
-<script src="qc-pca.js?v=0.43.4"></script>
-<script src="numerics.js?v=0.43.4"></script>
-<script src="engine.js?v=0.43.4"></script>
-<script src="batch-files.js?v=0.43.4"></script>
-<script src="batch.js?v=0.43.4"></script>
-<script src="analytics.js?v=0.43.4"></script>
-<script src="sample-data.js?v=0.43.4"></script>
-<script src="tracking-view.js?v=0.43.4"></script>
+<script src="qc-pca.js?v=0.43.5"></script>
+<script src="numerics.js?v=0.43.5"></script>
+<script src="peak-qc-shared.js?v=0.43.5"></script>
+<script src="engine.js?v=0.43.5"></script>
+<script src="batch-files.js?v=0.43.5"></script>
+<script src="batch.js?v=0.43.5"></script>
+<script src="analytics.js?v=0.43.5"></script>
+<script src="sample-data.js?v=0.43.5"></script>
+<script src="tracking-view.js?v=0.43.5"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -1333,7 +1334,7 @@ function closeFitWorker(worker) {
 window.addEventListener('pagehide',()=>idleFitWorkers.forEach((_,worker)=>closeFitWorker(worker)));
 async function fitInBackground(time,values,maximum,signal,key,strategy) {
   if(signal.aborted)return null;
-  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.43.4');
+  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.43.5');
   clearTimeout(idleFitWorkers.get(worker));
   idleFitWorkers.delete(worker);
   let cancel,result;
@@ -2647,8 +2648,8 @@ function qualityFactorLabel(factor,channel) {
   if(['peak_quality','low_frequency','reference_overlap'].includes(key)) {
     const definitions={
       peak_quality:'Compare equally ranked positive and negative excursions. Positive excess is normalized by absolute quiet-pair noise; fast-rise/slow-decay shape contributes a modest bonus.',
-      low_frequency:'Fraction of raw detrended fluorescence power below 2 Hz. Quality increases linearly from 50% to 90% low-frequency power.',
-      reference_overlap:'Pearson correlation between fixed double-exponential-detrended signal and reference before regression. Quality decreases with absolute correlation from 0.05 to 0.85.'
+      low_frequency:'Fraction of processed detrended fluorescence power below 2 Hz. Quality increases linearly from 50% to 90% low-frequency power.',
+      reference_overlap:'Pearson correlation between processed signal and original reference after 30-second detrending. Quality decreases with absolute correlation from 0.05 to 0.85.'
     };
     return qualityLabel('span',label,definitions[key],weight+' points maximum. '+(Number.isFinite(points)?points.toFixed(1)+' points earned.':'Unscored.'));
   }
@@ -2682,7 +2683,7 @@ function qualityGuide(channel) {
   const guide=el('details','quality-guide');
   guide.append(el('summary','','How Peak QC works'),
     el('p','','Peak QC rewards positive-going biological-looking transients that stand out from noise (50%), low-frequency power (30%) and little overlap with the reference (20%). Scores are fixed, additive and have no automatic caps.'),
-    el('p','','The longest continuous retained run is scored independently of analysis settings. Minimum 60 seconds; under three minutes is provisional. Quiet or negative-going biology may score poorly, so inspect traces and experimental groups before excluding data.'));
+    el('p','','The longest continuous retained run of the processed signal is scored. Minimum 60 seconds; under three minutes is provisional. Quiet or negative-going biology may score poorly, so inspect traces and experimental groups before excluding data.'));
   return guide;
 }
 
@@ -2885,7 +2886,7 @@ function qualityMini(factor, channel) {
         for(let i=0;i<d.x.length;i++)draw('circle',{cx:21+170*(d.x[i]-loX)/Math.max(1e-12,hiX-loX),cy:51-45*(d.y[i]-loY)/Math.max(1e-12,hiY-loY),r:1.5,fill:color,opacity:.65});
         txt(2,10,'F');txt(193,64,'Ref','end');txt(2,70,'r = '+factor.value.toFixed(3));
         svg.setAttribute('aria-label','Sampled detrended paired signal/reference scatter, full-data Pearson r '+factor.value.toFixed(3));
-        figure.title='Scatter displays up to 160 evenly sampled pairs from the fixed bleaching correction. Full retained pairs determine Pearson r, not just displayed dots.';
+        figure.title='Scatter displays up to 160 evenly sampled pairs from the detrended processed signal and original reference. Full retained pairs determine Pearson r, not just displayed dots.';
       }
     }
     figure.append(svg,caption);return figure;
@@ -5103,9 +5104,9 @@ $('renameChannels').onclick=()=>openChannelDialog();
 update();
 render();
 </script>
-<script src="qc-report.js?v=0.43.4"></script>
-<script src="batch-ui.js?v=0.43.4"></script>
-<script src="guide.js?v=0.43.4"></script>
+<script src="qc-report.js?v=0.43.5"></script>
+<script src="batch-ui.js?v=0.43.5"></script>
+<script src="guide.js?v=0.43.5"></script>
 </body></html>
 
 
