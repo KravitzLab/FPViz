@@ -216,14 +216,21 @@ const FPVizReport = (() => {
         box(539,y+3,53,block-6,'#f0f5f7');
         const reason=score?.reason || '';
         const short=reason.includes('five upward')?'Few peaks':reason.includes('five peaks')?'Few timed peaks':reason.includes('60 seconds')?'Short trace':reason.includes('5 Hz')?'Low rate':reason.includes('Uneven')?'Uneven time':reason.includes('reference is flat')?'Flat reference':reason.includes('Reference fit')?'No ref. fit':reason.includes('baseline')?'No baseline':q?'Low variation':'No QC';
-        text(good?value:'N/A',565,center+(good?1:-4),good?13:11,color,true,50,'center');
-        if(!good)text(short,565,center+4,6,muted,false,50,'center');
         const review=reviews.get(row)?.get(k);
         if(review){
-          text(review.flags.length+' review ›',565,center+13,8,amber,true,50,'center');
+          // Keep the score readable and show each flag, not just its count.
+          const labels={high_frequency:'High-freq noise',sharp_artifact:'Sharp artifacts',motion:'Ref. coupling'};
+          text(good?value:'N/A',565,y+(good?17:13),good?13:10,color,true,50,'center');
+          if(!good)text(short,565,y+22,6,muted,false,50,'center');
+          text('Review ›',565,y+(good?29:32),7.5,amber,true,50,'center');
+          review.flags.forEach((flag,j)=>text(labels[flag.key]??flag.label,565,y+(good?39:41)+j*9,6.4,amber,false,49,'center'));
           links.push({rect:[539,y+3,53,block-6],page:review.page});
           review.back={page,top:y};
-        }else text(q?'No flags':'No QC',565,center+13,7,muted,false,50,'center');
+        }else{
+          text(good?value:'N/A',565,center+(good?1:-4),good?13:11,color,true,50,'center');
+          if(!good)text(short,565,center+4,6,muted,false,50,'center');
+          text(q?'No flags':'No QC',565,center+13,7,muted,false,50,'center');
+        }
       });
       top+=h;
     });
