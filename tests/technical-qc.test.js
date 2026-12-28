@@ -33,39 +33,33 @@ test('technical score decreases with severe added noise, remains defined without
  assert.equal(T.score(fixture(2)).value,null);
  assert.equal(T.score(fixture(10,30)).value,null);
 });
-test('production QC uses exact technical score for each channel; independent of preprocessing',()=>{
+test('production Peak QC uses fixed 50/30/20 score independent of preprocessing',()=>{
  const r=fixture(10,600),e=load(r),q=e('quality_data')[0];
- assert.equal(q.score.protocol,'technical-rms-v1');
- assert.equal(q.score.value,Math.round(T.score(r).value));
- assert.deepEqual(q.score.caps,[]);assert.deepEqual(q.score.losses,[]);
- assert.equal(q.windows.length,2);
- assert(q.windows.every(w=>w.score.protocol==='technical-rms-v1'));
- const historic=q.score.historicalScore;
- assert.equal(q.score.legacyIntegratedValue,historic.value);
+ assert.equal(q.score.protocol,'peak-quality-50-30-20-v1');
+ assert.deepEqual(q.score.factors.map(f=>f.weight),[50,30,20]);
+ close(q.score.peakRawValue,q.score.factors.reduce((a,f)=>a+f.points,0));
+ assert.equal(q.score.value,Math.round(q.score.peakRawValue));
+ assert.deepEqual(q.score.caps,[]);assert.equal(q.windows.length,2);
+ assert(q.windows.every(w=>w.score.protocol===q.score.protocol));
  e('fit');e('motion');e('norm',{percentile:40});e('set_bandpass_filter',{low:.05,high:1});
  assert.equal(e('quality_data')[0].score.value,q.score.value);
  assert.equal(e('quality_data',{start:10,end:200})[0].score.value,q.score.value);
+ assert.equal(e('quality_data')[0].score.peakRawValue,q.score.peakRawValue);
 });
 test('gaps/exclusions use longest uninterrupted run and warn, never bridge',()=>{
  const r=fixture(10,240);r.t=r.t.map((v,i)=>v+(i>=900?10:0));const e=load(r),q=e('quality_data')[0];
  close(q.score.technicalCoverage,1500/2400);
  assert(q.score.technicalWarnings.some(w=>w.includes('longest continuous segment')));
- assert.equal(q.score.value,Math.round(T.score({t:r.t.slice(900),y:r.y.slice(900),x:r.x.slice(900),rate:10}).value));
+ const segment={t:r.t.slice(900).map(v=>v-r.t[900]),y:r.y.slice(900),x:r.x.slice(900),rate:10};
+ close(q.score.peakRawValue,load(segment)('quality_data')[0].score.peakRawValue,1e-7);
 });
-test('technical QC graphics use the exact score inputs without changing scoring',()=>{
- const r=fixture(10,600),a=T.score(r),b=T.score({...r,diagnostics:true});
- assert.equal(a.value,b.value);
- assert.deepEqual(a.components,b.components);
- const d=b.diagnostics;
- for(const key of ['quiet_noise','reference_activity']){
-  const h=d[key];
-  assert.equal(h.counts.reduce((s,v)=>s+v,0)+h.overflow,h.n);
-  close(h.marker,b.components.find(c=>c.key===key).value);
-  assert(h.max>=h.marker);
- }
- assert.equal(d.coincidence.lags.length,7);
- close(Math.max(...d.coincidence.lags.map(v=>v.excess)),b.components[2].value);
- const q=load(r)('quality_data')[0];
- assert.deepEqual(q.score.technicalDiagnostics,d);
- assert(q.windows.every(w=>w.score.technicalDiagnostics===null));
+test('graphics are actual scored values; polarity matters and quiet recordings are not automatically unscored',()=>{
+ const r=fixture(10,600),q=load(r)('quality_data')[0].score;
+ assert.equal(q.peakReference.x.length,160);
+ const f=q.peakFeatures;close(f.excess,Math.max(0,f.positive-f.negative)/Math.max(1e-12,f.noise));
+ close(q.factors[0].points,.5*f.peakQuality);
+ close(q.factors[1].value,1-q.peakSpectrum.fraction);
+ assert(Number.isFinite(q.factors[2].value));
+ const up=fixture(10,180,0.001,.05),down={...up,y:up.y.map(v=>2.2-v)};
+ assert(load(up)('quality_data')[0].score.factors[0].points>load(down)('quality_data')[0].score.factors[0].points);
 });
