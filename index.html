@@ -579,6 +579,9 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 }
 .qc-mini.qc-risk-mini { height:auto; display:block; margin:0; }
 .qc-mini.qc-risk-mini figcaption { white-space:normal; justify-content:flex-start; }
+.qc-mini.qc-risk-mini.qc-measurement svg { height:64px; }
+.qc-mini.qc-risk-mini .qc-measure-label { color:var(--muted); font-size:10px; line-height:1.2; }
+.batch-factor .batch-figure .qc-mini.qc-risk-mini.qc-measurement svg { height:61px; }
 .batch-factor .batch-figure .qc-mini.qc-risk-mini { height:auto; display:block; }
 .qc-mini[data-metric="peaks"] { height:clamp(155px,15cqw,205px); }
 .qc-mini .qc-context { font-size:11px; white-space:nowrap; }
@@ -726,8 +729,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media(max-width:650px){#tr-trajectory .plot,#tr-speed .plot{height:265px}}
 
 </style>
-<link rel="stylesheet" href="guide.css?v=0.42.0">
-<link rel="stylesheet" href="batch.css?v=0.42.0">
+<link rel="stylesheet" href="guide.css?v=0.42.1">
+<link rel="stylesheet" href="batch.css?v=0.42.1">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -737,7 +740,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.42.0</span>
+      <span id="appVersion">v0.42.1</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -1272,14 +1275,14 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     <p id="qcPCAWaveformNote" class="hint"></p></aside></div>
   <p id="qcPCAMethod" class="hint"></p>
 </dialog>
-<script src="qc-pca.js?v=0.42.0"></script>
-<script src="numerics.js?v=0.42.0"></script>
-<script src="engine.js?v=0.42.0"></script>
-<script src="batch-files.js?v=0.42.0"></script>
-<script src="batch.js?v=0.42.0"></script>
-<script src="analytics.js?v=0.42.0"></script>
-<script src="sample-data.js?v=0.42.0"></script>
-<script src="tracking-view.js?v=0.42.0"></script>
+<script src="qc-pca.js?v=0.42.1"></script>
+<script src="numerics.js?v=0.42.1"></script>
+<script src="engine.js?v=0.42.1"></script>
+<script src="batch-files.js?v=0.42.1"></script>
+<script src="batch.js?v=0.42.1"></script>
+<script src="analytics.js?v=0.42.1"></script>
+<script src="sample-data.js?v=0.42.1"></script>
+<script src="tracking-view.js?v=0.42.1"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -1330,7 +1333,7 @@ function closeFitWorker(worker) {
 window.addEventListener('pagehide',()=>idleFitWorkers.forEach((_,worker)=>closeFitWorker(worker)));
 async function fitInBackground(time,values,maximum,signal,key,strategy) {
   if(signal.aborted)return null;
-  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.42.0');
+  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.42.1');
   clearTimeout(idleFitWorkers.get(worker));
   idleFitWorkers.delete(worker);
   let cancel,result;
@@ -2802,7 +2805,52 @@ function qualityMini(factor, channel) {
   if(['quiet_noise','reference_activity','coincidence'].includes(factor.key)){
     const figure=el('figure','qc-mini qc-risk-mini');
     const caption=el('figcaption','',factor.weight+'% weight · '+(Number.isFinite(factor.risk)?Math.round(factor.risk*100)+'% risk':'Unscored'));
-    figure.append(caption);
+    const diagnostic=channel.score?.technicalDiagnostics?.[factor.key];
+    if(diagnostic){
+      figure.classList.add('qc-measurement');
+      figure.dataset.metric=factor.key;
+      const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      svg.setAttribute('viewBox','0 0 200 62');
+      svg.setAttribute('role','img');
+      const draw=(tag,attrs,value)=>{
+        const mark=document.createElementNS(svg.namespaceURI,tag);
+        for(const [key,v] of Object.entries(attrs))mark.setAttribute(key,v);
+        if(value!=null)mark.textContent=value;
+        svg.append(mark);
+      };
+      const ink='var(--muted)',paint=factor.key==='reference_activity'?'#659df0':color||'var(--accent)';
+      const line=(x1,y1,x2,y2,stroke=ink,dash='none')=>draw('line',{x1,y1,x2,y2,stroke,'stroke-width':1,'stroke-dasharray':dash});
+      const label=(x,y,value,anchor='start')=>draw('text',{x,y,fill:ink,'font-size':9,'text-anchor':anchor},value);
+      const left=6,right=194,top=5,base=43,w=right-left,h=base-top;
+      line(left,base,right,base);
+      if(factor.key==='coincidence'){
+        const X=lag=>left+(lag+.6)/1.2*w,Y=v=>base-v*h;
+        line(left,top,right,top,'var(--border)');
+        line(X(0),top,X(0),base,'var(--border)','2 3');
+        if(diagnostic.lags.length){
+          draw('polyline',{points:diagnostic.lags.map(d=>X(d.lag)+','+Y(d.excess)).join(' '),fill:'none',stroke:paint,'stroke-width':1.5});
+          for(const d of diagnostic.lags)draw('circle',{cx:X(d.lag),cy:Y(d.excess),r:d.excess===diagnostic.marker?2.8:1.6,fill:d.excess===diagnostic.marker?'var(--warn)':paint});
+          label(left,top+8,'100%');
+        }else label(100,25,'Too few changes','middle');
+        label(left,56,'−0.6 s');label(100,56,'0','middle');label(right,56,'+0.6 s','end');
+        svg.setAttribute('aria-label','Excess coincidence at seven lags; highest overlap is '+qualityValue(factor.value,factor.key));
+        figure.title='Excess coincidence after chance correction at ±0.6 s. Amber marks the maximum used in QC; vertical scale 0–100%.';
+      }else{
+        const peak=Math.max(1,...diagnostic.counts),bw=w/diagnostic.counts.length;
+        for(const [i,n] of diagnostic.counts.entries()){
+          const bh=h*n/peak;
+          draw('rect',{x:left+i*bw+.5,y:base-bh,width:Math.max(1,bw-1),height:bh,fill:paint,'fill-opacity':.7});
+        }
+        const marker=left+w*diagnostic.marker/diagnostic.max;
+        line(marker,top,marker,base,'var(--warn)','3 2');
+        label(left,56,'0%');label(right,56,(100*diagnostic.max).toPrecision(2)+'%','end');
+        const name=factor.key==='quiet_noise'?'Median scaled quiet-pair deviation':'95th percentile reference deviation';
+        svg.setAttribute('aria-label',name+' '+qualityValue(factor.value,factor.key)+', histogram of '+diagnostic.n+' values');
+        figure.title=name+' (amber line). Histogram of '+diagnostic.n.toLocaleString()+' values; '+diagnostic.overflow.toLocaleString()+' above the displayed range.';
+      }
+      const descriptions={quiet_noise:"Scaled quiet-pair deviations · median",reference_activity:"Reference deviations · 95th percentile",coincidence:"Excess overlap by lag · maximum"};
+      figure.append(el("div","qc-measure-label",descriptions[factor.key]),svg,caption);
+    }else figure.append(caption);
     return figure;
   }
   const figure=el('figure','qc-mini');
@@ -5018,9 +5066,9 @@ $('renameChannels').onclick=()=>openChannelDialog();
 update();
 render();
 </script>
-<script src="qc-report.js?v=0.42.0"></script>
-<script src="batch-ui.js?v=0.42.0"></script>
-<script src="guide.js?v=0.42.0"></script>
+<script src="qc-report.js?v=0.42.1"></script>
+<script src="batch-ui.js?v=0.42.1"></script>
+<script src="guide.js?v=0.42.1"></script>
 </body></html>
 
 
