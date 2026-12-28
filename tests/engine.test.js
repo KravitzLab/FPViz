@@ -470,7 +470,7 @@ test('an unmeasurable peak has no mean shape or fabricated data points', () => {
   assert.deepEqual(channel.plots.sizes, { peaks: [], dips: [], meanPeak: null, meanDip: null });
 });
 
-test('QC previews the final corrected Z-score without advancing the workflow or filtering it', () => {
+test('QC previews the default processed Z-score without advancing the workflow and follows the active filter', () => {
   const call = createEngine();
   call('load', qualityRecording(9800));
   call('set_slice', { ranges: [{ mode: 'exclude', start: 51, end: 73 }] });
@@ -484,11 +484,11 @@ test('QC previews the final corrected Z-score without advancing the workflow or 
   call('norm', { percentile: 40 });
   call('set_bandpass_filter', { low: .1, high: 3 });
   const after = call('quality_data', { includeTrace: true });
-  const norm = call('plots', { stage: 'norm', limit: 20000 });
-  for (const [i, channel] of preview.entries()) {
+  const norm = call('plots', { stage: 'norm', limit: 20000, processed:true });
+  for (const [i, channel] of after.entries()) {
     const { time, z, runs, percentile } = channel.corrected;
     assert.equal(percentile, 40);
-    assert.deepEqual(channel, after[i]);
+    assert.notDeepEqual(channel.corrected.z, preview[i].corrected.z);
     assert.equal(time.length, info.n);
     assert.equal(z.length, time.length);
     assert.equal(runs.at(-1), 1);
