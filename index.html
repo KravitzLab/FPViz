@@ -729,8 +729,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media(max-width:650px){#tr-trajectory .plot,#tr-speed .plot{height:265px}}
 
 </style>
-<link rel="stylesheet" href="guide.css?v=0.42.1">
-<link rel="stylesheet" href="batch.css?v=0.42.1">
+<link rel="stylesheet" href="guide.css?v=0.43.0">
+<link rel="stylesheet" href="batch.css?v=0.43.0">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -740,7 +740,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.42.1</span>
+      <span id="appVersion">v0.43.0</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -936,7 +936,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
             <option value="ols">Linear (OLS)</option>
             <option value="lowess">LOWESS (experimental)</option>
           </select>
-          <p id="motionNote" class="hint" hidden>Fits a curve over reference amplitude using a 40% span. Check for loss of real peaks. Technical QC is independent of motion correction.</p>
+          <p id="motionNote" class="hint" hidden>Fits a curve over reference amplitude using a 40% span. Check for loss of real peaks. Peak QC is independent of motion correction.</p>
         </div>
         <div class="processing-control">
           <label for="percentile">Baseline percentile <output id="percentileValue">25%</output></label>
@@ -1275,14 +1275,14 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     <p id="qcPCAWaveformNote" class="hint"></p></aside></div>
   <p id="qcPCAMethod" class="hint"></p>
 </dialog>
-<script src="qc-pca.js?v=0.42.1"></script>
-<script src="numerics.js?v=0.42.1"></script>
-<script src="engine.js?v=0.42.1"></script>
-<script src="batch-files.js?v=0.42.1"></script>
-<script src="batch.js?v=0.42.1"></script>
-<script src="analytics.js?v=0.42.1"></script>
-<script src="sample-data.js?v=0.42.1"></script>
-<script src="tracking-view.js?v=0.42.1"></script>
+<script src="qc-pca.js?v=0.43.0"></script>
+<script src="numerics.js?v=0.43.0"></script>
+<script src="engine.js?v=0.43.0"></script>
+<script src="batch-files.js?v=0.43.0"></script>
+<script src="batch.js?v=0.43.0"></script>
+<script src="analytics.js?v=0.43.0"></script>
+<script src="sample-data.js?v=0.43.0"></script>
+<script src="tracking-view.js?v=0.43.0"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -1333,7 +1333,7 @@ function closeFitWorker(worker) {
 window.addEventListener('pagehide',()=>idleFitWorkers.forEach((_,worker)=>closeFitWorker(worker)));
 async function fitInBackground(time,values,maximum,signal,key,strategy) {
   if(signal.aborted)return null;
-  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.42.1');
+  const worker=idleFitWorkers.keys().next().value??new Worker('fit-worker.js?v=0.43.0');
   clearTimeout(idleFitWorkers.get(worker));
   idleFitWorkers.delete(worker);
   let cancel,result;
@@ -2617,40 +2617,40 @@ function orderedQualityFactors(score) { return rawQualityFactors(score); }
 
 function qualityValue(value,key) {
   if(!Number.isFinite(value))return '—';
-  if(['quiet_noise','reference_activity','coincidence','low_fraction'].includes(key))return (value*100).toFixed(2)+'%';
+  if(['low_frequency','low_fraction'].includes(key))return (value*100).toFixed(2)+'%';
   if(key==='peak_dominance')return Number(value.toFixed(3)).toString();
+  if(key==='peak_quality')return value.toFixed(2)+'×';
   if(key==='decay_rise')return value.toFixed(2)+'×';
-  if(key==='reference_r')return value.toFixed(3);
+  if(key==='reference_r'||key==='reference_overlap')return value.toFixed(3);
   if(key==='transient_z'||key==='peaks')return value.toFixed(1)+' Z';
   return Number(value.toPrecision(3)).toString();
 }
 
 function qualityLosses(score) {
   const list=el('ul','qc-losses');
-  list.setAttribute('aria-label','Technical QC context');
+  list.setAttribute('aria-label','Peak QC context');
   if(score.value===null)list.append(el('li','qc-loss-note',score.reason||'Unscored'));
-  list.append(el('li','qc-loss-note','Technical QC · 0–100'));
+  list.append(el('li','qc-loss-note','Peak QC · 0–100'));
   for(const warning of score.technicalWarnings??[])list.append(el('li','qc-loss-note',warning));
   return list;
 }
 
 function qualityScoreHelp(score) {
-  return qualityHelp('Technical QC',score.reason||'Fixed weighted RMS of three technical risk fractions. Score = 100 × (1 − √(0.5 × noise² + 0.3 × reference² + 0.2 × coincidence²)).',
-    'Previous integrated QC: '+(score.legacyIntegratedValue??'—')+' · Additive technical QC: '+(Number.isFinite(score.technicalAdditiveValue)?Math.round(score.technicalAdditiveValue):'—')+'.',
-    'Higher is better. Weights are not additive point allowances. Biological peaks, asymmetry and activity are not requirements; integrity warnings do not impose automatic score caps.',
-    'Uses the longest continuous retained paired segment, resampled to 5 Hz. Minimum 60 seconds; validated primarily at 5–20 Hz. Review bands are provisional.');
+  return qualityHelp('Peak QC',score.reason||'Does the recording contain positive biological-looking transients that stand out from noise and the reference channel?',
+    '50 points peak quality · 30 low-frequency power · 20 reference overlap.',
+    'Higher is better; no automatic caps. A genuinely quiet or negative-going biological recording can score poorly. Do not exclude recordings solely by QC.',
+    'Fixed recording analysis on the longest continuous retained segment; minimum 60 seconds, primarily tested at 5–20 Hz.');
 }
-
 function qualityFactorLabel(factor,channel) {
   const {key,label,value,weight,points,weak,strong}=factor;
   const {metrics,plots}=channel;
-  if(['quiet_noise','reference_activity','coincidence'].includes(key)) {
+  if(['peak_quality','low_frequency','reference_overlap'].includes(key)) {
     const definitions={
-      quiet_noise:'Robust sample-to-sample fluorescence noise in quiet pairs, divided by the median raw fluorescence. Quiet pairs limit contamination from biological transients.',
-      reference_activity:'95th percentile absolute fractional reference deviation after 1.6 Hz low-pass filtering and 30-second detrending. High reference activity suggests technical contamination.',
-      coincidence:'Excess overlap of the largest 15% of signal/reference differences, allowing up to ±0.6 s lag after fixed filtering and detrending. Higher overlap is higher risk.'
+      peak_quality:'Compare equally ranked positive and negative excursions. Positive excess is normalized by absolute quiet-pair noise; fast-rise/slow-decay shape contributes a modest bonus.',
+      low_frequency:'Fraction of raw detrended fluorescence power below 2 Hz. Quality increases linearly from 50% to 90% low-frequency power.',
+      reference_overlap:'Pearson correlation between fixed double-exponential-detrended signal and reference before regression. Quality decreases with absolute correlation from 0.05 to 0.85.'
     };
-    return qualityLabel('span',label,definitions[key],weight+'% RMS weight. '+(Number.isFinite(factor.risk)?'Technical risk: '+Math.round(100*factor.risk)+'%.':'Unscored.'));
+    return qualityLabel('span',label,definitions[key],weight+' points maximum. '+(Number.isFinite(points)?points.toFixed(1)+' points earned.':'Unscored.'));
   }
   if(key==='peaks') {
     const {prominence:p,dominance:d}=factor;
@@ -2680,10 +2680,9 @@ function qualityFactorLabel(factor,channel) {
 
 function qualityGuide(channel) {
   const guide=el('details','quality-guide');
-  guide.append(el('summary','','How technical QC works'),
-    el('p','','The technical QC score estimates recording quality, not the presence or amplitude of biological signals. Three fixed risks are combined by weighted RMS (50% quiet-pair noise, 30% reference activity, 20% signal/reference coincidence). A severely poor component cannot be offset as easily by good ones. No automatic caps or peak requirements.'),
-    el('p','','QC uses the longest uninterrupted retained paired raw segment, resampled to 5 Hz; minimum 60 seconds. Shorter than 3 minutes is provisional. Flat or nonpositive-baseline channels and unreliable timing are unscored. The score is independent of the bleaching fit, normalization, motion correction and user analysis filter. Exclusions can change it.'),
-    el('p','','The previous peak-based score and its diagnostics are retained for comparison. The five-minute trend uses the new technical score for each complete block. Neither score proves a biological signal, and the color bands are not validated exclusion thresholds.'));
+  guide.append(el('summary','','How Peak QC works'),
+    el('p','','Peak QC rewards positive-going biological-looking transients that stand out from noise (50%), low-frequency power (30%) and little overlap with the reference (20%). Scores are fixed, additive and have no automatic caps.'),
+    el('p','','The longest continuous retained run is scored independently of analysis settings. Minimum 60 seconds; under three minutes is provisional. Quiet or negative-going biology may score poorly, so inspect traces and experimental groups before excluding data.'));
   return guide;
 }
 
@@ -2743,14 +2742,14 @@ function qualityTrend(windows,focusBlock) {
   const marker=shape('circle',{class:'marker',r:3.6,fill:'currentColor'});
   const {tip,show}=qualityTooltip(trend,'',[],visible=>trend.classList.toggle('active',visible));
   const detail=el('p');
-  tip.append(detail,el('p','','Each point is technical QC for five minutes. Click or press Enter to inspect this stretch. The overall score uses the longest retained continuous run.'));
+  tip.append(detail,el('p','','Each point is Peak QC for five minutes. Click or press Enter to inspect this stretch. The overall score uses the longest retained continuous run.'));
   let current=0;
   function select(index) {
     current=index;
     const w=windows[index],score=w.score;
     const title=formatPeakTime(w.start)+'–'+formatPeakTime(w.end)+' · '+(valid(w)?score.value:'Unscored');
     tip.firstChild.textContent=title;
-    detail.textContent=!valid(w)?score.reason:orderedQualityFactors(score).map(f=>f.label+' risk '+Math.round(100*f.risk)+'%').join(' · ');
+    detail.textContent=!valid(w)?score.reason:orderedQualityFactors(score).map(f=>f.label+' '+(Number.isFinite(f.points)?f.points.toFixed(1):'—')+'/'+f.weight).join(' · ');
     trend.setAttribute('aria-valuenow',index+1);
     trend.setAttribute('aria-valuetext',title);
     marker.setAttribute('cx',x(w));
@@ -2802,56 +2801,42 @@ function qualityPeakDensities(up,down,display) {
 
 function qualityMini(factor, channel) {
   const {plots, signal_color:color}=channel;
-  if(['quiet_noise','reference_activity','coincidence'].includes(factor.key)){
-    const figure=el('figure','qc-mini qc-risk-mini');
-    const caption=el('figcaption','',factor.weight+'% weight · '+(Number.isFinite(factor.risk)?Math.round(factor.risk*100)+'% risk':'Unscored'));
-    const diagnostic=channel.score?.technicalDiagnostics?.[factor.key];
-    if(diagnostic){
-      figure.classList.add('qc-measurement');
-      figure.dataset.metric=factor.key;
-      const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-      svg.setAttribute('viewBox','0 0 200 62');
-      svg.setAttribute('role','img');
-      const draw=(tag,attrs,value)=>{
-        const mark=document.createElementNS(svg.namespaceURI,tag);
-        for(const [key,v] of Object.entries(attrs))mark.setAttribute(key,v);
-        if(value!=null)mark.textContent=value;
-        svg.append(mark);
-      };
-      const ink='var(--muted)',paint=factor.key==='reference_activity'?'#659df0':color||'var(--accent)';
-      const line=(x1,y1,x2,y2,stroke=ink,dash='none')=>draw('line',{x1,y1,x2,y2,stroke,'stroke-width':1,'stroke-dasharray':dash});
-      const label=(x,y,value,anchor='start')=>draw('text',{x,y,fill:ink,'font-size':9,'text-anchor':anchor},value);
-      const left=6,right=194,top=5,base=43,w=right-left,h=base-top;
-      line(left,base,right,base);
-      if(factor.key==='coincidence'){
-        const X=lag=>left+(lag+.6)/1.2*w,Y=v=>base-v*h;
-        line(left,top,right,top,'var(--border)');
-        line(X(0),top,X(0),base,'var(--border)','2 3');
-        if(diagnostic.lags.length){
-          draw('polyline',{points:diagnostic.lags.map(d=>X(d.lag)+','+Y(d.excess)).join(' '),fill:'none',stroke:paint,'stroke-width':1.5});
-          for(const d of diagnostic.lags)draw('circle',{cx:X(d.lag),cy:Y(d.excess),r:d.excess===diagnostic.marker?2.8:1.6,fill:d.excess===diagnostic.marker?'var(--warn)':paint});
-          label(left,top+8,'100%');
-        }else label(100,25,'Too few changes','middle');
-        label(left,56,'−0.6 s');label(100,56,'0','middle');label(right,56,'+0.6 s','end');
-        svg.setAttribute('aria-label','Excess coincidence at seven lags; highest overlap is '+qualityValue(factor.value,factor.key));
-        figure.title='Excess coincidence after chance correction at ±0.6 s. Amber marks the maximum used in QC; vertical scale 0–100%.';
-      }else{
-        const peak=Math.max(1,...diagnostic.counts),bw=w/diagnostic.counts.length;
-        for(const [i,n] of diagnostic.counts.entries()){
-          const bh=h*n/peak;
-          draw('rect',{x:left+i*bw+.5,y:base-bh,width:Math.max(1,bw-1),height:bh,fill:paint,'fill-opacity':.7});
-        }
-        const marker=left+w*diagnostic.marker/diagnostic.max;
-        line(marker,top,marker,base,'var(--warn)','3 2');
-        label(left,56,'0%');label(right,56,(100*diagnostic.max).toPrecision(2)+'%','end');
-        const name=factor.key==='quiet_noise'?'Median scaled quiet-pair deviation':'95th percentile reference deviation';
-        svg.setAttribute('aria-label',name+' '+qualityValue(factor.value,factor.key)+', histogram of '+diagnostic.n+' values');
-        figure.title=name+' (amber line). Histogram of '+diagnostic.n.toLocaleString()+' values; '+diagnostic.overflow.toLocaleString()+' above the displayed range.';
+  if(['peak_quality','low_frequency','reference_overlap'].includes(factor.key)){
+    const figure=el('figure','qc-mini qc-measurement'),score=channel.score;
+    const caption=el('figcaption','',Number.isFinite(factor.points)?factor.points.toFixed(1)+' / '+factor.weight+' points':'Unscored');
+    if(!Number.isFinite(factor.points)){figure.append(caption);return figure;}
+    const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+    svg.setAttribute('viewBox','0 0 200 75');svg.setAttribute('role','img');svg.style.width='100%';
+    const draw=(tag,attrs,text)=>{const mark=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))mark.setAttribute(k,v);if(text!=null)mark.textContent=text;svg.append(mark);};
+    const txt=(x,y,t,anchor='start')=>draw('text',{x,y,'font-size':9,fill:'var(--muted)','text-anchor':anchor},t);
+    const bar=(x,y,w,h,fill)=>draw('rect',{x,y,width:Math.max(0,w),height:h,rx:2,fill});
+    if(factor.key==='peak_quality'){
+      const f=score.peakFeatures;
+      if(f){
+        const vals=[f.positive,f.negative,f.noise],max=Math.max(1e-12,...vals);
+        ['Positive','Negative','Noise'].forEach((name,i)=>{const y=4+i*18;txt(2,y+9,name);bar(52,y,112*vals[i]/max,11,[color,'var(--danger)','var(--muted)'][i]);txt(198,y+9,vals[i].toPrecision(3),'end');});
+        txt(2,70,'Excess '+f.excess.toFixed(2)+'× noise · fall/rise '+(Number.isFinite(f.ratio)?f.ratio.toFixed(2)+'×':'—'));
+        svg.setAttribute('aria-label','Actual ranked median positive '+f.positive+', negative '+f.negative+', quiet-pair noise '+f.noise+' in raw fluorescence units.');
+        figure.title='Median top-ranked positive and negative local excursions and absolute quiet-pair noise, on the same raw fluorescence scale. Positive excess divided by noise is '+f.excess.toFixed(2)+'. Shape multiplier '+(.8+.2*f.shape).toFixed(2)+'.';
       }
-      const descriptions={quiet_noise:"Scaled quiet-pair deviations · median",reference_activity:"Reference deviations · 95th percentile",coincidence:"Excess overlap by lag · maximum"};
-      figure.append(el("div","qc-measure-label",descriptions[factor.key]),svg,caption);
-    }else figure.append(caption);
-    return figure;
+    }else if(factor.key==='low_frequency'){
+      const low=Math.max(0,Math.min(1,factor.value));bar(5,16,190*low,18,color);bar(5+190*low,16,190*(1-low),18,'var(--muted)');
+      txt(5,12,'Below 2 Hz');txt(195,12,'≥ 2 Hz','end');txt(5,49,(100*low).toFixed(1)+'%');txt(195,49,(100*(1-low)).toFixed(1)+'%','end');
+      for(const k of [.5,.9])draw('line',{x1:5+190*k,x2:5+190*k,y1:14,y2:38,stroke:'var(--text)','stroke-dasharray':'2 2'});
+      txt(5,68,'50–90% low power maps to 0–30 points');
+      svg.setAttribute('aria-label','Actual scored spectral power fraction below 2 Hz '+(100*low).toFixed(1)+' percent.');
+    }else{
+      const d=score.peakReference;
+      if(d?.x?.length){
+        const loX=Math.min(...d.x),hiX=Math.max(...d.x),loY=Math.min(...d.y),hiY=Math.max(...d.y);
+        draw('path',{d:'M19 4V53H193',stroke:'var(--border)',fill:'none'});
+        for(let i=0;i<d.x.length;i++)draw('circle',{cx:21+170*(d.x[i]-loX)/Math.max(1e-12,hiX-loX),cy:51-45*(d.y[i]-loY)/Math.max(1e-12,hiY-loY),r:1.5,fill:color,opacity:.65});
+        txt(2,10,'F');txt(193,64,'Ref','end');txt(2,70,'r = '+factor.value.toFixed(3));
+        svg.setAttribute('aria-label','Sampled detrended paired signal/reference scatter, full-data Pearson r '+factor.value.toFixed(3));
+        figure.title='Scatter displays up to 160 evenly sampled pairs from the fixed bleaching correction. Full retained pairs determine Pearson r, not just displayed dots.';
+      }
+    }
+    figure.append(svg,caption);return figure;
   }
   const figure=el('figure','qc-mini');
   figure.setAttribute('role','img');
@@ -2965,7 +2950,7 @@ function qualityMini(factor, channel) {
     });
     line(0,y(.1075),200,y(.1075),'var(--muted)',1,'3 3');
     label('Start');label(Math.round(100*coverage)+'% assessed');label('End');
-    description='Local noise index '+index.toFixed(3)+'; '+(100*noisyFraction).toFixed(1)+'% of assessed retained samples above the existing noise threshold. Timeline uses retained time, with cuts omitted. This timeline and spectral fraction are descriptive, not technical QC inputs.';
+    description='Local noise index '+index.toFixed(3)+'; '+(100*noisyFraction).toFixed(1)+'% of assessed retained samples above the existing noise threshold. Timeline uses retained time, with cuts omitted. This timeline and spectral fraction are descriptive, not Peak QC inputs.';
   } else if(factor.key==='low_fraction') {
     // The spectrum is already in decibels. Keep the scoring calculation in linear power.
     const {frequency,power,cutoff}=plots.spectrum;
@@ -3040,7 +3025,7 @@ function qualityStability(channel,focusBlock) {
   const {score}=channel, {valid,spread,deduction}=score.stability, d=score.diagnostics;
   const row=el('div','qc-stability');
   row.append(qualityLabel('span','Local stability',
-    'Descriptive legacy stability checks only. They do not penalize technical QC.'));
+    'Descriptive legacy stability checks only. They do not penalize Peak QC.'));
   row.append(el('span','',d.amplitudeRatio===null?'Local windows unavailable':d.windowCount+' × 60 s · SD ratio '+d.amplitudeRatio.toFixed(2)));
   row.append(el('span','',spread===null?'5-min comparison unavailable':valid+' × 5 min · '+spread.toFixed(1)+' pt spread'));
   if(channel.corrected) {
@@ -3058,7 +3043,7 @@ function qualityArtifacts(channel) {
   const {score}=channel,a=score.artifact;
   const row=el('div','qc-stability qc-artifacts');
   const pct=x=>(x*100).toFixed(1)+'%';
-  row.append(qualityLabel('span','Artifact burden','The legacy artifact indicator compares flagged sample coverage, excess UV peak overlap and extreme excursions. Descriptive only; no automatic technical QC deduction.'));
+  row.append(qualityLabel('span','Artifact burden','The legacy artifact indicator compares flagged sample coverage, excess UV peak overlap and extreme excursions. Descriptive only; no automatic Peak QC deduction.'));
   row.append(el('span','',pct(a.flaggedFraction)+' flagged'+(a.extremePoints?' · '+a.extremeRatio.toFixed(1)+'× extreme excursion':'')));
 
   return row;
@@ -3067,7 +3052,7 @@ function qualityIntegrity(channel) {
   const {score}=channel,d=score.diagnostics, g=d.global;
   const row=el('div','qc-stability');
   const fmt=v=>Number.isFinite(v)?v.toFixed(2):'—';
-  row.append(qualityLabel('span','Integrity & coupling','Descriptive raw integrity and coupling checks. No automatic technical QC caps.'));
+  row.append(qualityLabel('span','Integrity & coupling','Descriptive raw integrity and coupling checks. No automatic Peak QC caps.'));
   row.append(el('span','',(d.rawFraction*100).toFixed(2)+'% repeat/rail · lag |r| '+fmt(g.lagged)+' · squared |r| '+fmt(g.nonlinear)));
 
   return row;
@@ -3111,14 +3096,14 @@ function qualityOverview(channel,focusBlock,reviewArtifacts) {
   total.append(head,qualityLosses(score,reviewArtifacts,true));
   const breakdown=el('div','quality-breakdown');
   for(const factor of orderedQualityFactors(score)) {
-    const {weight,risk}=factor;
+    const {weight,points,quality}=factor;
     const component=el('div','quality-component');
     const meter=el('div','quality-meter'), fill=el('div');
-    const fraction=Number.isFinite(risk)?1-risk:0;
+    const fraction=Number.isFinite(quality)?quality/100:0;
     fill.style.width=score.value===null||score.reason?'0%':fraction*100+'%';
     fill.style.background=fraction>=.8?'var(--accent2)':fraction>=.5?'var(--warn)':'var(--danger)';
     meter.append(fill);
-    const caption=score.value===null?'—':Math.round(100*fraction)+'% component quality';
+    const caption=score.value===null?'—':weight+'% weight · '+points.toFixed(1)+' points';
     component.append(qualityFactorLabel(factor,channel),el('strong','',qualityMetricValue(factor,channel)),qualityMini(factor,channel),meter,el('small','',caption));
     breakdown.append(component);
   }
@@ -5066,9 +5051,9 @@ $('renameChannels').onclick=()=>openChannelDialog();
 update();
 render();
 </script>
-<script src="qc-report.js?v=0.42.1"></script>
-<script src="batch-ui.js?v=0.42.1"></script>
-<script src="guide.js?v=0.42.1"></script>
+<script src="qc-report.js?v=0.43.0"></script>
+<script src="batch-ui.js?v=0.43.0"></script>
+<script src="guide.js?v=0.43.0"></script>
 </body></html>
 
 
