@@ -99,14 +99,14 @@ main.batch-mode #loadStatus { margin:6px 0; }
 .batch-factor-track { height:3px; border-radius:3px; overflow:hidden; background:var(--border); }
 .batch-factor-track div { height:100%; }
 .batch-score {
-  min-width:0; display:grid; align-content:start; gap:3px; padding:7px 9px; border:1px solid var(--border);
-  background:var(--panel2); border-radius:8px;
+  min-width:0; display:grid; align-content:start; gap:3px; padding:7px 9px; border:0;
+  background:transparent;
 }
 .batch-score[data-level="Strong"] { --grade:var(--accent2); }
 .batch-score[data-level="Review"] { --grade:var(--warn); }
 .batch-score[data-level="Poor"] { --grade:var(--danger); }
 .batch-score[data-level="Unscored"] { --grade:var(--muted); }
-.batch-total { display:grid; justify-items:start; gap:0; white-space:nowrap; }
+.batch-total { display:flex; justify-content:center; align-items:center; gap:0; white-space:nowrap; }
 .batch-total strong { font-size:29px; line-height:1.1; }
 .batch-score[data-level="Strong"] .batch-total strong { color:var(--accent2); }
 .batch-score[data-level="Poor"] .batch-total strong { color:var(--danger); }
