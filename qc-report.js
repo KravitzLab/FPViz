@@ -7,6 +7,32 @@ const FPVizReport = (() => {
   const fixedRange = [-10,30], rowHeight=69, plotHeight=47;
   const metrics = [['peak_quality','Peaks'],['reference_overlap','Ref.']];
 
+  // The same simple rounded shield used in the interactive QC badge.
+  const shieldShape=[[0,17],[8,15],[14,11],[18,5],[32,2],[50,0],[68,2],[82,5],[86,11],[92,15],[100,17],[100,31],[98,47],[94,60],[86,73],[75,84],[63,93],[50,100],[37,93],[25,84],[14,73],[6,60],[2,47],[0,31]];
+  function scoreShield(ctx,value,x,y,w,h,color){
+    const tint=!Number.isFinite(value)?'#edf1f3':value>=80?'#e7f3ef':value>=50?'#fff1dc':'#f9e6e6';
+    ctx.save();
+    ctx.beginPath();
+    shieldShape.forEach(([px,py],i)=>{const X=x+w*px/100,Y=y+h*py/100;i?ctx.lineTo(X,Y):ctx.moveTo(X,Y);});
+    ctx.closePath();ctx.fillStyle=tint;ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=.9;ctx.stroke();
+    ctx.fillStyle=color;ctx.font='bold '+(value>=100?12:14)+'px Arial, sans-serif';
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(Number.isFinite(value)?String(value):'N/A',x+w/2,y+h*.45,w*.84);
+    ctx.restore();
+  }
+  // Use balanced integer display points, matching the interactive badge.
+  function reportPoints(score,factor){
+    if(!Number.isFinite(factor?.points))return null;
+    const rows=(score.factors??[]).map(f=>({key:f.key,raw:f.points,max:f.weight}));
+    if(!Number.isFinite(score.value)||!rows.length||rows.some(r=>!Number.isFinite(r.raw)||!Number.isFinite(r.max)))return Math.round(factor.points);
+    for(const r of rows){r.raw=Math.max(0,Math.min(r.max,r.raw));r.points=Math.floor(r.raw);}
+    let remaining=score.value-rows.reduce((sum,r)=>sum+r.points,0);
+    for(const r of [...rows].sort((a,b)=>(b.raw-b.points)-(a.raw-a.points))){
+      if(remaining>0&&r.points<r.max){r.points++;remaining--;}
+    }
+    return rows.find(r=>r.key===factor.key)?.points??Math.round(factor.points);
+  }
+
   // Small image-only PDF container. Byte offsets include the binary JPEG streams.
   function pdf(images) {
     const parts = [], offsets = [0];
@@ -201,7 +227,7 @@ const FPVizReport = (() => {
         const starts=[248,342,436,535];
         metrics.forEach(([key,label],j) => {
           const factor=score?.factors?.find(f=>f.key===key) ?? (key==='decay_rise'?{value:score?.decay_rise}:null);
-          text(label+'  '+(Number.isFinite(factor?.points)?Math.round(factor.points)+'/'+factor.weight:'—'),starts[j],y+11,7.5,ink,false,starts[j+1]-starts[j]-3);
+          text(label+'  '+(Number.isFinite(factor?.points)?reportPoints(score,factor)+'/'+factor.weight:'—'),starts[j],y+11,7.5,ink,false,starts[j+1]-starts[j]-3);
         });
         const series=plots[k]?.series[0];
         const start=info.raw_first, end=start+span;
@@ -212,24 +238,26 @@ const FPVizReport = (() => {
           text('0',203,y+block-.5,6,muted);
           text(endLabel,531,y+block-.5,6,muted,false,45,'right');
         }
-        const center=y+block/2;
         box(539,y+3,53,block-6,'#f0f5f7');
         const reason=score?.reason || '';
         const short=reason.includes('five upward')?'Few peaks':reason.includes('five peaks')?'Few timed peaks':reason.includes('60 seconds')?'Short trace':reason.includes('5 Hz')?'Low rate':reason.includes('Uneven')?'Uneven time':reason.includes('reference is flat')?'Flat reference':reason.includes('Reference fit')?'No ref. fit':reason.includes('baseline')?'No baseline':q?'Low variation':'No QC';
-        const review=reviews.get(row)?.get(k);
+        const review=reviews.get(row)?.get(k),labels={high_frequency:'High-freq noise',sharp_artifact:'Sharp artifacts',motion:'Ref. coupling'};
+        scoreShield(ctx,value,549.5,y+4,32,26,color);
+        if(good){
+          metrics.forEach(([key,label],j)=>{
+            const factor=score.factors?.find(f=>f.key===key),earned=reportPoints(score,factor);
+            const lost=earned===null?null:Math.max(0,factor.weight-earned);
+            text(label,542,y+36+j*7,6.7,muted,false,29);
+            text(lost===null?'—':lost?'−'+lost:'0',589,y+36+j*7,6.7,lost?amber:green,true,18,'right');
+          });
+        }else text(short,565.5,y+38,6.5,muted,false,49,'center');
         if(review){
-          // Keep the score readable and show each flag, not just its count.
-          const labels={high_frequency:'High-freq noise',sharp_artifact:'Sharp artifacts',motion:'Ref. coupling'};
-          text(good?value:'N/A',565,y+(good?17:13),good?13:10,color,true,50,'center');
-          if(!good)text(short,565,y+22,6,muted,false,50,'center');
-          text('Review ›',565,y+(good?29:32),7.5,amber,true,50,'center');
-          review.flags.forEach((flag,j)=>text(labels[flag.key]??flag.label,565,y+(good?39:41)+j*9,6.4,amber,false,49,'center'));
+          text('Review ›',565.5,y+49,7,amber,true,49,'center');
+          review.flags.forEach((flag,j)=>text(labels[flag.key]??flag.label,565.5,y+55+j*5.5,5.9,amber,false,49,'center'));
           links.push({rect:[539,y+3,53,block-6],page:review.page});
           review.back={page,top:y};
         }else{
-          text(good?value:'N/A',565,center+(good?1:-4),good?13:11,color,true,50,'center');
-          if(!good)text(short,565,center+4,6,muted,false,50,'center');
-          text(q?'No flags':'No QC',565,center+13,7,muted,false,50,'center');
+          text(q&&score?.review?.flags?'No flags':q?'Review unavailable':'No QC',565.5,y+57,6.6,muted,false,49,'center');
         }
       });
       top+=h;
