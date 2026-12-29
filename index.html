@@ -751,7 +751,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.44.7</span>
+      <span id="appVersion">v0.44.8</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -1250,7 +1250,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     <label id="batchShareYLabel" hidden title="Use the pooled middle 99% of samples across matching QC traces"><input id="batchShareY" type="checkbox"> Shared Y scale</label>
     <button id="batchCSV" type="button">Summary CSV</button>
     <div id="batchReportTools" hidden>
-      <div id="batchReportDuration" role="group" aria-label="PDF trace duration" title="Time window for the PDF traces">
+      <div id="batchReportDuration" role="group" aria-label="QC trace duration" title="Zoom all QC traces and set the PDF trace duration">
         <button type="button" data-report-seconds="60" aria-pressed="false">1m</button>
         <button type="button" data-report-seconds="300" aria-pressed="false">5m</button>
         <button type="button" data-report-seconds="900" aria-pressed="true">15m</button>
@@ -1288,7 +1288,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 </dialog>
 <script src="qc-pca.js?v=0.44.0"></script>
 <script src="numerics.js?v=0.44.0"></script>
-<script src="peak-qc-shared.js?v=0.44.0"></script>
+<script src="peak-qc-shared.js?v=0.44.8"></script>
 <script src="engine.js?v=0.44.0"></script>
 <script src="batch-files.js?v=0.44.0"></script>
 <script src="batch.js?v=0.44.2"></script>
@@ -2650,9 +2650,10 @@ function qualityLosses(score) {
 }
 
 function qualityReviewRanges(score) {
-  return (score.review?.flags??[]).filter(f=>Number.isFinite(f.time)).map(f=>{
+  return (score.review?.flags??[]).filter(f=>Number.isFinite(f.time)).flatMap(f=>{
+    if(f.periods?.length)return f.periods.map(({start,end})=>({start,end,mode:'flag'}));
     const half=f.key==='motion'?5:1;
-    return {start:f.time-half,end:f.time+half,mode:'flag'};
+    return [{start:f.time-half,end:f.time+half,mode:'flag'}];
   });
 }
 function qualityPointMeter(factor,score,batchMode=false) {
@@ -2660,9 +2661,9 @@ function qualityPointMeter(factor,score,batchMode=false) {
   const fraction=score.value==null||score.reason?0:Math.max(0,Math.min(1,Number.isFinite(factor.quality)?factor.quality/100:0));
   const color=fraction>=.8?'var(--accent2)':fraction>=.5?'var(--warn)':'var(--danger)';
   fill.style.width=100*fraction+'%';fill.style.background=color;track.append(fill);
-  const points=el('span','qc-points-value',Number.isFinite(factor.points)?factor.points.toFixed(1)+'/'+factor.weight:'—');
+  const points=el('span','qc-points-value',Number.isFinite(factor.points)?Math.round(factor.points)+'/'+factor.weight:'—');
   points.style.color=Number.isFinite(factor.points)?color:'var(--muted)';
-  points.setAttribute('aria-label',Number.isFinite(factor.points)?factor.points.toFixed(1)+' of '+factor.weight+' points':'Unscored');
+  points.setAttribute('aria-label',Number.isFinite(factor.points)?Math.round(factor.points)+' of '+factor.weight+' points':'Unscored');
   row.append(track,points);return row;
 }
 function qualityReviewColumn(channel,renderSpectrum=factor=>qualityMini(factor,channel),focusFlag=null) {
@@ -2706,11 +2707,11 @@ function qualityFactorLabel(factor,channel) {
       low_frequency:'Fraction of processed detrended fluorescence power below 2 Hz. Quality increases linearly from 50% to 90% low-frequency power.',
       reference_overlap:'Pearson correlation between processed signal and original reference after 30-second detrending. Quality decreases with absolute correlation from 0.05 to 0.85.'
     };
-    return qualityLabel('span',qualityDisplayLabel(factor),definitions[key],weight+' points maximum. '+(Number.isFinite(points)?points.toFixed(1)+' points earned.':'Unscored.'));
+    return qualityLabel('span',qualityDisplayLabel(factor),definitions[key],weight+' points maximum. '+(Number.isFinite(points)?Math.round(points)+' points earned.':'Unscored.'));
   }
   if(key==='peaks') {
     const {prominence:p,dominance:d}=factor;
-    const pts=f=>f.points===null?'—':Number(f.points.toFixed(1))+' / '+f.weight;
+    const pts=f=>f.points===null?'—':Math.round(f.points)+' / '+f.weight;
     return qualityLabel('span','Peaks',
       'Positive corrected peak heights and negative dip depths use the same detector, quietest-quarter baseline SD and shared magnitude scale. Mirrored histogram bars count detected events; density curves use one bandwidth and scale. The horizontal range is zoomed around the bulk of both distributions; hover the figure for the range and off-scale event counts. Counts and medians include every event. White bars mark medians. The dashed 6 Z marker is the upward median prominence threshold for full credit (40 points), not the minimum threshold for detecting individual peaks.',
       'Prominence: '+qualityValue(p.value,p.key)+' · '+pts(p)+' points. Raw-signal peak dominance: '+qualityValue(d.value,d.key)+' · '+pts(d)+' points. Dominance still uses the original retained raw-signal median peak and dip sizes, not the corrected Z distributions shown here.',
@@ -2727,7 +2728,7 @@ function qualityFactorLabel(factor,channel) {
   const limits=factor.magnitude?'Full points at |r| ≤ 0.05.':points===weight&&(higher?value<strong:value>strong)
     ?'This rounds up to full points.':'Full points at '+qualityValue(strong,key)+(higher?' or higher':' or lower')+'.';
   const result=channel.score.value===null?'This channel is unscored.':
-    points===null?'This measure is unavailable.':qualityValue(value,key)+' earns '+Number(points.toFixed(1))+' of '+weight+' points.';
+    points===null?'This measure is unavailable.':qualityValue(value,key)+' earns '+Math.round(points)+' of '+weight+' points.';
   const detail=key==='transient_z'?metrics.transient_z_count.toLocaleString()+' qualifying corrected peaks. At least five are needed to earn points. A few huge spikes alone cannot earn full credit.':key==='peak_dominance'?
     plots.sizes.peaks.length.toLocaleString()+' peaks and '+plots.sizes.dips.length.toLocaleString()+' dips. Median sizes used for scoring are '+qualityValue(metrics.peak_height)+' and '+qualityValue(metrics.dip_depth)+' AU. A missing direction counts as zero.':
     key==='decay_rise'?'The score uses the middle of the individual fall-to-rise ratios for '+metrics.shape_peaks.toLocaleString()+' peaks at least 1.5 SD high. Dividing the two average times can give a different result.':'';
@@ -2809,7 +2810,7 @@ function qualityTrend(windows,focusBlock) {
     const w=windows[index],score=w.score;
     const title=formatPeakTime(w.start)+'–'+formatPeakTime(w.end)+' · '+(valid(w)?score.value:'Unscored');
     tip.firstChild.textContent=title;
-    detail.textContent=!valid(w)?score.reason:orderedQualityFactors(score).map(f=>f.label+' '+(Number.isFinite(f.points)?f.points.toFixed(1):'—')+'/'+f.weight).join(' · ');
+    detail.textContent=!valid(w)?score.reason:orderedQualityFactors(score).map(f=>f.label+' '+(Number.isFinite(f.points)?Math.round(f.points):'—')+'/'+f.weight).join(' · ');
     trend.setAttribute('aria-valuenow',index+1);
     trend.setAttribute('aria-valuetext',title);
     marker.setAttribute('cx',pctX(x(w)));
@@ -2863,7 +2864,7 @@ function qualityMini(factor, channel) {
   const {plots, signal_color:color}=channel;
   if(['peak_quality','raw_spectrum','reference_overlap'].includes(factor.key)){
     const figure=el('figure','qc-mini qc-risk-mini qc-measurement'),score=channel.score;
-    const caption=el('figcaption','',Number.isFinite(factor.points)?factor.points.toFixed(1)+'/'+factor.weight:'Unscored');
+    const caption=el('figcaption','',Number.isFinite(factor.points)?Math.round(factor.points)+'/'+factor.weight:'Unscored');
     if(factor.key!=='raw_spectrum'&&!Number.isFinite(factor.points)){figure.append(caption);return figure;}
     const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
     svg.setAttribute('viewBox','0 0 200 75');svg.setAttribute('role','img');svg.style.width='100%';
@@ -2997,7 +2998,8 @@ function qualityMini(factor, channel) {
           if(z>=a)draw('line',{x1:px(a),y1:py(at(a)),x2:px(z),y2:py(at(z)),stroke:'var(--muted)','stroke-width':1.1,opacity:.65});
         }
         for(let i=0;i<n;i++)draw('circle',{cx:px(d.x[i]),cy:py(d.y[i]),r:1.5,fill:color,opacity:.65});
-        txt(2,10,'F');txt(193,64,'Ref','end');
+        draw('text',{x:8,y:28.5,transform:'rotate(-90 8 28.5)',fill:'var(--muted)','font-size':9,'text-anchor':'middle'},'F');
+        txt(106,67,'Ref','middle');
         svg.setAttribute('aria-label','Sampled detrended paired signal/reference scatter, full-data Pearson r '+factor.value.toFixed(3));
         figure.title='Scatter displays up to 160 evenly sampled pairs from the detrended processed signal and original reference. The subtle line is an ordinary least-squares fit to the displayed pairs. Full retained pairs determine Pearson r, not just displayed dots.';
       }
@@ -5221,9 +5223,9 @@ $('renameChannels').onclick=()=>openChannelDialog();
 update();
 render();
 </script>
-<script src="qc-report.js?v=0.44.3"></script>
-<script src="batch-ui.js?v=0.44.7"></script>
-<script src="guide.js?v=0.44.2"></script>
+<script src="qc-report.js?v=0.44.8"></script>
+<script src="batch-ui.js?v=0.44.8"></script>
+<script src="guide.js?v=0.44.8"></script>
 </body></html>
 
 
