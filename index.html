@@ -573,6 +573,10 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .qc-review-column { min-width:0; align-self:start; display:grid; align-content:start; gap:4px; font-size:12px; color:var(--muted); overflow-wrap:anywhere; }
 .qc-review-column .qc-review-clear { color:var(--muted); }
 .qc-review-column .qc-review-flag { color:var(--warn); line-height:1.25; }
+.qc-review-column button.qc-review-flag { background:none; border:0; padding:0; margin:0; text-align:left; font:inherit; cursor:pointer; text-decoration:underline; text-underline-offset:2px; overflow-wrap:anywhere; white-space:normal; }
+.qc-review-column button.qc-review-flag:hover { color:var(--text); }
+.qc-points-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:7px; min-width:0; }
+.qc-points-value { font-size:10px; font-variant-numeric:tabular-nums; white-space:nowrap; font-weight:600; }
 .qc-review-column .qc-review-title { color:var(--muted); }
 .qc-review-column .qc-mini { margin:0; }
 
@@ -737,7 +741,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 
 </style>
 <link rel="stylesheet" href="guide.css?v=0.44.0">
-<link rel="stylesheet" href="batch.css?v=0.44.6">
+<link rel="stylesheet" href="batch.css?v=0.44.7">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -747,7 +751,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.44.6</span>
+      <span id="appVersion">v0.44.7</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -2645,7 +2649,23 @@ function qualityLosses(score) {
   return list;
 }
 
-function qualityReviewColumn(channel,renderSpectrum=factor=>qualityMini(factor,channel)) {
+function qualityReviewRanges(score) {
+  return (score.review?.flags??[]).filter(f=>Number.isFinite(f.time)).map(f=>{
+    const half=f.key==='motion'?5:1;
+    return {start:f.time-half,end:f.time+half,mode:'flag'};
+  });
+}
+function qualityPointMeter(factor,score,batchMode=false) {
+  const row=el('div','qc-points-row'), track=el('div',batchMode?'batch-factor-track':'quality-meter'),fill=el('div');
+  const fraction=score.value==null||score.reason?0:Math.max(0,Math.min(1,Number.isFinite(factor.quality)?factor.quality/100:0));
+  const color=fraction>=.8?'var(--accent2)':fraction>=.5?'var(--warn)':'var(--danger)';
+  fill.style.width=100*fraction+'%';fill.style.background=color;track.append(fill);
+  const points=el('span','qc-points-value',Number.isFinite(factor.points)?factor.points.toFixed(1)+'/'+factor.weight:'—');
+  points.style.color=Number.isFinite(factor.points)?color:'var(--muted)';
+  points.setAttribute('aria-label',Number.isFinite(factor.points)?factor.points.toFixed(1)+' of '+factor.weight+' points':'Unscored');
+  row.append(track,points);return row;
+}
+function qualityReviewColumn(channel,renderSpectrum=factor=>qualityMini(factor,channel),focusFlag=null) {
   const {score}=channel, review=score.review, flags=review?.flags??[];
   const column=el('div','qc-review-column');
   column.setAttribute('aria-label','Review flags');
@@ -2660,8 +2680,9 @@ function qualityReviewColumn(channel,renderSpectrum=factor=>qualityMini(factor,c
   for(const flag of flags){
     const time=Number.isFinite(flag.time)?' · '+Math.floor(flag.time/60)+':'+String(Math.floor(flag.time%60)).padStart(2,'0'):'';
     const amount=flag.key==='high_frequency'&&Number.isFinite(flag.value)?' · '+(100*flag.value).toFixed(1)+'%':'';
-    const note=el('span','qc-review-flag','⚠ '+flag.label+amount+time);
-    note.title=flag.detail+' · Review only; no score deduction.';
+    const note=el(focusFlag?'button':'span','qc-review-flag','⚠ '+flag.label+amount+time);
+    if(focusFlag){note.type='button';note.dataset.reviewFlag=flag.key;note.onclick=event=>{event.stopPropagation();focusFlag(flag);};}
+    note.title=flag.detail+' · Review only; no score deduction.'+(focusFlag?(Number.isFinite(flag.time)?' Click to inspect this time.':' Click to inspect the recording.'):'');
     note.setAttribute('aria-label',note.textContent+' — '+flag.detail);
     column.append(note);
   }
@@ -2853,9 +2874,9 @@ function qualityMini(factor, channel) {
       svg.setAttribute('viewBox','0 0 260 108');
       const f=score.peakFeatures,w=f?.waveforms;
       if(w){
-        const unit=f.noise>1e-12?f.noise:1,scaled=f.noise>1e-12;
-        // Crop for display only; the scorer still uses the full ±3 s windows.
-        const P=w.positive.map(v=>v/unit),D=w.negative.map(v=>v/unit),noise=f.noise/unit;
+        // FPViz's QC input is the processed Z-score (qcGain=1). The local
+        // excursion floor is subtracted; don't divide the display by quiet noise.
+        const P=w.positive,D=w.negative,noise=f.noise;
         const limit=1.5,center=w.time.findIndex(t=>Math.abs(t)<1e-9);
         const crop=values=>{
           const points=[];
@@ -2870,13 +2891,13 @@ function qualityMini(factor, channel) {
           return points;
         };
         const peak=crop(P),dip=crop(D);
-        const L=32,R=253,T=16,B=85,x=v=>L+(v+limit)/(2*limit)*(R-L);
+        const L=43,R=253,T=8,B=85,x=v=>L+(v+limit)/(2*limit)*(R-L);
         const rawLo=Math.min(-noise,0,...peak.map(p=>p[1]),...dip.map(p=>p[1])),rawHi=Math.max(noise,0,...peak.map(p=>p[1]),...dip.map(p=>p[1])),pad=Math.max(1e-12,(rawHi-rawLo)*.09);
         const lo=rawLo-pad,hi=rawHi+pad,y=v=>B-(v-lo)/(hi-lo)*(B-T);
         const line=(x1,y1,x2,y2,stroke='var(--border)',dash='')=>draw('line',{x1,y1,x2,y2,stroke,'stroke-dasharray':dash,'stroke-width':.8});
         // Noise is a scale reference (one robust quiet-pair SD), not a CI.
         draw('rect',{x:L,y:y(noise),width:R-L,height:Math.max(0,y(-noise)-y(noise)),fill:'var(--muted)',opacity:.19});
-        line(L,y(0),R,y(0),'var(--muted)','3 3');line(x(0),T,x(0),B,'var(--border)','3 3');
+        line(x(0),T,x(0),B,'var(--border)','3 3');
         line(L,T,L,B);line(L,B,R,B);
         const Ylabel=v=>Math.abs(v)>=10?v.toFixed(0):Math.abs(v)>=1?v.toFixed(1):Number(v.toPrecision(2)).toString();
         for(const v of [0,rawHi,rawLo].filter((v,i,a)=>a.indexOf(v)===i&&(v===0||Math.abs(y(v)-y(0))>=12))){line(L-3,y(v),L,y(v));txt(L-5,y(v)+3,Ylabel(v),'end');}
@@ -2908,8 +2929,7 @@ function qualityMini(factor, channel) {
               line(xx,yy-3,xx,yy+3,'var(--text)');
               line(xx,yy+3,xx,B,'var(--muted)','2 3');
             }
-            // Place short labels only when the duration has room.
-            if(Math.abs(xx-zero)>34)txt((xx+zero)/2,yy-5,label,'middle');
+
           }
           line(x(0),y(half)-3,x(0),y(half)+3,'var(--text)');
         }
@@ -2917,12 +2937,11 @@ function qualityMini(factor, channel) {
           draw('circle',{cx:x(0),cy:y(P[center]),r:2.5,fill:color});
           draw('circle',{cx:x(0),cy:y(D[center]),r:2.5,fill:'var(--danger)'});
         }
-        txt(L,10,scaled?'Amplitude / noise':'Amplitude (AU)');
-        txt(R,10,'±1 SD','end');
-        txt(R,105,'Time (s)','end');
-        caption.textContent='Fall/rise '+(Number.isFinite(f.ratio)?f.ratio.toFixed(2)+'×':'—')+' · '+factor.points.toFixed(1)+'/'+factor.weight;
-        svg.setAttribute('aria-label','Scored positive and negative median aligned excursions from minus 1.5 to plus 1.5 seconds, shaded plus or minus one quiet-pair noise SD. Half-height rise (dashed) and fall (solid) widths illustrate the positive median waveform. Edge arrows indicate durations extending beyond the plot. Median peak '+f.positive+', median dip '+f.negative+', noise '+f.noise+' processed fluorescence units.');
-        figure.title='Median waveforms of the exact top-ranked excursions, aligned at 0 s to each extremum relative to its scored local baseline. Missing ranked events contribute zero, just as in QC. Green = positive; red = negative; gray band = one robust quiet-pair noise SD, not a confidence interval. Half-height markers show the rise (dashed) and fall (solid) of the displayed positive median waveform; arrows mean the crossing is outside the view. The scored fall/rise ratio is calculated across individual peaks, so it need not equal the illustrated widths. Positive excess '+f.excess.toFixed(2)+'× noise; scored decay/rise '+(Number.isFinite(f.ratio)?f.ratio.toFixed(2):'unavailable')+'.';
+        draw('text',{x:10,y:(T+B)/2,transform:'rotate(-90 10 '+(T+B)/2+')',fill:'var(--muted)','font-size':9,'text-anchor':'middle'},'Z-score');
+        txt((L+R)/2,105,'Time (s)','middle');
+        txt(R-2,T+9,'Fall/rise '+(Number.isFinite(f.ratio)?f.ratio.toFixed(2)+'×':'—'),'end');
+        svg.setAttribute('aria-label','Scored positive and negative median aligned excursions from minus 1.5 to plus 1.5 seconds, in local-baseline-relative processed Z-score units, shaded plus or minus one quiet-pair noise SD. Half-height rise (dashed) and fall (solid) widths illustrate the positive median waveform. Edge arrows indicate durations extending beyond the plot. Median peak '+f.positive+', median dip '+f.negative+', noise '+f.noise+' processed fluorescence units.');
+        figure.title='Median waveforms of the exact top-ranked excursions, aligned at 0 s to each extremum relative to its scored local baseline. Missing ranked events contribute zero, just as in QC. Green = positive; red = negative; amplitudes are local-baseline-relative processed Z-scores. Gray band = one robust quiet-pair noise SD, not a confidence interval. Half-height markers show the rise (dashed) and fall (solid) of the displayed positive median waveform; arrows mean the crossing is outside the view. The scored fall/rise ratio is calculated across individual peaks, so it need not equal the illustrated widths. Positive excess '+f.excess.toFixed(2)+'× noise; scored decay/rise '+(Number.isFinite(f.ratio)?f.ratio.toFixed(2):'unavailable')+'.';
       }else{txt(130,52,'Waveforms unavailable','middle');}
     }else if(factor.key==='raw_spectrum'){
       svg.setAttribute('viewBox','0 0 260 108');
@@ -2968,13 +2987,22 @@ function qualityMini(factor, channel) {
       if(d?.x?.length){
         const loX=Math.min(...d.x),hiX=Math.max(...d.x),loY=Math.min(...d.y),hiY=Math.max(...d.y);
         draw('path',{d:'M19 4V53H193',stroke:'var(--border)',fill:'none'});
-        for(let i=0;i<d.x.length;i++)draw('circle',{cx:21+170*(d.x[i]-loX)/Math.max(1e-12,hiX-loX),cy:51-45*(d.y[i]-loY)/Math.max(1e-12,hiY-loY),r:1.5,fill:color,opacity:.65});
+        const n=d.x.length,px=v=>21+170*(v-loX)/Math.max(1e-12,hiX-loX),py=v=>51-45*(v-loY)/Math.max(1e-12,hiY-loY);
+        const mx=d.x.reduce((a,v)=>a+v,0)/n,my=d.y.reduce((a,v)=>a+v,0)/n;
+        let xx=0,xy=0;for(let i=0;i<n;i++){const dx=d.x[i]-mx;xx+=dx*dx;xy+=dx*(d.y[i]-my);}
+        if(xx>0&&hiY>loY){
+          const slope=xy/xx,at=x=>my+slope*(x-mx);
+          let a=loX,z=hiX;
+          if(slope!==0){const p=mx+(loY-my)/slope,q=mx+(hiY-my)/slope;a=Math.max(a,Math.min(p,q));z=Math.min(z,Math.max(p,q));}
+          if(z>=a)draw('line',{x1:px(a),y1:py(at(a)),x2:px(z),y2:py(at(z)),stroke:'var(--muted)','stroke-width':1.1,opacity:.65});
+        }
+        for(let i=0;i<n;i++)draw('circle',{cx:px(d.x[i]),cy:py(d.y[i]),r:1.5,fill:color,opacity:.65});
         txt(2,10,'F');txt(193,64,'Ref','end');
         svg.setAttribute('aria-label','Sampled detrended paired signal/reference scatter, full-data Pearson r '+factor.value.toFixed(3));
-        figure.title='Scatter displays up to 160 evenly sampled pairs from the detrended processed signal and original reference. Full retained pairs determine Pearson r, not just displayed dots.';
+        figure.title='Scatter displays up to 160 evenly sampled pairs from the detrended processed signal and original reference. The subtle line is an ordinary least-squares fit to the displayed pairs. Full retained pairs determine Pearson r, not just displayed dots.';
       }
     }
-    figure.append(svg,caption);return figure;
+    figure.append(svg);if(factor.key==='raw_spectrum')figure.append(caption);return figure;
   }
   const figure=el('figure','qc-mini');
   figure.setAttribute('role','img');
@@ -3222,7 +3250,7 @@ function qualitySpectrumDetails(channel) {
   return details;
 }
 
-function qualityOverview(channel,focusBlock,reviewArtifacts) {
+function qualityOverview(channel,focusBlock,reviewArtifacts,focusFlag) {
   const {score}=channel;
   const overview=el('section','card quality-overview');
   const total=el('div','quality-score');
@@ -3237,15 +3265,10 @@ function qualityOverview(channel,focusBlock,reviewArtifacts) {
   for(const factor of orderedQualityFactors(score)) {
     const {weight,points,quality}=factor;
     const component=el('div','quality-component');
-    const meter=el('div','quality-meter'), fill=el('div');
-    const fraction=Number.isFinite(quality)?quality/100:0;
-    fill.style.width=score.value===null||score.reason?'0%':fraction*100+'%';
-    fill.style.background=fraction>=.8?'var(--accent2)':fraction>=.5?'var(--warn)':'var(--danger)';
-    meter.append(fill);
-    component.append(qualityFactorLabel(factor,channel),el('strong','',qualityMetricValue(factor,channel)),qualityMini(factor,channel),meter);
+    component.append(qualityFactorLabel(factor,channel),el('strong','',qualityMetricValue(factor,channel)),qualityMini(factor,channel),qualityPointMeter(factor,score));
     breakdown.append(component);
   }
-  breakdown.append(qualityReviewColumn(channel));
+  breakdown.append(qualityReviewColumn(channel,undefined,focusFlag));
   const checks=el('div','qc-checks');
   const diagnostics=el('details','quality-guide');
   diagnostics.append(el('summary','','Peak and reference diagnostics (not scored)'));
@@ -3406,6 +3429,11 @@ function qualityViewer(channels) {
     hideQualityHelp();
     show(block.start,300);
   }
+  function focusFlag(flag,index) {
+    hideQualityHelp();
+    if(Number.isFinite(flag.time)){const span=flag.key==='motion'?20:10;show(flag.time-span/2,span);}else show(first,null);
+    const view=views.find(v=>v.index===index);view?.panel.scrollIntoView({block:'center',behavior:'auto'});
+  }
   function card(channel,index) {
     const panel=el('section','card qc-trace');
     if(!channel.corrected) {
@@ -3413,6 +3441,7 @@ function qualityViewer(channels) {
       return panel;
     }
     const {time,z,runs,percentile}=channel.corrected;
+    const highlights=[...channel.suggestions,...qualityReviewRanges(channel.score)];
     const mask=FPVizEngine.artifactMask(time,channel.suggestions);
     const fullLimits=FPVizEngine.traceLimits(z,mask);
     const name=channel.id+' corrected trace';
@@ -3521,7 +3550,7 @@ function qualityViewer(channels) {
       ctx.save();
       ctx.fillStyle=css.getPropertyValue('--warn');
       ctx.globalAlpha=.25;
-      for(const range of channel.suggestions){
+      for(const range of highlights){
         if(range.end<a||range.start>b)continue;
         const x=X(Math.max(a,range.start));
         ctx.fillRect(x,top,Math.max(2,X(Math.min(b,range.end))-x),bottom-top);
@@ -3625,7 +3654,7 @@ function qualityViewer(channels) {
       e.preventDefault();
       show(start+dx*(end-start)/layout.width,qualityView.span,true);
     };
-    views.push({panel,update});
+    views.push({panel,update,index});
     return panel;
   }
   function attach() {
@@ -3637,7 +3666,7 @@ function qualityViewer(channels) {
       if(frame)cancelAnimationFrame(frame);
     };
   }
-  return {card,focusBlock,focusReferenceBin:block=>show(block.start,block.end-block.start),attach};
+  return {card,focusBlock,focusFlag,focusReferenceBin:block=>show(block.start,block.end-block.start),attach};
 }
 
 
@@ -3693,7 +3722,7 @@ async function renderSignalQuality(area) {
     panel.append(header,qualityOverview(channel,viewer.focusBlock,flagged?()=>{
       const review=$('quality-review-'+index);
       if(review)review.scrollIntoView({block:'start'});
-    }:null));
+    }:null,channel.corrected?flag=>viewer.focusFlag(flag,index):null));
     if(channel.plots.referenceTiming) panel.append(referencePanel(channel.plots.referenceTiming,
       channel.metrics.reference_r,channel.corrected?viewer.focusReferenceBin:null));
     panel.append(viewer.card(channel,index));
@@ -5193,7 +5222,7 @@ update();
 render();
 </script>
 <script src="qc-report.js?v=0.44.3"></script>
-<script src="batch-ui.js?v=0.44.6"></script>
+<script src="batch-ui.js?v=0.44.7"></script>
 <script src="guide.js?v=0.44.2"></script>
 </body></html>
 
