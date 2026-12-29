@@ -702,23 +702,18 @@ function miniChart(series, title, options = {}) {
   return box;
 }
 
-function batchScore(channel, quality, reviewArtifacts) {
+function batchScore(channel, quality, reviewArtifacts, focusFlag) {
   const area = el('div','batch-score-row');
   const {score,trend,flags,times,plots} = quality;
   const report = {plots,score,wave:channel.wave,signal_color:channel.colors.signal};
   for (const factor of orderedQualityFactors(score)) {
     const item = el('div','batch-factor');
-    const track = el('div','batch-factor-track'), fill = el('div');
-    const fraction = score.value == null || score.reason ? 0 : (Number.isFinite(factor.quality)?factor.quality/100:0);
-    fill.style.width = 100*fraction+'%';
-    fill.style.background = fraction>=.8 ? 'var(--accent)' : fraction>=.5 ? 'var(--warn)' : 'var(--danger)';
-    track.append(fill);
     const heading = el('div','batch-factor-head');
     heading.append(el('span','',qualityDisplayLabel(factor)),el('strong','',qualityMetricValue(factor,report)));
     const figure = el('div','batch-figure');
     figure.figure = () => qualityMini(factor,report);
     metricVisibility.observe(figure);
-    item.append(heading,figure,track);
+    item.append(heading,figure,qualityPointMeter(factor,score,true));
     item.title = factor.points == null ? 'Unscored' : factor.points.toFixed(1)+' / '+factor.weight+' points';
     area.append(item);
   }
@@ -727,7 +722,7 @@ function batchScore(channel, quality, reviewArtifacts) {
     figure.figure=()=>qualityMini(factor,report);
     metricVisibility.observe(figure);
     return figure;
-  }));
+  },focusFlag));
   const badge = el('div','batch-score');
   badge.dataset.level = score.label;
   const total = el('div','batch-total');
@@ -787,10 +782,16 @@ function channelOverview(row, channel, index) {
       if(batch.active!==row)return;
       const review=$('quality-review-'+index);
       if(review)review.scrollIntoView({block:'start'});
+    },async flag=>{
+      await inspectRecording(row,'quality');
+      if(batch.active!==row)return;
+      const panel=$('quality-heading-'+index)?.closest('.quality-channel');
+      const button=Array.from(panel?.querySelectorAll('button[data-review-flag]')??[]).find(b=>b.dataset.reviewFlag===flag.key);
+      if(button)button.click();
     }));
     if (norm) {
       const trace = plot([{...norm[0],color:channel.colors.signal}],
-        normLabel+o.percentile+'% baseline', {ranges:q.flagged});
+        normLabel+o.percentile+'% baseline', {ranges:[...(q.flagged??[]),...qualityReviewRanges(q.score)]});
       trace.querySelector('.batch-caption').prepend(name);
     } else {
       c.prepend(name);
