@@ -17,7 +17,8 @@ const FPVizReport = (() => {
     ctx.closePath();ctx.fillStyle=tint;ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=.9;ctx.stroke();
     ctx.fillStyle=color;ctx.font='bold '+(value>=100?12:14)+'px Arial, sans-serif';
     ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillText(Number.isFinite(value)?String(value):'N/A',x+w/2,y+h*.45,w*.84);
+    ctx.fillText(Number.isFinite(value)?String(value):'N/A',x+w/2,y+h*.38,w*.84);
+    ctx.font='5.5px Arial, sans-serif';ctx.fillText('beta',x+w/2,y+h*.72,w*.64);
     ctx.restore();
   }
   // Use balanced integer display points, matching the interactive badge.
