@@ -201,7 +201,7 @@ const FPVizReport = (() => {
         const starts=[248,342,436,535];
         metrics.forEach(([key,label],j) => {
           const factor=score?.factors?.find(f=>f.key===key) ?? (key==='decay_rise'?{value:score?.decay_rise}:null);
-          text(label+'  '+(Number.isFinite(factor?.points)?factor.points.toFixed(1)+'/'+factor.weight:'—'),starts[j],y+11,7.5,ink,false,starts[j+1]-starts[j]-3);
+          text(label+'  '+(Number.isFinite(factor?.points)?Math.round(factor.points)+'/'+factor.weight:'—'),starts[j],y+11,7.5,ink,false,starts[j+1]-starts[j]-3);
         });
         const series=plots[k]?.series[0];
         const start=info.raw_first, end=start+span;
