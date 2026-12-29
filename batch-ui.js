@@ -590,9 +590,12 @@ function miniChart(series, title, options = {}) {
       [ymin,ymax] = range;
       canvas.title = shared ? 'Shared Z-score range · pooled middle 99%' : scale.value === 'full' ? 'Full range' :
         scale.selectedOptions[0].title + '. Choose Full range to inspect extremes.';
-      canvas.dataset.ymin = ymin;
-      canvas.dataset.ymax = ymax;
     }
+    if(qcTrace&&Number.isFinite(ymin)&&Number.isFinite(ymax)){
+      ymin=5*Math.floor(ymin/5);ymax=5*Math.ceil(ymax/5);
+      if(ymax<=ymin)ymax=ymin+5;
+    }
+    if(range||qcTrace){canvas.dataset.ymin=ymin;canvas.dataset.ymax=ymax;}
     const digits = v => String(Number(v.toPrecision(3)));
     let left = options.video ? 3 : options.alignTime ? 44 : Math.max(24, ...[ymin,ymax].map(v=>ctx.measureText(digits(v)).width+6));
     let right = w-4, top = 7, bottom = options.video ? h-4 : h-17;
@@ -616,7 +619,7 @@ function miniChart(series, title, options = {}) {
       ctx.textAlign = 'right';
       for (const value of new Set([ymax,ymin])) {
         ctx.fillText(digits(value),left-5,Y(value)+3,left-5);
-        ctx.beginPath(); ctx.moveTo(left,Y(value)); ctx.lineTo(right,Y(value)); ctx.stroke();
+        if(!qcTrace){ctx.beginPath(); ctx.moveTo(left,Y(value)); ctx.lineTo(right,Y(value)); ctx.stroke();}
       }
       const tick = n => options.unit ? digits(n)+options.unit : formatPeakTime(n);
       ctx.fillText(tick(xmax),right,h-2);
@@ -717,7 +720,7 @@ function batchScore(channel, quality, reviewArtifacts, focusFlag) {
   for (const factor of orderedQualityFactors(score)) {
     const item = el('div','batch-factor');
     const heading = el('div','batch-factor-head');
-    heading.append(el('span','',qualityDisplayLabel(factor)),el('strong','',qualityMetricValue(factor,report)));
+    heading.append(qualityFactorLabel(factor,report),el('strong','',qualityMetricValue(factor,report)));
     const figure = el('div','batch-figure');
     figure.figure = () => qualityMini(factor,report);
     metricVisibility.observe(figure);
@@ -865,8 +868,9 @@ function batchRecordingMeta(row,ready) {
     const stem=value=>value.replace(/\.(zip|csv)$/i,'').toLowerCase();
     const repeated=folder&&stem(path.at(-1))===stem(title);
     const identity=folder?(repeated?folder:folder+' / '+title):title;
-    const heading=el('div','batch-folder',number+'   ·   '+identity);
+    const heading=el(ready?'button':'div','batch-folder batch-filename',number+'   ·   '+identity);
     heading.title=record.path;
+    if(ready){heading.type='button';heading.setAttribute('aria-label','Open '+record.path);heading.onclick=event=>{event.stopPropagation();inspectRecording(row);};}
     meta.append(heading);
   } else {
     const heading=el('h3','',title);
@@ -891,17 +895,18 @@ function batchRecordingMeta(row,ready) {
       meta.append(periods);
     }
   }
-  if(ready) {
+  if(ready&&!qc) {
     const open=el('button','batch-open','Open ›');
     open.setAttribute('aria-label','Open '+record.path);
     meta.append(open);
-  } else meta.append(el('span','batch-state',state==='running'?'Processing…':state==='waiting'?'Queued':'Could not load'));
+  } else if(!ready)meta.append(el('span','batch-state',state==='running'?'Processing…':state==='waiting'?'Queued':'Could not load'));
   return meta;
 }
 
 function refreshBatchRow(row) {
   if (!batch || batch.active) return;
   const {card,record,index,data,state} = row;
+  if(openQualityHelp&&card.contains(openQualityHelp.button))hideQualityHelp();
   batchCharts.remove(card);
   const ready = state === 'done' && !!data.info;
   card.classList.toggle('is-ready',ready);
@@ -954,7 +959,6 @@ function renderBatch() {
   const hints = {
     tracking: 'QC exclusions are carried into tracking. Open a recording to calibrate and clean it up.',
     processing: 'Open a recording to adjust preprocessing or set a filter for one or all.',
-    quality: 'Amber: suggested artifacts · Red: excluded · Green: kept. Open a recording to review ranges or expand Noise · Power spectrum.',
     peaks: 'Open a recording to adjust peak prominence for one or all.',
     events: 'Define events in one recording, then apply its rules to matching files.',
     perievent: 'Run an alignment in one recording, then apply it to matching files.',
