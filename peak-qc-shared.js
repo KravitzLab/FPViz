@@ -282,6 +282,19 @@ function reviewMetrics(record, includeSpectrum=false){
 // Fixed review thresholds, calibrated on 87 unmodified windows and 2,088
 // controlled artifact injections. Review never changes score or excludes data.
 const REVIEW_THRESHOLDS=Object.freeze({highFraction:.40,sharpMax:12,motion:.85});
+// Merge overlapping candidate intervals before counting independent episodes.
+// A single reversal/glitch or continuous coupling period is not a review flag.
+function reviewEpisodes(points,halfWidth){
+ const episodes=[];
+ for(const hit of [...points].sort((a,b)=>a.time-b.time)){
+  const start=hit.time-halfWidth,end=hit.time+halfWidth,last=episodes.at(-1);
+  if(last&&start<=last.end+1e-9){
+   last.end=Math.max(last.end,end);
+   if(hit.value>last.value){last.value=hit.value;last.time=hit.time;}
+  }else episodes.push({start,end,time:hit.time,value:hit.value});
+ }
+ return episodes;
+}
 function review(record,includeSpectrum=false){
  const m=reviewMetrics(record,includeSpectrum),flags=[];
  // Two thirds of flat-spectrum power above the cutoff, capped at 40%.
@@ -289,11 +302,15 @@ function review(record,includeSpectrum=false){
  const highThreshold=Math.min(REVIEW_THRESHOLDS.highFraction,(2/3)*Math.max(0,1-2*m.cutoff/record.rate));
  if(Number.isFinite(m.highFraction)&&m.highFraction>=highThreshold)
   flags.push({key:'high_frequency',label:'High-frequency noise',detail:(100*m.highFraction).toFixed(1)+'% of raw power ≥ '+Number(m.cutoff.toPrecision(3))+' Hz',value:m.highFraction});
- const sharp=m.sharp.filter(v=>v.value>=REVIEW_THRESHOLDS.sharpMax);
- if(sharp.length)flags.push({key:'sharp_artifact',label:'Possible sharp artifacts',detail:sharp.length+' abrupt '+(sharp.length===1?'extremum':'extrema')+' · strongest '+m.sharpMax.toFixed(1)+'× robust difference SD',value:m.sharpMax,time:sharp[0].time,count:sharp.length});
- if(Number.isFinite(m.motion)&&m.motion>=REVIEW_THRESHOLDS.motion){
-  const strongest=m.local.reduce((a,b)=>a.value>b.value?a:b);
-  flags.push({key:'motion',label:'Strong local signal/reference coupling',detail:'90th percentile |r| = '+m.motion.toFixed(2)+' (10 s windows, lags ±0.6 s)',value:m.motion,time:strongest.time});
+ const sharp=reviewEpisodes(m.sharp.filter(v=>v.value>=REVIEW_THRESHOLDS.sharpMax),1);
+ if(sharp.length>=2){
+  const strongest=sharp.reduce((a,b)=>a.value>b.value?a:b);
+  flags.push({key:'sharp_artifact',label:'Possible sharp artifacts',detail:sharp.length+' separate artifact episodes · strongest '+strongest.value.toFixed(1)+'× robust difference SD',value:strongest.value,time:strongest.time,count:sharp.length,periods:sharp});
+ }
+ const coupling=reviewEpisodes(m.local.filter(v=>v.value>=REVIEW_THRESHOLDS.motion),5);
+ if(Number.isFinite(m.motion)&&m.motion>=REVIEW_THRESHOLDS.motion&&coupling.length>=2){
+  const strongest=coupling.reduce((a,b)=>a.value>b.value?a:b);
+  flags.push({key:'motion',label:'Strong local signal/reference coupling',detail:coupling.length+' separate coupling periods · 90th percentile |r| = '+m.motion.toFixed(2),value:m.motion,time:strongest.time,count:coupling.length,periods:coupling});
  }
  return {flags,highFraction:m.highFraction,highThreshold,cutoff:m.cutoff,sharpMax:m.sharpMax,motion:m.motion,...(includeSpectrum?{spectrum:m.spectrum}:{})};
 }
