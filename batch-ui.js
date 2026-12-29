@@ -948,6 +948,11 @@ function renderBatch() {
   batchCharts.disconnect();
   const tools = $('batchStage');
   tools.replaceChildren();
+  if(stage==='quality'){
+    const guide=el('button','qc-math-link','How QC is calculated ›');
+    guide.type='button';guide.setAttribute('aria-haspopup','dialog');guide.onclick=()=>window.FPVizGuide.open('quality');
+    tools.append(guide);
+  }
   if (stage === 'processing') {
     for (const [key,label] of processingViews) {
       const button = el('button','',label);
