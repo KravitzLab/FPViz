@@ -705,6 +705,8 @@ function miniChart(series, title, options = {}) {
 function batchScore(channel, quality, reviewArtifacts) {
   const area = el('div','batch-score-row');
   const {score,trend,flags,times,plots} = quality;
+  const showSpectrum=hasHighFrequencyFlag(score)&&Boolean(score.review?.spectrum);
+  area.classList.toggle('no-spectrum',!showSpectrum);
   const report = {plots,score,wave:channel.wave,signal_color:channel.colors.signal};
   for (const factor of orderedQualityFactors(score)) {
     const item = el('div','batch-factor');
@@ -714,7 +716,7 @@ function batchScore(channel, quality, reviewArtifacts) {
     fill.style.background = fraction>=.8 ? 'var(--accent)' : fraction>=.5 ? 'var(--warn)' : 'var(--danger)';
     track.append(fill);
     const heading = el('div','batch-factor-head');
-    heading.append(el('span','',factor.label),el('strong','',qualityMetricValue(factor,report)));
+    heading.append(el('span','',qualityDisplayLabel(factor)),el('strong','',qualityMetricValue(factor,report)));
     const figure = el('div','batch-figure');
     figure.figure = () => qualityMini(factor,report);
     metricVisibility.observe(figure);
@@ -722,10 +724,10 @@ function batchScore(channel, quality, reviewArtifacts) {
     item.title = factor.points == null ? 'Unscored' : factor.points.toFixed(1)+' / '+factor.weight+' points';
     area.append(item);
   }
-  if(score.review?.spectrum){
+  if(showSpectrum){
     const item=el('div','batch-factor'),heading=el('div','batch-factor-head'),figure=el('div','batch-figure');
     const factor={key:'raw_spectrum',value:score.review.highFraction};
-    heading.append(el('span','','Raw high-frequency power'),el('strong','',(100*factor.value).toFixed(1)+'%'));
+    heading.append(el('span','','High-frequency noise'),el('strong','',(100*factor.value).toFixed(1)+'%'));
     figure.figure=()=>qualityMini(factor,report);metricVisibility.observe(figure);item.append(heading,figure);item.title='Review diagnostic, not scored';area.append(item);
   }
   const badge = el('div','batch-score');
