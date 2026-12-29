@@ -4,7 +4,7 @@
   const dialog = byId(''), page = byId('Page'), nav = byId('Topics');
   const search = byId('Search'), browse = byId('Browse'), back = byId('Back');
   const labels = {start:'Quick start', ...Object.fromEntries(tabs), batch:'Multiple recordings', slice:'Review artifacts',
-    plots:'Reading traces', fixes:'Troubleshooting', spectral:'Frequency filtering', methods:'Why simple QC and filtering?', qcpeak:'Peak quality math', qcref:'Reference overlap math', qcreview:'Review flag math'};
+    plots:'Reading traces', fixes:'Troubleshooting', spectral:'Frequency filtering', methods:'Why simple QC and filtering?', qcpeak:'Peak quality', qcref:'Reference overlap', qcreview:'Review flags'};
   const groups = [
     ['Getting started',['start','load','batch','plots']],
     ['Working with signals',['quality','qcpeak','qcref','qcreview','methods','tracking','processing','spectral','peaks']],
@@ -31,6 +31,27 @@
     '<text x="136" y="39" font-size="15" text-anchor="middle" fill="#102820" font-weight="700">70</text><text x="317" y="39" font-size="15" text-anchor="middle" fill="#14243e" font-weight="700">30</text>'+
     label(190,70,'Total: 100 points')+line('M10 51v4h360v-4',muted),
     'Two scores are added. The review flags are separate and never subtract points.');
+  const dominanceDiagram=diagram(
+    line('M10 48H178 M202 48H370',muted,'3 3')+
+    line('M10 48L30 46L37 12Q49 29 65 45L80 49L92 43L101 12Q113 33 130 47L144 51L154 46L161 19L178 46',green)+
+    line('M202 48L222 46L229 12Q241 29 257 47L267 79L278 49L292 45L300 12Q313 32 329 48L339 82L350 50L358 19L370 46',red)+
+    label(94,91,'Mostly upward peaks')+label(286,91,'Large peaks and dips'),
+    'Both traces have tall upward peaks. The green trace has smaller downward dips, so it earns more peak-quality points, all else equal.');
+  const noiseDiagram=diagram(
+    '<rect x="59" y="44" width="51" height="8" fill="'+green+'" opacity=".18"/><rect x="251" y="35" width="51" height="26" fill="'+red+'" opacity=".18"/>'+
+    line('M10 48L21 47L31 49L39 12Q49 35 58 47L67 46L77 49L86 47L96 49L110 48L120 47L130 12Q144 40 153 47L164 49L178 48',green)+
+    line('M202 48L213 41L223 59L231 12Q242 35 250 47L259 37L267 59L276 41L285 61L295 37L302 48L312 45L322 12Q336 40 345 47L356 36L364 60L370 48',red)+
+    line('M59 65v5h51v-5 M251 65v5h51v-5',muted)+
+    label(94,88,'Quiet between peaks')+label(286,88,'Noisy between peaks'),
+    'Same peak height, different background noise. Peaks are easier to distinguish when the baseline is quieter.');
+  const referenceTraces=diagram(
+    line('M10 35L27 35L36 10Q48 34 65 35L88 34L98 7Q108 34 124 35L144 33L154 14Q165 35 178 35',green)+
+    line('M10 58L25 56L42 60L57 54L74 57L88 61L106 55L124 59L138 56L157 60L178 57',refBlue)+
+    line('M202 35L219 35L228 10Q240 34 257 35L280 34L290 7Q300 34 316 35L336 33L346 14Q357 35 370 35',green)+
+    line('M202 73L219 73L228 48Q240 72 257 73L280 72L290 45Q300 72 316 73L336 71L346 52Q357 73 370 73',refBlue)+
+    label(94,90,'Different fluctuations')+label(286,90,'Shared fluctuations'),
+    'Green: processed fluorescence. Blue: reference. When matching bumps or dips remain in both channels, some nonbiological variation may remain.');
+  const advanced=(title,...parts)=>'<details class="guide-math"><summary>'+title+'</summary>'+parts.map(part=>Array.isArray(part)?'<p><strong>'+part[0]+'.</strong> '+part[1]+'</p>':part).join('')+'</details>';
   const quietDiagram=diagram(
     line('M22 30 L84 28 L146 36 L208 24 L270 31 L332 30',muted)+
     line('M22 30L84 28 M270 31L332 30',refBlue)+line('M146 36L208 24',green)+
@@ -137,43 +158,65 @@
       ['High cutoff','The default is 2 Hz. For fast sensors or other scientifically justified analysis, choose a different fixed cutoff or turn both checkboxes off. Use the same predefined settings for all comparison groups. Filtering can flatten sharp peaks and acausal filtering can smear responses around events.'],
       'The local noise estimate and UV/reference diagnostics are for review, not for automatic smoothing. Filters affect peak detection and Z-scored perievent traces; Peak QC uses the actual processed signal without an acquisition noise floor. Original corrected Z values are preserved in exports.',
       ['methods','peaks','quality','perievent']],
-    quality: ['How Peak QC works',
-      scoreDiagram,
-      ['What the score means','Peak QC looks for positive biological-looking transients that stand out from noise and do not closely follow the reference channel. Peak quality contributes up to 70 points and reference overlap up to 30. It is not a probability that the data are good.'],
-      ['Start with the trace','Use the actual peak/dip plot, reference scatter and point bars in each QC card. Gray shading on the peak plot is one quiet-pair noise SD; it is not an error bar. The badge scores the longest continuous retained run, while its timeline shows five-minute blocks.'],
-      ['Prepare the signal','The final processed fluorescence and original reference are resampled to 5 Hz using anti-aliasing when downsampling. This keeps comparisons at a shared sampling rate. '+refLink('https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.resample_poly.html','Learn about polyphase resampling')+'. A positive affine normalization alone leaves the score unchanged.'],
-      ['Review flags','High-frequency raw noise and four or more large sharp artifacts are separate checks. They never deduct points or automatically remove samples. Clipping and timestamp warnings are separate integrity checks.'],
-      'Quiet or negative-going biology can score poorly. A high score is not proof of biological origin or correct preprocessing. Review traces and experimental groups before excluding data.',
-      ['qcpeak','qcref','qcreview','methods','slice']],
-    qcpeak: ['Peak quality · 70 points',
-      ['1. Estimate quiet noise','For each pair of adjacent samples in the 5 Hz processed trace, calculate their difference Δ. For five successive differences, rank the mean absolute size of the two outer differences (Δ₀ and Δ₄). Keep the central difference Δ₂ only when this flank statistic is in the quietest quarter.'],
-      quietDiagram,
-      ['Robust noise scale','N = 1.4826 × MAD(selected central differences) / √2. MAD is the median absolute deviation around the median, less sensitive to isolated outliers than ordinary SD. The √2 adjusts a difference of two independent equal-variance samples back to an estimated single-sample scale; temporal correlation means this is a robust noise proxy, not a guaranteed noise SD. '+refLink('https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.median_abs_deviation.html','Learn about MAD')+'.'],
-      ['2. Measure peak and dip sizes','Find local extrema on the centered processed signal. For each candidate, take the smallest of its prominence, height above the overall median, and height above the median of each 3-second flanking window. Exclude candidates without both flanks. Apply the same rule to the sign-flipped trace for dips. '+refLink('https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.find_peaks.html','Learn about peak properties')+'.'],
-      peakDiagram,
-      ['Fair comparison','Rank each sign separately and take the median of the top K excursions, where K = the number of 5 Hz samples divided by 90, rounded to the nearest integer (ties to even), minimum five. Missing ranks are filled with zero. Call the positive size P and dip depth D. Positive excess E = max(0, P − D) / max(N, 10⁻¹²). This rewards asymmetric positive peaks rather than large symmetric fluctuations.'],
-      ['3. Reward slower decay','At half of each positive excursion’s height, interpolate the rise and fall crossing times within ±3 seconds around the peak. Take the median of log(fall/rise) over at least five timed ranked peaks and exponentiate it to get R. '+refLink('https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.peak_widths.html','Learn about measuring peak widths')+'. The displayed median waveform’s widths are illustrative; R comes from individual peaks.'],
+    quality: ['What does a good photometry recording look like?',
+      ['First, look at the peaks','A good recording for measuring positive-going activity usually has distinct upward peaks rather than equally large downward dips. FPViz looks for this pattern in the processed fluorescence trace.'],
+      dominanceDiagram,
+      ['Next, look at their shape','Many fluorescence sensors produce a signal that rises quickly and fades more slowly. That shape earns a small bonus.'],
       shapeDiagram,
-      ['4. Convert to points','S = clamp(ln(R) / ln(1.2)); use S = 0 if fewer than five timed peaks. Clamp means limit a value to 0–1. Peak points = 70 × clamp(E / 6) × (0.8 + 0.2 × S). Positive excess of six noise units saturates the amplitude term; the full shape bonus needs fall/rise ≥ 1.2.'],
-      peakCurve,
-      ['Worked example','If P = 7, D = 2, N = 1 and R ≥ 1.2, E = 5, and peak points = 70 × (5 / 6) × 1 ≈ 58.3. If R ≤ 1, the shape factor is 0.8, giving ≈ 46.7 points instead.'],
-      'FPViz’s quiet-pair selection, ranked excursion estimator and scoring thresholds are custom heuristics. The linked references explain underlying mathematical concepts, not validation of the QC formula.',
+      ['Then, look between the peaks','A quiet baseline makes it easier to tell a real response from random fluctuations. A big peak on a noisy trace is less convincing than the same peak on a quiet trace.'],
+      noiseDiagram,
+      ['Finally, compare to the reference','After correction, the fluorescence should not closely follow the reference channel. Shared fluctuations may be movement or other unwanted signals.'],
+      scoreDiagram,
+      ['How to use the score','Read the green peak and red dip curves, the gray noise band, the reference scatter and the points earned. The badge summarizes the longest continuous retained run; the small trend shows five-minute blocks. Click a metric’s ? for more detail.'],
+      ['Review flags','High-frequency raw noise or four or more large abrupt artifacts prompt manual review. They do not subtract QC points.'],
+      'The score is a guide, not a verdict. Some sensors or experiments genuinely produce little activity or downward signals. A high score does not prove that peaks are biological, and a low score is not an automatic reason to exclude data.',
+      ['qcpeak','qcref','qcreview','methods','slice']],
+    qcpeak: ['What makes a good peak? · 70 points',
+      ['1. Peak dominance','Do the upward peaks stand out more than the downward dips? If the two are equally large, the trace may be fluctuating in both directions rather than showing clear positive-going activity.'],
+      dominanceDiagram,
+      ['2. Peak shape','A typical positive transient rises quickly, then gradually returns toward baseline. FPViz measures the rise and fall times at half the peak’s height. A slower fall earns a small bonus, not a requirement that every peak have exactly this shape.'],
+      shapeDiagram,
+      ['3. Quiet noise between peaks','How much does the signal wiggle even when there is no large response? FPViz estimates this from short stretches where the signal is changing slowly. This is called quiet-pair noise. It helps distinguish clear peaks from peaks buried in noise.'],
+      noiseDiagram,
+      ['Putting these together','Imagine the typical upward peak is 7 Z and the typical dip is 2 Z. The upward excess is 5 Z. If quiet noise is 1 Z, that excess is five times the noise. If the noise doubles to 2 Z, the excess is only 2.5 times the noise. The second recording earns fewer points even though its peaks have the same size. Shape can add a modest bonus.'],
+      ['What you see in FPViz','The green curve is the typical positive peak and the red curve is the typical dip. Both are aligned at their extrema. The gray band represents one quiet-pair noise unit above and below zero, not uncertainty around the curves. The fall/rise label describes the timing of individual peaks.'],
+      advanced('Show the exact calculation and math references',
+        ['Prepare the trace','The final processed fluorescence is resampled to 5 Hz using anti-aliasing when downsampling. The common rate makes comparisons more consistent. Positive affine normalization alone leaves the score unchanged. '+refLink('https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.resample_poly.html','Learn about polyphase resampling')+'.'],
+        ['Measure peak and dip sizes','Find local extrema on the centered processed signal. Each excursion is the smallest of its prominence, height above the overall median, and height above the median of each 3-second flanking window. Exclude candidates without both flanks. Apply the same rule to the sign-flipped trace for dips. '+refLink('https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.find_peaks.html','Learn about peak properties')+'.'],
+        peakDiagram,
+        ['Compare like with like','Rank each sign separately and take the median of the top K excursions. K = the number of 5 Hz samples divided by 90, rounded to the nearest integer (ties to even), minimum five. Missing ranks are filled with zero. Call the positive size P and dip depth D.'],
+        ['Measure shape','Interpolate half-height crossing times within ±3 seconds around each ranked positive peak. R = exp(median(log(fall/rise))) over at least five timed ranked peaks. The displayed median waveform’s widths are illustrative; R comes from individual peaks. '+refLink('https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.peak_widths.html','Learn about measuring peak widths')+'.'],
+        ['Estimate quiet noise','For each adjacent pair of samples, calculate their difference Δ. For five successive differences, rank the mean absolute size of the two outer differences (Δ₀ and Δ₄). Keep the central difference Δ₂ only when this flank statistic is in the quietest quarter.'],
+        quietDiagram,
+        ['Robust noise scale','N = 1.4826 × MAD(selected central differences) / √2. MAD is the median absolute deviation around the median, less sensitive to isolated outliers than ordinary SD. The √2 adjusts a difference of two independent equal-variance samples back to an estimated single-sample scale; temporal correlation makes this a robust noise proxy rather than a guaranteed noise SD. '+refLink('https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.median_abs_deviation.html','Learn about MAD')+'.'],
+        ['Convert to points','Positive excess E = max(0, P − D) / max(N, 10⁻¹²). Shape S = clamp(ln(R) / ln(1.2)); use S = 0 if fewer than five timed peaks. Clamp limits a value to 0–1. Peak points = 70 × clamp(E / 6) × (0.8 + 0.2 × S). The amplitude term saturates at six noise units; full shape bonus needs R ≥ 1.2.'],
+        peakCurve,
+        ['Worked example','If P = 7, D = 2, N = 1 and R ≥ 1.2, E = 5 and peak points ≈ 58.3. If R ≤ 1, the shape factor is 0.8 and peak points ≈ 46.7. FPViz’s selection and scoring thresholds are custom heuristics. The links describe the mathematical concepts, not independent validation of this QC formula.']),
       ['quality','qcref','methods']],
-    qcref: ['Reference overlap · 30 points',
-      ['1. Compare residual fluctuations','Resample the processed signal and original reference to 5 Hz. Subtract a centered 151-sample (~30 s) moving average from each, using reflected edges. This reduces shared slow drift before comparison.'],
-      ['2. Measure linear correlation','Pearson correlation r is the covariance of the two detrended channels divided by the product of their standard deviations. It ranges from −1 to +1 and is unitless. The scatter shows paired samples, while the score uses all retained pairs. '+refLink('https://online.stat.psu.edu/stat501/Lesson01','Learn about Pearson correlation (section 1.6)')+'.'],
+    qcref: ['Does the reference look too similar? · 30 points',
+      ['Why use a reference?','A reference channel (often the isosbestic wavelength) can capture movement and other changes that are not the activity we want to measure. FPViz subtracts an estimate of these changes during processing.'],
+      ['What is left after correction?','If the processed fluorescence still has similar bumps and dips to the reference, it may contain leftover shared noise. If the channels fluctuate independently, we have more confidence that the signal is not simply following the reference.'],
+      referenceTraces,
+      ['How to read the scatterplot','Each dot represents two measurements at the same time, one from the reference and one from the processed signal. A scattered cloud is usually better than a clear tilted line. The correlation number (r) is close to zero for little linear relationship and close to +1 or −1 for a strong relationship. Either direction can lose points.'],
       referenceDiagram,
-      ['3. Convert to points','Reference points = 30 × clamp((0.85 − |r|) / 0.80). Absolute correlation penalizes opposite-direction coupling as much as same-direction coupling.'],
-      referenceCurve,
-      ['Worked example','If r = −0.25, reference points = 30 × (0.85 − 0.25) / 0.80 = 22.5. Adding this to 58.3 peak points gives 80.8, displayed as 81.'],
-      'Little residual correlation is not proof that reference correction preserved biology, and shared biology in a reference channel can lower the score.',
+      ['How it affects your score','Little overlap earns all 30 points. Increasing overlap gradually reduces the points, reaching zero when the absolute correlation is 0.85 or higher.'],
+      advanced('Show the exact calculation and math references',
+        ['Remove slow drift','Resample the processed signal and original reference to 5 Hz. Subtract a centered 151-sample (~30 s) moving average from each, using reflected edges.'],
+        ['Compute Pearson correlation','Pearson r is the covariance of the detrended channels divided by the product of their standard deviations. The scatter shows paired samples, while the score uses all retained pairs. '+refLink('https://online.stat.psu.edu/stat501/Lesson01','Learn about Pearson correlation (section 1.6)')+'.'],
+        ['Convert to points','Reference points = 30 × clamp((0.85 − |r|) / 0.80). A score of 30 occurs when |r| ≤ 0.05.'],
+        referenceCurve,
+        ['Worked example','If r = −0.25, reference points = 22.5. Adding 58.3 peak points gives 80.8, displayed as 81.']),
+      'Low reference overlap does not prove that correction preserved biology; true biological activity in the reference can also reduce points.',
       ['quality','qcpeak','methods']],
-    qcreview: ['Review flags · no points deducted',
-      ['High-frequency raw noise','Estimate the power spectrum after removing a local mean from raw fluorescence. Calculate the fraction of power at or above 2 Hz (or 40% of the acquisition rate if lower). The threshold is adjusted for available bandwidth: 13.3% at 5 Hz, 40% at ≥10 Hz. The plotted dB/Hz scale is logarithmic in power; the fraction is calculated in linear power. '+refLink('https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.welch.html','Learn about Welch power spectra')+'.'],
+    qcreview: ['When should I take a closer look?',
+      ['High-frequency noise','Does the original recording contain a lot of very fast wiggles? Some can be removed by filtering, which is why this is only a review flag rather than a score penalty.'],
       flagsDiagram,
-      ['Large artifacts','After resampling raw fluorescence to 5 Hz and detrending it, calculate the smaller of the two absolute differences on either side of a reversing local extremum, relative to robust difference SD. Flag candidates at ≥12 SD and merge overlapping ±1 s intervals. Only four or more separate episodes trigger this review flag.'],
+      ['Large artifacts','Sudden sharp spikes or dips may be caused by cable movement, a dropout or another recording disturbance. Four or more separate large episodes trigger a flag.'],
       artifactDiagram,
-      ['What to do','Review the relevant time on the trace before excluding anything. A biological event may resemble an artifact. Reference overlap is already a score component and does not trigger a separate review flag.'],
+      ['What to do','Inspect the highlighted trace before excluding anything. A biological event may resemble an artifact. Reference overlap is already accounted for in the score.'],
+      advanced('Show the exact thresholds',
+        ['High-frequency power','Estimate the power spectrum after removing a local mean from raw fluorescence. Calculate the fraction of power at or above 2 Hz (or 40% of acquisition rate if lower). The bandwidth-adjusted threshold is 13.3% at 5 Hz and 40% at ≥10 Hz. The fraction uses linear power, although the display uses dB/Hz. '+refLink('https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.welch.html','Learn about Welch power spectra')+'.'],
+        ['Abrupt artifact episodes','After resampling raw fluorescence to 5 Hz and detrending it, calculate the smaller of the absolute differences on either side of a reversing local extremum relative to robust difference SD. Flag candidates at ≥12 SD; merge overlapping ±1 s intervals. Four or more separate episodes trigger the flag.']),
       ['quality','methods','slice']],
     methods: ['Why choose simple, fixed metrics?',
       ['Post-processing quality','Peak QC shares the exact FPX algorithm: 5 Hz anti-aliased peak analysis, positive-minus-negative excursions over post-processing quiet-pair noise and a modest kinetic shape bonus. Peak quality and residual reference overlap contribute 70 and 30 points; raw spectral power is review-only. Filtering and reference correction can change the score; positive affine normalization cannot. A low residual correlation does not prove that regression preserved biological activity.'],
@@ -289,7 +332,7 @@
     const related = parts.pop();
     page.innerHTML = '<small>'+labels[id]+'</small><h2 id="guideHeading">'+title+'</h2>'+
       parts.map(part => Array.isArray(part) ? '<p><strong>'+part[0]+(part[0].endsWith('?')?'':'.')+'</strong> '+part[1]+'</p>'
-        : part.startsWith('<figure>') ? part : '<aside>'+part+'</aside>').join('');
+        : (part.startsWith('<figure>')||part.startsWith('<details')) ? part : '<aside>'+part+'</aside>').join('');
     const footer = document.createElement('footer');
     footer.append(...related.map(link));
     page.append(footer);
