@@ -759,8 +759,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media(max-width:650px){#tr-trajectory .plot,#tr-speed .plot{height:265px}}
 
 </style>
-<link rel="stylesheet" href="guide.css?v=0.44.16">
-<link rel="stylesheet" href="batch.css?v=0.44.16">
+<link rel="stylesheet" href="guide.css?v=0.44.17">
+<link rel="stylesheet" href="batch.css?v=0.44.17">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -770,7 +770,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.44.16</span>
+      <span id="appVersion">v0.44.17</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -1307,7 +1307,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 </dialog>
 <script src="qc-pca.js?v=0.44.0"></script>
 <script src="numerics.js?v=0.44.0"></script>
-<script src="peak-qc-shared.js?v=0.44.16"></script>
+<script src="peak-qc-shared.js?v=0.44.17"></script>
 <script src="engine.js?v=0.44.0"></script>
 <script src="batch-files.js?v=0.44.0"></script>
 <script src="batch.js?v=0.44.2"></script>
@@ -2585,7 +2585,7 @@ function qualityHelp(title,...paragraphs) {
   button.setAttribute('aria-label','Help for '+title);
   button.setAttribute('aria-expanded','false');
   const topics={'Review flags':'qcreview','Peak quality':'qcpeak','Reference overlap':'qcref','Residual reference overlap':'qcref','Peak QC':'quality','Power spectrum':'qcreview','Quiet-pair noise':'qcpeak'};
-  paragraphs.push({topic:topics[title]??'quality',label:'Learn how QC is calculated'});
+  paragraphs.push({topic:topics[title]??'quality',label:'See illustrated explanation and math'});
   qualityTooltip(button,title,paragraphs,onToggle);
   return button;
 }
@@ -2765,14 +2765,14 @@ function qualityFactorLabel(factor,channel) {
   const {metrics,plots}=channel;
   if(['peak_quality','low_frequency','reference_overlap'].includes(key)) {
     const definitions={
-      peak_quality:'Do upward peaks stand out from downward dips and quiet noise? The score compares the typical largest positive peaks with equally ranked negative dips, relative to remaining noise. A fast rise and slower fall earns a small bonus.',
+      peak_quality:'First, are upward peaks taller than downward dips? Next, do they rise quickly and decay more slowly? Finally, how much does the trace wiggle between peaks? Clear upward activity on a quiet background earns more points.',
       low_frequency:'Fraction of processed detrended fluorescence power below 2 Hz. Quality increases linearly from 50% to 90% low-frequency power.',
-      reference_overlap:'How much does the corrected signal still follow the reference channel? After removing slow drift, the absolute Pearson correlation measures remaining similarity. Lower is better: full points at |r| ≤ 0.05, zero at |r| ≥ 0.85.'
+      reference_overlap:'Do bumps in the corrected fluorescence still match bumps in the reference channel? If so, some shared noise or movement may remain. Less similarity earns more points, whether the two channels move in the same or opposite directions.'
     };
     const f=channel.score.peakFeatures,number=v=>Number.isFinite(v)?Number(v.toPrecision(3)).toString():'—';
     const calculation=key==='peak_quality'&&f
-      ?'This recording: median peak '+number(f.positive)+' − median dip '+number(f.negative)+'; quiet noise '+number(f.noise)+'. Positive excess = '+number(f.excess)+'× noise; fall/rise = '+number(f.ratio)+'×.'
-      :key==='reference_overlap'&&Number.isFinite(value)?'This recording: 30 × clamp((0.85 − '+number(Math.abs(value))+') / 0.80) = '+number(points)+' points.':'';
+      ?'This recording: typical peak '+number(f.positive)+' Z, dip '+number(f.negative)+' Z. Fall/rise '+number(f.ratio)+'×. Quiet noise '+number(f.noise)+' Z; the peak–dip difference is '+number(f.excess)+'× the noise.'
+      :key==='reference_overlap'&&Number.isFinite(value)?'This recording: correlation '+number(value)+'. Values closer to zero are better.':'';
     return qualityLabel('span',qualityDisplayLabel(factor),definitions[key],calculation,weight+' points maximum. '+(Number.isFinite(points)?qualityRoundedPoints(channel.score,factor)+' points earned.':'Unscored.'));
   }
   if(key==='peaks') {
@@ -2804,7 +2804,7 @@ function qualityFactorLabel(factor,channel) {
 function qualityGuide(channel) {
   const guide=el('details','quality-guide');
   guide.append(el('summary','','How this recording’s QC score is calculated'),
-    el('p','','Peak QC uses the processed trace resampled to 5 Hz, with scoring on the longest continuous retained run. Positive-going transients are rewarded; genuinely quiet or negative-going biology may score poorly.'));
+    el('p','','Peak QC looks for clear upward peaks, a biological-looking shape, a quiet background and little similarity to the reference. These are the values from your recording.'));
   const {score}=channel,f=score.peakFeatures,peak=score.factors?.find(v=>v.key==='peak_quality'),ref=score.factors?.find(v=>v.key==='reference_overlap');
   const number=v=>Number.isFinite(v)?Number(v.toPrecision(4)).toString():'—';
   const link=(topic,label)=>{
@@ -2812,17 +2812,21 @@ function qualityGuide(channel) {
   };
   if(f&&Number.isFinite(peak?.points)&&Number.isFinite(ref?.points)){
     const grid=el('div','qc-math-live'),p=el('section'),r=el('section');
-    p.append(el('h4','','Peak quality · 70 points'),
-      el('p','','Median of '+f.k+' ranked peaks/dips (each sign): '+number(f.positive)+' / '+number(f.negative)+' Z. Quiet-pair noise: '+number(f.noise)+' Z.'),
+    const peakMath=el('details','qc-math-calculation'),refMath=el('details','qc-math-calculation');
+    peakMath.append(el('summary','','Exact calculation'),
+      el('p','','Median of '+f.k+' ranked peaks/dips per sign; '+f.shapeCount+' timed positive peaks.'),
       el('p','qc-math-equation','E = max(0, ('+number(f.positive)+' − '+number(f.negative)+') / max('+number(f.noise)+', 10⁻¹²)) ≈ '+number(f.excess)+'×'),
-      el('p','','Fall/rise ratio '+number(f.ratio)+'×; '+f.shapeCount+' timed positive peaks. Shape bonus factor: '+number(.8+.2*f.shape)+'.'),
-      el('p','qc-math-equation','70 × clamp(E / 6) × '+number(.8+.2*f.shape)+' ≈ '+number(peak.points)+' points'),
-      link('qcpeak','Peak and quiet-pair noise math'));
-    r.append(el('h4','','Reference overlap · 30 points'),
-      el('p','','Pearson r = '+number(ref.value)+' after removing slow drift from the processed signal and original reference.'),
-      el('p','qc-math-equation','30 × clamp((0.85 − '+number(Math.abs(ref.value))+') / 0.80) ≈ '+number(ref.points)+' points'),
-      el('p','','Both positive and negative correlations reduce points. The maximum is reached at |r| ≤ 0.05.'),
-      link('qcref','Reference overlap math'));
+      el('p','qc-math-equation','70 × clamp(E / 6) × '+number(.8+.2*f.shape)+' ≈ '+number(peak.points)+' points'));
+    refMath.append(el('summary','','Exact calculation'),
+      el('p','qc-math-equation','30 × clamp((0.85 − '+number(Math.abs(ref.value))+') / 0.80) ≈ '+number(ref.points)+' points'));
+    p.append(el('h4','','Peak quality · '+qualityRoundedPoints(score,peak)+' / 70 points'),
+      el('p','','Peak dominance: typical upward peak '+number(f.positive)+' Z vs downward dip '+number(f.negative)+' Z.'),
+      el('p','','Peak shape: fall/rise '+number(f.ratio)+'×.'),
+      el('p','','Quiet noise: '+number(f.noise)+' Z. The upward excess is '+number(f.excess)+' times the noise.'),
+      peakMath,link('qcpeak','How peak quality works'));
+    r.append(el('h4','','Reference overlap · '+qualityRoundedPoints(score,ref)+' / 30 points'),
+      el('p','','Correlation: '+number(ref.value)+'. The closer to zero, the less the processed signal follows the reference.'),
+      refMath,link('qcref','How reference overlap works'));
     grid.append(p,r);guide.append(grid,el('p','qc-math-total',number(peak.points)+' + '+number(ref.points)+' = '+number(score.peakRawValue)+' → '+score.value+' / 100 (displayed score).'));
   }else guide.append(el('p','',score.reason||'Score inputs unavailable.'));
   guide.append(el('p','','Review flags do not deduct points. Minimum 60 seconds; under three minutes is provisional. Never exclude solely on QC.'),link('quality','Illustrated QC guide'));
@@ -5312,9 +5316,9 @@ $('renameChannels').onclick=()=>openChannelDialog();
 update();
 render();
 </script>
-<script src="qc-report.js?v=0.44.16"></script>
-<script src="batch-ui.js?v=0.44.16"></script>
-<script src="guide.js?v=0.44.16"></script>
+<script src="qc-report.js?v=0.44.17"></script>
+<script src="batch-ui.js?v=0.44.17"></script>
+<script src="guide.js?v=0.44.17"></script>
 </body></html>
 
 
