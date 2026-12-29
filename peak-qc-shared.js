@@ -281,9 +281,9 @@ function reviewMetrics(record, includeSpectrum=false){
 
 // Fixed review thresholds, calibrated on 87 unmodified windows and 2,088
 // controlled artifact injections. Review never changes score or excludes data.
-const REVIEW_THRESHOLDS=Object.freeze({highFraction:.40,sharpMax:12,motion:.85});
+const REVIEW_THRESHOLDS=Object.freeze({highFraction:.40,sharpMax:12,minArtifactEpisodes:4});
 // Merge overlapping candidate intervals before counting independent episodes.
-// A single reversal/glitch or continuous coupling period is not a review flag.
+// Count separate artifact episodes, not adjacent samples from the same glitch.
 function reviewEpisodes(points,halfWidth){
  const episodes=[];
  for(const hit of [...points].sort((a,b)=>a.time-b.time)){
@@ -303,14 +303,9 @@ function review(record,includeSpectrum=false){
  if(Number.isFinite(m.highFraction)&&m.highFraction>=highThreshold)
   flags.push({key:'high_frequency',label:'High-frequency noise',detail:(100*m.highFraction).toFixed(1)+'% of raw power ≥ '+Number(m.cutoff.toPrecision(3))+' Hz',value:m.highFraction});
  const sharp=reviewEpisodes(m.sharp.filter(v=>v.value>=REVIEW_THRESHOLDS.sharpMax),1);
- if(sharp.length>=2){
+ if(sharp.length>=REVIEW_THRESHOLDS.minArtifactEpisodes){
   const strongest=sharp.reduce((a,b)=>a.value>b.value?a:b);
   flags.push({key:'sharp_artifact',label:'Possible sharp artifacts',detail:sharp.length+' separate artifact episodes · strongest '+strongest.value.toFixed(1)+'× robust difference SD',value:strongest.value,time:strongest.time,count:sharp.length,periods:sharp});
- }
- const coupling=reviewEpisodes(m.local.filter(v=>v.value>=REVIEW_THRESHOLDS.motion),5);
- if(Number.isFinite(m.motion)&&m.motion>=REVIEW_THRESHOLDS.motion&&coupling.length>=2){
-  const strongest=coupling.reduce((a,b)=>a.value>b.value?a:b);
-  flags.push({key:'motion',label:'Strong local signal/reference coupling',detail:coupling.length+' separate coupling periods · 90th percentile |r| = '+m.motion.toFixed(2),value:m.motion,time:strongest.time,count:coupling.length,periods:coupling});
  }
  return {flags,highFraction:m.highFraction,highThreshold,cutoff:m.cutoff,sharpMax:m.sharpMax,motion:m.motion,...(includeSpectrum?{spectrum:m.spectrum}:{})};
 }
