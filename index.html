@@ -570,6 +570,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .qc-trend .marker { display:none; stroke:var(--panel); stroke-width:1.5; }
 .qc-trend.active .marker { display:block; }
 .quality-breakdown { display:grid; grid-template-columns:minmax(0,1.25fr) repeat(2,minmax(0,1fr)); align-items:end; gap:15px; }
+.quality-breakdown.no-spectrum { grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); }
 .quality-component { min-width:0; display:grid; align-content:start; gap:3px; }
 .quality-component > span { font-size:12px; color:var(--muted); }
 .quality-component strong { font-size:21px; font-weight:650; }
@@ -688,6 +689,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   .quality-overview { gap:10px; padding:10px; }
   .quality-breakdown { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .quality-breakdown .quality-component:first-child { grid-column:1/-1; }
+  .quality-breakdown.no-spectrum .quality-component { grid-column:1/-1; }
 }
 @container (max-width:440px) {
   .quality-overview { grid-template-columns:minmax(0,1fr); justify-items:stretch; }
@@ -695,7 +697,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   .quality-breakdown { width:100%; }
 }
 @container (max-width:295px) {
-  .quality-breakdown { grid-template-columns:minmax(0,1fr); }
+  .quality-breakdown, .quality-breakdown.no-spectrum { grid-template-columns:minmax(0,1fr); }
 }
 
 .usage-footer{padding:18px 12px;text-align:center;color:var(--muted);font-size:12px}.usage-dialog{width:min(440px,calc(100vw - 48px));box-sizing:border-box}.usage-dialog p{line-height:1.5;margin:10px 0;font-size:13px}.usage-dialog .usage-toggle{display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid var(--border);padding:12px 0 4px;font-size:13px}.usage-dialog .usage-toggle .usage-switch{display:inline-flex;align-items:center;gap:8px;flex:none;position:relative;cursor:pointer}.usage-dialog .usage-toggle .usage-switch input{position:absolute;opacity:0;width:1px;height:1px;padding:0;margin:0;accent-color:#38ad86}.usage-switch-track{position:relative;width:42px;height:24px;border-radius:999px;background:#657284;transition:background .15s ease;box-shadow:inset 0 0 0 1px #0002}.usage-switch-track::before{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:white;box-shadow:0 1px 3px #0004;transition:transform .15s ease}.usage-switch input:checked+.usage-switch-track{background:#38ad86}.usage-switch input:checked+.usage-switch-track::before{transform:translateX(18px)}.usage-switch input:focus-visible+.usage-switch-track{outline:2px solid #82d5b6;outline-offset:3px}.usage-switch input:disabled+.usage-switch-track,.usage-switch input:disabled~.usage-switch-state{opacity:.55;cursor:not-allowed}.usage-switch-state{font-size:12px;min-width:20px}.usage-switch-state::before{content:"Off"}.usage-switch input:checked~.usage-switch-state::before{content:"On"}@media(prefers-reduced-motion:reduce){.usage-switch-track,.usage-switch-track::before{transition:none}}.usage-dialog .usage-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px}.usage-dialog .usage-actions form{margin:0 0 0 auto}.usage-dialog .usage-actions small{font-size:11px;color:var(--muted)}
@@ -730,7 +732,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 
 </style>
 <link rel="stylesheet" href="guide.css?v=0.44.0">
-<link rel="stylesheet" href="batch.css?v=0.44.0">
+<link rel="stylesheet" href="batch.css?v=0.44.5">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -740,7 +742,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.44.4</span>
+      <span id="appVersion">v0.44.5</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -2615,6 +2617,8 @@ function qualityLabel(tag,title,...paragraphs) {
 // Display signal strength and shape before noise and reference fit.
 function rawQualityFactors(score) { return score.factors??[]; }
 function orderedQualityFactors(score) { return rawQualityFactors(score); }
+function hasHighFrequencyFlag(score) { return Boolean(score.review?.flags?.some(flag=>flag.key==='high_frequency')); }
+function qualityDisplayLabel(factor) { return factor.key==='reference_overlap'?'Reference overlap':factor.label; }
 
 function qualityValue(value,key) {
   if(!Number.isFinite(value))return '—';
@@ -2656,7 +2660,7 @@ function qualityFactorLabel(factor,channel) {
       low_frequency:'Fraction of processed detrended fluorescence power below 2 Hz. Quality increases linearly from 50% to 90% low-frequency power.',
       reference_overlap:'Pearson correlation between processed signal and original reference after 30-second detrending. Quality decreases with absolute correlation from 0.05 to 0.85.'
     };
-    return qualityLabel('span',label,definitions[key],weight+' points maximum. '+(Number.isFinite(points)?points.toFixed(1)+' points earned.':'Unscored.'));
+    return qualityLabel('span',qualityDisplayLabel(factor),definitions[key],weight+' points maximum. '+(Number.isFinite(points)?points.toFixed(1)+' points earned.':'Unscored.'));
   }
   if(key==='peaks') {
     const {prominence:p,dominance:d}=factor;
@@ -2813,7 +2817,7 @@ function qualityMini(factor, channel) {
   const {plots, signal_color:color}=channel;
   if(['peak_quality','raw_spectrum','reference_overlap'].includes(factor.key)){
     const figure=el('figure','qc-mini qc-risk-mini qc-measurement'),score=channel.score;
-    const caption=el('figcaption','',Number.isFinite(factor.points)?factor.points.toFixed(1)+' / '+factor.weight+' points':'Unscored');
+    const caption=el('figcaption','',Number.isFinite(factor.points)?factor.points.toFixed(1)+'/'+factor.weight:'Unscored');
     if(factor.key!=='raw_spectrum'&&!Number.isFinite(factor.points)){figure.append(caption);return figure;}
     const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
     svg.setAttribute('viewBox','0 0 200 75');svg.setAttribute('role','img');svg.style.width='100%';
@@ -2888,10 +2892,10 @@ function qualityMini(factor, channel) {
           draw('circle',{cx:x(0),cy:y(P[center]),r:2.5,fill:color});
           draw('circle',{cx:x(0),cy:y(D[center]),r:2.5,fill:'var(--danger)'});
         }
-        txt(L,10,scaled?'Amplitude / quiet noise':'Amplitude (AU)');
-        txt(R,10,'±1 noise SD','end');
+        txt(L,10,scaled?'Amplitude / noise':'Amplitude (AU)');
+        txt(R,10,'±1 SD','end');
         txt(R,105,'Time (s)','end');
-        caption.textContent='Half-height rise / fall · '+(Number.isFinite(f.ratio)?f.ratio.toFixed(2)+'×':'—')+' fall/rise · '+factor.points.toFixed(1)+' / '+factor.weight+' points';
+        caption.textContent='Fall/rise '+(Number.isFinite(f.ratio)?f.ratio.toFixed(2)+'×':'—')+' · '+factor.points.toFixed(1)+'/'+factor.weight;
         svg.setAttribute('aria-label','Scored positive and negative median aligned excursions from minus 1.5 to plus 1.5 seconds, shaded plus or minus one quiet-pair noise SD. Half-height rise (dashed) and fall (solid) widths illustrate the positive median waveform. Edge arrows indicate durations extending beyond the plot. Median peak '+f.positive+', median dip '+f.negative+', noise '+f.noise+' processed fluorescence units.');
         figure.title='Median waveforms of the exact top-ranked excursions, aligned at 0 s to each extremum relative to its scored local baseline. Missing ranked events contribute zero, just as in QC. Green = positive; red = negative; gray band = one robust quiet-pair noise SD, not a confidence interval. Half-height markers show the rise (dashed) and fall (solid) of the displayed positive median waveform; arrows mean the crossing is outside the view. The scored fall/rise ratio is calculated across individual peaks, so it need not equal the illustrated widths. Positive excess '+f.excess.toFixed(2)+'× noise; scored decay/rise '+(Number.isFinite(f.ratio)?f.ratio.toFixed(2):'unavailable')+'.';
       }else{txt(130,52,'Waveforms unavailable','middle');}
@@ -2928,9 +2932,9 @@ function qualityMini(factor, channel) {
         const ticks=[.1,1,cut,5].filter((f,i,a)=>f>=first&&f<=last&&a.indexOf(f)===i).sort((a,b)=>a-b);
         let prev=-Infinity;
         for(const f of ticks){const xx=x(f);if(Math.abs(f-cut)>1e-8&&(xx-prev<19||Math.abs(xx-XC)<19))continue;line(xx,B,xx,B+3);txt(xx,B+12,Number(f.toPrecision(2)).toString(),'middle');prev=xx;}
-        txt(L,10,'Power (dB/Hz)');txt(R,10,(100*(1-low)).toFixed(1)+'% ≥ '+Number(cut.toPrecision(3))+' Hz','end');
+        txt(L,10,'Power (dB/Hz)');txt(R,10,'≥ '+Number(cut.toPrecision(3))+' Hz','end');
         txt(R,105,'Frequency (Hz, log)','end');
-        caption.textContent='Raw power · review only (≥'+(100*score.review.highThreshold).toFixed(1)+'% flags review)';
+        caption.textContent='Review limit: '+(100*score.review.highThreshold).toFixed(1)+'%';
         svg.setAttribute('aria-label','Actual detrended Welch power spectrum, log frequency axis, with cutoff '+cut+' Hz and '+(100*low).toFixed(1)+' percent of linear spectral power below cutoff.');
         figure.title='Raw detrended Welch spectrum for manual review, displayed on a fixed 0.1–5 Hz axis (unmeasured frequencies remain blank). Green and translucent red shaded regions divide low and high frequencies at '+cut+' Hz. Percentage is calculated from summed linear (not decibel) power, excluding DC; the plotted dB height is logarithmic.';
       }else{txt(130,52,'Spectrum unavailable','middle');}
@@ -2940,7 +2944,7 @@ function qualityMini(factor, channel) {
         const loX=Math.min(...d.x),hiX=Math.max(...d.x),loY=Math.min(...d.y),hiY=Math.max(...d.y);
         draw('path',{d:'M19 4V53H193',stroke:'var(--border)',fill:'none'});
         for(let i=0;i<d.x.length;i++)draw('circle',{cx:21+170*(d.x[i]-loX)/Math.max(1e-12,hiX-loX),cy:51-45*(d.y[i]-loY)/Math.max(1e-12,hiY-loY),r:1.5,fill:color,opacity:.65});
-        txt(2,10,'F');txt(193,64,'Ref','end');txt(2,70,'r = '+factor.value.toFixed(3));
+        txt(2,10,'F');txt(193,64,'Ref','end');
         svg.setAttribute('aria-label','Sampled detrended paired signal/reference scatter, full-data Pearson r '+factor.value.toFixed(3));
         figure.title='Scatter displays up to 160 evenly sampled pairs from the detrended processed signal and original reference. Full retained pairs determine Pearson r, not just displayed dots.';
       }
@@ -3203,7 +3207,8 @@ function qualityOverview(channel,focusBlock,reviewArtifacts) {
   const head=el('div','qc-score-head');
   head.append(number,qualityTrend(channel.windows,focusBlock));
   total.append(head,qualityLosses(score,reviewArtifacts,true));
-  const breakdown=el('div','quality-breakdown');
+  const showSpectrum=hasHighFrequencyFlag(score)&&Boolean(score.review?.spectrum);
+  const breakdown=el('div','quality-breakdown'+(showSpectrum?'':' no-spectrum'));
   for(const factor of orderedQualityFactors(score)) {
     const {weight,points,quality}=factor;
     const component=el('div','quality-component');
@@ -3212,13 +3217,12 @@ function qualityOverview(channel,focusBlock,reviewArtifacts) {
     fill.style.width=score.value===null||score.reason?'0%':fraction*100+'%';
     fill.style.background=fraction>=.8?'var(--accent2)':fraction>=.5?'var(--warn)':'var(--danger)';
     meter.append(fill);
-    const caption=score.value===null?'—':weight+'% weight · '+points.toFixed(1)+' points';
-    component.append(qualityFactorLabel(factor,channel),el('strong','',qualityMetricValue(factor,channel)),qualityMini(factor,channel),meter,el('small','',caption));
+    component.append(qualityFactorLabel(factor,channel),el('strong','',qualityMetricValue(factor,channel)),qualityMini(factor,channel),meter);
     breakdown.append(component);
   }
-  if(score.review?.spectrum){
+  if(showSpectrum){
     const factor={key:'raw_spectrum',value:score.review.highFraction}, component=el('div','quality-component');
-    component.append(qualityLabel('span','Raw high-frequency power','Diagnostic only. Raw detrended power at or above 2 Hz; the threshold adjusts for measured bandwidth (13.3% at 5 Hz, 40% at ≥10 Hz). No QC deduction.'),el('strong','',(100*factor.value).toFixed(1)+'%'),qualityMini(factor,channel));breakdown.append(component);
+    component.append(qualityLabel('span','High-frequency noise','Diagnostic only. Raw detrended power at or above 2 Hz; the threshold adjusts for measured bandwidth (13.3% at 5 Hz, 40% at ≥10 Hz). No QC deduction.'),el('strong','',(100*factor.value).toFixed(1)+'%'),qualityMini(factor,channel));breakdown.append(component);
   }
   const checks=el('div','qc-checks');
   if(score.review?.flags?.length){
@@ -3239,7 +3243,9 @@ function qualityOverview(channel,focusBlock,reviewArtifacts) {
     diagnosticPlots.append(component);
   }
   diagnostics.append(diagnosticPlots);
-  checks.append(breakdown,diagnostics,qualitySpectrumDetails(channel),qualityStability(channel,focusBlock),qualityArtifacts(channel),qualityIntegrity(channel));
+  checks.append(breakdown,diagnostics);
+  if(showSpectrum)checks.append(qualitySpectrumDetails(channel));
+  checks.append(qualityStability(channel,focusBlock),qualityArtifacts(channel),qualityIntegrity(channel));
   overview.append(checks,total);
   return overview;
 }
@@ -5171,7 +5177,7 @@ update();
 render();
 </script>
 <script src="qc-report.js?v=0.44.3"></script>
-<script src="batch-ui.js?v=0.44.2"></script>
+<script src="batch-ui.js?v=0.44.5"></script>
 <script src="guide.js?v=0.44.2"></script>
 </body></html>
 
