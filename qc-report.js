@@ -198,8 +198,9 @@ const FPVizReport = (() => {
     const count = total===all ? total : total+' of '+all;
     text(count+' recording'+(all===1?'':'s')+'    ·    '+sort,32,44,8.5,muted);
     text('Overview '+(page+1)+' of '+summaryPages,592,30,9,ink,true,120,'right');
-    const endLabel=seconds==null ? formatPeakTime(span) : seconds/60+' min';
-    text('0–'+endLabel+'   /   corrected Z-score',592,44,8,muted,false,240,'right');
+    const minutes=Math.max(0,Math.floor((seconds??span)/60+1e-9));
+    const endLabel=String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
+    text('00:00–'+endLabel+'   /   corrected Z-score',592,44,8,muted,false,240,'right');
     const units = rows.map(rowUnits);
     let top=55;
     rows.forEach((row,i) => {
@@ -207,7 +208,6 @@ const FPVizReport = (() => {
       const {info,quality}=data;
       const plots=FPVizBatch.reportPlots(data,seconds);
       const h=units[i]*rowHeight;
-      box(20,top,572,.55,'#bfd0d8');
       const title=recordingName(record);
       const path=record.path.split('/');
       path.pop();
@@ -235,10 +235,9 @@ const FPVizReport = (() => {
         if (!trace(ctx,series,q?.flagged || [],start,end,203,plotTop,328,plotHeight))
           text(info.norm?'No retained samples in this window':'Corrected trace unavailable',203,y+block-6,7,muted);
         if (i===0 && k===0) {
-          text('0',203,y+block-.5,6,muted);
+          text('00:00',203,y+block-.5,6,muted);
           text(endLabel,531,y+block-.5,6,muted,false,45,'right');
         }
-        box(539,y+3,53,block-6,'#f0f5f7');
         const reason=score?.reason || '';
         const short=reason.includes('five upward')?'Few peaks':reason.includes('five peaks')?'Few timed peaks':reason.includes('60 seconds')?'Short trace':reason.includes('5 Hz')?'Low rate':reason.includes('Uneven')?'Uneven time':reason.includes('reference is flat')?'Flat reference':reason.includes('Reference fit')?'No ref. fit':reason.includes('baseline')?'No baseline':q?'Low variation':'No QC';
         const review=reviews.get(row)?.get(k),labels={high_frequency:'High-freq noise',sharp_artifact:'Sharp artifacts',motion:'Ref. coupling'};
@@ -262,9 +261,7 @@ const FPVizReport = (() => {
       });
       top+=h;
     });
-    box(20,bottom-39,572,.6,'#bfd0d8');
     text('Processed · Shared −10 to +30 Z · amber: artifact or clipped excursion · Select Review to inspect flags',20,bottom-23,8,muted,false,510);
-    text('QC / 100',592,bottom-23,8,ink,true,55,'right');
   }
 
   // All channel rows occupy identical physical space, even in multi-channel files.
@@ -313,7 +310,6 @@ const FPVizReport = (() => {
     text('Peak QC: '+(score.value??'N/A')+' / 100 · '+flags.length+' advisory '+(flags.length===1?'flag':'flags')+' · no score deduction',20,82,9,muted);
     let top=99;
     for(const f of flags){
-      line(20,top,592,top);
       const elapsed=Number.isFinite(f.time)?f.time-info.raw_first:null;
       text(f.label+(elapsed===null?'':' · '+formatPeakTime(elapsed)),20,top+16,12,amber,true);
       text(f.detail,20,top+30,8,muted);
@@ -353,7 +349,6 @@ const FPVizReport = (() => {
         }
       }
     }
-    line(20,755,592,755);
     text('Review flags are advisory: they do not remove samples or deduct points.',20,771,8,muted);
   }
 
