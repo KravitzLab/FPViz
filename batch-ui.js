@@ -742,7 +742,7 @@ function batchScore(channel, quality, reviewArtifacts, focusFlag) {
   head.append(total,qualityTrend(times.map((time,i)=>({start:time*60,end:time*60+300,
     score:{value:trend[i]},newRun:quality.breaks?.[i]}))));
   badge.append(head,qualityLosses(score,flags?reviewArtifacts:null,true));
-  badge.title = score.value == null ? score.reason : 'Peak QC · fixed 70/30 · higher is better';
+  badge.title = score.value == null ? score.reason : 'FPViz QC · fixed 70/30 · higher is better';
   area.append(badge);
   return area;
 }
