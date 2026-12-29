@@ -722,7 +722,7 @@ function batchScore(channel, quality, reviewArtifacts, focusFlag) {
     figure.figure = () => qualityMini(factor,report);
     metricVisibility.observe(figure);
     item.append(heading,figure,qualityPointMeter(factor,score,true));
-    item.title = factor.points == null ? 'Unscored' : Math.round(factor.points)+' / '+factor.weight+' points';
+    item.title = factor.points == null ? 'Unscored' : qualityRoundedPoints(score,factor)+' / '+factor.weight+' points';
     area.append(item);
   }
   area.append(qualityReviewColumn(report,factor=>{
@@ -734,7 +734,8 @@ function batchScore(channel, quality, reviewArtifacts, focusFlag) {
   const badge = el('div','batch-score');
   badge.dataset.level = score.label;
   const total = el('div','batch-total');
-  total.append(el('strong','',score.value ?? '—'));
+  total.style.display='flex';total.style.alignItems='baseline';total.style.gap='7px';
+  total.append(el('strong','',score.value ?? '—'),el('span','qc-score-name','Peak QC · 0–100'));
   const head=el('div','qc-score-head');
   head.append(total,qualityTrend(times.map((time,i)=>({start:time*60,end:time*60+300,
     score:{value:trend[i]},newRun:quality.breaks?.[i]}))));
