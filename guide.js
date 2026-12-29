@@ -4,10 +4,10 @@
   const dialog = byId(''), page = byId('Page'), nav = byId('Topics');
   const search = byId('Search'), browse = byId('Browse'), back = byId('Back');
   const labels = {start:'Quick start', ...Object.fromEntries(tabs), batch:'Multiple recordings', slice:'Review artifacts',
-    plots:'Reading traces', fixes:'Troubleshooting', spectral:'Frequency filtering', methods:'Why simple QC and filtering?'};
+    plots:'Reading traces', fixes:'Troubleshooting', spectral:'Frequency filtering', methods:'Why simple QC and filtering?', qcpeak:'Peak quality math', qcref:'Reference overlap math', qcreview:'Review flag math'};
   const groups = [
     ['Getting started',['start','load','batch','plots']],
-    ['Working with signals',['quality','methods','tracking','processing','spectral','peaks']],
+    ['Working with signals',['quality','qcpeak','qcref','qcreview','methods','tracking','processing','spectral','peaks']],
     ['Events & results',['events','perievent','export','fixes']]
   ];
   // Fixed, local copy only. Never interpolate file names or search text into markup.
@@ -22,6 +22,65 @@
     line('M118 41h13m-5 -5 5 5 -5 5 M247 41h13m-5 -5 5 5 -5 5',muted),caption);
   const raw='M0 18 Q10 31 20 35 L25 6 Q30 42 58 46 L70 48 75 35 Q80 55 99 53';
   const marked=wave+' M23 21a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M71 41a3 3 0 1 0 6 0a3 3 0 1 0 -6 0';
+  // Illustrative diagrams are fixed examples; actual recording values are in the QC card.
+  const green='var(--accent2)', red='var(--danger)', refBlue='#72a4eb';
+  const refLink=(url,label)=>'<a href="'+url+'" target="_blank" rel="noopener noreferrer">'+label+' ↗</a>';
+  const scoreDiagram=diagram(
+    '<rect x="10" y="21" width="252" height="26" rx="4" fill="'+green+'"/><rect x="264" y="21" width="106" height="26" rx="4" fill="'+refBlue+'"/>'+
+    label(136,13,'Peak quality')+label(317,13,'Reference')+
+    '<text x="136" y="39" font-size="15" text-anchor="middle" fill="#102820" font-weight="700">70</text><text x="317" y="39" font-size="15" text-anchor="middle" fill="#14243e" font-weight="700">30</text>'+
+    label(190,70,'Total: 100 points')+line('M10 51v4h360v-4',muted),
+    'Two scores are added. The review flags are separate and never subtract points.');
+  const quietDiagram=diagram(
+    line('M22 30 L84 28 L146 36 L208 24 L270 31 L332 30',muted)+
+    line('M22 30L84 28 M270 31L332 30',refBlue)+line('M146 36L208 24',green)+
+    [22,84,146,208,270,332].map((x,i)=>'<circle cx="'+x+'" cy="'+[30,28,36,24,31,30][i]+'" r="3" fill="'+([2,3].includes(i)?green:muted)+'"/>').join('')+
+    line('M22 45v5h62v-5 M146 45v5h62v-5 M270 45v5h62v-5',muted)+
+    label(53,66,'Δ₀')+label(177,66,'Δ₂')+label(301,66,'Δ₄')+
+    label(53,86,'Flank')+label(177,86,'Measure')+label(301,86,'Flank'),
+    'Example of six consecutive samples: use the outer differences to decide whether the center difference is in a quiet neighborhood.');
+  const peakDiagram=diagram(
+    line('M14 51H366',muted,'3 4')+
+    line('M18 51Q55 51 78 47L102 10Q128 36 151 48Q164 51 181 51',green)+
+    line('M200 51Q223 48 241 53L267 77Q289 58 310 52L365 51',red)+
+    line('M102 10V51 M267 51V77',muted,'3 3')+
+    label(135,23,'P')+label(297,75,'D')+label(94,88,'Positive peak')+label(281,88,'Negative dip'),
+    'The same excursion rule is applied to both signs. The typical positive height P should exceed the typical dip depth D.');
+  const shapeDiagram=diagram(
+    line('M12 73H368',muted,'4 3')+line('M20 73Q76 73 109 55L142 9Q177 38 210 47Q270 68 358 73',green)+
+    line('M113 41H199 M113 37V45 M142 35V47 M199 37V45',muted)+
+    line('M113 45V72 M142 9V72 M199 45V72',muted,'3 4')+
+    label(83,35,'Rise')+label(241,35,'Fall')+label(190,88,'Half-height crossings'),
+    'Measure the time up to the peak and back down to half height. A fall longer than the rise increases the shape bonus.');
+  const peakCurve=diagram(
+    line('M38 8V67H363',muted)+line('M38 67L241 18H363',green)+line('M38 67L241 27.8H363',muted,'3 3')+
+    '<text x="30" y="20" font-size="10" text-anchor="end" fill="var(--muted)">70</text><text x="30" y="31" font-size="10" text-anchor="end" fill="var(--muted)">56</text>'+label(23,67,'0')+label(38,83,'0')+label(241,83,'6')+label(362,83,'9')+
+    label(295,14,'Full shape bonus')+label(295,43,'No shape bonus'),
+    'Peak points vs positive excess (noise units). Extra amplitude stops earning points above six; the shape factor sets the maximum.');
+  const scatter=(ox,points)=>points.map(([x,y])=>'<circle cx="'+(ox+x)+'" cy="'+y+'" r="2.6" fill="'+green+'" opacity=".84"/>').join('');
+  const referenceDiagram=diagram(
+    line('M20 10V67H174 M206 10V67H360',muted)+
+    scatter(20,[[18,24],[35,50],[45,15],[57,38],[68,58],[73,31],[80,20],[89,49],[101,28],[110,55],[126,35],[135,17]])+
+    scatter(206,[[12,57],[26,53],[37,48],[49,46],[62,38],[73,34],[86,29],[99,26],[108,20],[122,18],[142,11]])+
+    line('M25 36L168 37 M213 62L355 8',muted,'3 3')+
+    label(97,88,'Low |r|')+label(283,88,'High |r|'),
+    'Illustrative paired detrended samples: a diffuse cloud suggests little linear overlap; a clear slope suggests shared fluctuations.');
+  const referenceCurve=diagram(
+    line('M42 7V66H358',muted)+line('M42 9H58L310 66H358',green)+
+    line('M58 9V66 M310 9V66',muted,'3 3')+
+    label(24,14,'30')+label(28,66,'0')+label(58,85,'.05')+label(310,85,'.85')+label(358,85,'1')+
+    label(185,85,'|r|'),
+    'Reference points fall linearly as absolute correlation increases; both positive and negative correlations are treated equally.');
+  const flagsDiagram=diagram(
+    '<rect x="10" y="7" width="165" height="56" fill="'+green+'" opacity=".12"/><rect x="175" y="7" width="195" height="56" fill="'+red+'" opacity=".2"/>'+
+    line('M10 7V63H370',muted)+line('M10 20Q60 11 110 28Q144 34 175 34Q225 38 270 47L370 58',green)+
+    line('M175 7V63',muted,'3 3')+label(175,82,'2 Hz')+label(284,18,'High-frequency band'),
+    'Raw power in the shaded high-frequency band is used for a review flag, not the score.');
+  const artifactDiagram=diagram(
+    line('M10 58L48 57L53 10L57 60L96 58L119 59L125 13L129 58L201 59L208 8L213 59L287 57L294 12L299 58L369 58',green)+
+    [53,125,208,294].map(x=>'<rect x="'+(x-10)+'" y="4" width="20" height="58" rx="3" fill="'+red+'" opacity=".24"/>').join('')+
+    label(53,83,'1')+label(125,83,'2')+label(208,83,'3')+label(294,83,'4'),
+    'Four separate abrupt artifact episodes trigger manual review. Nearby candidates are merged so one artifact is not counted many times.');
   const topics = {
     start: ['Try a recording in three steps',
       flow(['Raw signal','Corrected','Peaks'],[raw,wave,marked],'Removing slow drift makes the peaks easier to compare.'),
@@ -78,14 +137,44 @@
       ['High cutoff','The default is 2 Hz. For fast sensors or other scientifically justified analysis, choose a different fixed cutoff or turn both checkboxes off. Use the same predefined settings for all comparison groups. Filtering can flatten sharp peaks and acausal filtering can smear responses around events.'],
       'The local noise estimate and UV/reference diagnostics are for review, not for automatic smoothing. Filters affect peak detection and Z-scored perievent traces; Peak QC uses the actual processed signal without an acquisition noise floor. Original corrected Z values are preserved in exports.',
       ['methods','peaks','quality','perievent']],
-    quality: ['Can I trust this recording?',
-      ['Start with the trace','Review amber suggestions on the original and corrected traces. Check or manually select cuts before going to Tracking. Each channel gets its own score. Select a low point on the score line to inspect that part of the recording. The badge covers the longest retained continuous run, while the line shows five-minute blocks.'],
-      ['Reference overlap','The scored scatter shows samples from the processed fluorescence and original reference after 30-second detrending. A strong positive or negative correlation earns fewer points. Inspect raw channels before excluding any span.'],
-      ['Peak QC','Peak QC combines positive transient quality relative to processed quiet-pair noise (70%) and low residual reference overlap (30%). It rewards positive asymmetric biological-looking peaks, not symmetric fluctuations.'],
-      ['Power spectrum','The raw detrended spectrum is an unscored review diagnostic. The high-frequency flag uses the measured bandwidth; the scored peak analysis instead uses the final processed trace resampled to 5 Hz.'],
-      ['Integrity warnings','Inspect gaps, repeated samples, rails and artifacts. These are warnings, not automatic caps. Quiet or negative-going biology may score poorly; never exclude recordings solely on QC.'],
-      'Peak QC explicitly rewards observable positive-going biological activity. Review bands are illustrative, and external validation remains necessary. Do not exclude data solely on the score.',
-      ['methods','slice','processing','plots']],
+    quality: ['How Peak QC works',
+      scoreDiagram,
+      ['What the score means','Peak QC looks for positive biological-looking transients that stand out from noise and do not closely follow the reference channel. Peak quality contributes up to 70 points and reference overlap up to 30. It is not a probability that the data are good.'],
+      ['Start with the trace','Use the actual peak/dip plot, reference scatter and point bars in each QC card. Gray shading on the peak plot is one quiet-pair noise SD; it is not an error bar. The badge scores the longest continuous retained run, while its timeline shows five-minute blocks.'],
+      ['Prepare the signal','The final processed fluorescence and original reference are resampled to 5 Hz using anti-aliasing when downsampling. This keeps comparisons at a shared sampling rate. '+refLink('https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.resample_poly.html','Learn about polyphase resampling')+'. A positive affine normalization alone leaves the score unchanged.'],
+      ['Review flags','High-frequency raw noise and four or more large sharp artifacts are separate checks. They never deduct points or automatically remove samples. Clipping and timestamp warnings are separate integrity checks.'],
+      'Quiet or negative-going biology can score poorly. A high score is not proof of biological origin or correct preprocessing. Review traces and experimental groups before excluding data.',
+      ['qcpeak','qcref','qcreview','methods','slice']],
+    qcpeak: ['Peak quality · 70 points',
+      ['1. Estimate quiet noise','For each pair of adjacent samples in the 5 Hz processed trace, calculate their difference Δ. For five successive differences, rank the mean absolute size of the two outer differences (Δ₀ and Δ₄). Keep the central difference Δ₂ only when this flank statistic is in the quietest quarter.'],
+      quietDiagram,
+      ['Robust noise scale','N = 1.4826 × MAD(selected central differences) / √2. MAD is the median absolute deviation around the median, less sensitive to isolated outliers than ordinary SD. The √2 adjusts a difference of two independent equal-variance samples back to an estimated single-sample scale; temporal correlation means this is a robust noise proxy, not a guaranteed noise SD. '+refLink('https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.median_abs_deviation.html','Learn about MAD')+'.'],
+      ['2. Measure peak and dip sizes','Find local extrema on the centered processed signal. For each candidate, take the smallest of its prominence, height above the overall median, and height above the median of each 3-second flanking window. Exclude candidates without both flanks. Apply the same rule to the sign-flipped trace for dips. '+refLink('https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.find_peaks.html','Learn about peak properties')+'.'],
+      peakDiagram,
+      ['Fair comparison','Rank each sign separately and take the median of the top K excursions, where K = the number of 5 Hz samples divided by 90, rounded to the nearest integer (ties to even), minimum five. Missing ranks are filled with zero. Call the positive size P and dip depth D. Positive excess E = max(0, P − D) / max(N, 10⁻¹²). This rewards asymmetric positive peaks rather than large symmetric fluctuations.'],
+      ['3. Reward slower decay','At half of each positive excursion’s height, interpolate the rise and fall crossing times within ±3 seconds around the peak. Take the median of log(fall/rise) over at least five timed ranked peaks and exponentiate it to get R. '+refLink('https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.peak_widths.html','Learn about measuring peak widths')+'. The displayed median waveform’s widths are illustrative; R comes from individual peaks.'],
+      shapeDiagram,
+      ['4. Convert to points','S = clamp(ln(R) / ln(1.2)); use S = 0 if fewer than five timed peaks. Clamp means limit a value to 0–1. Peak points = 70 × clamp(E / 6) × (0.8 + 0.2 × S). Positive excess of six noise units saturates the amplitude term; the full shape bonus needs fall/rise ≥ 1.2.'],
+      peakCurve,
+      ['Worked example','If P = 7, D = 2, N = 1 and R ≥ 1.2, E = 5, and peak points = 70 × (5 / 6) × 1 ≈ 58.3. If R ≤ 1, the shape factor is 0.8, giving ≈ 46.7 points instead.'],
+      'FPViz’s quiet-pair selection, ranked excursion estimator and scoring thresholds are custom heuristics. The linked references explain underlying mathematical concepts, not validation of the QC formula.',
+      ['quality','qcref','methods']],
+    qcref: ['Reference overlap · 30 points',
+      ['1. Compare residual fluctuations','Resample the processed signal and original reference to 5 Hz. Subtract a centered 151-sample (~30 s) moving average from each, using reflected edges. This reduces shared slow drift before comparison.'],
+      ['2. Measure linear correlation','Pearson correlation r is the covariance of the two detrended channels divided by the product of their standard deviations. It ranges from −1 to +1 and is unitless. The scatter shows paired samples, while the score uses all retained pairs. '+refLink('https://online.stat.psu.edu/stat501/Lesson01','Learn about Pearson correlation (section 1.6)')+'.'],
+      referenceDiagram,
+      ['3. Convert to points','Reference points = 30 × clamp((0.85 − |r|) / 0.80). Absolute correlation penalizes opposite-direction coupling as much as same-direction coupling.'],
+      referenceCurve,
+      ['Worked example','If r = −0.25, reference points = 30 × (0.85 − 0.25) / 0.80 = 22.5. Adding this to 58.3 peak points gives 80.8, displayed as 81.'],
+      'Little residual correlation is not proof that reference correction preserved biology, and shared biology in a reference channel can lower the score.',
+      ['quality','qcpeak','methods']],
+    qcreview: ['Review flags · no points deducted',
+      ['High-frequency raw noise','Estimate the power spectrum after removing a local mean from raw fluorescence. Calculate the fraction of power at or above 2 Hz (or 40% of the acquisition rate if lower). The threshold is adjusted for available bandwidth: 13.3% at 5 Hz, 40% at ≥10 Hz. The plotted dB/Hz scale is logarithmic in power; the fraction is calculated in linear power. '+refLink('https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.welch.html','Learn about Welch power spectra')+'.'],
+      flagsDiagram,
+      ['Large artifacts','After resampling raw fluorescence to 5 Hz and detrending it, calculate the smaller of the two absolute differences on either side of a reversing local extremum, relative to robust difference SD. Flag candidates at ≥12 SD and merge overlapping ±1 s intervals. Only four or more separate episodes trigger this review flag.'],
+      artifactDiagram,
+      ['What to do','Review the relevant time on the trace before excluding anything. A biological event may resemble an artifact. Reference overlap is already a score component and does not trigger a separate review flag.'],
+      ['quality','methods','slice']],
     methods: ['Why choose simple, fixed metrics?',
       ['Post-processing quality','Peak QC shares the exact FPX algorithm: 5 Hz anti-aliased peak analysis, positive-minus-negative excursions over post-processing quiet-pair noise and a modest kinetic shape bonus. Peak quality and residual reference overlap contribute 70 and 30 points; raw spectral power is review-only. Filtering and reference correction can change the score; positive affine normalization cannot. A low residual correlation does not prove that regression preserved biological activity.'],
       ['Why fixed filtering?','Earlier real-recording and simulated comparisons of conventional, adaptive, spectral, and kinetic filters did not establish a generally superior alternative to a fixed 2 Hz low-pass. Fast signals can be attenuated, so keep the unfiltered corrected trace and use a prespecified alternative when appropriate.'],
@@ -164,7 +253,7 @@
     start:'tutorial example beginner demo', load:'import file formats wavelengths 410 470 560 nm',
     batch:'bulk multiple files folders', slice:'remove trim delete cut spikes artifacts',
     processing:'bleaching drift movement baseline normalization fit', spectral:'frequency power noise smoothing bandpass',
-    quality:'qc metrics noise stability correlation r', methods:'method validation reproducibility adaptive Wiener wavelet threshold noise sensor bandwidth deconvolution benchmark filter simple metrics', peaks:'threshold transients', tracking:'calibration repair position speed gaps jumping camera frames', events:'ttl triggers markers movement tracking onset offset immobility speed hysteresis',
+    quality:'qc metrics noise stability correlation r', qcpeak:'math formula median absolute deviation quiet pair noise shape prominence peaks positive negative dip', qcref:'math formula Pearson correlation reference overlap regression detrend', qcreview:'review flags artifacts spectrum high frequency noise threshold', methods:'method validation reproducibility adaptive Wiener wavelet threshold noise sensor bandwidth deconvolution benchmark filter simple metrics', peaks:'threshold transients', tracking:'calibration repair position speed gaps jumping camera frames', events:'ttl triggers markers movement tracking onset offset immobility speed hysteresis',
     perievent:'peth psth alignment trials', export:'save results downloads', plots:'zoom scale y axis clipping sampling'
   };
   const index = {};
@@ -210,9 +299,10 @@
   }
   function open(id) {
     history.length = 0;
-    dialog.showModal();
-    show(id,false);
+    if(!dialog.open)dialog.showModal();
+    show(topics[id]?id:'quality',false);
   }
+  window.FPVizGuide={open};
   byId('Open').onclick = () => open(stage==='processing'&&processingView==='filtering'?'spectral':stage);
   byId('Start').onclick = () => open('start');
   byId('Close').onclick = () => dialog.close();
