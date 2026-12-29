@@ -84,7 +84,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.44.2');
+      worker = new Worker('batch-worker.js?v=0.44.8');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -202,7 +202,7 @@ function orderBatchRows() {
 $('batchSearch').oninput = $('batchSort').onchange = orderBatchRows;
 function updateSharedQCScale() {
   const shared = stage === 'quality' && $('batchShareY').checked;
-  batch.qcRange = shared ? FPVizBatch.sharedQCScale(batch.visible ?? []) : null;
+  batch.qcRange = shared ? FPVizBatch.sharedQCScale(batch.visible ?? [],selectedQCDuration()) : null;
   $('batchRows').classList.toggle('shared-qc-scale', shared);
   // Cards outside the viewport redraw when they scroll into view.
   for (const canvas of $('batchRows').querySelectorAll('.batch-qc canvas[data-qc-trace]')) {
@@ -224,13 +224,20 @@ const batchSettings = {
 function batchSettingsForStage() {
   return stage==='processing'&&processingView==='filtering'?['filter','filter']:batchSettings[stage];
 }
+function selectedQCDuration() {
+  const value=$('batchReportDuration').querySelector('[aria-pressed="true"]')?.dataset.reportSeconds;
+  return value&&value!=='all'?Number(value):null;
+}
 function setReportDuration(value) {
   for (const button of $('batchReportDuration').querySelectorAll('button'))
     button.setAttribute('aria-pressed', String(button.dataset.reportSeconds === value));
 }
 $('batchReportDuration').addEventListener('click', event => {
   const button = event.target.closest('[data-report-seconds]');
-  if (button) setReportDuration(button.dataset.reportSeconds);
+  if (button) {
+    setReportDuration(button.dataset.reportSeconds);
+    if(batch&&stage==='quality'&&!batch.active)updateSharedQCScale();
+  }
 });
 function updateReportButton() {
   const button = $("batchReport");
@@ -548,6 +555,7 @@ function miniChart(series, title, options = {}) {
   canvas.draw = () => {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (w < 20 || h < 10) return;
+    const visibleSeries = options.qcSeries ? options.qcSeries() : series;
     const ratio = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = w*ratio;
     canvas.height = h*ratio;
@@ -557,7 +565,7 @@ function miniChart(series, title, options = {}) {
     const styles = getComputedStyle(canvas);
     const color = name => styles.getPropertyValue('--'+name);
     let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
-    for (const {x,y,envelope} of series) {
+    for (const {x,y,envelope} of visibleSeries) {
       if (envelope) {
         xmin = Math.min(xmin,envelope.start);
         xmax = Math.max(xmax,envelope.end);
@@ -577,7 +585,7 @@ function miniChart(series, title, options = {}) {
     }
     if (options.trend) { ymin = 0; ymax = 100; }
     const shared = qcTrace && batch?.qcRange;
-    const range = shared || (scale && FPVizEngine.traceRange(series,scale.value));
+    const range = shared || (scale && FPVizEngine.traceRange(visibleSeries,scale.value));
     if (range) {
       [ymin,ymax] = range;
       canvas.title = shared ? 'Shared Z-score range · pooled middle 99%' : scale.value === 'full' ? 'Full range' :
@@ -650,7 +658,7 @@ function miniChart(series, title, options = {}) {
     // Combine the worker's time bins into actual canvas columns at the
     // current size. Never connect one column's high to the next one's low.
     const columns = Math.max(1,Math.round((right-left)*ratio));
-    for (const {x,y,kind,color:stroke,dash,envelope,limits,clock} of series) {
+    for (const {x,y,kind,color:stroke,dash,envelope,limits,clock} of visibleSeries) {
       const points = kind === 'markers';
       ctx.globalAlpha = options.video ? .38 : points && !options.peaks ? .38 : 1;
       ctx.strokeStyle = ctx.fillStyle = options.video ? color('tracking').trim() : stroke || color('accent2');
@@ -714,7 +722,7 @@ function batchScore(channel, quality, reviewArtifacts, focusFlag) {
     figure.figure = () => qualityMini(factor,report);
     metricVisibility.observe(figure);
     item.append(heading,figure,qualityPointMeter(factor,score,true));
-    item.title = factor.points == null ? 'Unscored' : factor.points.toFixed(1)+' / '+factor.weight+' points';
+    item.title = factor.points == null ? 'Unscored' : Math.round(factor.points)+' / '+factor.weight+' points';
     area.append(item);
   }
   area.append(qualityReviewColumn(report,factor=>{
@@ -791,7 +799,10 @@ function channelOverview(row, channel, index) {
     }));
     if (norm) {
       const trace = plot([{...norm[0],color:channel.colors.signal}],
-        normLabel+o.percentile+'% baseline', {ranges:[...(q.flagged??[]),...qualityReviewRanges(q.score)]});
+        normLabel+o.percentile+'% baseline', {
+          ranges:[...(q.flagged??[]),...qualityReviewRanges(q.score)],
+          qcSeries:()=>{const line=FPVizBatch.reportPlots(d,selectedQCDuration())[index]?.series[0];return line?[{...line,color:channel.colors.signal}]:[];}
+        });
       trace.querySelector('.batch-caption').prepend(name);
     } else {
       c.prepend(name);
