@@ -740,7 +740,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.44.3</span>
+      <span id="appVersion">v0.44.4</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -2825,9 +2825,24 @@ function qualityMini(factor, channel) {
       const f=score.peakFeatures,w=f?.waveforms;
       if(w){
         const unit=f.noise>1e-12?f.noise:1,scaled=f.noise>1e-12;
+        // Crop for display only; the scorer still uses the full ±3 s windows.
         const P=w.positive.map(v=>v/unit),D=w.negative.map(v=>v/unit),noise=f.noise/unit;
-        const L=32,R=253,T=16,B=85,x=v=>L+(v+3)/6*(R-L);
-        const rawLo=Math.min(-noise,0,...P,...D),rawHi=Math.max(noise,0,...P,...D),pad=Math.max(1e-12,(rawHi-rawLo)*.09);
+        const limit=1.5,center=w.time.findIndex(t=>Math.abs(t)<1e-9);
+        const crop=values=>{
+          const points=[];
+          for(let i=0;i<w.time.length;i++){
+            const t=w.time[i];
+            if(i>0)for(const edge of [-limit,limit]){
+              const a=w.time[i-1],b=t;
+              if(a<edge&&edge<b)points.push([edge,values[i-1]+(values[i]-values[i-1])*(edge-a)/(b-a)]);
+            }
+            if(t>=-limit&&t<=limit)points.push([t,values[i]]);
+          }
+          return points;
+        };
+        const peak=crop(P),dip=crop(D);
+        const L=32,R=253,T=16,B=85,x=v=>L+(v+limit)/(2*limit)*(R-L);
+        const rawLo=Math.min(-noise,0,...peak.map(p=>p[1]),...dip.map(p=>p[1])),rawHi=Math.max(noise,0,...peak.map(p=>p[1]),...dip.map(p=>p[1])),pad=Math.max(1e-12,(rawHi-rawLo)*.09);
         const lo=rawLo-pad,hi=rawHi+pad,y=v=>B-(v-lo)/(hi-lo)*(B-T);
         const line=(x1,y1,x2,y2,stroke='var(--border)',dash='')=>draw('line',{x1,y1,x2,y2,stroke,'stroke-dasharray':dash,'stroke-width':.8});
         // Noise is a scale reference (one robust quiet-pair SD), not a CI.
@@ -2836,17 +2851,49 @@ function qualityMini(factor, channel) {
         line(L,T,L,B);line(L,B,R,B);
         const Ylabel=v=>Math.abs(v)>=10?v.toFixed(0):Math.abs(v)>=1?v.toFixed(1):Number(v.toPrecision(2)).toString();
         for(const v of [0,rawHi,rawLo].filter((v,i,a)=>a.indexOf(v)===i&&(v===0||Math.abs(y(v)-y(0))>=12))){line(L-3,y(v),L,y(v));txt(L-5,y(v)+3,Ylabel(v),'end');}
-        for(const v of [-3,0,3]){line(x(v),B,x(v),B+3);txt(x(v),B+12,v===0?'0':String(v),'middle');}
-        const series=(values,stroke)=>draw('polyline',{points:values.map((v,i)=>x(w.time[i])+','+y(v)).join(' '),fill:'none',stroke,'stroke-width':1.65,'stroke-linecap':'round','stroke-linejoin':'round'});
-        series(P,color);series(D,'var(--danger)');
-        draw('circle',{cx:x(0),cy:y(P[15]),r:2.5,fill:color});
-        draw('circle',{cx:x(0),cy:y(D[15]),r:2.5,fill:'var(--danger)'});
+        for(const v of [-limit,0,limit]){line(x(v),B,x(v),B+3);txt(x(v),B+12,String(v),'middle');}
+        const series=(points,stroke)=>draw('polyline',{points:points.map(([t,v])=>x(t)+','+y(v)).join(' '),fill:'none',stroke,'stroke-width':1.65,'stroke-linecap':'round','stroke-linejoin':'round'});
+        series(peak,color);series(dip,'var(--danger)');
+        // Illustrate the two half-height durations on the median positive
+        // waveform, not the median of the individual event ratios used by QC.
+        const half=P[center]/2;
+        const crossing=dir=>{
+          for(let i=center+dir;i>=0&&i<P.length;i+=dir){
+            if(P[i]<=half){
+              const j=i-dir;
+              return w.time[i]+(w.time[j]-w.time[i])*(half-P[i])/(P[j]-P[i]);
+            }
+          }
+          return null;
+        };
+        if(half>0&&center>=0){
+          for(const [dir,label] of [[-1,'Rise'],[1,'Fall']]){
+            const t=crossing(dir),outside=t===null||Math.abs(t)>limit;
+            const xx=x(outside?dir*limit:t),yy=y(half),zero=x(0);
+            // End caps denote actual crossings; arrows indicate a duration
+            // continuing beyond the displayed time range.
+            draw('line',{x1:zero,y1:yy,x2:xx,y2:yy,stroke:'var(--text)','stroke-width':1.35,'stroke-dasharray':dir<0?'3 2':''});
+            if(outside){
+              draw('polyline',{points:(xx-dir*5)+','+(yy-3)+' '+xx+','+yy+' '+(xx-dir*5)+','+(yy+3),fill:'none',stroke:'var(--text)','stroke-width':1.1});
+            }else{
+              line(xx,yy-3,xx,yy+3,'var(--text)');
+              line(xx,yy+3,xx,B,'var(--muted)','2 3');
+            }
+            // Place short labels only when the duration has room.
+            if(Math.abs(xx-zero)>34)txt((xx+zero)/2,yy-5,label,'middle');
+          }
+          line(x(0),y(half)-3,x(0),y(half)+3,'var(--text)');
+        }
+        if(center>=0){
+          draw('circle',{cx:x(0),cy:y(P[center]),r:2.5,fill:color});
+          draw('circle',{cx:x(0),cy:y(D[center]),r:2.5,fill:'var(--danger)'});
+        }
         txt(L,10,scaled?'Amplitude / quiet noise':'Amplitude (AU)');
         txt(R,10,'±1 noise SD','end');
         txt(R,105,'Time (s)','end');
-        caption.textContent='Peak / dip medians · fall/rise '+(Number.isFinite(f.ratio)?f.ratio.toFixed(2)+'×':'—')+' · '+factor.points.toFixed(1)+' / '+factor.weight+' points';
-        svg.setAttribute('aria-label','Scored positive and negative median aligned excursions over minus three to plus three seconds, shaded plus or minus one quiet-pair noise SD. Median peak '+f.positive+', median dip '+f.negative+', noise '+f.noise+' processed fluorescence units.');
-        figure.title='Median waveforms of the exact top-ranked excursions, aligned at 0 s to each extremum relative to its scored local baseline. Missing ranked events contribute zero, just as in QC. Green = positive; red = negative; gray band = one robust quiet-pair noise SD, not a confidence interval. Positive excess '+f.excess.toFixed(2)+'× noise; decay/rise '+(Number.isFinite(f.ratio)?f.ratio.toFixed(2):'unavailable')+'.';
+        caption.textContent='Half-height rise / fall · '+(Number.isFinite(f.ratio)?f.ratio.toFixed(2)+'×':'—')+' fall/rise · '+factor.points.toFixed(1)+' / '+factor.weight+' points';
+        svg.setAttribute('aria-label','Scored positive and negative median aligned excursions from minus 1.5 to plus 1.5 seconds, shaded plus or minus one quiet-pair noise SD. Half-height rise (dashed) and fall (solid) widths illustrate the positive median waveform. Edge arrows indicate durations extending beyond the plot. Median peak '+f.positive+', median dip '+f.negative+', noise '+f.noise+' processed fluorescence units.');
+        figure.title='Median waveforms of the exact top-ranked excursions, aligned at 0 s to each extremum relative to its scored local baseline. Missing ranked events contribute zero, just as in QC. Green = positive; red = negative; gray band = one robust quiet-pair noise SD, not a confidence interval. Half-height markers show the rise (dashed) and fall (solid) of the displayed positive median waveform; arrows mean the crossing is outside the view. The scored fall/rise ratio is calculated across individual peaks, so it need not equal the illustrated widths. Positive excess '+f.excess.toFixed(2)+'× noise; scored decay/rise '+(Number.isFinite(f.ratio)?f.ratio.toFixed(2):'unavailable')+'.';
       }else{txt(130,52,'Waveforms unavailable','middle');}
     }else if(factor.key==='raw_spectrum'){
       svg.setAttribute('viewBox','0 0 260 108');
