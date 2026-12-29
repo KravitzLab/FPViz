@@ -243,15 +243,15 @@ test('batch summaries retain raw and corrected views around timed review flags',
   const rows=['TimeStamp,CH1-470,CH1-410'];
   for(let i=0;i<3600;i++){
     const t=i/10,uv=200+3*Math.sin(t*2)+4*Math.exp(-t/50)+.13*Math.sin(i*1.9);
-    const fl=400+8*Math.exp(-t/90)+3*Math.sin(t*2)+4*Math.sin(i*2.6)+5*Math.exp(-(((i%180-60)/7)**2))+(i===1800?200:0);
+    const fl=400+8*Math.exp(-t/90)+3*Math.sin(t*2)+4*Math.sin(i*2.6)+5*Math.exp(-(((i%180-60)/7)**2))+([600,1200,1800,2400].includes(i)?2000:0);
     rows.push([i*100,fl,uv].join(','));
   }
   const photo={...input('review.csv',rows.join('\n')),name:'review.csv',type:'photometry'};
   const {quality,errors}=await Batch.process({record:{id:'review',path:'review.csv',warnings:[],photo},options});
   assert.deepEqual(errors,[]);
   const q=quality[0];
-  assert.deepEqual(q.score.review.flags.map(f=>f.key),['high_frequency','sharp_artifact','motion']);
-  assert.deepEqual(q.reviewViews.map(v=>v.key),['sharp_artifact','motion']);
+  assert.deepEqual(q.score.review.flags.map(f=>f.key),['high_frequency','sharp_artifact']);
+  assert.deepEqual(q.reviewViews.map(v=>v.key),['sharp_artifact']);
   for(const v of q.reviewViews){
     const f=q.score.review.flags.find(f=>f.key===v.key);
     assert.ok(v.start<f.time&&v.end>f.time);
@@ -262,3 +262,18 @@ test('batch summaries retain raw and corrected views around timed review flags',
     }
   }
 });
+
+ test('review flags require four separate large artifacts, ignore local coupling, and retain high-frequency review',()=>{
+  const QC=require('../peak-qc-shared.js');
+  const rate=5,t=Float64Array.from({length:3000},(_,i)=>i/rate),x=t.map(v=>1000+Math.sin(v*2.1)+.08*Math.sin(v*8.3));
+  for(let n=0;n<=4;n++){
+    const y=t.map(v=>1000+Math.sin(v*3.7)+.12*Math.sin(v*7.3));
+    for(let i=0;i<n;i++)y[205+i*225]+=80;
+    const flags=QC.review({rate,t,y,x}).flags;
+    assert.equal(flags.some(f=>f.key==='sharp_artifact'),n>=4);
+  }
+  const coupled=t.map((v,i)=>(v>=60&&v<150||v>=300&&v<400)?x[i]+.01*Math.sin(i):1000+Math.sin(v*3.7)+.12*Math.sin(v*7.3));
+  assert.equal(QC.review({rate,t,y:coupled,x}).flags.length,0);
+  const hf=t.map(v=>1000+Math.sin(v*Math.PI*2*2.3));
+  assert.ok(QC.review({rate,t,y:hf,x}).flags.some(f=>f.key==='high_frequency'));
+ });
