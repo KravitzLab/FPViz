@@ -45,7 +45,6 @@ main.batch-mode #loadStatus { margin:6px 0; }
 .batch-meta h3 { color:var(--text); margin:0; line-height:1.35; font-size:13px; overflow-wrap:anywhere; }
 .batch-folder { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:11px; }
 .batch-qc-meta .batch-filename { color:var(--text); font-size:14px; font-weight:500; line-height:1.35; text-align:left; border:0; padding:0; margin:0; background:none; white-space:normal; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
-.batch-qc-meta button.batch-filename:hover { color:var(--accent2); }
 .batch-qc-meta > span { font-size:12.5px; }
 .batch-open { padding:2px 0; border:0; background:none; width:fit-content; font-size:12px; color:var(--accent2); }
 .batch-open:hover { text-decoration:underline; }
