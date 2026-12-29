@@ -759,8 +759,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media(max-width:650px){#tr-trajectory .plot,#tr-speed .plot{height:265px}}
 
 </style>
-<link rel="stylesheet" href="guide.css?v=0.44.18">
-<link rel="stylesheet" href="batch.css?v=0.44.18">
+<link rel="stylesheet" href="guide.css?v=0.44.19">
+<link rel="stylesheet" href="batch.css?v=0.44.19">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -770,7 +770,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.44.18</span>
+      <span id="appVersion">v0.44.19</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -966,7 +966,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
             <option value="ols">Linear (OLS)</option>
             <option value="lowess">LOWESS (experimental)</option>
           </select>
-          <p id="motionNote" class="hint" hidden>Fits a curve over reference amplitude using a 40% span. Check for loss of real peaks. Peak QC is calculated on the corrected output.</p>
+          <p id="motionNote" class="hint" hidden>Fits a curve over reference amplitude using a 40% span. Check for loss of real peaks. FPViz QC is calculated on the corrected output.</p>
         </div>
         <div class="processing-control">
           <label for="percentile">Baseline percentile <output id="percentileValue">25%</output></label>
@@ -1012,7 +1012,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 
       <span id="spectralFilterState" class="badge">Filter off</span>
     </div>
-    <p class="hint spectral-warning">Default: fixed 2 Hz low-pass for analysis. Changing the filter also updates Peak QC.</p>
+    <p class="hint spectral-warning">Default: fixed 2 Hz low-pass for analysis. Changing the filter also updates FPViz QC.</p>
     <p id="spectralWarning" class="hint spectral-warning" hidden></p>
   </div>
   <div class="spectral-toolbar" id="spectralToolbar" hidden>
@@ -1307,7 +1307,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 </dialog>
 <script src="qc-pca.js?v=0.44.0"></script>
 <script src="numerics.js?v=0.44.0"></script>
-<script src="peak-qc-shared.js?v=0.44.18"></script>
+<script src="peak-qc-shared.js?v=0.44.19"></script>
 <script src="engine.js?v=0.44.0"></script>
 <script src="batch-files.js?v=0.44.0"></script>
 <script src="batch.js?v=0.44.2"></script>
@@ -2584,7 +2584,7 @@ function qualityHelp(title,...paragraphs) {
   button.type='button';
   button.setAttribute('aria-label','Help for '+title);
   button.setAttribute('aria-expanded','false');
-  const topics={'Review flags':'qcreview','Peak quality':'quality','Reference overlap':'qcref','Residual reference overlap':'qcref','Peak QC':'quality','Power spectrum':'qcreview','Quiet-pair noise':'quality'};
+  const topics={'Review flags':'qcreview','Peak quality':'quality','Reference overlap':'qcref','Residual reference overlap':'qcref','FPViz QC':'quality','Power spectrum':'qcreview','Quiet-pair noise':'quality'};
   paragraphs.push({topic:topics[title]??'quality',label:'See illustrated explanation and math'});
   qualityTooltip(button,title,paragraphs,onToggle);
   return button;
@@ -2755,7 +2755,7 @@ function qualityReviewColumn(channel,renderSpectrum=factor=>qualityMini(factor,c
 }
 
 function qualityScoreHelp(score) {
-  return qualityHelp('Peak QC',score.reason||'Does the recording contain positive biological-looking transients that stand out from noise and the reference channel?',
+  return qualityHelp('FPViz QC',score.reason||'Does the recording contain positive biological-looking transients that stand out from noise and the reference channel?',
     '70 points peak quality · 30 residual reference overlap. Review flags do not deduct points.',
     'Higher is better; no automatic caps. A genuinely quiet or negative-going biological recording can score poorly. Do not exclude recordings solely by QC.',
     'Fixed recording analysis on the longest continuous retained segment; minimum 60 seconds, primarily tested at 5–20 Hz.');
@@ -2804,7 +2804,7 @@ function qualityFactorLabel(factor,channel) {
 function qualityGuide(channel) {
   const guide=el('details','quality-guide');
   guide.append(el('summary','','How this recording’s QC score is calculated'),
-    el('p','','Peak QC looks for clear upward peaks, a biological-looking shape, a quiet background and little similarity to the reference. These are the values from your recording.'));
+    el('p','','FPViz QC looks for clear upward peaks, a biological-looking shape, a quiet background and little similarity to the reference. These are the values from your recording.'));
   const {score}=channel,f=score.peakFeatures,peak=score.factors?.find(v=>v.key==='peak_quality'),ref=score.factors?.find(v=>v.key==='reference_overlap');
   const number=v=>Number.isFinite(v)?Number(v.toPrecision(4)).toString():'—';
   const link=(topic,label)=>{
@@ -2896,7 +2896,7 @@ function qualityTrend(windows,focusBlock) {
   const marker=shape('circle',{class:'marker',r:3.6,fill:'currentColor'});
   const {tip,show}=qualityTooltip(trend,'',[],visible=>trend.classList.toggle('active',visible));
   const detail=el('p');
-  tip.append(detail,el('p','','Each point is Peak QC for five minutes. Click or press Enter to inspect this stretch. The overall score uses the longest retained continuous run.'));
+  tip.append(detail,el('p','','Each point is FPViz QC for five minutes. Click or press Enter to inspect this stretch. The overall score uses the longest retained continuous run.'));
   let current=0;
   function select(index) {
     current=index;
@@ -3211,7 +3211,7 @@ function qualityMini(factor, channel) {
     });
     line(0,y(.1075),200,y(.1075),'var(--muted)',1,'3 3');
     label('Start');label(Math.round(100*coverage)+'% assessed');label('End');
-    description='Local noise index '+index.toFixed(3)+'; '+(100*noisyFraction).toFixed(1)+'% of assessed retained samples above the existing noise threshold. Timeline uses retained time, with cuts omitted. This timeline and spectral fraction are descriptive, not Peak QC inputs.';
+    description='Local noise index '+index.toFixed(3)+'; '+(100*noisyFraction).toFixed(1)+'% of assessed retained samples above the existing noise threshold. Timeline uses retained time, with cuts omitted. This timeline and spectral fraction are descriptive, not FPViz QC inputs.';
   } else if(factor.key==='low_fraction') {
     // The spectrum is already in decibels. Keep the scoring calculation in linear power.
     const {frequency,power,cutoff}=plots.spectrum;
@@ -3286,7 +3286,7 @@ function qualityStability(channel,focusBlock) {
   const {score}=channel, {valid,spread,deduction}=score.stability, d=score.diagnostics;
   const row=el('div','qc-stability');
   row.append(qualityLabel('span','Local stability',
-    'Descriptive legacy stability checks only. They do not penalize Peak QC.'));
+    'Descriptive legacy stability checks only. They do not penalize FPViz QC.'));
   row.append(el('span','',d.amplitudeRatio===null?'Local windows unavailable':d.windowCount+' × 60 s · SD ratio '+d.amplitudeRatio.toFixed(2)));
   row.append(el('span','',spread===null?'5-min comparison unavailable':valid+' × 5 min · '+spread.toFixed(1)+' pt spread'));
   if(channel.corrected) {
@@ -3304,7 +3304,7 @@ function qualityArtifacts(channel) {
   const {score}=channel,a=score.artifact;
   const row=el('div','qc-stability qc-artifacts');
   const pct=x=>(x*100).toFixed(1)+'%';
-  row.append(qualityLabel('span','Artifact burden','The legacy artifact indicator compares flagged sample coverage, excess UV peak overlap and extreme excursions. Descriptive only; no automatic Peak QC deduction.'));
+  row.append(qualityLabel('span','Artifact burden','The legacy artifact indicator compares flagged sample coverage, excess UV peak overlap and extreme excursions. Descriptive only; no automatic FPViz QC deduction.'));
   row.append(el('span','',pct(a.flaggedFraction)+' flagged'+(a.extremePoints?' · '+a.extremeRatio.toFixed(1)+'× extreme excursion':'')));
 
   return row;
@@ -3313,7 +3313,7 @@ function qualityIntegrity(channel) {
   const {score}=channel,d=score.diagnostics, g=d.global;
   const row=el('div','qc-stability');
   const fmt=v=>Number.isFinite(v)?v.toFixed(2):'—';
-  row.append(qualityLabel('span','Integrity & coupling','Descriptive raw integrity and coupling checks. No automatic Peak QC caps.'));
+  row.append(qualityLabel('span','Integrity & coupling','Descriptive raw integrity and coupling checks. No automatic FPViz QC caps.'));
   row.append(el('span','',(d.rawFraction*100).toFixed(2)+'% repeat/rail · lag |r| '+fmt(g.lagged)+' · squared |r| '+fmt(g.nonlinear)));
 
   return row;
@@ -5316,9 +5316,9 @@ $('renameChannels').onclick=()=>openChannelDialog();
 update();
 render();
 </script>
-<script src="qc-report.js?v=0.44.18"></script>
-<script src="batch-ui.js?v=0.44.18"></script>
-<script src="guide.js?v=0.44.18"></script>
+<script src="qc-report.js?v=0.44.19"></script>
+<script src="batch-ui.js?v=0.44.19"></script>
+<script src="guide.js?v=0.44.19"></script>
 </body></html>
 
 
