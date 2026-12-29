@@ -737,7 +737,7 @@ function batchScore(channel, quality, reviewArtifacts, focusFlag) {
   const badge = el('div','batch-score');
   badge.dataset.level = score.label;
   const total = el('div','batch-total');
-  total.append(el('strong','qc-shield'+(score.value>=100?' qc-shield-wide':''),score.value ?? '—'));
+  total.append(qualityShield(score));
   const head=el('div','qc-score-head');
   head.append(total,qualityTrend(times.map((time,i)=>({start:time*60,end:time*60+300,
     score:{value:trend[i]},newRun:quality.breaks?.[i]}))));
