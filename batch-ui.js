@@ -868,9 +868,8 @@ function batchRecordingMeta(row,ready) {
     const stem=value=>value.replace(/\.(zip|csv)$/i,'').toLowerCase();
     const repeated=folder&&stem(path.at(-1))===stem(title);
     const identity=folder?(repeated?folder:folder+' / '+title):title;
-    const heading=el(ready?'button':'div','batch-folder batch-filename',number+'   ·   '+identity);
+    const heading=el('div','batch-folder batch-filename',number+'   ·   '+identity);
     heading.title=record.path;
-    if(ready){heading.type='button';heading.setAttribute('aria-label','Open '+record.path);heading.onclick=event=>{event.stopPropagation();inspectRecording(row);};}
     meta.append(heading);
   } else {
     const heading=el('h3','',title);
@@ -909,9 +908,10 @@ function refreshBatchRow(row) {
   if(openQualityHelp&&card.contains(openQualityHelp.button))hideQualityHelp();
   batchCharts.remove(card);
   const ready = state === 'done' && !!data.info;
-  card.classList.toggle('is-ready',ready);
+  const canOpen = ready && stage !== 'quality';
+  card.classList.toggle('is-ready',canOpen);
   card.dataset.state = state;
-  card.onclick = ready ? () => inspectRecording(row) : null;
+  card.onclick = canOpen ? () => inspectRecording(row) : null;
   const meta=batchRecordingMeta(row,ready);
   const body = el('div','batch-body');
   if (data.info && (data.raw || state === 'done')) {
