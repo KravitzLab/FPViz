@@ -53,7 +53,7 @@ Want to see how other preprocessing methods compare on the same data? Try the co
 
 <a name="peak-qc-v0440"></a>
 
-**Peak QC** is a 0–100 score of the processed signal:
+**FPViz QC** is a 0–100 score of the processed signal:
 
 | Component | Points | What it rewards |
 | --- | ---: | --- |
