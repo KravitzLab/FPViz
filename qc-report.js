@@ -307,7 +307,7 @@ const FPVizReport = (() => {
     links.push({rect:[463,13,129,25],page:back.page,top:back.top});
     text('#'+String(row.index+1).padStart(2,'0')+' · '+recordingName(row.record)+' · '+channel.label+(channel.wave?' · '+channel.wave+' nm':''),20,51,11,ink,true);
     text(row.record.path,20,66,8,muted);
-    text('Peak QC: '+(score.value??'N/A')+' / 100 · '+flags.length+' advisory '+(flags.length===1?'flag':'flags')+' · no score deduction',20,82,9,muted);
+    text('FPViz QC: '+(score.value??'N/A')+' / 100 · '+flags.length+' advisory '+(flags.length===1?'flag':'flags')+' · no score deduction',20,82,9,muted);
     let top=99;
     for(const f of flags){
       const elapsed=Number.isFinite(f.time)?f.time-info.raw_first:null;
