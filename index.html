@@ -504,19 +504,19 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media(max-width:700px) { .qc-pca-dialog { padding:10px; } .qc-pca-content { grid-template-columns:minmax(0,1fr); } }
 
 #qualityPanels { font-variant-numeric:tabular-nums; }
-#qualityPanels .qc-label { display:inline-flex; align-items:center; gap:4px; min-width:0; }
+#qualityPanels .qc-label, #batchOverview .qc-label { display:inline-flex; align-items:center; gap:4px; min-width:0; }
 .qc-term { text-wrap:balance; }
 .qc-term .qc-label { vertical-align:baseline; }
-#qualityPanels .qc-help {
+#qualityPanels .qc-help, #batchOverview .qc-help {
   display:inline-grid; place-items:center; position:relative; flex:none; vertical-align:middle;
   width:16px; height:16px; border-radius:50%; padding:0; border:1px solid var(--border);
   color:var(--muted); background:transparent; font:600 11px/1 system-ui,sans-serif; cursor:help;
 }
-#qualityPanels .qc-help::after { content:""; position:absolute; inset:-4px; }
-#qualityPanels .qc-help:is(:hover,:focus-visible,[aria-expanded=true]) {
+#qualityPanels .qc-help::after, #batchOverview .qc-help::after { content:""; position:absolute; inset:-4px; }
+#qualityPanels .qc-help:is(:hover,:focus-visible,[aria-expanded=true]), #batchOverview .qc-help:is(:hover,:focus-visible,[aria-expanded=true]) {
   color:var(--accent2); border-color:currentColor; background:var(--panel2);
 }
-#qualityPanels .qc-help:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
+#qualityPanels .qc-help:focus-visible, #batchOverview .qc-help:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 .qc-tip {
   position:fixed; z-index:100; width:min(316px,calc(100vw - 24px)); max-height:calc(100vh - 24px);
   overflow:auto; padding:12px 14px; border:1px solid var(--border); border-radius:9px;
@@ -752,7 +752,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 
 </style>
 <link rel="stylesheet" href="guide.css?v=0.44.0">
-<link rel="stylesheet" href="batch.css?v=0.44.12">
+<link rel="stylesheet" href="batch.css?v=0.44.13">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -762,7 +762,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.44.12</span>
+      <span id="appVersion">v0.44.13</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -2544,6 +2544,7 @@ function hideQualityHelp() {
   clearTimeout(qualityHelpTimer);
   if(!openQualityHelp)return;
   openQualityHelp.tip.hidden=true;
+  openQualityHelp.tip.remove();
   if(openQualityHelp.button.hasAttribute('aria-expanded'))openQualityHelp.button.setAttribute('aria-expanded','false');
   openQualityHelp.onToggle?.(false);
   openQualityHelp=null;
@@ -2552,6 +2553,7 @@ function hideQualityHelp() {
 function positionQualityHelp() {
   if(!openQualityHelp)return;
   const {button,tip}=openQualityHelp;
+  if(!button.isConnected)return hideQualityHelp();
   const rect=button.getBoundingClientRect(),gap=8;
   const firstRow=tabBar.getBoundingClientRect().bottom+gap;
   if(rect.bottom<=firstRow||rect.top>=innerHeight)return hideQualityHelp();
@@ -2560,7 +2562,7 @@ function positionQualityHelp() {
   let left=Math.min(rect.left+(rect.width-width)/2,innerWidth-width-12);
   // Keep the workflow tabs reachable and leave the measurement visible when possible.
   const above=rect.top-gap-height;
-  const measurement=button.closest('.quality-component');
+  const measurement=button.closest('.quality-component,.batch-factor');
   const bottom=measurement?.getBoundingClientRect().bottom??rect.bottom;
   let top=above>=firstRow?above:Math.min(bottom+gap,innerHeight-height-12);
   tip.style.left=Math.max(12,left)+'px';
@@ -2585,8 +2587,8 @@ function qualityTooltip(button,title,paragraphs,onToggle) {
   tip.append(el('strong','',title));
   for(const text of paragraphs)if(text)tip.append(el('p','',text));
   button.setAttribute('aria-describedby',tip.id);
-  // Keep tips outside chart cards and size containers so either column can use the full viewport.
-  $('qualityPanels').append(tip);
+  // Mount only the active popup in the document body. Batch QC cards are
+  // inside a different (visible) panel and may be replaced while loading.
 
   function show(pinned=false) {
     clearTimeout(qualityHelpTimer);
@@ -2597,6 +2599,7 @@ function qualityTooltip(button,title,paragraphs,onToggle) {
     hideQualityHelp();
     openQualityHelp={button,tip,pinned,onToggle};
     if(button.hasAttribute('aria-expanded'))button.setAttribute('aria-expanded','true');
+    document.body.append(tip);
     tip.hidden=false;
     onToggle?.(true);
     positionQualityHelp();
@@ -2610,7 +2613,8 @@ function qualityTooltip(button,title,paragraphs,onToggle) {
   tip.onpointerenter=()=>clearTimeout(qualityHelpTimer);
   button.onfocus=()=>show();
   button.onblur=()=>{if(openQualityHelp?.button===button)hideQualityHelp()};
-  button.onclick=()=>{
+  button.onclick=event=>{
+    event.stopPropagation();
     if(openQualityHelp?.button===button&&openQualityHelp.pinned)hideQualityHelp();
     else show(true);
   };
@@ -2737,9 +2741,9 @@ function qualityFactorLabel(factor,channel) {
   const {metrics,plots}=channel;
   if(['peak_quality','low_frequency','reference_overlap'].includes(key)) {
     const definitions={
-      peak_quality:'Compare equally ranked positive and negative excursions. Positive excess is normalized by post-processing quiet-pair noise; fast-rise/slow-decay shape contributes a modest bonus.',
+      peak_quality:'Do upward peaks stand out from downward dips and quiet noise? The score compares the typical largest positive peaks with equally ranked negative dips, relative to remaining noise. A fast rise and slower fall earns a small bonus.',
       low_frequency:'Fraction of processed detrended fluorescence power below 2 Hz. Quality increases linearly from 50% to 90% low-frequency power.',
-      reference_overlap:'Pearson correlation between processed signal and original reference after 30-second detrending. Quality decreases with absolute correlation from 0.05 to 0.85.'
+      reference_overlap:'How much does the corrected signal still follow the reference channel? After removing slow drift, the absolute Pearson correlation measures remaining similarity. Lower is better: full points at |r| ≤ 0.05, zero at |r| ≥ 0.85.'
     };
     return qualityLabel('span',qualityDisplayLabel(factor),definitions[key],weight+' points maximum. '+(Number.isFinite(points)?Math.round(points)+' points earned.':'Unscored.'));
   }
@@ -2977,7 +2981,7 @@ function qualityMini(factor, channel) {
         }
         draw('text',{x:10,y:(T+B)/2,transform:'rotate(-90 10 '+(T+B)/2+')',fill:'var(--muted)','font-size':9,'text-anchor':'middle'},'Z-score');
         txt((L+R)/2,105,'Time (s)','middle');
-        txt(R-2,T+9,'Fall/rise '+(Number.isFinite(f.ratio)?f.ratio.toFixed(2)+'×':'—'),'end');
+        txt(x(0)+10,Math.max(T+8,center>=0?y(P[center])+2:T+8),'Fall/rise '+(Number.isFinite(f.ratio)?f.ratio.toFixed(2)+'×':'—'));
         svg.setAttribute('aria-label','Scored positive and negative median aligned excursions from minus 1.5 to plus 1.5 seconds, in local-baseline-relative processed Z-score units, shaded plus or minus one quiet-pair noise SD. Half-height rise (dashed) and fall (solid) widths illustrate the positive median waveform. Edge arrows indicate durations extending beyond the plot. Median peak '+f.positive+', median dip '+f.negative+', noise '+f.noise+' processed fluorescence units.');
         figure.title='Median waveforms of the exact top-ranked excursions, aligned at 0 s to each extremum relative to its scored local baseline. Missing ranked events contribute zero, just as in QC. Green = positive; red = negative; amplitudes are local-baseline-relative processed Z-scores. Gray band = one robust quiet-pair noise SD, not a confidence interval. Half-height markers show the rise (dashed) and fall (solid) of the displayed positive median waveform; arrows mean the crossing is outside the view. The scored fall/rise ratio is calculated across individual peaks, so it need not equal the illustrated widths. Positive excess '+f.excess.toFixed(2)+'× noise; scored decay/rise '+(Number.isFinite(f.ratio)?f.ratio.toFixed(2):'unavailable')+'.';
       }else{txt(130,52,'Waveforms unavailable','middle');}
@@ -5261,7 +5265,7 @@ update();
 render();
 </script>
 <script src="qc-report.js?v=0.44.12"></script>
-<script src="batch-ui.js?v=0.44.12"></script>
+<script src="batch-ui.js?v=0.44.13"></script>
 <script src="guide.js?v=0.44.8"></script>
 </body></html>
 
