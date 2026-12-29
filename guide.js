@@ -4,10 +4,10 @@
   const dialog = byId(''), page = byId('Page'), nav = byId('Topics');
   const search = byId('Search'), browse = byId('Browse'), back = byId('Back');
   const labels = {start:'Quick start', ...Object.fromEntries(tabs), batch:'Multiple recordings', slice:'Review artifacts',
-    plots:'Reading traces', fixes:'Troubleshooting', spectral:'Frequency filtering', methods:'Why simple QC and filtering?', qcpeak:'Peak quality', qcref:'Reference overlap', qcreview:'Review flags'};
+    plots:'Reading traces', fixes:'Troubleshooting', spectral:'Frequency filtering', methods:'Why simple QC and filtering?', qcref:'Reference overlap', qcreview:'Review flags'};
   const groups = [
     ['Getting started',['start','load','batch','plots']],
-    ['Working with signals',['quality','qcpeak','qcref','qcreview','methods','tracking','processing','spectral','peaks']],
+    ['Working with signals',['quality','qcref','qcreview','methods','tracking','processing','spectral','peaks']],
     ['Events & results',['events','perievent','export','fixes']]
   ];
   // Fixed, local copy only. Never interpolate file names or search text into markup.
@@ -159,28 +159,19 @@
       'The local noise estimate and UV/reference diagnostics are for review, not for automatic smoothing. Filters affect peak detection and Z-scored perievent traces; Peak QC uses the actual processed signal without an acquisition noise floor. Original corrected Z values are preserved in exports.',
       ['methods','peaks','quality','perievent']],
     quality: ['What does a good photometry recording look like?',
-      ['First, look at the peaks','A good recording for measuring positive-going activity usually has distinct upward peaks rather than equally large downward dips. FPViz looks for this pattern in the processed fluorescence trace.'],
-      dominanceDiagram,
-      ['Next, look at their shape','Many fluorescence sensors produce a signal that rises quickly and fades more slowly. That shape earns a small bonus.'],
-      shapeDiagram,
-      ['Then, look between the peaks','A quiet baseline makes it easier to tell a real response from random fluctuations. A big peak on a noisy trace is less convincing than the same peak on a quiet trace.'],
-      noiseDiagram,
-      ['Finally, compare to the reference','After correction, the fluorescence should not closely follow the reference channel. Shared fluctuations may be movement or other unwanted signals.'],
-      scoreDiagram,
-      ['How to use the score','Read the green peak and red dip curves, the gray noise band, the reference scatter and the points earned. The badge summarizes the longest continuous retained run; the small trend shows five-minute blocks. Click a metric’s ? for more detail.'],
-      ['Review flags','High-frequency raw noise or four or more large abrupt artifacts prompt manual review. They do not subtract QC points.'],
-      'The score is a guide, not a verdict. Some sensors or experiments genuinely produce little activity or downward signals. A high score does not prove that peaks are biological, and a low score is not an automatic reason to exclude data.',
-      ['qcpeak','qcref','qcreview','methods','slice']],
-    qcpeak: ['What makes a good peak? · 70 points',
       ['1. Peak dominance','Do the upward peaks stand out more than the downward dips? If the two are equally large, the trace may be fluctuating in both directions rather than showing clear positive-going activity.'],
       dominanceDiagram,
       ['2. Peak shape','A typical positive transient rises quickly, then gradually returns toward baseline. FPViz measures the rise and fall times at half the peak’s height. A slower fall earns a small bonus, not a requirement that every peak have exactly this shape.'],
       shapeDiagram,
       ['3. Quiet noise between peaks','How much does the signal wiggle even when there is no large response? FPViz estimates this from short stretches where the signal is changing slowly. This is called quiet-pair noise. It helps distinguish clear peaks from peaks buried in noise.'],
       noiseDiagram,
-      ['Putting these together','Imagine the typical upward peak is 7 Z and the typical dip is 2 Z. The upward excess is 5 Z. If quiet noise is 1 Z, that excess is five times the noise. If the noise doubles to 2 Z, the excess is only 2.5 times the noise. The second recording earns fewer points even though its peaks have the same size. Shape can add a modest bonus.'],
+      ['Peak quality · 70 points','Imagine the typical upward peak is 7 Z and the typical dip is 2 Z. The upward excess is 5 Z. If quiet noise is 1 Z, that excess is five times the noise. If the noise doubles to 2 Z, the excess is only 2.5 times the noise. The second recording earns fewer points even though its peaks have the same size. Shape can add a modest bonus.'],
       ['What you see in FPViz','The green curve is the typical positive peak and the red curve is the typical dip. Both are aligned at their extrema. The gray band represents one quiet-pair noise unit above and below zero, not uncertainty around the curves. The fall/rise label describes the timing of individual peaks.'],
-      advanced('Show the exact calculation and math references',
+      ['4. Reference overlap · 30 points','After correction, the fluorescence should not closely follow the reference channel. Shared fluctuations may reflect movement or other unwanted signals.'],
+      scoreDiagram,
+      ['How to use QC','The badge summarizes the longest continuous retained run; the small trend shows five-minute blocks. High-frequency raw noise and four or more large abrupt artifacts are separate review flags that never subtract points.'],
+      'The score is a guide, not a verdict. Some sensors or experiments genuinely produce little activity or downward signals. A high score does not prove peaks are biological; do not exclude recordings solely on QC.',
+      advanced('Show the peak-quality calculation and math references',
         ['Prepare the trace','The final processed fluorescence is resampled to 5 Hz using anti-aliasing when downsampling. The common rate makes comparisons more consistent. Positive affine normalization alone leaves the score unchanged. '+refLink('https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.resample_poly.html','Learn about polyphase resampling')+'.'],
         ['Measure peak and dip sizes','Find local extrema on the centered processed signal. Each excursion is the smallest of its prominence, height above the overall median, and height above the median of each 3-second flanking window. Exclude candidates without both flanks. Apply the same rule to the sign-flipped trace for dips. '+refLink('https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.find_peaks.html','Learn about peak properties')+'.'],
         peakDiagram,
@@ -192,7 +183,7 @@
         ['Convert to points','Positive excess E = max(0, P − D) / max(N, 10⁻¹²). Shape S = clamp(ln(R) / ln(1.2)); use S = 0 if fewer than five timed peaks. Clamp limits a value to 0–1. Peak points = 70 × clamp(E / 6) × (0.8 + 0.2 × S). The amplitude term saturates at six noise units; full shape bonus needs R ≥ 1.2.'],
         peakCurve,
         ['Worked example','If P = 7, D = 2, N = 1 and R ≥ 1.2, E = 5 and peak points ≈ 58.3. If R ≤ 1, the shape factor is 0.8 and peak points ≈ 46.7. FPViz’s selection and scoring thresholds are custom heuristics. The links describe the mathematical concepts, not independent validation of this QC formula.']),
-      ['quality','qcref','methods']],
+      ['qcref','qcreview','methods','slice']],
     qcref: ['Does the reference look too similar? · 30 points',
       ['Why use a reference?','A reference channel (often the isosbestic wavelength) can capture movement and other changes that are not the activity we want to measure. FPViz subtracts an estimate of these changes during processing.'],
       ['What is left after correction?','If the processed fluorescence still has similar bumps and dips to the reference, it may contain leftover shared noise. If the channels fluctuate independently, we have more confidence that the signal is not simply following the reference.'],
@@ -207,7 +198,7 @@
         referenceCurve,
         ['Worked example','If r = −0.25, reference points = 22.5. Adding 58.3 peak points gives 80.8, displayed as 81.']),
       'Low reference overlap does not prove that correction preserved biology; true biological activity in the reference can also reduce points.',
-      ['quality','qcpeak','methods']],
+      ['quality','methods']],
     qcreview: ['When should I take a closer look?',
       ['High-frequency noise','Does the original recording contain a lot of very fast wiggles? Some can be removed by filtering, which is why this is only a review flag rather than a score penalty.'],
       flagsDiagram,
@@ -296,7 +287,7 @@
     start:'tutorial example beginner demo', load:'import file formats wavelengths 410 470 560 nm',
     batch:'bulk multiple files folders', slice:'remove trim delete cut spikes artifacts',
     processing:'bleaching drift movement baseline normalization fit', spectral:'frequency power noise smoothing bandpass',
-    quality:'qc metrics noise stability correlation r', qcpeak:'math formula median absolute deviation quiet pair noise shape prominence peaks positive negative dip', qcref:'math formula Pearson correlation reference overlap regression detrend', qcreview:'review flags artifacts spectrum high frequency noise threshold', methods:'method validation reproducibility adaptive Wiener wavelet threshold noise sensor bandwidth deconvolution benchmark filter simple metrics', peaks:'threshold transients', tracking:'calibration repair position speed gaps jumping camera frames', events:'ttl triggers markers movement tracking onset offset immobility speed hysteresis',
+    quality:'qc metrics noise stability correlation r math formula median absolute deviation quiet pair noise shape prominence peaks positive negative dip', qcref:'math formula Pearson correlation reference overlap regression detrend', qcreview:'review flags artifacts spectrum high frequency noise threshold', methods:'method validation reproducibility adaptive Wiener wavelet threshold noise sensor bandwidth deconvolution benchmark filter simple metrics', peaks:'threshold transients', tracking:'calibration repair position speed gaps jumping camera frames', events:'ttl triggers markers movement tracking onset offset immobility speed hysteresis',
     perievent:'peth psth alignment trials', export:'save results downloads', plots:'zoom scale y axis clipping sampling'
   };
   const index = {};
