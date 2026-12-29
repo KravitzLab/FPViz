@@ -240,7 +240,7 @@ const FPVizReport = (() => {
         }
         const reason=score?.reason || '';
         const short=reason.includes('five upward')?'Few peaks':reason.includes('five peaks')?'Few timed peaks':reason.includes('60 seconds')?'Short trace':reason.includes('5 Hz')?'Low rate':reason.includes('Uneven')?'Uneven time':reason.includes('reference is flat')?'Flat reference':reason.includes('Reference fit')?'No ref. fit':reason.includes('baseline')?'No baseline':q?'Low variation':'No QC';
-        const review=reviews.get(row)?.get(k),labels={high_frequency:'High-freq noise',sharp_artifact:'Sharp artifacts',motion:'Ref. coupling'};
+        const review=reviews.get(row)?.get(k),labels={high_frequency:'High-freq noise',sharp_artifact:'Sharp artifacts'};
         scoreShield(ctx,value,549.5,y+4,32,26,color);
         if(good){
           metrics.forEach(([key,label],j)=>{
