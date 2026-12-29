@@ -60,7 +60,7 @@ Want to see how other preprocessing methods compare on the same data? Try the co
 | Peak quality | 70 | Positive-going peaks that stand out from negative fluctuations and quiet noise, with a modest transient-shape contribution. |
 | Residual reference overlap | 30 | Low remaining correlation between the processed signal and the reference. |
 
-Separate review flags identify high-frequency noise or at least four independent large, sharp artifact episodes. They do not deduct points or automatically remove samples. Use the quality plots to understand what contributes to a score.
+Separate review flags identify high-frequency noise or at least four independent large, sharp artifact episodes. They do not deduct points or automatically remove samples. Use the quality plots to understand what contributes to a score. In the QC tab, click **How QC is calculated** or a metric's **?** for illustrated formulas, worked examples and links to the underlying math.
 
 **A low score is not necessarily a failed recording, and a high score does not prove a biological response is real.** Quiet or negative-going signals can score poorly. Review the traces, recording context and comparison groups before setting exclusion rules. [Read the QC calculation and calibration details](METHODS.md#peak-qc-v0440).
 
