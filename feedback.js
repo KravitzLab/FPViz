@@ -42,6 +42,7 @@
     <p class="kl-fb-status" role="status" aria-live="polite"></p>
     <button type="button" data-retry hidden>Retry verification</button>
     <div class="kl-fb-actions"><button type="button" data-close>Cancel</button><button type="submit" class="kl-fb-submit" disabled>Submit feedback</button></div>
+    <p>Prefer to post non-anonymously? <a href="https://github.com/KravitzLab/${app}/issues/new" target="_blank" rel="noopener noreferrer">Click here to submit a GitHub issue</a>.</p>
   </form>`;
   document.body.append(dialog);
   const form = dialog.querySelector('form');
