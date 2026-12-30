@@ -18,7 +18,7 @@ function closeBatch() {
   $('batchOverview').hidden = $('batchDetail').hidden = true;
   document.querySelector('main').classList.remove('batch-mode');
   batch = null;
-  analyticsPhoto = null;
+  analyticsPhoto = singleRecord = singleAppliedEvents = null;
   clearTimeout(peakRunTimer);
   peakRunPending = false;
   results = {};
@@ -34,28 +34,52 @@ function closeBatch() {
   drawDerived();
   $('status').hidden = $('loadStatus').hidden = true;
 }
-async function startBatch(recordings, warnings, ignored) {
-  closeBatch();
-  call = newEngine();
-  const rows = recordings.map((record, index) => ({
-    index, record: {...record, id: ++nextRecording}, state: 'waiting',
-    options: {percentile: number('percentile'), prominence: number('prominence'), fitMethod: preferredFitMethod, filter:{mode:'default'}},
-    data: {}, scales: new Map(), card: el('article', 'batch-card')
-  }));
-  batch = {rows, paused: false, workers: 0, active: null, view: 'norm', scroll: 0};
-  const notices = $('batchNotices');
-  notices.hidden = !warnings.length && !ignored;
-  const hasDuplicates = warnings.some(w => /^(Exact duplicate CSV|Duplicate fluorescence readings|Partial duplicate fluorescence readings):/.test(w));
-  notices.open = hasDuplicates;
-  notices.querySelector('summary').textContent = [
-    hasDuplicates && 'Review possible duplicate recordings', warnings.length && warnings.length + ' import notes', ignored && ignored + ' other files skipped'
+function batchDefaultOptions(){
+  return {percentile:number('percentile'),prominence:number('prominence'),fitMethod:preferredFitMethod,filter:{mode:'default'}};
+}
+function makeBatchRow(record,index,options){
+  return {index,record:{...record,id:++nextRecording},state:'waiting',
+    options:structuredClone(options),data:{},scales:new Map(),card:el('article','batch-card')};
+}
+function showBatchNotices(){
+  const {warnings,ignored}=batch,notices=$('batchNotices');
+  notices.hidden=!warnings.length&&!ignored;
+  const hasDuplicates=warnings.some(w=>/^(Exact duplicate CSV|Duplicate fluorescence readings|Partial duplicate fluorescence readings):/.test(w));
+  notices.open=hasDuplicates;
+  notices.querySelector('summary').textContent=[
+    hasDuplicates&&'Review possible duplicate recordings',warnings.length&&warnings.length+' import notes',ignored&&ignored+' other files skipped'
   ].filter(Boolean).join(' · ');
-  notices.querySelector('div').replaceChildren(...warnings.map(w => el('p','',w)));
-  $('batchSort').value = 'input';
+  notices.querySelector('div').replaceChildren(...warnings.map(w=>el('p','',w)));
+}
+async function startBatch(recordings,warnings,ignored,firstOptions=null,shared=null){
+  const defaults={...batchDefaultOptions(),...(shared??{})};
+  closeBatch();
+  call=newEngine();
+  const rows=recordings.map((record,index)=>makeBatchRow(record,index,index===0&&firstOptions?firstOptions:defaults));
+  batch={rows,paused:false,workers:0,active:null,view:'norm',scroll:0,warnings:[...warnings],ignored};
+  showBatchNotices();
+  $('batchSort').value='input';
   showStage('load');
   await render();
   window.scrollTo(0,0);
   pumpBatch();
+}
+async function appendBatch(recordings,warnings,ignored){
+  const owner=batch;
+  const source=owner.active?detailOptions():(owner.rows.find(row=>row.data.info)??owner.rows[0])?.options??{};
+  const defaults={...batchDefaultOptions(),...canonicalProcessing(source)};
+  if(owner.active){
+    saveDetail();
+    info=qualityUndo=null;call=newEngine();results={};
+  }
+  const first=owner.rows.length;
+  owner.rows.push(...recordings.map((record,index)=>makeBatchRow(record,first+index,defaults)));
+  owner.warnings=[...(owner.warnings??[]),...warnings];owner.ignored=(owner.ignored??0)+ignored;
+  showBatchNotices();
+  showStage('load');
+  await render();
+  pumpBatch();
+  updateBatchControls();
 }
 
 function rawPreviewKey(row) {
@@ -237,7 +261,7 @@ function updateBatchWorkflow() {
   if(holder.dataset.workflowKey===key)return;
   if(openQualityHelp&&holder.contains(openQualityHelp.button))hideQualityHelp();
   holder.dataset.workflowKey=key;
-  holder.replaceChildren(processingSchematic(null,options,source?()=>openProcessingDialog(source):null,true));
+  holder.replaceChildren(processingSchematic(null,options,source?step=>adjustProcessing(source,step):null,true));
 }
 function updateBatchControls() {
   const {rows,active,paused} = batch;
@@ -288,8 +312,8 @@ function detailOptions() {
     fitMethod: $('fitMethod').value, motionMethod: $('motionMethod').value,
     endStep: $('fitEnd').value === $('fitEnd').max ? null : number('fitEnd'),
     percentile: number('percentile'), prominence: number('prominence'),
-    filter: info.photometry_filter?.mode==='default' ? {mode:'default'} : info.bandpass_filter ? {low:info.bandpass_filter.low, high:info.bandpass_filter.high} : null,
-    events: batch.appliedEvents,
+    filter: filterChoice(info),
+    events: batch?.active?batch.appliedEvents:singleAppliedEvents,
     trackingReview: info.tracking_review ? Object.fromEntries(['box','height','cutoff','order','maxSpeed','maxGap','removeSpikes','repair','regions','calibrationLines'].map(k=>[k,info.tracking_review[k]])) : null,
     movement: info.movement ? Object.fromEntries([...movementFields,'cutoff','order','show'].map(key=>[key,info.movement[key]])) : null,
     peri: peri ? {type:peri.type, pre:peri.pre, post:peri.post, column:peri.column, baseline:peri.baseline} : null
