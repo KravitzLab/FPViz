@@ -191,22 +191,10 @@ function orderBatchRows() {
     if (!rows.length) container.append(el('div','empty','No matching recordings.'));
   }
   batch.visible = rows;
-  updateSharedQCScale();
   updateReportButton();
   $('batchHeading').textContent = (rows.length === batch.rows.length ? '' : rows.length+' of ')+batch.rows.length+' recordings';
 }
 $('batchSort').onchange = orderBatchRows;
-function updateSharedQCScale() {
-  const shared = stage === 'quality';
-  // A common full-recording scale stays fixed when individual time windows change.
-  batch.qcRange = shared ? FPVizBatch.sharedQCScale(batch.visible ?? [],null) : null;
-  $('batchRows').classList.toggle('shared-qc-scale', shared);
-  // Cards outside the viewport redraw when they scroll into view.
-  for (const canvas of $('batchRows').querySelectorAll('.batch-qc canvas[data-qc-trace]')) {
-    const bounds = canvas.getBoundingClientRect();
-    if (bounds.bottom > 0 && bounds.top < innerHeight) canvas.draw();
-  }
-}
 function navigable() {
   return batch.visible.filter(r => r.state === 'done' && r.data.info);
 }
@@ -590,11 +578,10 @@ function miniChart(series, title, options = {}) {
       return;
     }
     if (options.trend) { ymin = 0; ymax = 100; }
-    const shared = qcTrace && batch?.qcRange;
-    const range = shared || (qcTrace ? FPVizEngine.traceRange(visibleSeries,'auto') : scale && FPVizEngine.traceRange(visibleSeries,scale.value));
+    const range = qcTrace ? FPVizEngine.traceRange(series,'auto') : scale && FPVizEngine.traceRange(visibleSeries,scale.value);
     if (range) {
       [ymin,ymax] = range;
-      canvas.title = shared ? 'Shared Z-score range · pooled middle 99%' : qcTrace ? 'Z-score range' : scale.value === 'full' ? 'Full range' :
+      canvas.title = qcTrace ? 'Independent Z-score range' : scale.value === 'full' ? 'Full range' :
         scale.selectedOptions[0].title + '. Choose Full range to inspect extremes.';
     }
     if(qcTrace&&Number.isFinite(ymin)&&Number.isFinite(ymax)){
@@ -791,7 +778,7 @@ function batchScore(row, channel, quality, focusFlag) {
   const area = el('div','batch-score-row');
   const {score,plots} = quality;
   const report = {plots,score,wave:channel.wave,signal_color:channel.colors.signal};
-  area.append(processingSchematic(row.data.info,row.options,()=>inspectRecording(row,'processing')));
+  area.append(processingSchematic(row.data.info,row.options,()=>openProcessingDialog(row)));
   for (const factor of orderedQualityFactors(score)) {
     const item = el('div','batch-factor');
     const heading = el('div','batch-factor-head');
