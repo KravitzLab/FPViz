@@ -84,7 +84,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.44.24');
+      worker = new Worker('batch-worker.js?v=0.44.25');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -547,6 +547,13 @@ function miniChart(series, title, options = {}) {
     if (line.dash) key.classList.add('dashed');
     header.append(key);
   }
+  if(qcTrace)for(const event of options.overlay??[]){
+    if(!event.times.length)continue;
+    const key=el('span','batch-key batch-event-key',event.name);
+    key.style.setProperty('--line',event.color);
+    key.title='Event onsets · '+event.name;
+    header.append(key);
+  }
   canvas.setAttribute('role','img');
   if(options.density)canvas.title='Smoothed observed position density: lavender (low) to gold (high); trajectory only.';
   canvas.setAttribute('aria-label',title+' · '+series.map(s=>s.name).filter(Boolean).join(', '));
@@ -638,8 +645,8 @@ function miniChart(series, title, options = {}) {
     }
     for (const evt of options.overlay || []) {
       ctx.fillStyle = evt.color;
-      ctx.globalAlpha = .4;
-      for (const t of evt.times) ctx.fillRect(X(t),top,1,bottom-top);
+      ctx.globalAlpha = qcTrace ? .55 : .4;
+      for (const t of evt.times) if(t>=xmin&&t<=xmax) ctx.fillRect(X(t),top,qcTrace?1.5:1,bottom-top);
     }
     if(options.video && density?.max){
       densityBands??=FPVizEngine.trackingDensityBands(series,density);
@@ -666,20 +673,37 @@ function miniChart(series, title, options = {}) {
       ctx.globalAlpha = options.video ? .38 : points && !options.peaks ? .38 : 1;
       ctx.strokeStyle = ctx.fillStyle = options.video ? color('tracking').trim() : stroke || color('accent2');
       if (envelope || (limits && !points && !options.video && x.length > columns)) {
-        const {low,high} = envelope || FPVizEngine.amplitudeEnvelope(x,y,columns);
+        const compact = envelope || FPVizEngine.amplitudeEnvelope(x,y,columns);
+        const {low,high,first,last,firstRun,lastRun}=compact;
+        const bins=Math.min(columns,low.length), pixel=(right-left)/bins;
         ctx.globalAlpha = dash ? .55 : .85;
-        for (let j=0; j<columns; j++) {
-          const start = Math.floor(j*low.length/columns);
-          const stop = Math.max(start+1,Math.floor((j+1)*low.length/columns));
-          let a = Infinity, b = -Infinity;
+        ctx.lineWidth=Math.max(.7,1/ratio);
+        let previous=null;
+        ctx.beginPath();
+        for (let j=0; j<bins; j++) {
+          const start = Math.floor(j*low.length/bins);
+          const stop = Math.max(start+1,Math.floor((j+1)*low.length/bins));
+          let a = Infinity, b = -Infinity, from=-1, to=-1;
           for (let i=start; i<stop; i++) {
+            if(low[i]>high[i])continue;
+            if(from<0)from=i;
+            to=i;
             a = Math.min(a,low[i]);
             b = Math.max(b,high[i]);
           }
           if (a > b) continue;
+          const x=left+(j+.5)*pixel;
           const upper = Math.max(top,Y(b)), lower = Math.min(bottom,Y(a));
-          if (lower >= upper) ctx.fillRect(left+j/ratio,upper,1/ratio,Math.max(1,lower-upper));
+          if (lower >= upper) ctx.fillRect(x-.5/ratio,upper,1/ratio,Math.max(1,lower-upper));
+          // Join the actual previous/next bin endpoints, never across a
+          // different run. The min/max stroke still preserves transients.
+          if(firstRun?.[from]&&previous?.run===firstRun[from]){
+            ctx.moveTo(previous.x,Y(previous.value));
+            ctx.lineTo(x,Y(first[from]));
+          }
+          previous=lastRun?.[to]?{x,value:last[to],run:lastRun[to]}:null;
         }
+        ctx.stroke();
         continue;
       }
       ctx.lineWidth = options.video ? .65 : dash || options.trend ? 1.8 : 1.15;
@@ -804,6 +828,7 @@ function channelOverview(row, channel, index) {
       const trace = plot([{...norm[0],color:channel.colors.signal}],
         normLabel+o.percentile+'% baseline', {
           ranges:[...(q.flagged??[]),...qualityReviewRanges(q.score)],
+          overlay:d.eventPreview??d.overlay,
           qcSeries:()=>{const line=FPVizBatch.reportPlots(d,selectedQCDuration())[index]?.series[0];return line?[{...line,color:channel.colors.signal}]:[];}
         });
       trace.querySelector('.batch-caption').prepend(name);
@@ -882,8 +907,7 @@ function batchRecordingMeta(row,ready) {
     const sampling=formatPeakTime(duration)+'   ·   '+Number(data.info.rate.toFixed(2))+' Hz';
     if(qc) {
       meta.title=record.path+'\n'+sampling+(data.info.event_file?' · '+data.info.event_file:'');
-      // Missing Events.csv is already shown under QC review flags.
-      if(data.info.event_file&&!data.info.event_warning)meta.append(el('span','','Events'));
+      // The QC review flags and trace markers communicate event availability.
     } else {
       const time=el('span','',sampling+(data.info.event_warning?'   ·   Events ⚠':data.info.event_file?'   ·   Events':''));
       time.title=acquisitionNote(input);
