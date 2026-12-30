@@ -139,6 +139,10 @@
     } catch (error) { errors.push('QC · ' + error.message); }
     if (info.norm) {
       out.norm = run('plots',{stage:'norm',limit,previewBins,processed:true});
+      // A bounded, higher-resolution envelope lets the browser pan any
+      // part of the trace without refitting or retaining full sample arrays.
+      const panBins=Math.min(16384,Math.max(previewBins,Math.ceil(info.duration*4)));
+      if(panBins>previewBins)out.panNorm=run('plots',{stage:'norm',limit,previewBins:panBins,processed:true});
       // Summarize only windows shorter than the retained span. A fixed
       // bin count keeps the report previews small, even for long recordings.
       out.reportWindows = {};
@@ -246,6 +250,41 @@
   function reportPlots(data, seconds) {
     return data.reportWindows?.[seconds] ?? data.norm ?? [];
   }
+  // Interactive QC windows are separate from the first-window PDF view.
+  function qcWindow(info, seconds, requestedStart) {
+    const first=info.first,last=info.last,duration=Math.max(0,last-first);
+    const span=seconds==null?duration:Math.min(duration,Math.max(0,seconds));
+    const start=Math.max(first,Math.min(last-span,Number.isFinite(requestedStart)?requestedStart:first));
+    return {start,end:start+span,span,canPan:span<duration-1e-6};
+  }
+  function panTrace(data,index,seconds,start) {
+    const window=qcWindow(data.info,seconds,start);
+    const original=(data.panNorm??data.norm)?.[index]?.series[0];
+    if(!original)return null;
+    if(!window.canPan)return data.norm?.[index]?.series[0]??original;
+    const {envelope,x,y}=original;
+    if(envelope){
+      const n=envelope.low.length,step=(envelope.end-envelope.start)/Math.max(1,n-1);
+      const lo=Math.max(0,Math.min(n-1,Math.ceil((window.start-envelope.start)/step-1e-8)));
+      const hi=Math.max(lo+1,Math.min(n,Math.floor((window.end-envelope.start)/step+1e-8)+1));
+      // Subarray views avoid copying buffers on every animation frame.
+      const clipped=Object.fromEntries(Object.entries(envelope).map(([k,v])=>
+        [k,ArrayBuffer.isView(v)?v.subarray(lo,hi):v]));
+      clipped.start=window.start;clipped.end=window.end;
+      return {...original,envelope:clipped};
+    }
+    const xx=[],yy=[];
+    for(let i=0;i<x.length;i++){
+      if(!Number.isFinite(x[i])||!Number.isFinite(y[i])){
+        if(xx.length&&xx.at(-1)!==null){xx.push(null);yy.push(null);}
+        continue;
+      }
+      if(x[i]<window.start)continue;
+      if(x[i]>window.end)break;
+      xx.push(x[i]);yy.push(y[i]);
+    }
+    return {...original,x:xx,y:yy};
+  }
   function sharedQCScale(rows, seconds = null) {
     const series = rows.flatMap(({data}) => reportPlots(data, seconds)
       .flatMap(plot => plot.series));
@@ -313,7 +352,7 @@
     return [lo - pad, hi + pad];
   }
 
-  root.FPVizBatch = {open, process, summarize, summaryCSV, bounds, sharedQCScale, sharedSeriesScale, reportPlots};
+  root.FPVizBatch = {open, process, summarize, summaryCSV, bounds, sharedQCScale, sharedSeriesScale, reportPlots, qcWindow, panTrace};
   if (typeof module !== 'undefined') module.exports = root.FPVizBatch;
 })(globalThis);
 
