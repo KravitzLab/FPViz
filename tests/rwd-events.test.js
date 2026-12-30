@@ -77,10 +77,15 @@ test('RWD without Events column is flagged, and generic named recording is not',
 test('preview shows unclassified pulse onsets without defining event types',()=>{
   const run=createEngine();
   run('load',{text:makePhoto(),name:'Fluorescence.csv',unit:'ms'});
-  assert.deepEqual(run('event_preview')[0].times,[.4,2]);
+  const fallback=run('event_preview');
+  assert.deepEqual(fallback.find(g=>g.name.includes('500 ms')).times,[2]);
+  assert.deepEqual(fallback.find(g=>g.name.includes('unknown')).times,[.4]);
   assert.equal(run('info').event_types.length,0);
   run('load_events',{text:sidecar});
-  assert.ok(Math.abs(run('event_preview')[0].times[0]-.3752)<1e-9);
+  const preview=run('event_preview');
+  assert.equal(preview.length,2);
+  assert.notEqual(preview[0].color,preview[1].color);
+  assert.ok(Math.abs(preview[0].times[0]-.3752)<1e-9);
   run('define_events',rules);
   assert.equal(run('event_preview')[0].name,'Pulse');
   run('define_events',{...rules,types:rules.types.map(t=>({...t,show:false}))});
