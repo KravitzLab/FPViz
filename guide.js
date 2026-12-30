@@ -119,7 +119,7 @@
       ['batch','events','fixes']],
     batch: ['Compare several recordings',
       ['Load together','Choose Browse folder or CSV or ZIP. FPViz processes each recording separately. Keep each session’s fluorescence, tracking and events files in its own folder.'],
-      ['Find a recording','Sort by QC score to review the lowest first. Use the processing schematic question mark → Adjust settings → Inspect recording for raw traces and exclusions, then All recordings to go back.'],
+      ['Find a recording','Sort by QC score to review the lowest first. Click the recording filename for raw traces and exclusions, then All recordings to go back.'],
       ['Reuse settings','Adjust one recording, then use Apply … to all for that tab. Each recording keeps its own exclusions.'],
       ['Save results','Download Report saves the current order, up to ten channel traces per page. Choose 1m, 5m, 15m, 30m or All on each trace and swipe horizontally to scroll. The PDF uses the currently displayed time window for each channel, including its scroll position, and shows event onsets. Every overview trace uses −10 to +30 Z and a 20 Z scale bar. Click a Review score box for linked flag plots, then Back to score. Each interactive trace uses its own stable Y scale. QC scores cover the full retained recording; Summary CSV gives one row per channel.'],
       'The PDF follows your sort order. ZIP and Summary CSV are available on the Export tab.',
