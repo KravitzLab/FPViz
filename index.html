@@ -519,6 +519,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .qc-tip strong { color:var(--accent2); }
 .qc-tip p { margin:5px 0 0; }
 .qc-tip p + p { color:var(--muted); }
+.qc-tip.processing-tip p { color:var(--text); }
 .qc-math-link { display:inline-block; color:var(--accent2); text-decoration:underline; text-underline-offset:3px; font:inherit; border:0; padding:2px 0; background:none; cursor:pointer; }
 .qc-tip .qc-math-link { margin-top:8px; }
 .qc-math-live { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:12px; margin-top:12px; }
@@ -767,7 +768,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.44.33</span>
+      <span id="appVersion">v0.44.34</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -949,8 +950,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
       </div>
     </div>
     <p id="adjustError" role="alert" class="hint" hidden></p>
-    <label id="adjustAllLabel" class="adjust-all" hidden><input id="adjustAll" type="checkbox"> Apply to all compatible recordings</label>
-    <div class="processing-dialog-actions"><button class="primary" type="submit">Apply</button></div>
+    <div class="processing-dialog-actions"><button id="adjustApply" class="primary" type="submit">Apply</button></div>
   </form>
 </dialog>
 <section class="section" id="processing">
@@ -2803,7 +2803,7 @@ function processingSchematic(state,options,onAdjust) {
   const percentile=options?.percentile??25;
   const band=state?.bandpass_filter;
   const filter=band?[band.low!=null?'≥'+band.low:null,band.high!=null?'≤'+band.high:null].filter(Boolean).join(' · ')+' Hz':'Unfiltered';
-  qualityTooltip(help,'FPViz processing workflow',[
+  const {tip}=qualityTooltip(help,'FPViz processing workflow',[
     '1. De-bleach signals with double-exponential fits.',
     '2. Use the reference signal to estimate and remove shared noise such as movement.',
     '3. Z-score the trace to the quiet periods between transients (lowest '+percentile+'% of values).',
@@ -2811,6 +2811,7 @@ function processingSchematic(state,options,onAdjust) {
       band?'4. Filter out unwanted fluctuations ('+filter+').':'4. No frequency filter is applied.',
     {label:'Adjust settings',action:onAdjust}
   ]);
+  tip.classList.add('processing-tip');
   heading.append(el('span','','Processing'),help);
   const flow=el('ol','processing-flow');
   for(const step of ['Bleaching fit',method+' correction',percentile+'% Z-score',filter])flow.append(el('li','',step));
@@ -2854,8 +2855,7 @@ function openProcessingDialog(row=null){
   $('adjustFilter').value=opt.filter?.mode==='default'?'default':opt.filter?'custom':'off';
   $('adjustLow').value=opt.filter?.low??'';$('adjustHigh').value=opt.filter?.high??(opt.filter?.mode==='default'?2:'');
   $('adjustCutoffs').hidden=$('adjustFilter').value!=='custom';
-  $('adjustAll').checked=false;
-  $('adjustAllLabel').hidden=!row||!(batch?.rows.length>1)||batch.rows.some(r=>r.state!=='done');
+  $('adjustApply').textContent=batch?.rows.length>1?'Apply to all':'Apply';
   $('adjustError').hidden=true;processingDialog.showModal();
 }
 $('adjustFilter').onchange=()=>{$('adjustCutoffs').hidden=$('adjustFilter').value!=='custom';};
@@ -2892,16 +2892,23 @@ $('processingDialogForm').onsubmit=event=>{
   try{
     validateProcessingChoice(edit.state,opt,edit.row?.data.spectra?.[0]?.jitter);
     const changed=JSON.stringify(opt)!==JSON.stringify(edit.original);
-    if(edit.row){
-      const targets=$('adjustAll').checked&&!$('adjustAllLabel').hidden?batch.rows:[edit.row];
-      const compatible=targets.filter(row=>{
-        if(row.state!=='done'||!row.data.info)return false;
-        try{validateProcessingChoice(row.data.info,opt,row.data.spectra?.[0]?.jitter);return true;}catch{return false;}
-      });
-      if(targets.length>1&&compatible.length<targets.length&&!confirm((targets.length-compatible.length)+' incompatible recordings will be skipped. Apply to the remaining '+compatible.length+'?'))return;
+    if(batch){
+      if(batch.rows.some(row=>row.state!=='done'))throw Error('Wait for all recordings to finish processing, then apply.');
+      const targets=batch.rows.filter(row=>row.data.info||row===batch.active);
+      // Validate the entire batch first; never silently leave a trace using
+      // different settings because its duration or sampling rate differs.
+      for(const row of targets){
+        const state=row===batch.active?info:row.data.info;
+        try{validateProcessingChoice(state,opt,row.data.spectra?.[0]?.jitter);}
+        catch(error){throw Error(recordingName(row.record)+': '+error.message+' No settings changed.');}
+      }
       processingDialog.close();
-      for(const row of compatible)if(JSON.stringify(canonicalProcessing(row.options))!==JSON.stringify(opt))enqueueRecord(row,{...row.options,...opt});
-      renderBatch();updateBatchControls();pumpBatch();
+      for(const row of targets){
+        if(row===batch.active)continue;
+        if(JSON.stringify(canonicalProcessing(row.options))!==JSON.stringify(opt))enqueueRecord(row,{...row.options,...opt});
+      }
+      if(batch.active)task(()=>batchOverview(opt));
+      else{renderBatch();updateBatchControls();pumpBatch();}
     }else{
       processingDialog.close();
       if(!changed)return;
@@ -5488,8 +5495,8 @@ update();
 render();
 </script>
 <script src="qc-report.js?v=0.44.29"></script>
-<script src="batch-ui.js?v=0.44.32"></script>
-<script src="guide.js?v=0.44.31"></script>
+<script src="batch-ui.js?v=0.44.34"></script>
+<script src="guide.js?v=0.44.34"></script>
 </body></html>
 
 
