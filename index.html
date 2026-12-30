@@ -491,6 +491,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .qc-plot-preview-head { display:flex; gap:8px; align-items:flex-start; height:34px; }
 #qcPlotFilename { flex:1; min-width:0; font-size:12px; line-height:16px; overflow-wrap:anywhere; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
 #qcPlotPreviewQC { font-size:12px; font-weight:650; white-space:nowrap; }
+.qc-plot-preview-meta { display:grid; text-align:right; gap:1px; }
+#qcPlotMetrics { color:var(--muted); font-size:10.5px; white-space:nowrap; }
 #qcPlotPreviewQC[data-level="Strong"] { color:var(--accent2); } #qcPlotPreviewQC[data-level="Review"] { color:var(--warn); } #qcPlotPreviewQC[data-level="Poor"] { color:var(--danger); }
 #qcPlotTrace { display:block; width:100%; height:90px; }
 .qc-plot-toolbar { display:flex; justify-content:flex-end; margin-bottom:8px; }
@@ -768,7 +770,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.44.35</span>
+      <span id="appVersion">v0.44.36</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -1314,12 +1316,12 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     <button id="qcPlotResume" type="button" hidden>Resume processing</button>
   </div>
   <div class="qc-plot-content"><div class="qc-plot-main">
-    <div id="qcPlotPreview" hidden><div class="qc-plot-preview-head"><strong id="qcPlotFilename"></strong><span id="qcPlotPreviewQC"></span></div><canvas id="qcPlotTrace" role="img" aria-label="Corrected Z-score, first 15 minutes, shared vertical scale"></canvas></div>
+    <div id="qcPlotPreview" hidden><div class="qc-plot-preview-head"><strong id="qcPlotFilename"></strong><div class="qc-plot-preview-meta"><span id="qcPlotPreviewQC"></span><span id="qcPlotMetrics"></span></div></div><canvas id="qcPlotTrace" role="img" aria-label="Corrected Z-score, first 15 minutes, shared vertical scale"></canvas></div>
     <div id="qcPlotPlot" aria-label="Peak quality versus absolute reference overlap"></div>
   </div></div>
   <p id="qcPlotMethod" class="hint"></p>
 </dialog>
-<script src="qc-pca.js?v=0.44.35"></script>
+<script src="qc-pca.js?v=0.44.36"></script>
 <script src="numerics.js?v=0.44.0"></script>
 <script src="peak-qc-shared.js?v=0.44.20"></script>
 <script src="engine.js?v=0.44.30"></script>
