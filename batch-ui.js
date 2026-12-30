@@ -84,7 +84,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.44.23');
+      worker = new Worker('batch-worker.js?v=0.44.24');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -713,9 +713,9 @@ function miniChart(series, title, options = {}) {
   return box;
 }
 
-function batchScore(channel, quality, reviewArtifacts, focusFlag) {
+function batchScore(channel, quality, focusFlag) {
   const area = el('div','batch-score-row');
-  const {score,trend,flags,times,plots} = quality;
+  const {score,plots} = quality;
   const report = {plots,score,wave:channel.wave,signal_color:channel.colors.signal};
   for (const factor of orderedQualityFactors(score)) {
     const item = el('div','batch-factor');
@@ -734,17 +734,22 @@ function batchScore(channel, quality, reviewArtifacts, focusFlag) {
     metricVisibility.observe(figure);
     return figure;
   },focusFlag));
+  return area;
+}
+
+function batchScoreBadge(channel, quality, multi=false) {
+  const {score,trend,times} = quality;
   const badge = el('div','batch-score');
   badge.dataset.level = score.label;
+  if(multi) badge.append(el('span','batch-score-channel',channel.label));
   const total = el('div','batch-total');
   total.append(qualityShield(score));
   const head=el('div','qc-score-head');
   head.append(total,qualityTrend(times.map((time,i)=>({start:time*60,end:time*60+300,
     score:{value:trend[i]},newRun:quality.breaks?.[i]}))));
-  badge.append(head,qualityLosses(score,flags?reviewArtifacts:null,true));
+  badge.append(head,qualityLosses(score));
   badge.title = score.value == null ? score.reason : 'FPViz QC · fixed 70/30 · higher is better';
-  area.append(badge);
-  return area;
+  return badge;
 }
 
 function channelOverview(row, channel, index) {
@@ -788,12 +793,7 @@ function channelOverview(row, channel, index) {
     }
   } else if (stage === 'quality' && q) {
     c.classList.add('batch-qc');
-    c.replaceChildren(batchScore(channel,q,async()=>{
-      await inspectRecording(row);
-      if(batch.active!==row)return;
-      const review=$('quality-review-'+index);
-      if(review)review.scrollIntoView({block:'start'});
-    },async flag=>{
+    c.replaceChildren(batchScore(channel,q,async flag=>{
       await inspectRecording(row,'quality');
       if(batch.active!==row)return;
       const panel=$('quality-heading-'+index)?.closest('.quality-channel');
@@ -881,8 +881,9 @@ function batchRecordingMeta(row,ready) {
     const {input}=data.info;
     const sampling=formatPeakTime(duration)+'   ·   '+Number(data.info.rate.toFixed(2))+' Hz';
     if(qc) {
-      meta.title=record.path+'\n'+sampling+(data.info.event_file?' · '+data.info.event_file:'')+(data.info.event_warning?'\n'+data.info.event_warning:'');
-      if(data.info.event_warning)meta.append(el('span','','Events ⚠')); else if(data.info.event_file)meta.append(el('span','','Events'));
+      meta.title=record.path+'\n'+sampling+(data.info.event_file?' · '+data.info.event_file:'');
+      // Missing Events.csv is already shown under QC review flags.
+      if(data.info.event_file&&!data.info.event_warning)meta.append(el('span','','Events'));
     } else {
       const time=el('span','',sampling+(data.info.event_warning?'   ·   Events ⚠':data.info.event_file?'   ·   Events':''));
       time.title=acquisitionNote(input);
@@ -893,6 +894,13 @@ function batchRecordingMeta(row,ready) {
       periods.title=(qc?formatPeakTime(input.recorded_s)+' recorded. ':'')+'Longest pause '+formatPeakTime(input.longest_gap_s)+'. Open Quality Control to keep one period.';
       meta.append(periods);
     }
+  }
+  if(qc&&data.quality?.some(Boolean)) {
+    const scores=el('div','batch-score-group');
+    data.info.channels.forEach((channel,i)=>{
+      if(data.quality[i])scores.append(batchScoreBadge(channel,data.quality[i],data.info.channels.length>1));
+    });
+    meta.append(scores);
   }
   if(ready&&!qc) {
     const open=el('button','batch-open','Open ›');
