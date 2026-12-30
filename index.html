@@ -500,16 +500,16 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 #qualityPanels .qc-label, #batchOverview .qc-label { display:inline-flex; align-items:center; gap:4px; min-width:0; }
 .qc-term { text-wrap:balance; }
 .qc-term .qc-label { vertical-align:baseline; }
-#qualityPanels .qc-help, #batchOverview .qc-help {
+#qualityPanels .qc-help, #singleProcessingWorkflow .qc-help, #batchOverview .qc-help {
   display:inline-grid; place-items:center; position:relative; flex:none; vertical-align:middle;
   width:16px; height:16px; border-radius:50%; padding:0; border:1px solid var(--border);
   color:var(--muted); background:transparent; font:600 11px/1 system-ui,sans-serif; cursor:help;
 }
-#qualityPanels .qc-help::after, #batchOverview .qc-help::after { content:""; position:absolute; inset:-4px; }
-#qualityPanels .qc-help:is(:hover,:focus-visible,[aria-expanded=true]), #batchOverview .qc-help:is(:hover,:focus-visible,[aria-expanded=true]) {
+#qualityPanels .qc-help::after, #singleProcessingWorkflow .qc-help::after, #batchOverview .qc-help::after { content:""; position:absolute; inset:-4px; }
+#qualityPanels .qc-help:is(:hover,:focus-visible,[aria-expanded=true]), #singleProcessingWorkflow .qc-help:is(:hover,:focus-visible,[aria-expanded=true]), #batchOverview .qc-help:is(:hover,:focus-visible,[aria-expanded=true]) {
   color:var(--accent2); border-color:currentColor; background:var(--panel2);
 }
-#qualityPanels .qc-help:focus-visible, #batchOverview .qc-help:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
+#qualityPanels .qc-help:focus-visible, #singleProcessingWorkflow .qc-help:focus-visible, #batchOverview .qc-help:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 .qc-tip {
   position:fixed; z-index:100; width:min(316px,calc(100vw - 24px)); max-height:calc(100vh - 24px);
   overflow:auto; padding:12px 14px; border:1px solid var(--border); border-radius:9px;
@@ -758,7 +758,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 
 </style>
 <link rel="stylesheet" href="guide.css?v=0.44.20">
-<link rel="stylesheet" href="batch.css?v=0.44.31">
+<link rel="stylesheet" href="batch.css?v=0.44.35">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -768,7 +768,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.44.34</span>
+      <span id="appVersion">v0.44.35</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -1057,6 +1057,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   </div>
 </section>
 <section class="section" id="quality">
+  <div id="singleProcessingWorkflow" class="processing-workflow"></div>
   <div class="card slice-card" id="qcExclusions">
     <div class="qc-toolbar" aria-label="Artifact review controls">
       <h2>Artifact review</h2>
@@ -1296,6 +1297,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     <button id="batchZIP" type="button" class="primary" hidden>Download ZIP</button>
   </div>
   <progress id="batchMeter" aria-label="Recordings processed"></progress>
+  <div id="batchProcessingWorkflow" class="processing-workflow" hidden></div>
   <div id="batchStage"></div>
   <details id="batchNotices" hidden><summary></summary><div></div></details>
   <div id="batchRows"></div>
@@ -1317,7 +1319,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   </div></div>
   <p id="qcPlotMethod" class="hint"></p>
 </dialog>
-<script src="qc-pca.js?v=0.44.32"></script>
+<script src="qc-pca.js?v=0.44.35"></script>
 <script src="numerics.js?v=0.44.0"></script>
 <script src="peak-qc-shared.js?v=0.44.20"></script>
 <script src="engine.js?v=0.44.30"></script>
@@ -2794,14 +2796,15 @@ function qualityScoreHelp(score) {
   help.onclick=event=>{event.stopPropagation();hideQualityHelp();window.FPVizGuide.open('quality');};
   return help;
 }
-function processingSchematic(state,options,onAdjust) {
+function processingSchematic(state,options,onAdjust,shared=false) {
   const panel=el('div','processing-schematic');
   const heading=el('div','processing-schematic-title');
   const help=el('button','qc-help','?');
   help.type='button';help.setAttribute('aria-label','How FPViz processes the recording');
   const method=(options?.motionMethod??state?.motionMethod)==='lowess'?'LOWESS':'OLS';
   const percentile=options?.percentile??25;
-  const band=state?.bandpass_filter;
+  const requested=options?.filter===undefined?{mode:'default'}:options.filter;
+  const band=shared?(requested?.mode==='default'?{low:null,high:2}:requested):state?.bandpass_filter;
   const filter=band?[band.low!=null?'≥'+band.low:null,band.high!=null?'≤'+band.high:null].filter(Boolean).join(' · ')+' Hz':'Unfiltered';
   const {tip}=qualityTooltip(help,'FPViz processing workflow',[
     '1. De-bleach signals with double-exponential fits.',
@@ -2809,7 +2812,7 @@ function processingSchematic(state,options,onAdjust) {
     '3. Z-score the trace to the quiet periods between transients (lowest '+percentile+'% of values).',
     band?.high!=null&&band.low==null?'4. Filter out high-frequency fluctuations (above '+band.high+' Hz).':
       band?'4. Filter out unwanted fluctuations ('+filter+').':'4. No frequency filter is applied.',
-    {label:'Adjust settings',action:onAdjust}
+    ...(onAdjust?[{label:'Adjust settings',action:onAdjust}]:[])
   ]);
   tip.classList.add('processing-tip');
   heading.append(el('span','','Processing'),help);
@@ -2838,7 +2841,7 @@ function openProcessingDialog(row=null){
   if(busy||!state||(row&&row.state!=='done')||processingDialog.open)return;
   const opt=canonicalProcessing(row?row.options:processingOptions(state));
   processingEdit={row,state,owner:batch,original:opt};
-  $('processingDialogName').textContent=row?recordingName(row.record):info.name;
+  $('processingDialogName').textContent=batch?.rows.length>1?'All '+batch.rows.length+' recordings':row?recordingName(row.record):info.name;
   const steps=Math.max(1,Math.ceil((state.last-state.first)/300));
   for(const [id,start] of [['adjustFitStart',true],['adjustFitEnd',false]]){
     const select=$(id);select.replaceChildren();
@@ -3521,8 +3524,7 @@ function qualityOverview(channel,focusBlock,reviewArtifacts,focusFlag) {
   head.append(number,qualityTrend(channel.windows,focusBlock));
   total.append(head,qualityLosses(score,reviewArtifacts,true));
   const showSpectrum=hasHighFrequencyFlag(score)&&Boolean(score.review?.spectrum);
-  const breakdown=el('div','quality-breakdown processing-breakdown');
-  breakdown.append(processingSchematic(info,{motionMethod:$('motionMethod').value,percentile:number('percentile')},()=>openProcessingDialog()));
+  const breakdown=el('div','quality-breakdown');
   for(const factor of orderedQualityFactors(score)) {
     const {weight,points,quality}=factor;
     const component=el('div','quality-component');
@@ -3932,7 +3934,11 @@ function qualityViewer(channels) {
 
 
 async function renderSignalQuality(area) {
+  const workflow=$('singleProcessingWorkflow');
+  if(openQualityHelp&&workflow.contains(openQualityHelp.button))hideQualityHelp();
+  workflow.replaceChildren();
   if(!info){area.append(el('div','empty','Load data first.'));return}
+  workflow.append(processingSchematic(info,processingOptions(info),()=>openProcessingDialog()));
   const progress=el('div','hint','Calculating signal quality…');
   area.append(progress);
   await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
@@ -5495,8 +5501,8 @@ update();
 render();
 </script>
 <script src="qc-report.js?v=0.44.29"></script>
-<script src="batch-ui.js?v=0.44.34"></script>
-<script src="guide.js?v=0.44.34"></script>
+<script src="batch-ui.js?v=0.44.35"></script>
+<script src="guide.js?v=0.44.35"></script>
 </body></html>
 
 
