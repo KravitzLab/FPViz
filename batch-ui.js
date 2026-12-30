@@ -84,7 +84,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.44.25');
+      worker = new Worker('batch-worker.js?v=0.44.26');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -772,7 +772,6 @@ function batchScoreBadge(channel, quality, multi=false) {
   head.append(total,qualityTrend(times.map((time,i)=>({start:time*60,end:time*60+300,
     score:{value:trend[i]},newRun:quality.breaks?.[i]}))));
   badge.append(head,qualityLosses(score));
-  badge.title = score.value == null ? score.reason : 'FPViz QC · fixed 70/30 · higher is better';
   return badge;
 }
 
@@ -980,11 +979,6 @@ function renderBatch() {
   batchCharts.disconnect();
   const tools = $('batchStage');
   tools.replaceChildren();
-  if(stage==='quality'){
-    const guide=el('button','qc-math-link','How QC is calculated ›');
-    guide.type='button';guide.setAttribute('aria-haspopup','dialog');guide.onclick=()=>window.FPVizGuide.open('quality');
-    tools.append(guide);
-  }
   if (stage === 'processing') {
     for (const [key,label] of processingViews) {
       const button = el('button','',label);
