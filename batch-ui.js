@@ -307,6 +307,7 @@ function saveDetail() {
 }
 async function batchOverview() {
   saveDetail();
+  if(stage==='processing')showStage('quality');
   info = qualityUndo = null;
   call = newEngine();
   results = {};
@@ -449,8 +450,7 @@ $("batchReport").onclick = () => task(async () => {
   const rows = batchOrder();
   if (!rows.length) return;
   const sort = $("batchSort").selectedOptions[0].textContent;
-  const shared = true, seconds = 900;
-  const pdf = await FPVizReport.build(rows, sort, batch.rows.length, (i,n) => status("Preparing QC report… "+i+" / "+n), shared, seconds);
+  const pdf = await FPVizReport.build(rows, sort, batch.rows.length, (i,n) => status("Preparing QC report… "+i+" / "+n));
   download("FPViz_QC_report.pdf",pdf,"application/pdf");
   status("QC report ready for "+rows.length+(rows.length === 1 ? " recording." : " recordings."),"ok");
 });
@@ -787,10 +787,11 @@ function attachQCTracePan(canvas,pan){
   });
 }
 
-function batchScore(channel, quality, focusFlag) {
+function batchScore(row, channel, quality, focusFlag) {
   const area = el('div','batch-score-row');
   const {score,plots} = quality;
   const report = {plots,score,wave:channel.wave,signal_color:channel.colors.signal};
+  area.append(processingSchematic(row.data.info,row.options,()=>inspectRecording(row,'processing')));
   for (const factor of orderedQualityFactors(score)) {
     const item = el('div','batch-factor');
     const heading = el('div','batch-factor-head');
@@ -866,7 +867,7 @@ function channelOverview(row, channel, index) {
     }
   } else if (stage === 'quality' && q) {
     c.classList.add('batch-qc');
-    c.replaceChildren(batchScore(channel,q,async flag=>{
+    c.replaceChildren(batchScore(row,channel,q,async flag=>{
       await inspectRecording(row,'quality');
       if(batch.active!==row)return;
       const panel=$('quality-heading-'+index)?.closest('.quality-channel');
@@ -1041,6 +1042,7 @@ function renderBatch() {
   const tools = $('batchStage');
   tools.replaceChildren();
   if (stage === 'processing') {
+    const back=el('button','','‹ Pre-Processing overview');back.onclick=()=>go('quality');tools.append(back);
     for (const [key,label] of processingViews) {
       const button = el('button','',label);
       button.setAttribute('aria-pressed',key === batch.view);
