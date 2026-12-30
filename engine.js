@@ -2271,12 +2271,34 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
     // Once definitions exist, respect their names, colors and visibility.
     eventPreview(args = {}) {
       if (this.ttlTypes?.length || !this.eventSource) return this.eventOverlay(args);
-      const palette=['#e8b45e','#c4a6ff','#56bddd','#ef766f','#7cd2a0','#e0a3dd'];
-      const types=[...this.eventSource.channels].map(([name,channel], i)=>({
-        name, color:palette[i%palette.length], show:true,
-        times:channelPulses(channel,activeState(channel)).map(pulse=>pulse.onset)
-          .filter(t=>t>=this.raw.TimeStamp_Sec[0]&&t<=this.raw.TimeStamp_Sec.at(-1))
-      }));
+      const palette=['#e8b45e','#ef766f','#7cd2a0','#56bddd','#e0a3dd','#f09255','#8eb4f2','#f0dc75','#c4a6ff','#58d5c4','#f3a3b3'];
+      const types=[], colors=new Map(), usedColors=new Set();
+      // Logarithmic width bands keep nominal pulse colors consistent even
+      // when a different recording contains additional or missing groups.
+      const widthColor=width=>{
+        const band=Math.round(Math.log(width/100)/Math.log(1.22));
+        if(colors.has(band))return colors.get(band);
+        let color=palette[((band%palette.length)+palette.length)%palette.length],attempt=0;
+        while(usedColors.has(color))color='hsl('+Math.round(((band*137.508+ ++attempt*47)%360+360)%360)+' 70% 65%)';
+        colors.set(band,color);usedColors.add(color);return color;
+      };
+      const first=this.raw.TimeStamp_Sec[0],last=this.raw.TimeStamp_Sec.at(-1);
+      for(const [name,channel] of [...this.eventSource.channels].sort(([a],[b])=>a.localeCompare(b))){
+        const pulses=channelPulses(channel,activeState(channel)).filter(p=>p.onset>=first&&p.onset<=last);
+        const groups=widthClusters(pulses.map(p=>p.width).filter(w=>finite(w)&&w>0)).sort((a,b)=>a.width-b.width)
+          .map(group=>({...group,times:[]}));
+        const unknown=[];
+        for(const pulse of pulses){
+          const group=groups.find(g=>pulse.width>=g.min&&pulse.width<=g.max);
+          (group?.times??unknown).push(pulse.onset);
+        }
+        for(const group of groups){
+          const width=group.width>=20?Math.round(group.width/10)*10:Number(group.width.toPrecision(2));
+          const color=widthColor(group.width);
+          types.push({name:name+' · ~'+width+' ms',color,show:true,times:group.times});
+        }
+        if(unknown.length)types.push({name:name+' · width unknown',color:'#9ba8b5',show:true,times:unknown});
+      }
       return this.eventOverlay({...args,types:[...types,...(this.movement?.types??[])]});
     }
 
