@@ -13,6 +13,8 @@ function closeBatch() {
   stopBatchWorkers();
   batchCharts.disconnect();
   $('batchRows').replaceChildren();
+  $('batchProcessingWorkflow').replaceChildren();
+  delete $('batchProcessingWorkflow').dataset.workflowKey;
   $('batchOverview').hidden = $('batchDetail').hidden = true;
   document.querySelector('main').classList.remove('batch-mode');
   batch = null;
@@ -221,6 +223,22 @@ function updateReportButton() {
   button.disabled = busy || !batch.visible?.length || batch.rows.some(row => row.state !== "done");
   $("batchQCPlot").disabled = busy || !batch.visible?.length;
 }
+function updateBatchWorkflow() {
+  const holder=$('batchProcessingWorkflow'),visible=stage==='quality'&&!batch.active;
+  holder.hidden=!visible;
+  if(!visible)return;
+  // All loaded recordings use the same requested settings. Choose the
+  // longest ready recording for the fit-window controls, but show the
+  // requested filter rather than a recording-specific fallback.
+  const ready=batch.rows.filter(row=>row.state==='done'&&row.data.info);
+  const source=ready.reduce((a,row)=>!a||row.data.info.duration>a.data.info.duration?row:a,null);
+  const options=canonicalProcessing((source??batch.rows[0])?.options??{});
+  const key=JSON.stringify([source?.record.id,options]);
+  if(holder.dataset.workflowKey===key)return;
+  if(openQualityHelp&&holder.contains(openQualityHelp.button))hideQualityHelp();
+  holder.dataset.workflowKey=key;
+  holder.replaceChildren(processingSchematic(null,options,source?()=>openProcessingDialog(source):null,true));
+}
 function updateBatchControls() {
   const {rows,active,paused} = batch;
   const finished = rows.filter(r => r.state === 'done');
@@ -243,6 +261,7 @@ function updateBatchControls() {
   $('batchOverview').hidden = !!active;
   $('batchDetail').hidden = !active;
   document.querySelector('main').classList.toggle('batch-mode', !active);
+  updateBatchWorkflow();
   if (!active) return;
   const available = navigable(), pos = available.indexOf(active);
   $('batchCurrent').textContent = $('batchCurrent').title = active.record.path;
@@ -774,11 +793,10 @@ function attachQCTracePan(canvas,pan){
   });
 }
 
-function batchScore(row, channel, quality, focusFlag) {
+function batchScore(channel, quality, focusFlag) {
   const area = el('div','batch-score-row');
   const {score,plots} = quality;
   const report = {plots,score,wave:channel.wave,signal_color:channel.colors.signal};
-  area.append(processingSchematic(row.data.info,row.options,()=>openProcessingDialog(row)));
   for (const factor of orderedQualityFactors(score)) {
     const item = el('div','batch-factor');
     const heading = el('div','batch-factor-head');
@@ -854,7 +872,7 @@ function channelOverview(row, channel, index) {
     }
   } else if (stage === 'quality' && q) {
     c.classList.add('batch-qc');
-    c.replaceChildren(batchScore(row,channel,q,async flag=>{
+    c.replaceChildren(batchScore(channel,q,async flag=>{
       await inspectRecording(row,'quality');
       if(batch.active!==row)return;
       const panel=$('quality-heading-'+index)?.closest('.quality-channel');
@@ -1031,6 +1049,7 @@ function refreshBatchRow(row) {
 
 function renderBatch() {
   batchCharts.disconnect();
+  updateBatchWorkflow();
   const tools = $('batchStage');
   tools.replaceChildren();
   if (stage === 'processing') {
