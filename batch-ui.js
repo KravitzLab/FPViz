@@ -281,9 +281,9 @@ function enqueueRecord(row, options) {
   row.data = {cache:row.data.cache, info:row.data.info, raw:row.data.raw};
   row.state = 'waiting';
 }
-function saveDetail() {
+function saveDetail(processingSettings=null) {
   if (!batch.active) return;
-  const row = batch.active, options = detailOptions();
+  const row = batch.active, options = {...detailOptions(),...(processingSettings??{})};
   if (JSON.stringify(options) !== batch.initial || row.attachmentsChanged) {
     enqueueRecord(row, options);
     row.attachmentsChanged = false;
@@ -293,8 +293,8 @@ function saveDetail() {
   peakRunPending = false;
   pumpBatch();
 }
-async function batchOverview() {
-  saveDetail();
+async function batchOverview(processingSettings=null) {
+  saveDetail(processingSettings);
   if(stage==='processing')showStage('quality');
   info = qualityUndo = null;
   call = newEngine();
