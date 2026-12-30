@@ -47,7 +47,6 @@
     }
     const loaded = run('info');
     if (!eventSummary && loaded.event_source === 'embedded') eventSummary = run('event_summary');
-    if (loaded.event_warning) warnings.push(loaded.event_warning);
     if (options.ranges?.length) run('set_slice', {ranges: options.ranges});
     if (options.trackingReview) {
       try { run('apply_tracking_review',options.trackingReview); }
