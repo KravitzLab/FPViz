@@ -84,7 +84,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.44.26');
+      worker = new Worker('batch-worker.js?v=0.44.27');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -547,16 +547,9 @@ function miniChart(series, title, options = {}) {
     if (line.dash) key.classList.add('dashed');
     header.append(key);
   }
-  if(qcTrace)for(const event of options.overlay??[]){
-    if(!event.times.length)continue;
-    const key=el('span','batch-key batch-event-key',event.name);
-    key.style.setProperty('--line',event.color);
-    key.title='Event onsets · '+event.name;
-    header.append(key);
-  }
   canvas.setAttribute('role','img');
   if(options.density)canvas.title='Smoothed observed position density: lavender (low) to gold (high); trajectory only.';
-  canvas.setAttribute('aria-label',title+' · '+series.map(s=>s.name).filter(Boolean).join(', '));
+  canvas.setAttribute('aria-label',title+' · '+series.map(s=>s.name).filter(Boolean).join(', ')+(options.qcPan?' · Swipe horizontally or use arrow keys to scroll':''));
   box.append(header, canvas);
   let densityBands=null;
   canvas.draw = () => {
@@ -583,6 +576,10 @@ function miniChart(series, title, options = {}) {
         xmin = Math.min(xmin,x[i]); xmax = Math.max(xmax,x[i]);
         ymin = Math.min(ymin,y[i]); ymax = Math.max(ymax,y[i]);
       }
+    }
+    if(options.qcPan){
+      const view=options.qcPan.window();xmin=view.start;xmax=view.end;
+      canvas.style.cursor=view.canPan?'grab':'default';
     }
     ctx.font = '10px system-ui';
     ctx.fillStyle = color('muted');
@@ -644,8 +641,8 @@ function miniChart(series, title, options = {}) {
       ctx.fillRect(X(start),top,Math.max(2,X(end)-X(start)),bottom-top);
     }
     for (const evt of options.overlay || []) {
-      ctx.fillStyle = evt.color;
-      ctx.globalAlpha = qcTrace ? .55 : .4;
+      ctx.fillStyle = qcTrace ? '#f4a340' : evt.color;
+      ctx.globalAlpha = qcTrace ? .7 : .4;
       for (const t of evt.times) if(t>=xmin&&t<=xmax) ctx.fillRect(X(t),top,qcTrace?1.5:1,bottom-top);
     }
     if(options.video && density?.max){
@@ -733,8 +730,59 @@ function miniChart(series, title, options = {}) {
     }
     ctx.restore();
   };
+  if(options.qcPan)attachQCTracePan(canvas,options.qcPan);
   chartVisibility.observe(canvas);
   return box;
+}
+
+// Consume horizontal gestures only; ordinary vertical scrolling stays with
+// the page. Touch, pen, mouse drag, trackpads and keyboard share one window.
+function attachQCTracePan(canvas,pan){
+  let frame=0, gesture=null;
+  canvas.tabIndex=0;
+  const redraw=()=>{
+    if(!frame)frame=requestAnimationFrame(()=>{frame=0;if(canvas.isConnected)canvas.draw();});
+  };
+  function shift(pixels){
+    const w=pan.window();
+    if(!w.canPan||!pixels||!Number.isFinite(pixels))return false;
+    const changed=pan.set(w.start+pixels*w.span/Math.max(1,canvas.clientWidth-30));
+    if(changed)redraw();
+    return changed;
+  }
+  canvas.addEventListener('wheel',event=>{
+    const horizontal=event.shiftKey?event.deltaY||event.deltaX:event.deltaX;
+    if(event.ctrlKey||!pan.window().canPan||!horizontal||(!event.shiftKey&&Math.abs(horizontal)<Math.abs(event.deltaY)))return;
+    event.preventDefault();
+    shift(horizontal*(event.deltaMode===1?16:event.deltaMode===2?canvas.clientWidth:1));
+  },{passive:false});
+  canvas.addEventListener('pointerdown',event=>{
+    if(event.button!==0||!event.isPrimary||!pan.window().canPan)return;
+    gesture={id:event.pointerId,x:event.clientX,y:event.clientY,last:event.clientX,horizontal:false};
+  });
+  canvas.addEventListener('pointermove',event=>{
+    if(!gesture||gesture.id!==event.pointerId)return;
+    if(!gesture.horizontal){
+      const dx=event.clientX-gesture.x,dy=event.clientY-gesture.y;
+      if(Math.abs(dy)>Math.abs(dx)&&Math.abs(dy)>6){gesture=null;return;}
+      if(Math.abs(dx)<6||Math.abs(dx)<=Math.abs(dy))return;
+      gesture.horizontal=true;
+      canvas.setPointerCapture(event.pointerId);
+      canvas.style.cursor='grabbing';
+    }
+    event.preventDefault();
+    shift(gesture.last-event.clientX);
+    gesture.last=event.clientX;
+  });
+  const end=event=>{if(gesture?.id===event.pointerId){gesture=null;canvas.style.cursor=pan.window().canPan?'grab':'default';}};
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,end);
+  canvas.addEventListener('keydown',event=>{
+    if(!pan.window().canPan||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+    event.preventDefault();
+    if(event.key==='Home'||event.key==='End'){
+      if(pan.set(event.key==='Home'?-Number.MAX_VALUE:Number.MAX_VALUE))redraw();
+    }else shift((event.key==='ArrowRight'?1:-1)*canvas.clientWidth*.2);
+  });
 }
 
 function batchScore(channel, quality, focusFlag) {
@@ -767,7 +815,7 @@ function batchScoreBadge(channel, quality, multi=false) {
   badge.dataset.level = score.label;
   if(multi) badge.append(el('span','batch-score-channel',channel.label));
   const total = el('div','batch-total');
-  total.append(qualityShield(score));
+  total.append(qualityShield(score),qualityScoreHelp(score));
   const head=el('div','qc-score-head');
   head.append(total,qualityTrend(times.map((time,i)=>({start:time*60,end:time*60+300,
     score:{value:trend[i]},newRun:quality.breaks?.[i]}))));
@@ -828,7 +876,16 @@ function channelOverview(row, channel, index) {
         normLabel+o.percentile+'% baseline', {
           ranges:[...(q.flagged??[]),...qualityReviewRanges(q.score)],
           overlay:d.eventPreview??d.overlay,
-          qcSeries:()=>{const line=FPVizBatch.reportPlots(d,selectedQCDuration())[index]?.series[0];return line?[{...line,color:channel.colors.signal}]:[];}
+          qcPan:{
+            window:()=>FPVizBatch.qcWindow(d.info,selectedQCDuration(),row.qcPan?.[index]),
+            set:start=>{
+              const old=FPVizBatch.qcWindow(d.info,selectedQCDuration(),row.qcPan?.[index]);
+              const next=FPVizBatch.qcWindow(d.info,selectedQCDuration(),start);
+              if(Math.abs(old.start-next.start)<1e-8)return false;
+              (row.qcPan??={})[index]=next.start;return true;
+            }
+          },
+          qcSeries:()=>{const line=FPVizBatch.panTrace(d,index,selectedQCDuration(),row.qcPan?.[index]);return line?[{...line,color:channel.colors.signal}]:[];}
         });
       trace.querySelector('.batch-caption').prepend(name);
     } else {
