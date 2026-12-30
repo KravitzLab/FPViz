@@ -15,7 +15,7 @@ test('RWD embedded fallback preserves both same-sample transitions and flags tim
   const run = createEngine(), info = run('load',{text:makePhoto(),name:'Fluorescence.csv',unit:'ms'});
   assert.equal(info.event_source,'embedded');
   assert.equal(info.event_rows,4);
-  assert.match(info.event_warning,/sampling interval/);
+  assert.equal(info.event_warning,'No Events.csv · Embedded events');
   assert.equal(run('event_summary',{polarity:0}).channels[0].clusters.some(c=>c.width===0),true);
   assert.equal(run('define_events',rules).types[0].count,2);
   assert.deepEqual(run('event_overlay',{space:'raw'})[0].times,[.4,2]);
@@ -50,4 +50,26 @@ test('canonical Events.csv matches original and verified same-clock copies only'
   assert.equal(recordings.find(r=>r.photo.name==='Fluorescence_copy.csv').events.name,'Events.csv');
   assert.equal(recordings.find(r=>r.photo.name==='Fluorescence_shifted.csv').events,undefined);
   assert.equal(recordings.find(r=>r.path==='different/Fluorescence.csv').events,undefined);
+});
+
+test('missing Events.csv adds an advisory QC flag and attaching sidecar clears it without changing score',()=>{
+  const run=createEngine();
+  run('load',{text:makePhoto(),name:'Fluorescence.csv',unit:'ms'});
+  const before=run('quality_data')[0].score;
+  assert.ok(before.review.flags.some(f=>f.key==='missing_events'));
+  run('load_events',{text:sidecar});
+  const after=run('quality_data')[0].score;
+  assert.ok(!after.review?.flags?.some(f=>f.key==='missing_events'));
+  assert.equal(after.value,before.value);
+});
+test('RWD without Events column is flagged, and generic named recording is not',()=>{
+  const run=createEngine();
+  const noEvents=makePhoto().split('\n').map(l=>l.split(',').filter((_,i)=>i!==1).join(',')).join('\n');
+  run('load',{text:noEvents,name:'Fluorescence.csv',unit:'ms'});
+  assert.equal(run('info').event_warning,'No Events.csv · No events');
+  assert.ok(run('quality_data')[0].score.review.flags.some(f=>f.key==='missing_events'));
+  const generic=noEvents.replace('TimeStamp,CH1-410,CH1-470','Time,Isosbestic,Fluorescence');
+  run('load',{text:generic,name:'recording.csv',unit:'s'});
+  assert.equal(run('info').event_warning,null);
+  assert.ok(!run('quality_data')[0].score.review?.flags?.some(f=>f.key==='missing_events'));
 });
