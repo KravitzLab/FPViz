@@ -563,12 +563,13 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   position:relative; isolation:isolate; display:inline-flex; flex-direction:column; justify-content:center; align-items:center; gap:2px;
   flex:0 0 68px; width:68px; height:67px; padding:0 0 7px; white-space:nowrap; text-align:center; font-variant-numeric:tabular-nums;
 }
+.qc-shield .qc-shield-number { color:inherit; font-size:inherit; line-height:1; font-weight:inherit; }
 .qc-shield .qc-beta { font-size:10px; font-weight:500; letter-spacing:0; line-height:1; opacity:.85; }
 .qc-shield::before,.qc-shield::after { content:""; position:absolute; pointer-events:none; clip-path:var(--shield); }
 .qc-shield::before { inset:0; z-index:-2; background:var(--grade); }
 .qc-shield::after { inset:2px; z-index:-1; background:color-mix(in srgb,var(--grade) 12%,var(--panel2)); }
-.quality-score .qc-shield,.batch-score .qc-shield { color:var(--grade); font-size:30px; line-height:1; letter-spacing:-.65px; }
-.quality-score .qc-shield.qc-shield-wide,.batch-score .qc-shield.qc-shield-wide { font-size:26px; letter-spacing:-.4px; }
+.quality-score .qc-shield,.batch-score .qc-shield { color:var(--grade); font-size:34px; line-height:1; letter-spacing:-.65px; }
+.quality-score .qc-shield.qc-shield-wide,.batch-score .qc-shield.qc-shield-wide { font-size:30px; letter-spacing:-.4px; }
 
 .qc-losses .qc-loss-row { grid-column:1/-1; }
 .qc-score-number { display:flex; justify-content:center; align-items:center; gap:3px; white-space:nowrap; }
@@ -771,7 +772,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.44.21</span>
+      <span id="appVersion">v0.44.22</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
