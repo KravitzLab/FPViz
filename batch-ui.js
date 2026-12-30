@@ -49,10 +49,7 @@ async function startBatch(recordings, warnings, ignored) {
     hasDuplicates && 'Review possible duplicate recordings', warnings.length && warnings.length + ' import notes', ignored && ignored + ' other files skipped'
   ].filter(Boolean).join(' · ');
   notices.querySelector('div').replaceChildren(...warnings.map(w => el('p','',w)));
-  $('batchSearch').value = '';
   $('batchSort').value = 'input';
-  $('batchShareY').checked = false;
-  setReportDuration('900');
   showStage('load');
   await render();
   window.scrollTo(0,0);
@@ -145,7 +142,7 @@ async function processLane(owner) {
       if (batch !== owner) return;
       refreshBatchRow(row);
       updateBatchControls();
-      if (!batch.active && ($('batchSort').value !== 'input' || (stage === 'quality' && $('batchShareY').checked))) orderBatchRows();
+      if (!batch.active && ($('batchSort').value !== 'input' || stage === 'quality')) orderBatchRows();
       await new Promise(resolve => setTimeout(resolve, 0));
     }
   } finally {
@@ -166,8 +163,7 @@ $('batchPause').onclick = () => {
 };
 
 function batchOrder() {
-  const search = $('batchSearch').value.toLowerCase().trim();
-  const rows = batch.rows.filter(r => r.record.path.toLowerCase().includes(search));
+  const rows = batch.rows.slice();
   const mode = $('batchSort').value;
   if (mode === 'name') rows.sort((a,b) => a.record.path.localeCompare(b.record.path, undefined, {numeric:true}));
   if (mode === 'flags') rows.sort((a,b) => flagCount(b) - flagCount(a));
@@ -199,10 +195,11 @@ function orderBatchRows() {
   updateReportButton();
   $('batchHeading').textContent = (rows.length === batch.rows.length ? '' : rows.length+' of ')+batch.rows.length+' recordings';
 }
-$('batchSearch').oninput = $('batchSort').onchange = orderBatchRows;
+$('batchSort').onchange = orderBatchRows;
 function updateSharedQCScale() {
-  const shared = stage === 'quality' && $('batchShareY').checked;
-  batch.qcRange = shared ? FPVizBatch.sharedQCScale(batch.visible ?? [],selectedQCDuration()) : null;
+  const shared = stage === 'quality';
+  // A common full-recording scale stays fixed when individual time windows change.
+  batch.qcRange = shared ? FPVizBatch.sharedQCScale(batch.visible ?? [],null) : null;
   $('batchRows').classList.toggle('shared-qc-scale', shared);
   // Cards outside the viewport redraw when they scroll into view.
   for (const canvas of $('batchRows').querySelectorAll('.batch-qc canvas[data-qc-trace]')) {
@@ -210,7 +207,6 @@ function updateSharedQCScale() {
     if (bounds.bottom > 0 && bounds.top < innerHeight) canvas.draw();
   }
 }
-$('batchShareY').onchange = updateSharedQCScale;
 function navigable() {
   return batch.visible.filter(r => r.state === 'done' && r.data.info);
 }
@@ -224,37 +220,28 @@ const batchSettings = {
 function batchSettingsForStage() {
   return stage==='processing'&&processingView==='filtering'?['filter','filter']:batchSettings[stage];
 }
-function selectedQCDuration() {
-  const value=$('batchReportDuration').querySelector('[aria-pressed="true"]')?.dataset.reportSeconds;
-  return value&&value!=='all'?Number(value):null;
+const qcDurations=[['60','1m'],['300','5m'],['900','15m'],['1800','30m'],['all','All']];
+function qcDurationKey(row,index) { return row.qcDurations?.[index]??'900'; }
+function selectedQCDuration(row,index) {
+  const key=qcDurationKey(row,index);
+  return key==='all'?null:Number(key);
 }
-function setReportDuration(value) {
-  for (const button of $('batchReportDuration').querySelectorAll('button'))
-    button.setAttribute('aria-pressed', String(button.dataset.reportSeconds === value));
-}
-$('batchReportDuration').addEventListener('click', event => {
-  const button = event.target.closest('[data-report-seconds]');
-  if (button) {
-    setReportDuration(button.dataset.reportSeconds);
-    if(batch&&stage==='quality'&&!batch.active)updateSharedQCScale();
-  }
-});
 function updateReportButton() {
   const button = $("batchReport");
   $("batchReportTools").hidden = stage !== "quality";
-  $("batchShareYLabel").hidden = stage !== "quality";
+  $("batchCSV").hidden = $("batchZIP").hidden = stage !== "export";
   button.disabled = busy || !batch.visible?.length || batch.rows.some(row => row.state !== "done");
   $("batchPCA").disabled = busy || !batch.visible?.length;
-  for (const choice of $("batchReportDuration").querySelectorAll("button")) choice.disabled = busy;
 }
 function updateBatchControls() {
   const {rows,active,paused} = batch;
   const finished = rows.filter(r => r.state === 'done');
   const done = finished.length === rows.length;
   const problems = finished.filter(row => row.data.errors?.length).length;
-  const message = (paused && !done ? 'Paused · ' : '') + finished.length + ' / ' + rows.length + ' processed'
-    + (problems ? ' · ' + problems + ' need review' : '');
+  const message = done ? (problems ? problems+' need review' : '') :
+    (paused ? 'Paused · ' : '') + finished.length + ' / ' + rows.length + ' processed' + (problems ? ' · ' + problems + ' need review' : '');
   $('batchProgress').textContent = message;
+  $('batchProgress').hidden = !message;
   $('batchMeter').max = rows.length;
   $('batchMeter').value = finished.length;
   $('batchMeter').hidden = done;
@@ -264,7 +251,7 @@ function updateBatchControls() {
   updateReportButton();
   const pcaWait=batch.pcaWait;
   if(pcaWait&&!pcaWait.update()&&batch.pcaWait===pcaWait)batch.pcaWait=null;
-  $('batchZIP').title = 'All recordings, including those outside the search results';
+  $('batchZIP').title = 'All recordings';
   $('batchOverview').hidden = !!active;
   $('batchDetail').hidden = !active;
   document.querySelector('main').classList.toggle('batch-mode', !active);
@@ -462,9 +449,7 @@ $("batchReport").onclick = () => task(async () => {
   const rows = batchOrder();
   if (!rows.length) return;
   const sort = $("batchSort").selectedOptions[0].textContent;
-  const shared = $("batchShareY").checked;
-  const choice = $("batchReportDuration").querySelector('[aria-pressed="true"]').dataset.reportSeconds;
-  const seconds = choice === "all" ? null : Number(choice);
+  const shared = true, seconds = 900;
   const pdf = await FPVizReport.build(rows, sort, batch.rows.length, (i,n) => status("Preparing QC report… "+i+" / "+n), shared, seconds);
   download("FPViz_QC_report.pdf",pdf,"application/pdf");
   status("QC report ready for "+rows.length+(rows.length === 1 ? " recording." : " recordings."),"ok");
@@ -534,11 +519,11 @@ const batchCharts = {
 
 function miniChart(series, title, options = {}) {
   const box = el('div',options.video?'batch-plot batch-position-plot':'batch-plot'), header = el('div','batch-caption');
-  header.append(el('strong','',title));
+  if(title)header.append(el('strong','',title));
   const canvas = el('canvas');
-  const qcTrace = stage === 'quality' && options.scaleKey?.startsWith('quality:');
+  const qcTrace = stage === 'quality' && Boolean(options.qcPan);
   if (qcTrace) canvas.dataset.qcTrace = '';
-  const scale = !options.video && series.some(s => s.limits)
+  const scale = !qcTrace && !options.video && series.some(s => s.limits)
     ? scaleMenu(header, options.scaleKey, options.channel+' · '+title, () => canvas.draw(), options.row) : null;
   if (options.legend) for (const line of series) {
     if (!line.name) continue;
@@ -547,9 +532,26 @@ function miniChart(series, title, options = {}) {
     if (line.dash) key.classList.add('dashed');
     header.append(key);
   }
+  if(options.qcPan){
+    const group=el('div','batch-trace-duration');
+    group.setAttribute('role','group');
+    group.setAttribute('aria-label','Trace duration');
+    for(const [value,label] of qcDurations){
+      const button=el('button','',label);button.type='button';button.dataset.duration=value;
+      button.setAttribute('aria-pressed',String(options.qcPan.durationKey()===value));
+      button.onclick=event=>{
+        event.stopPropagation();
+        options.qcPan.setDuration(value);
+        for(const item of group.children)item.setAttribute('aria-pressed',String(item.dataset.duration===value));
+        canvas.draw();
+      };
+      group.append(button);
+    }
+    header.append(group);
+  }
   canvas.setAttribute('role','img');
   if(options.density)canvas.title='Smoothed observed position density: lavender (low) to gold (high); trajectory only.';
-  canvas.setAttribute('aria-label',title+' · '+series.map(s=>s.name).filter(Boolean).join(', ')+(options.qcPan?' · Swipe horizontally or use arrow keys to scroll':''));
+  canvas.setAttribute('aria-label',(title||'Corrected Z-score')+' · '+series.map(s=>s.name).filter(Boolean).join(', ')+(options.qcPan?' · Swipe horizontally or use arrow keys to scroll':''));
   box.append(header, canvas);
   let densityBands=null;
   canvas.draw = () => {
@@ -589,10 +591,10 @@ function miniChart(series, title, options = {}) {
     }
     if (options.trend) { ymin = 0; ymax = 100; }
     const shared = qcTrace && batch?.qcRange;
-    const range = shared || (scale && FPVizEngine.traceRange(visibleSeries,scale.value));
+    const range = shared || (qcTrace ? FPVizEngine.traceRange(visibleSeries,'auto') : scale && FPVizEngine.traceRange(visibleSeries,scale.value));
     if (range) {
       [ymin,ymax] = range;
-      canvas.title = shared ? 'Shared Z-score range · pooled middle 99%' : scale.value === 'full' ? 'Full range' :
+      canvas.title = shared ? 'Shared Z-score range · pooled middle 99%' : qcTrace ? 'Z-score range' : scale.value === 'full' ? 'Full range' :
         scale.selectedOptions[0].title + '. Choose Full range to inspect extremes.';
     }
     if(qcTrace&&Number.isFinite(ymin)&&Number.isFinite(ymax)){
@@ -873,19 +875,21 @@ function channelOverview(row, channel, index) {
     }));
     if (norm) {
       const trace = plot([{...norm[0],color:channel.colors.signal}],
-        normLabel+o.percentile+'% baseline', {
+        '', {
           ranges:[...(q.flagged??[]),...qualityReviewRanges(q.score)],
           overlay:d.eventPreview??d.overlay,
           qcPan:{
-            window:()=>FPVizBatch.qcWindow(d.info,selectedQCDuration(),row.qcPan?.[index]),
+            durationKey:()=>qcDurationKey(row,index),
+            setDuration:value=>{(row.qcDurations??={})[index]=value;},
+            window:()=>FPVizBatch.qcWindow(d.info,selectedQCDuration(row,index),row.qcPan?.[index]),
             set:start=>{
-              const old=FPVizBatch.qcWindow(d.info,selectedQCDuration(),row.qcPan?.[index]);
-              const next=FPVizBatch.qcWindow(d.info,selectedQCDuration(),start);
+              const old=FPVizBatch.qcWindow(d.info,selectedQCDuration(row,index),row.qcPan?.[index]);
+              const next=FPVizBatch.qcWindow(d.info,selectedQCDuration(row,index),start);
               if(Math.abs(old.start-next.start)<1e-8)return false;
               (row.qcPan??={})[index]=next.start;return true;
             }
           },
-          qcSeries:()=>{const line=FPVizBatch.panTrace(d,index,selectedQCDuration(),row.qcPan?.[index]);return line?[{...line,color:channel.colors.signal}]:[];}
+          qcSeries:()=>{const line=FPVizBatch.panTrace(d,index,selectedQCDuration(row,index),row.qcPan?.[index]);return line?[{...line,color:channel.colors.signal}]:[];}
         });
       trace.querySelector('.batch-caption').prepend(name);
     } else {
