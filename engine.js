@@ -4482,6 +4482,7 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
       quality_data: args => qualityData(session, args),
       spectral_data: args => spectralData(session,args),
       set_bandpass_filter: args => session.setBandpassFilter(args),
+      set_default_photometry_filter: () => session.setDefaultPhotometryFilter(),
       peaks: args => session.detect(args),
       plots: args => plots(session, args),
       peak_summary_plots: () => plots(session, { stage: 'peaks', summaryOnly: true }),
