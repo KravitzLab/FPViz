@@ -73,3 +73,26 @@ test('RWD without Events column is flagged, and generic named recording is not',
   assert.equal(run('info').event_warning,null);
   assert.ok(!run('quality_data')[0].score.review?.flags?.some(f=>f.key==='missing_events'));
 });
+
+test('preview shows unclassified pulse onsets without defining event types',()=>{
+  const run=createEngine();
+  run('load',{text:makePhoto(),name:'Fluorescence.csv',unit:'ms'});
+  assert.deepEqual(run('event_preview')[0].times,[.4,2]);
+  assert.equal(run('info').event_types.length,0);
+  run('load_events',{text:sidecar});
+  assert.ok(Math.abs(run('event_preview')[0].times[0]-.3752)<1e-9);
+  run('define_events',rules);
+  assert.equal(run('event_preview')[0].name,'Pulse');
+  run('define_events',{...rules,types:rules.types.map(t=>({...t,show:false}))});
+  assert.equal(run('event_preview').length,0);
+});
+test('compact trace endpoints connect only within the same acquisition or splice run',()=>{
+  const {amplitudeEnvelope}=require('../engine.js');
+  const continuous=amplitudeEnvelope([0,.1,.2,.3],[1,3,2,4],4);
+  assert.deepEqual(Array.from(continuous.firstRun),[1,1,1,1]);
+  assert.deepEqual(Array.from(continuous.first),[1,3,2,4]);
+  const gap=amplitudeEnvelope([0,.1,.2,.3,1.3,1.4,1.5],[1,2,3,4,5,6,7],10);
+  assert.equal(new Set(gap.firstRun.filter(Boolean)).size,2);
+  const cut=amplitudeEnvelope([0,1,2,3],[1,2,3,4],4,[0,0,1,1]);
+  assert.deepEqual(Array.from(cut.firstRun),[1,1,2,2]);
+});
