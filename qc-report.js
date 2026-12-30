@@ -241,7 +241,7 @@ const FPVizReport = (() => {
         }
         const reason=score?.reason || '';
         const short=reason.includes('five upward')?'Few peaks':reason.includes('five peaks')?'Few timed peaks':reason.includes('60 seconds')?'Short trace':reason.includes('5 Hz')?'Low rate':reason.includes('Uneven')?'Uneven time':reason.includes('reference is flat')?'Flat reference':reason.includes('Reference fit')?'No ref. fit':reason.includes('baseline')?'No baseline':q?'Low variation':'No QC';
-        const review=reviews.get(row)?.get(k),labels={high_frequency:'High-freq noise',sharp_artifact:'Sharp artifacts'};
+        const review=reviews.get(row)?.get(k),labels={high_frequency:'High-freq noise',sharp_artifact:'Sharp artifacts',missing_events:'Missing Events.csv'};
         scoreShield(ctx,value,549.5,y+4,32,26,color);
         if(good){
           metrics.forEach(([key,label],j)=>{
@@ -314,7 +314,9 @@ const FPVizReport = (() => {
       const elapsed=Number.isFinite(f.time)?f.time-info.raw_first:null;
       text(f.label+(elapsed===null?'':' · '+formatPeakTime(elapsed)),20,top+16,12,amber,true);
       text(f.detail,20,top+30,8,muted);
-      if(f.key==='high_frequency'){
+      if(f.key==='missing_events'){
+        top+=48;
+      }else if(f.key==='high_frequency'){
         const s=score.review.spectrum, maxHz=Math.min(5,s?.frequency?.at(-1)??0);
         const values=s?.power?.filter((v,i)=>s.frequency[i]>=.1&&s.frequency[i]<=maxHz&&Number.isFinite(v))??[];
         if(values.length&&maxHz>.1){
