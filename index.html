@@ -764,7 +764,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 
 </style>
 <link rel="stylesheet" href="guide.css?v=0.44.20">
-<link rel="stylesheet" href="batch.css?v=0.44.29">
+<link rel="stylesheet" href="batch.css?v=0.44.30">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -774,7 +774,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.44.29</span>
+      <span id="appVersion">v0.44.30</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -939,6 +939,27 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     </div>
   </div>
 </section>
+<dialog id="processingDialog" class="processing-dialog" aria-labelledby="processingDialogTitle">
+  <form id="processingDialogForm">
+    <h2 id="processingDialogTitle">Processing settings</h2>
+    <p id="processingDialogName" class="hint"></p>
+    <div class="processing-dialog-fields">
+      <label>Bleaching fit <select id="adjustFitMethod"><option value="fast">Fast</option><option value="legacy">Legacy</option></select></label>
+      <label>Fit start <select id="adjustFitStart"></select></label>
+      <label>Fit end <select id="adjustFitEnd"></select></label>
+      <label>Reference correction <select id="adjustMotion"><option value="ols">Linear (OLS)</option><option value="lowess">LOWESS</option></select></label>
+      <label>Baseline percentile <select id="adjustPercentile"></select></label>
+      <label>Filter <select id="adjustFilter"><option value="default">2 Hz low-pass (default)</option><option value="off">Off</option><option value="custom">Custom</option></select></label>
+      <div id="adjustCutoffs" class="adjust-cutoffs" hidden>
+        <label>Low cutoff (Hz) <input id="adjustLow" type="number" min="0.001" step="any" placeholder="None"></label>
+        <label>High cutoff (Hz) <input id="adjustHigh" type="number" min="0.001" step="any" placeholder="None"></label>
+      </div>
+    </div>
+    <p id="adjustError" role="alert" class="hint" hidden></p>
+    <label id="adjustAllLabel" class="adjust-all" hidden><input id="adjustAll" type="checkbox"> Apply to all compatible recordings</label>
+    <div class="processing-dialog-actions"><button id="adjustInspect" class="secondary" type="button" hidden>Inspect recording</button><button class="primary" type="submit">Apply</button></div>
+  </form>
+</dialog>
 <section class="section" id="processing">
   <div class="processing-back"><button id="processingBack" type="button">‹ Pre-Processing overview</button></div>
   <div id="processingProgress" class="status processing-progress" hidden>
@@ -1308,7 +1329,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <script src="qc-pca.js?v=0.44.0"></script>
 <script src="numerics.js?v=0.44.0"></script>
 <script src="peak-qc-shared.js?v=0.44.20"></script>
-<script src="engine.js?v=0.44.27"></script>
+<script src="engine.js?v=0.44.30"></script>
 <script src="batch-files.js?v=0.44.21"></script>
 <script src="batch.js?v=0.44.27"></script>
 <script src="analytics.js?v=0.44.0"></script>
@@ -2601,9 +2622,9 @@ function qualityTooltip(button,title,paragraphs,onToggle) {
   let mathLink=null;
   for(const content of paragraphs){
     if(typeof content==='string'&&content)tip.append(el('p','',content));
-    else if(content?.topic){
+    else if(content?.topic||content?.action){
       mathLink=el('button','qc-math-link',content.label+' ›');
-      mathLink.type='button';mathLink.onclick=event=>{event.stopPropagation();hideQualityHelp();window.FPVizGuide.open(content.topic);};
+      mathLink.type='button';mathLink.onclick=event=>{event.stopPropagation();hideQualityHelp();if(content.action)content.action();else window.FPVizGuide.open(content.topic);};
       tip.append(mathLink);
     }
   }
@@ -2794,17 +2815,122 @@ function processingSchematic(state,options,onAdjust) {
   qualityTooltip(help,'FPViz processing workflow',[
     'Exponential fits remove slow bleaching from fluorescence and reference. '+method+' fits the detrended reference to the signal; the fitted component is subtracted.',
     'Z-scores use the mean and variation of the lowest '+percentile+'% of corrected samples. The analysis filter is '+filter+' (default: zero-phase 2 Hz low-pass, independently within retained segments).',
-    'QC always uses the standardized OLS correction and is calculated over the retained recording. Adjust opens the full processing settings and diagnostic plots.'
+    'QC uses standardized OLS correction over the retained recording.',
+    {label:'Adjust settings',action:onAdjust}
   ]);
-  help.onpointerleave=()=>{if(openQualityHelp?.button===help)hideQualityHelp();};
-  help.onclick=event=>{event.stopPropagation();hideQualityHelp();window.FPVizGuide.open('processing');};
   heading.append(el('span','','Processing'),help);
   const flow=el('ol','processing-flow');
   for(const step of ['Bleaching fit',method+' correction',percentile+'% Z-score',filter])flow.append(el('li','',step));
-  const edit=el('button','processing-adjust','Adjust ›');edit.type='button';edit.setAttribute('aria-label','Adjust preprocessing settings');edit.onclick=event=>{event.stopPropagation();onAdjust();};
-  panel.append(heading,flow,edit);
+  panel.append(heading,flow);
   return panel;
 }
+// A settings-only modal keeps the overview and its independent trace windows
+// in place. Closing without Apply never changes the recording.
+let processingEdit=null;
+const processingDialog=$('processingDialog');
+const filterChoice=(state)=>state?.photometry_filter?.mode==='default'||!state?.photometry_filter
+  ?{mode:'default'}:state.bandpass_filter?{low:state.bandpass_filter.low,high:state.bandpass_filter.high}:null;
+function processingOptions(state){
+  return {startStep:number('fitStart'),endStep:$('fitEnd').value===$('fitEnd').max?null:number('fitEnd'),
+    fitMethod:$('fitMethod').value,motionMethod:$('motionMethod').value,percentile:number('percentile'),filter:filterChoice(state)};
+}
+function canonicalProcessing(options){
+  return {startStep:options.startStep??0,endStep:options.endStep??null,fitMethod:options.fitMethod??'legacy',
+    motionMethod:options.motionMethod??'ols',percentile:options.percentile??25,
+    filter:options.filter===undefined?{mode:'default'}:options.filter};
+}
+function openProcessingDialog(row=null){
+  const state=row?.data.info??info;
+  if(busy||!state||(row&&row.state!=='done')||processingDialog.open)return;
+  const opt=canonicalProcessing(row?row.options:processingOptions(state));
+  processingEdit={row,state,owner:batch,original:opt};
+  $('processingDialogName').textContent=row?recordingName(row.record):info.name;
+  const steps=Math.max(1,Math.ceil((state.last-state.first)/300));
+  for(const [id,start] of [['adjustFitStart',true],['adjustFitEnd',false]]){
+    const select=$(id);select.replaceChildren();
+    for(let n=start?0:1;n<=(start?steps-1:steps);n++){
+      const label=n===0?'Start':n===steps?'End':formatPeakTime(Math.min(state.last,state.first+n*300));
+      const item=el('option','',label);item.value=n;select.append(item);
+    }
+    select.value=start?Math.min(steps-1,opt.startStep):Math.min(steps,opt.endStep??steps);
+  }
+  $('adjustFitMethod').value=opt.fitMethod;$('adjustMotion').value=opt.motionMethod;
+  const pct=$('adjustPercentile');pct.replaceChildren();
+  for(let n=5;n<=100;n+=5){const item=el('option','',n+'%');item.value=n;pct.append(item);}
+  pct.value=opt.percentile;
+  $('adjustFilter').value=opt.filter?.mode==='default'?'default':opt.filter?'custom':'off';
+  $('adjustLow').value=opt.filter?.low??'';$('adjustHigh').value=opt.filter?.high??(opt.filter?.mode==='default'?2:'');
+  $('adjustCutoffs').hidden=$('adjustFilter').value!=='custom';
+  $('adjustAll').checked=false;
+  $('adjustAllLabel').hidden=!row||!(batch?.rows.length>1)||batch.rows.some(r=>r.state!=='done');
+  $('adjustInspect').hidden=!row;
+  $('adjustError').hidden=true;processingDialog.showModal();
+}
+$('adjustFilter').onchange=()=>{$('adjustCutoffs').hidden=$('adjustFilter').value!=='custom';};
+$('adjustFitStart').onchange=()=>{if(Number($('adjustFitStart').value)>=Number($('adjustFitEnd').value))$('adjustFitEnd').value=Number($('adjustFitStart').value)+1;};
+$('adjustFitEnd').onchange=()=>{if(Number($('adjustFitStart').value)>=Number($('adjustFitEnd').value))$('adjustFitStart').value=Number($('adjustFitEnd').value)-1;};
+processingDialog.addEventListener('click',event=>{
+  if(event.target!==processingDialog)return;
+  const r=processingDialog.getBoundingClientRect();
+  if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)processingDialog.close();
+});
+processingDialog.addEventListener('close',()=>{if(!processingDialog.open)processingEdit=null;});
+$('adjustInspect').onclick=()=>{
+  const row=processingEdit?.row;
+  processingDialog.close();
+  if(row)inspectRecording(row,'quality');
+};
+function validateProcessingChoice(state,options,jitter){
+  FPVizBatch.bounds(state,options);
+  const f=options.filter;
+  if(!f||f.mode==='default')return;
+  const {low,high}=f;
+  if(low===null&&high===null)throw Error('Enter at least one cutoff or turn the filter off.');
+  if([low,high].some(v=>v!==null&&(!Number.isFinite(v)||v<=0||v>=state.rate/2)))
+    throw Error('Cutoffs must be above zero and below '+(state.rate/2).toFixed(2)+' Hz.');
+  if(low!==null&&high!==null&&low>=high)throw Error('Low cutoff must be below high cutoff.');
+  if(jitter>.02)throw Error('Custom filtering requires evenly sampled data.');
+}
+$('processingDialogForm').onsubmit=event=>{
+  event.preventDefault();
+  const edit=processingEdit;
+  if(!edit||busy||batch!==edit.owner)return;
+  const mode=$('adjustFilter').value;
+  const cutoff=id=>$(id).value===''?null:Number($(id).value);
+  const opt={startStep:Number($('adjustFitStart').value),
+    endStep:$('adjustFitEnd').value===$('adjustFitEnd').lastElementChild.value?null:Number($('adjustFitEnd').value),
+    fitMethod:$('adjustFitMethod').value,motionMethod:$('adjustMotion').value,
+    percentile:Number($('adjustPercentile').value),
+    filter:mode==='default'?{mode:'default'}:mode==='off'?null:{low:cutoff('adjustLow'),high:cutoff('adjustHigh')}};
+  try{
+    validateProcessingChoice(edit.state,opt,edit.row?.data.spectra?.[0]?.jitter);
+    const changed=JSON.stringify(opt)!==JSON.stringify(edit.original);
+    if(edit.row){
+      const targets=$('adjustAll').checked&&!$('adjustAllLabel').hidden?batch.rows:[edit.row];
+      const compatible=targets.filter(row=>{
+        if(row.state!=='done'||!row.data.info)return false;
+        try{validateProcessingChoice(row.data.info,opt,row.data.spectra?.[0]?.jitter);return true;}catch{return false;}
+      });
+      if(targets.length>1&&compatible.length<targets.length&&!confirm((targets.length-compatible.length)+' incompatible recordings will be skipped. Apply to the remaining '+compatible.length+'?'))return;
+      processingDialog.close();
+      for(const row of compatible)if(JSON.stringify(canonicalProcessing(row.options))!==JSON.stringify(opt))enqueueRecord(row,{...row.options,...opt});
+      renderBatch();updateBatchControls();pumpBatch();
+    }else{
+      processingDialog.close();
+      if(!changed)return;
+      const old=edit.original;
+      $('fitStart').value=opt.startStep;$('fitEnd').value=opt.endStep??$('fitEnd').max;
+      $('fitMethod').value=opt.fitMethod;$('motionMethod').value=opt.motionMethod;$('percentile').value=opt.percentile;
+      if(!batch?.active&&opt.fitMethod!==old.fitMethod){
+        preferredFitMethod=opt.fitMethod;try{localStorage.setItem('fpviz-fit-method',preferredFitMethod);}catch{}
+      }
+      syncProcessingSliders();
+      const restart=opt.startStep!==old.startStep||opt.endStep!==old.endStep||opt.fitMethod!==old.fitMethod?'fit':
+        opt.motionMethod!==old.motionMethod?'motion':opt.percentile!==old.percentile?'norm':null;
+      processRecording(restart,JSON.stringify(opt.filter)!==JSON.stringify(old.filter)?opt.filter:undefined);
+    }
+  }catch(error){$('adjustError').textContent=error.message;$('adjustError').hidden=false;}
+};
 function qualityFactorLabel(factor,channel) {
   const {key,label,value,weight,points,weak,strong}=factor;
   const {metrics,plots}=channel;
@@ -3402,7 +3528,7 @@ function qualityOverview(channel,focusBlock,reviewArtifacts,focusFlag) {
   total.append(head,qualityLosses(score,reviewArtifacts,true));
   const showSpectrum=hasHighFrequencyFlag(score)&&Boolean(score.review?.spectrum);
   const breakdown=el('div','quality-breakdown processing-breakdown');
-  breakdown.append(processingSchematic(info,{motionMethod:$('motionMethod').value,percentile:number('percentile')},()=>go('processing')));
+  breakdown.append(processingSchematic(info,{motionMethod:$('motionMethod').value,percentile:number('percentile')},()=>openProcessingDialog()));
   for(const factor of orderedQualityFactors(score)) {
     const {weight,points,quality}=factor;
     const component=el('div','quality-component');
@@ -4201,7 +4327,7 @@ function updateProcessingInputs() {
   syncProcessingSliders();
 }
 
-function processRecording(changedStage) {
+function processRecording(changedStage, selectedFilter) {
   return task(async()=>{
     let lastPaint=-Infinity;
     async function showProcessingStep(message,completed) {
@@ -4238,6 +4364,10 @@ function processRecording(changedStage) {
         results.norm=call('norm',{
           start:info.first,end:null,percentile:number('percentile'),defaultFilter:true
         });
+      }
+      if(selectedFilter!==undefined){
+        if(selectedFilter?.mode==='default')call('set_default_photometry_filter');
+        else call('set_bandpass_filter',selectedFilter??{enabled:false});
       }
     } finally {
       try {
@@ -5371,8 +5501,8 @@ update();
 render();
 </script>
 <script src="qc-report.js?v=0.44.29"></script>
-<script src="batch-ui.js?v=0.44.29"></script>
-<script src="guide.js?v=0.44.29"></script>
+<script src="batch-ui.js?v=0.44.30"></script>
+<script src="guide.js?v=0.44.30"></script>
 </body></html>
 
 
