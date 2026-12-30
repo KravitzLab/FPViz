@@ -1,153 +1,26 @@
-// Browser-only PCA of the QC factors. No traces or identifiers leave FPViz.
+// Browser-only QC scatterplot of the measured factors. No traces or identifiers leave FPViz.
 (function(root) {
   'use strict';
-  const factors = [
-    ['peak_quality','Peak quality'],
-    ['reference_overlap','Reference overlap quality']
-  ];
-  const finite = Number.isFinite;
-  const PREVIEW_SECONDS = 900;
+  const finite=Number.isFinite;
+  const PREVIEW_SECONDS=900;
+  // Use the actual measured values shown on the QC tiles, not the
+  // bounded point contributions (which can saturate).
   function values(score) {
-    if (!finite(score?.value) || score.reason) return null;
-    return factors.map(([key])=>score.factors?.find(f=>f.key===key)?.quality);
+    if(!finite(score?.value)||score.reason)return null;
+    const overlap=score.factors?.find(f=>f.key==='reference_overlap')?.value;
+    const peak=score.factors?.find(f=>f.key==='peak_quality')?.value;
+    return finite(overlap)&&finite(peak)?[Math.abs(overlap),peak]:null;
   }
-
-  // Jacobi rotations solve the small, symmetric correlation matrix without
-  // shipping another numerical library. Columns of v are eigenvectors.
-  function eigen(matrix) {
-    const a=matrix.map(row=>row.slice()), n=a.length;
-    const v=Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>+(i===j)));
-    for(let iter=0;iter<100*n*n;iter++){
-      let p=0,q=1,max=0;
-      for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){
-        const x=Math.abs(a[i][j]);if(x>max){max=x;p=i;q=j;}
-      }
-      if(max<1e-12)break;
-      const phi=.5*Math.atan2(2*a[p][q],a[q][q]-a[p][p]), c=Math.cos(phi),s=Math.sin(phi);
-      const pp=a[p][p],qq=a[q][q],pq=a[p][q];
-      for(let i=0;i<n;i++)if(i!==p&&i!==q){
-        const x=a[i][p],y=a[i][q];
-        a[i][p]=a[p][i]=c*x-s*y;
-        a[i][q]=a[q][i]=s*x+c*y;
-      }
-      a[p][p]=c*c*pp-2*s*c*pq+s*s*qq;
-      a[q][q]=s*s*pp+2*s*c*pq+c*c*qq;
-      a[p][q]=a[q][p]=0;
-      for(let i=0;i<n;i++){
-        const x=v[i][p],y=v[i][q];v[i][p]=c*x-s*y;v[i][q]=s*x+c*y;
-      }
-    }
-    return a.map((row,j)=>{
-      const vector=v.map(r=>r[j]);
-      const largest=vector.reduce((k,x,i)=>Math.abs(x)>Math.abs(vector[k])?i:k,0);
-      if(vector[largest]<0)for(let i=0;i<n;i++)vector[i]*=-1;
-      return {value:Math.max(0,row[j]),vector};
-    }).sort((a,b)=>b.value-a.value);
-  }
-
   function compute(entries) {
-    const rows=entries.flatMap((entry,index)=>{
-      const x=values(entry.score);
-      return x?.every(finite)?[{...entry,index,x}]:[];
+    const points=entries.flatMap((entry,entryIndex)=>{
+      const value=values(entry.score);
+      return value?[{entryIndex,name:entry.name,score:entry.score.value,overlap:value[0],peak:value[1]}]:[];
     });
-    const skipped=entries.length-rows.length, n=rows.length;
-    const meta={n,skipped,dropped:[]};
-    if(n<3)return {...meta,error:'At least three scored recording channels are needed for a 2D PCA.'};
-    const columns=factors.map(([key,label],j)=>{
-      // Center first, including the subtraction from a reference value to
-      // avoid loss of precision when a column is nearly constant.
-      const origin=rows[0].x[j], mean=origin+rows.reduce((sum,r)=>sum+(r.x[j]-origin),0)/n;
-      const sd=Math.sqrt(rows.reduce((sum,r)=>sum+(r.x[j]-mean)**2,0)/(n-1));
-      return {key,label,j,mean,sd};
-    });
-    const active=columns.filter(c=>c.sd>1e-12*Math.max(1,Math.abs(c.mean)));
-    meta.dropped=columns.filter(c=>!active.includes(c)).map(c=>c.label);
-    if(active.length<2)return {...meta,error:'At least two varying QC factors are needed for a 2D PCA.'};
-    const z=rows.map(r=>active.map(c=>(r.x[c.j]-c.mean)/c.sd));
-    const m=active.length, corr=Array.from({length:m},()=>Array(m).fill(0));
-    for(const row of z)for(let i=0;i<m;i++)for(let j=i;j<m;j++)corr[i][j]+=row[i]*row[j];
-    for(let i=0;i<m;i++)for(let j=i;j<m;j++)corr[j][i]=corr[i][j]/(n-1),corr[i][j]=corr[j][i];
-    const eig=eigen(corr), [pc1,pc2]=eig;
-    if(pc2.value<1e-10*Math.max(1,pc1.value))return {...meta,error:'These QC factors vary along only one independent direction; a second PC is not defined.'};
-    const total=eig.reduce((sum,e)=>sum+e.value,0);
-    const project=(row,vector)=>row.reduce((sum,x,j)=>sum+x*vector[j],0);
-    const points=rows.map((r,i)=>({name:r.name,score:r.score.value,entryIndex:r.index,pc1:project(z[i],pc1.vector),pc2:project(z[i],pc2.vector)}));
-    // Correlation loadings: correlations of each standardized factor with
-    // PC scores. Multiply by sqrt(eigenvalue), not arbitrary arrow scaling.
-    const loadings=active.map((c,j)=>({key:c.key,label:c.label,
-      pc1:pc1.vector[j]*Math.sqrt(pc1.value),pc2:pc2.vector[j]*Math.sqrt(pc2.value)}));
-    return {...meta,points,loadings,variance:[pc1.value/total,pc2.value/total]};
+    return {points,n:points.length,skipped:entries.length-points.length,
+      error:points.length?null:'No scored recording channels with both QC metrics.'};
   }
 
-  // Regress measured QC on PC1/PC2. These are descriptive contours,
-  // not exact classification boundaries: discarded PCs can affect QC.
-  function scorePlane(points) {
-    const n=points.length;
-    if(n<3)return null;
-    const mean=key=>points.reduce((s,p)=>s+p[key],0)/n;
-    const mx=mean('pc1'),my=mean('pc2'),ms=mean('score');
-    let xx=0,yy=0,xy=0,xs=0,ys=0,ss=0;
-    for(const p of points){
-      const x=p.pc1-mx,y=p.pc2-my,s=p.score-ms;
-      xx+=x*x;yy+=y*y;xy+=x*y;xs+=x*s;ys+=y*s;ss+=s*s;
-    }
-    const det=xx*yy-xy*xy;
-    if(!(ss>0&&det>1e-12*xx*yy))return null;
-    const a=(xs*yy-ys*xy)/det,b=(ys*xx-xs*xy)/det,c=ms-a*mx-b*my;
-    const r2=Math.max(0,Math.min(1,(a*xs+b*ys)/ss));
-    return Math.hypot(a,b)>1e-9?{a,b,c,r2}:null;
-  }
-
-  function scoreContours(points,xRange,yRange) {
-    const fit=scorePlane(points);
-    if(!fit)return {fit:null,lines:[]};
-    const {a,b,c}=fit,[left,right]=xRange,[bottom,top]=yRange;
-    let min=Infinity,max=-Infinity;
-    for(const p of points){min=Math.min(min,p.score);max=Math.max(max,p.score);}
-    const lines=[];
-    for(let level=10;level<100;level+=10){
-      if(level<min||level>max)continue; // no unobserved score bands
-      const hits=[],eps=1e-8;
-      const add=(x,y)=>{
-        if(x<left-eps||x>right+eps||y<bottom-eps||y>top+eps)return;
-        if(!hits.some(p=>Math.hypot(p.x-x,p.y-y)<eps))hits.push({x,y});
-      };
-      if(Math.abs(b)>1e-12){add(left,(level-c-a*left)/b);add(right,(level-c-a*right)/b);}
-      if(Math.abs(a)>1e-12){add((level-c-b*bottom)/a,bottom);add((level-c-b*top)/a,top);}
-      if(hits.length>=2)lines.push({level,from:hits[0],to:hits[1]});
-    }
-    return {fit,lines};
-  }
-
-  // Average already aligned, baseline-normalized waveforms per recording
-  // channel, not per event (long recordings should not dominate a score bin).
-  function groupWaveforms(points,entries) {
-    const groups=new Map();let missing=0;
-    for(const point of points){
-      const w=entries[point.entryIndex]?.waveform;
-      if(!(w?.n>0&&w.y?.length===121&&w.x?.length===121&&w.y.every(finite)&&
-        w.x.every((t,i)=>Math.abs(t-(i-60)/20)<1e-8))){missing++;continue;}
-      const bin=Math.max(0,Math.min(9,Math.floor(point.score/10)));
-      if(!groups.has(bin))groups.set(bin,{bin,channels:0,peaks:0,sum:new Float64Array(121)});
-      const g=groups.get(bin);g.channels++;g.peaks+=w.n;
-      for(let i=0;i<121;i++)g.sum[i]+=w.y[i];
-    }
-    return {missing,groups:[...groups.values()].sort((a,b)=>b.bin-a.bin).map(g=>({
-      bin:g.bin,label:g.bin===9?'90–100':g.bin*10+'–'+(g.bin*10+9),
-      channels:g.channels,peaks:g.peaks,x:Array.from({length:121},(_,i)=>(i-60)/20),
-      y:Array.from(g.sum,v=>v/g.channels)
-    }))};
-  }
-
-  function scoreColor(bin,color) {
-    const stops=[color('--danger'),color('--warn'),color('--accent2')];
-    const mid=(bin+.5)/10*2,segment=Math.min(1,Math.floor(mid));
-    const parse=s=>/^#[0-9a-f]{6}$/i.test(s)?[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)):null;
-    const a=parse(stops[segment]),b=parse(stops[segment+1]);
-    return a&&b?'rgb('+a.map((v,i)=>Math.round(v+(b[i]-v)*(mid-segment))).join(',')+')':stops[segment];
-  }
-
-  // Reuse the report's 15-minute window, not a full recording envelope.
+  // Show the first 15 minutes in the hover preview.
   function batchPreview(data,id) {
     const info=data?.info;
     const index=info?.channels?.findIndex(c=>c.id===id)??-1;
@@ -203,7 +76,7 @@
     return {low,high,min,max};
   }
 
-  // Match the report's pooled middle-99% Z scale, weighted by sample count.
+  // Use a common preview scale for comparison as the hovered point changes.
   function sharedPreviewRange(previews) {
     const series=previews.map(p=>p?.series).filter(Boolean);
     const range=root.FPVizBatch?.sharedSeriesScale(series);
@@ -271,18 +144,16 @@
   }
 
   const esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-  const pct=x=>(100*x).toFixed(1)+'%';
-  const fmt=x=>(x>=0?'+':'')+x.toFixed(2);
   // The batch queue calls update after progress or pause changes. Keep
   // the plot hidden until every recording is terminal, including failures.
   function waitForBatch(owner,onReady,onResume) {
-    const doc=root.document,dialog=doc.getElementById('qcPCADialog');
-    const note=doc.getElementById('qcPCANote'),wait=doc.getElementById('qcPCAWait');
-    const progress=doc.getElementById('qcPCAWaitProgress'),count=doc.getElementById('qcPCAWaitCount');
-    const resume=doc.getElementById('qcPCAResume');
-    for(const id of ['qcPCAPlot','qcPCASide','qcPCALoadings','qcPCAPreview','qcPCAEmpty','qcPCAMethod'])
+    const doc=root.document,dialog=doc.getElementById('qcPlotDialog');
+    const note=doc.getElementById('qcPlotNote'),wait=doc.getElementById('qcPlotWait');
+    const progress=doc.getElementById('qcPlotWaitProgress'),count=doc.getElementById('qcPlotWaitCount');
+    const resume=doc.getElementById('qcPlotResume');
+    for(const id of ['qcPlotPlot','qcPlotPreview','qcPlotEmpty','qcPlotMethod'])
       doc.getElementById(id).hidden=true;
-    note.textContent='Waiting for all recordings to finish QC. The PCA plot will open automatically.';
+    note.textContent='Waiting for all recordings to finish QC. The QC plot will open automatically.';
     wait.hidden=false;
     resume.onclick=onResume;
     let waiting=true;
@@ -308,32 +179,28 @@
   }
 
   function open(entries,scope) {
-    const doc=root.document, dialog=doc.getElementById('qcPCADialog');
-    const chart=doc.getElementById('qcPCAPlot'), note=doc.getElementById('qcPCANote');
-    const table=doc.getElementById('qcPCALoadings'), message=doc.getElementById('qcPCAEmpty');
-    const preview=doc.getElementById('qcPCAPreview'),canvas=doc.getElementById('qcPCATrace');
-    const filename=doc.getElementById('qcPCAFilename'),previewQC=doc.getElementById('qcPCAPreviewQC');
-    const side=doc.getElementById('qcPCASide'),waveChart=doc.getElementById('qcPCAWaveforms'),waveNote=doc.getElementById('qcPCAWaveformNote');
-    const pca=compute(entries);
-    note.textContent=scope+' · '+pca.n+' scored channels'+(pca.skipped?' · '+pca.skipped+' unscored/incomplete omitted':'');
-    doc.getElementById('qcPCAWait').hidden=true;
-    const details=doc.getElementById('qcPCAMethod');
-    details.hidden=false;
-    details.textContent='Each dot is one channel. Two Peak QC component qualities are standardized. Overall QC is not used to compute PCs. Arrows are correlation loadings, scaled together to fit the plot.'+(pca.dropped.length?' Constant factors omitted: '+pca.dropped.join(', ')+'.':'');
+    const doc=root.document, dialog=doc.getElementById('qcPlotDialog');
+    const chart=doc.getElementById('qcPlotPlot'),note=doc.getElementById('qcPlotNote');
+    const message=doc.getElementById('qcPlotEmpty'),preview=doc.getElementById('qcPlotPreview');
+    const canvas=doc.getElementById('qcPlotTrace'),filename=doc.getElementById('qcPlotFilename');
+    const previewQC=doc.getElementById('qcPlotPreviewQC'),details=doc.getElementById('qcPlotMethod');
+    const result=compute(entries);
+    note.textContent=scope+' · '+result.n+' scored channel'+(result.n===1?'':'s')+(result.skipped?' · '+result.skipped+' unscored/incomplete omitted':'');
+    doc.getElementById('qcPlotWait').hidden=true;
+    details.textContent='Each dot is one channel. Better recordings tend toward the upper left. Hover or tap to preview the trace.';
     const plotly=root.Plotly;
-    if(plotly){plotly.purge(chart);plotly.purge(waveChart);}
-    table.replaceChildren();
-    chart.hidden=side.hidden=table.hidden=preview.hidden=!!pca.error||!plotly;
-    message.hidden=!pca.error&&!!plotly;
-    message.textContent=pca.error||(!plotly?'Plot unavailable. Check your internet connection.':'');
+    if(plotly)plotly.purge(chart);
+    chart.hidden=preview.hidden=details.hidden=!!result.error||!plotly;
+    message.hidden=!result.error&&!!plotly;
+    message.textContent=result.error||(!plotly?'Plot unavailable. Check your internet connection.':'');
     if(!dialog.open)dialog.showModal();
-    if(pca.error||!plotly)return;
-    const sharedRange=sharedPreviewRange(pca.points.map(p=>entries[p.entryIndex]?.preview));
+    if(result.error||!plotly)return;
+    const points=result.points, sharedRange=sharedPreviewRange(points.map(p=>entries[p.entryIndex]?.preview));
     let selected=-1,currentPreview;
     function select(index) {
-      if(index===selected||!pca.points[index])return;
+      if(index===selected||!points[index])return;
       selected=index;
-      const point=pca.points[index];
+      const point=points[index];
       filename.textContent=filename.title=point.name;
       previewQC.textContent='QC '+point.score;
       previewQC.dataset.level=point.score>=80?'Strong':point.score>=50?'Review':'Poor';
@@ -344,88 +211,28 @@
     const observer=typeof root.ResizeObserver==='function'?new root.ResizeObserver(()=>drawPreview(canvas,currentPreview,sharedRange)):null;
     observer?.observe(canvas);
     dialog.addEventListener('close',()=>observer?.disconnect(),{once:true});
-    const css=root.getComputedStyle(doc.documentElement), color=key=>css.getPropertyValue(key).trim();
+    const css=root.getComputedStyle(doc.documentElement),color=key=>css.getPropertyValue(key).trim();
     const ink=color('--text'),bg=color('--panel'),grid=color('--border'),muted=color('--muted');
-    const radius=pca.points.reduce((max,p)=>Math.max(max,Math.hypot(p.pc1,p.pc2)),1);
-    const longest=Math.max(...pca.loadings.map(l=>Math.hypot(l.pc1,l.pc2)));
-    const scale=.78*radius/longest;
-    const x=pca.loadings.map(l=>l.pc1*scale),y=pca.loadings.map(l=>l.pc2*scale);
-    const annotations=pca.loadings.map((l,i)=>({x:x[i],y:y[i],ax:0,ay:0,axref:'x',ayref:'y',
-      xref:'x',yref:'y',text:'',showarrow:true,arrowcolor:muted,arrowwidth:1.4,arrowhead:3,arrowsize:1}));
-    const extent=values=>{
-      let lo=Infinity,hi=-Infinity;
-      for(const v of values){lo=Math.min(lo,v);hi=Math.max(hi,v);}
-      const pad=Math.max(.3,(hi-lo)*.12);
-      return [lo-pad,hi+pad];
-    };
-    const xRange=extent([...pca.points.map(p=>p.pc1),...x,0]);
-    const yRange=extent([...pca.points.map(p=>p.pc2),...y,0]);
-    const contours=scoreContours(pca.points,xRange,yRange);
-    const shapes=contours.lines.map(({from,to})=>({type:'line',xref:'x',yref:'y',x0:from.x,y0:from.y,x1:to.x,y1:to.y,
-      layer:'below',opacity:.38,line:{color:muted,width:1,dash:'dot'}}));
-    for(const {level,from,to} of contours.lines){
-      annotations.push({x:from.x+.06*(to.x-from.x),y:from.y+.06*(to.y-from.y),xref:'x',yref:'y',
-        text:String(level),showarrow:false,font:{color:muted,size:10},opacity:.72,bgcolor:bg});
-    }
-    if(contours.lines.length){
-      note.textContent+=' · Estimated QC contours (R² '+contours.fit.r2.toFixed(2)+')';
-      details.textContent+=' Dotted lines estimate QC from PC1 and PC2; actual scores may cross them.';
-    }
-    else details.textContent+=' No score contours within the observed range.';
-
-    const waves=groupWaveforms(pca.points,entries);
-    waveChart.hidden=!waves.groups.length;
-    waveNote.textContent=waves.groups.length?'Mean corrected positive peaks · equal weight per channel · fixed 25% baseline Z.'+
-      (waves.missing?' '+waves.missing+' channels lack waveforms.':''):'No corrected peak waveforms available.';
-    if(waves.groups.length){
-      const waveTraces=waves.groups.map(g=>({type:'scatter',mode:'lines',x:g.x,y:g.y,
-        name:g.label+' (n='+g.channels+')',line:{color:scoreColor(g.bin,color),width:2},hovertemplate:'%{x:.2f} s · %{y:.2f} Z<extra>%{fullData.name}</extra>'}));
-      plotly.newPlot(waveChart,waveTraces,{autosize:true,paper_bgcolor:bg,plot_bgcolor:bg,font:{color:ink,size:10},
-        title:{text:'Mean positive transients by QC',font:{size:13}},margin:{l:42,r:12,t:32,b:100},
-        xaxis:{title:'Time from peak (s)',range:[-3,3],gridcolor:grid,zerolinecolor:muted},
-        yaxis:{title:'Δ Z',gridcolor:grid,zerolinecolor:muted},
-        legend:{orientation:'h',x:0,y:-.28,font:{size:10}},showlegend:true
-      },{responsive:true,displaylogo:false,displayModeBar:false}).catch(()=>{waveChart.hidden=true;waveNote.textContent='Unable to draw group waveforms.';});
-    }
-    const traces=[
-      {type:'scatter',mode:'markers',name:'Channels',x:pca.points.map(p=>p.pc1),y:pca.points.map(p=>p.pc2),
-        hoverinfo:'none',
-        marker:{size:9,opacity:.88,color:pca.points.map(p=>p.score),cmin:0,cmax:100,
-          colorscale:[[0,color('--danger')],[.5,color('--warn')],[1,color('--accent2')]],
-          colorbar:{title:'QC',thickness:12,len:.65},line:{width:.5,color:bg}},
-        },
-      {type:'scatter',mode:'markers+text',name:'Loadings',x,y,
-        text:pca.loadings.map(l=>esc(l.label)),textposition:pca.loadings.map(l=>l.pc2>=0?'top center':'bottom center'),
-        textfont:{color:ink,size:11},marker:{size:5,color:muted},cliponaxis:false,
-        customdata:pca.loadings.map(l=>[l.pc1,l.pc2]),
-        hoverinfo:'skip'}
-    ];
-    const axis=(title)=>({title,gridcolor:grid,zeroline:true,zerolinecolor:muted,zerolinewidth:1});
+    const xmax=points.reduce((max,p)=>Math.max(max,p.overlap),.1);
+    const axis=title=>({title,gridcolor:grid,zeroline:true,zerolinecolor:muted,zerolinewidth:1,automargin:true});
+    const data=[{type:'scatter',mode:'markers',name:'Channels',x:points.map(p=>p.overlap),y:points.map(p=>p.peak),
+      customdata:points.map(p=>[esc(p.name),p.score]),
+      hovertemplate:'%{customdata[0]}<br>QC %{customdata[1]}<br>Reference overlap %{x:.3f}<br>Peak quality %{y:.2f}×<extra></extra>',
+      marker:{size:10,opacity:.86,color:points.map(p=>p.score),cmin:0,cmax:100,
+        colorscale:[[0,color('--danger')],[.5,color('--warn')],[1,color('--accent2')]],
+        colorbar:{title:'QC',thickness:12,len:.8},line:{width:.5,color:bg}}}];
     const layout={autosize:true,paper_bgcolor:bg,plot_bgcolor:bg,font:{color:ink,size:12},showlegend:false,
-      margin:{l:54,r:54,t:28,b:52},hovermode:'closest',annotations,shapes,
-      xaxis:{...axis('PC1 ('+pct(pca.variance[0])+')'),range:xRange},
-      yaxis:{...axis('PC2 ('+pct(pca.variance[1])+')'),range:yRange,scaleanchor:'x',scaleratio:1}};
-    // Numeric loadings are not stretched by the visual arrow scale.
-    const caption=doc.createElement('caption');caption.textContent='Correlation loadings';table.append(caption);
-    const header=doc.createElement('tr');
-    for(const label of ['Factor','PC1','PC2']){const th=doc.createElement('th');th.textContent=label;header.append(th);}
-    table.append(header);
-    for(const l of pca.loadings){
-      const tr=doc.createElement('tr');
-      for(const value of [l.label,fmt(l.pc1),fmt(l.pc2)]){const td=doc.createElement('td');td.textContent=value;tr.append(td);}
-      table.append(tr);
-    }
-    plotly.newPlot(chart,traces,layout,{responsive:true,displaylogo:false,toImageButtonOptions:{filename:'FPViz_QC_PCA'}})
+      margin:{l:64,r:65,t:16,b:58},hovermode:'closest',
+      xaxis:{...axis('Reference overlap |r| · lower is better'),range:[-.015,Math.min(1.025,xmax*1.10+.02)]},
+      yaxis:{...axis('Peak quality (×) · higher is better'),rangemode:'tozero'}};
+    plotly.newPlot(chart,data,layout,{responsive:true,displaylogo:false,toImageButtonOptions:{filename:'FPViz_QC_plot'}})
       .then(()=>{
-        const pick=event=>{
-          const point=event.points?.find(p=>p.curveNumber===0);
-          if(point)select(point.pointNumber);
-        };
+        const pick=event=>{const point=event.points?.find(p=>p.curveNumber===0);if(point)select(point.pointNumber);};
         chart.on('plotly_hover',pick);
         chart.on('plotly_click',pick);
       })
-      .catch(()=>{chart.hidden=preview.hidden=true;message.hidden=false;message.textContent='Unable to draw the PCA plot.';});
+      .catch(()=>{chart.hidden=preview.hidden=true;message.hidden=false;message.textContent='Unable to draw the QC plot.';});
   }
-  root.FPVizQCPCA={compute,values,eigen,scorePlane,scoreContours,groupWaveforms,open,waitForBatch,batchPreview,correctedPreview,previewColumns,visitPreview,sharedPreviewRange};
-  if(typeof module!=='undefined'&&module.exports)module.exports=root.FPVizQCPCA;
+  root.FPVizQCPlot={compute,values,open,waitForBatch,batchPreview,correctedPreview,previewColumns,visitPreview,sharedPreviewRange};
+  if(typeof module!=='undefined'&&module.exports)module.exports=root.FPVizQCPlot;
 })(typeof window==='undefined'?globalThis:window);
