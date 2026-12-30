@@ -114,6 +114,13 @@
           continue;
         }
         for (const extra of extras) {
+          // RWD's canonical Events.csv belongs to the original aligned
+          // Fluorescence.csv, even if other exports sit in that folder.
+          if (kind === 'events' && /^Events\.csv$/i.test(extra.name) &&
+              extras.filter(f => /^Events\.csv$/i.test(f.name)).length === 1) {
+            const original = photos.filter(row => /^Fluorescence\.csv$/i.test(row.photo.name));
+            if (original.length === 1) { original[0].events = extra; continue; }
+          }
           const key = stem(extra);
           const matches = photos.filter(item => stem(item.photo) === key);
           if (key && matches.length === 1 && extras.filter(f => stem(f) === key).length === 1) {
@@ -334,6 +341,24 @@
     const checked = checkDuplicates ? await duplicateCheck(files, classify, progress) : {matches:[], warnings:[]};
     const resolved = resolveDuplicates(files, checked.matches);
     const result = pair(resolved.files);
+    // A verified full duplicate with the same timestamps can also use
+    // the canonical sidecar. Do not share events with a cropped, shifted,
+    // or unrelated recording, even if it lives in the same folder.
+    const byPhoto = new Map(result.recordings.map(row => [row.photo, row]));
+    for (const match of checked.matches) {
+      if (match.length !== match.firstLength || match.length !== match.secondLength) continue;
+      const first = byPhoto.get(match.first), second = byPhoto.get(match.second);
+      if (!first || !second || first.photo.archive !== second.photo.archive ||
+          folder(first.path) !== folder(second.path)) continue;
+      const original = [first, second].find(row => /^Fluorescence\.csv$/i.test(row.photo.name) && row.events);
+      const copy = original === first ? second : first;
+      if (!original || copy.events) continue;
+      try {
+        const a = classify('duplicate_fingerprint', {text: await original.photo.file.text(), values: true});
+        const b = classify('duplicate_fingerprint', {text: await copy.photo.file.text(), values: true});
+        if (a.time.length === b.time.length && a.time.every((t, i) => t === b.time[i])) copy.events = original.events;
+      } catch { /* leave ambiguous event pairing to the user */ }
+    }
     for (const record of result.recordings) record.warnings.push(...(resolved.byFile.get(record.photo) || []));
     return {...result, files:resolved.files, skipped, warnings: warnings.concat(checked.warnings, resolved.warnings, result.warnings)};
   }
