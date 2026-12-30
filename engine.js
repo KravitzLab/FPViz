@@ -358,7 +358,7 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
       fingerprint = Math.imul(fingerprint ^ rows[i], 16777619);
     }
     const format = layout.named ? 'named' : Object.keys(data).some(key => /^CH\d+-\d{3}$/.test(key)) ? 'rwd' : 'derived';
-    return {rows, count: columns.length, key: fingerprint >>> 0, format, ...(values ? {columns} : {})};
+    return {rows, count: columns.length, key: fingerprint >>> 0, format, ...(values ? {columns, time: data[layout.timeColumn]} : {})};
   }
 
   function number(value) {
@@ -1007,6 +1007,9 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
       }
       this.rawInterval = N.medianInPlace(differences(raw.TimeStamp_Sec));
       this.reset();
+      if (!named && timeColumn === 'TimeStamp' && Object.keys(parsed).some(column => /^CH\d+-\d{3}$/.test(column))) {
+        this.loadEmbeddedEvents();
+      }
       return this.info();
     }
 
@@ -1025,6 +1028,8 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
         photometry_filter: this.settings.photometry_filter ?? null,
         movement: this.settings.movement ? { ...this.settings.movement } : null,
         event_file: this.eventSource?.name ?? null, event_rows: this.eventSource?.rows ?? 0,
+        event_source: this.settings.event_source ?? null,
+        event_warning: this.settings.event_warning ?? null,
         event_types: this.eventTypes?.map(({ name, color, times, show }) => ({ name, color, show, count: times.length })) ?? [],
         perievent: this.perievent !== null,
         channels: this.channels.map(({ id, label, wave, signal, reference, colors, defaults }) => ({
@@ -2040,6 +2045,32 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
       }
       return this.settings.peaks = summary;
     }
+    // RWD stores digital transitions as Name*2*State; several can occur
+    // in a single sample, separated by semicolons. Keep their order and
+    // never invent sub-sample timing or pulse widths.
+    loadEmbeddedEvents() {
+      const cells = this.raw.Events, channels = new Map();
+      let rows = 0, unsupported = 0;
+      if (cells) for (let i = 0; i < cells.length; i++) {
+        for (const token of cells[i].split(';')) {
+          if (!token.trim()) continue;
+          const match = /^(.+?)\*2\*([01])$/.exec(token.trim());
+          if (!match) { unsupported++; continue; }
+          const label = match[1].trim();
+          if (!channels.has(label)) channels.set(label, {times: [], states: []});
+          channels.get(label).times.push(this.raw.TimeStamp_Sec[i]);
+          channels.get(label).states.push(Number(match[2]));
+          rows++;
+        }
+      }
+      const warning = cells
+        ? 'Events.csv missing or unusable · Using the fluorescence Events column; timestamps and pulse widths are limited to the sampling interval (same-sample pulses may have zero width).'
+        : 'Events.csv missing or unusable · No embedded Events column is available.';
+      this.settings.event_source = cells ? 'embedded' : 'missing';
+      this.settings.event_warning = warning + (unsupported ? ' ' + unsupported + ' unsupported embedded annotations skipped.' : '');
+      if (cells) this.eventSource = {name: this.name + ' · Events column', rows, scale: this.scale, origin: 0, channels};
+    }
+
     loadEvents({ text, name = 'Events.csv' }) {
       if (!this.raw) throw Error('Load photometry first.');
       const { data: parsed } = readCSV(text, ['TimeStamp', 'Name', 'State'], 'events');
@@ -2048,9 +2079,10 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
       }
       const rows = parsed.TimeStamp.map((value, i) => [number(value), parsed.Name[i].trim(), number(parsed.State[i])])
         .filter(([time, label, state]) => finite(time) && label && finite(state));
-      if (!rows.length) throw Error('Events CSV has no valid rows.');
+      if (!rows.length && parsed.TimeStamp.some((value, i) => value.trim() || parsed.Name[i].trim() || parsed.State[i].trim())) throw Error('Events CSV has no valid rows.');
+      // A valid header-only Events.csv is authoritative: no transitions.
       const { origin, scale, count } = this.sidecarClock(rows.map(row => row[0]), [this.scale, this.scale === 1000 ? 1 : 1000]);
-      if (!count) throw Error('No events fall within the photometry recording. Check that the files belong together.');
+      if (rows.length && !count) throw Error('No events fall within the photometry recording. Check that the files belong together.');
       const channels = new Map();
       for (const [time, label, state] of rows.sort((a, b) => a[0] - b[0])) {
         if (!channels.has(label)) channels.set(label, { times: [], states: [] });
@@ -2058,6 +2090,8 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
         channels.get(label).states.push(state);
       }
       this.eventSource = { name, rows: rows.length, scale, origin, channels };
+      this.settings.event_source = 'sidecar';
+      delete this.settings.event_warning;
       if (this.ttlTypes?.some(type => type.name === this.perievent?.type)) this.clearProcessing('perievent');
       this.ttlTypes = null;
       delete this.settings.events;
@@ -2160,7 +2194,7 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
         type ? { id, type, window_s: window, column } : { id, column }
       ));
       this.settings.events = {
-        source: this.eventSource.name, polarity,
+        source: this.eventSource.name, source_kind: this.settings.event_source, polarity,
         ...(this.settings.input ? { time_scale: this.eventSource.scale, origin_s: this.eventSource.origin } : {}),
         types: decoded.map(({ name, channel, width, tolerance, times, show, measures }) => ({
           name, channel, width_ms: width, tolerance_ms: width === null ? null : tolerance, count: times.length,
