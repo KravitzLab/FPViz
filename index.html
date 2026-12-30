@@ -176,6 +176,16 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   text-align: center;
 }
 .upload-zone > svg { width: 20px; height: 20px; color: var(--accent2); }
+.upload-zone.has-data { border:1px dashed var(--accent2); }
+.import-mode { display:flex; align-items:center; gap:7px; font-size:11.5px; color:var(--muted); white-space:nowrap; margin:0; }
+.import-mode input { position:absolute; width:1px; height:1px; opacity:0; }
+.import-mode-track { display:inline-block; position:relative; width:32px; height:17px; border:1px solid var(--border); border-radius:12px; background:var(--panel); cursor:pointer; }
+.import-mode-track::after { content:''; position:absolute; top:2px; left:2px; width:11px; height:11px; border-radius:50%; background:var(--muted); transition:transform .15s; }
+#importAdd:checked + .import-mode-track { border-color:var(--accent2); background:color-mix(in srgb,var(--accent) 20%,var(--panel)); }
+#importAdd:checked + .import-mode-track::after { transform:translateX(15px); background:var(--accent2); }
+#importAdd:focus-visible + .import-mode-track { outline:2px solid var(--accent2); outline-offset:2px; }
+#importAdd:disabled + .import-mode-track { opacity:.5; cursor:not-allowed; }
+.import-mode:not(:has(#importAdd:checked)) .import-replace-label,.import-mode:has(#importAdd:checked) .import-add-label { color:var(--text); font-weight:650; }
 .upload-zone.drag-over {
   border-color: var(--accent2);
   background: rgba(56, 173, 134, .12);
@@ -763,7 +773,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 
 </style>
 <link rel="stylesheet" href="guide.css?v=0.44.20">
-<link rel="stylesheet" href="batch.css?v=0.44.35">
+<link rel="stylesheet" href="batch.css?v=0.44.39">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -773,7 +783,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.44.38</span>
+      <span id="appVersion">v0.44.39</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -853,6 +863,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
           <input class="upload-input" id="csvFiles" type="file" accept=".csv,.zip,text/csv,application/zip,application/x-zip-compressed" multiple aria-label="Browse for CSV or ZIP files" aria-describedby="csvFormat">
           <label for="csvFiles" class="browse-button">CSV or ZIP</label>
         </div>
+        <label id="importMode" class="import-mode" hidden><span class="import-replace-label">Replace</span><input id="importAdd" type="checkbox" role="switch" aria-label="Add files to loaded recordings"><span class="import-mode-track" aria-hidden="true"></span><span class="import-add-label">Add</span></label>
         <div id="importProgress" class="import-progress" hidden>
           <span id="importProgressLabel" role="status" aria-live="polite"></span>
           <progress id="importMeter" aria-label="Import progress"></progress>
@@ -948,12 +959,12 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     <h2 id="processingDialogTitle">Processing settings</h2>
     <p id="processingDialogName" class="hint"></p>
     <div class="processing-dialog-fields">
-      <label>Bleaching fit <select id="adjustFitMethod"><option value="fast">Fast</option><option value="legacy">Legacy</option></select></label>
-      <label>Fit start <select id="adjustFitStart"></select></label>
-      <label>Fit end <select id="adjustFitEnd"></select></label>
-      <label>Reference correction <select id="adjustMotion"><option value="ols">Linear (OLS)</option><option value="lowess">LOWESS</option></select></label>
-      <label>Baseline percentile <select id="adjustPercentile"></select></label>
-      <label>Filter <select id="adjustFilter"><option value="default">2 Hz low-pass (default)</option><option value="off">Off</option><option value="custom">Custom</option></select></label>
+      <label data-processing-step="fit">Bleaching fit <select id="adjustFitMethod"><option value="fast">Fast</option><option value="legacy">Legacy</option></select></label>
+      <label data-processing-step="fit">Fit start <select id="adjustFitStart"></select></label>
+      <label data-processing-step="fit">Fit end <select id="adjustFitEnd"></select></label>
+      <label data-processing-step="motion">Reference correction <select id="adjustMotion"><option value="ols">Linear (OLS)</option><option value="lowess">LOWESS</option></select></label>
+      <label data-processing-step="norm">Baseline percentile <select id="adjustPercentile"></select></label>
+      <label data-processing-step="filter">Filter <select id="adjustFilter"><option value="default">2 Hz low-pass (default)</option><option value="off">Off</option><option value="custom">Custom</option></select></label>
       <div id="adjustCutoffs" class="adjust-cutoffs" hidden>
         <label>Low cutoff (Hz) <input id="adjustLow" type="number" min="0.001" step="any" placeholder="None"></label>
         <label>High cutoff (Hz) <input id="adjustHigh" type="number" min="0.001" step="any" placeholder="None"></label>
@@ -1364,7 +1375,7 @@ const processingPlots=['fit','debleach','motion','norm'];
 let processingView='norm';
 let sliceRanges=[],qualitySuggestionControls=[],qualityReports=[];
 let stage='load',info=null,busy=false,results={},renderToken=0,pendingTracking=null;
-let analyticsPhoto=null;
+let analyticsPhoto=null,singleRecord=null,singleAppliedEvents=null;
 function recordAnalysis() { fpAnalytics.record('analysis',batch?.active?.record.photo ?? analyticsPhoto,info); }
 let peakRunTimer=null,peakRunPending=false;
 let peakZoomSpan=300,peakZoomStart=null,peakZoomEnd=null,peakZoomUpdating=false;
@@ -2822,13 +2833,19 @@ function processingSchematic(state,options,onAdjust,shared=false) {
     '3. Z-score the trace to the quiet periods between transients (lowest '+percentile+'% of values).',
     band?.high!=null&&band.low==null?'4. Filter out high-frequency fluctuations (above '+band.high+' Hz).':
       band?'4. Filter out unwanted fluctuations ('+filter+').':'4. No frequency filter is applied.',
-    ...(onAdjust?[{label:'Adjust settings',action:onAdjust}]:[])
+    ...(onAdjust?['Click a step to change its settings.']:[])
   ]);
   tip.classList.add('processing-tip');
   heading.append(el('span','','Processing'),help);
   const flow=el('ol','processing-flow');
-  for(const step of ['Bleaching fit',method+' correction',percentile+'% Z-score',filter])flow.append(el('li','',step));
-  panel.append(heading,flow);
+  for(const [key,label] of [['fit','Bleaching fit'],['motion',method+' correction'],['norm',percentile+'% Z-score'],['filter',filter]]){
+    const item=el('li','processing-step');item.dataset.step=key;
+    const button=el('button','',label);button.type='button';button.disabled=!onAdjust;
+    button.setAttribute('aria-label','Adjust '+label);button.onclick=()=>onAdjust?.(key);
+    item.append(button);flow.append(item);
+  }
+  const reset=el('button','processing-reset','Restore defaults');reset.type='button';reset.disabled=!onAdjust;reset.onclick=()=>onAdjust?.('defaults');
+  panel.append(heading,flow,reset);
   return panel;
 }
 // A settings-only modal keeps the overview and its independent trace windows
@@ -2846,11 +2863,26 @@ function canonicalProcessing(options){
     motionMethod:options.motionMethod??'ols',percentile:options.percentile??25,
     filter:options.filter===undefined?{mode:'default'}:options.filter};
 }
-function openProcessingDialog(row=null){
+function processingContext(row=null){
   const state=row?.data.info??info;
-  if(busy||!state||(row&&row.state!=='done')||processingDialog.open)return;
-  const opt=canonicalProcessing(row?row.options:processingOptions(state));
-  processingEdit={row,state,owner:batch,original:opt};
+  if(busy||!state||(row&&row.state!=='done')||processingDialog.open)return null;
+  return {row,state,owner:batch,original:canonicalProcessing(row?row.options:processingOptions(state))};
+}
+function defaultProcessingOptions(){return {startStep:0,endStep:null,fitMethod:'fast',motionMethod:'ols',percentile:25,filter:{mode:'default'}};}
+function adjustProcessing(row,step){
+  if(step==='defaults'){
+    const edit=processingContext(row);
+    if(!edit)return;
+    try{applyProcessingSettings(edit,defaultProcessingOptions());}catch(error){status(error.message,'error');}
+    return;
+  }
+  openProcessingDialog(row,step);
+}
+function openProcessingDialog(row=null,step='all'){
+  const edit=processingContext(row);if(!edit)return;
+  const {state,original:opt}=edit;
+  processingEdit={...edit,step};
+  $('processingDialogTitle').textContent=({fit:'Bleaching fit',motion:'Reference correction',norm:'Z-score',filter:'Frequency filter'})[step]??'Processing settings';
   $('processingDialogName').textContent=batch?.rows.length>1?'All '+batch.rows.length+' recordings':row?recordingName(row.record):info.name;
   const steps=Math.max(1,Math.ceil((state.last-state.first)/300));
   for(const [id,start] of [['adjustFitStart',true],['adjustFitEnd',false]]){
@@ -2867,7 +2899,8 @@ function openProcessingDialog(row=null){
   pct.value=opt.percentile;
   $('adjustFilter').value=opt.filter?.mode==='default'?'default':opt.filter?'custom':'off';
   $('adjustLow').value=opt.filter?.low??'';$('adjustHigh').value=opt.filter?.high??(opt.filter?.mode==='default'?2:'');
-  $('adjustCutoffs').hidden=$('adjustFilter').value!=='custom';
+  for(const field of processingDialog.querySelectorAll('[data-processing-step]'))field.hidden=step!=='all'&&field.dataset.processingStep!==step;
+  $('adjustCutoffs').hidden=(step!=='all'&&step!=='filter')||$('adjustFilter').value!=='custom';
   $('adjustApply').textContent=batch?.rows.length>1?'Apply to all':'Apply';
   $('adjustError').hidden=true;processingDialog.showModal();
 }
@@ -2897,12 +2930,17 @@ $('processingDialogForm').onsubmit=event=>{
   if(!edit||busy||batch!==edit.owner)return;
   const mode=$('adjustFilter').value;
   const cutoff=id=>$(id).value===''?null:Number($(id).value);
-  const opt={startStep:Number($('adjustFitStart').value),
+  const draft={startStep:Number($('adjustFitStart').value),
     endStep:$('adjustFitEnd').value===$('adjustFitEnd').lastElementChild.value?null:Number($('adjustFitEnd').value),
     fitMethod:$('adjustFitMethod').value,motionMethod:$('adjustMotion').value,
     percentile:Number($('adjustPercentile').value),
     filter:mode==='default'?{mode:'default'}:mode==='off'?null:{low:cutoff('adjustLow'),high:cutoff('adjustHigh')}};
-  try{
+  const keys=({fit:['startStep','endStep','fitMethod'],motion:['motionMethod'],norm:['percentile'],filter:['filter']})[edit.step];
+  const opt=keys?{...edit.original,...Object.fromEntries(keys.map(key=>[key,draft[key]]))}:draft;
+  try{applyProcessingSettings(edit,opt);}
+  catch(error){$('adjustError').textContent=error.message;$('adjustError').hidden=false;}
+};
+function applyProcessingSettings(edit,opt){
     validateProcessingChoice(edit.state,opt,edit.row?.data.spectra?.[0]?.jitter);
     const changed=JSON.stringify(opt)!==JSON.stringify(edit.original);
     if(batch){
@@ -2915,7 +2953,7 @@ $('processingDialogForm').onsubmit=event=>{
         try{validateProcessingChoice(state,opt,row.data.spectra?.[0]?.jitter);}
         catch(error){throw Error(recordingName(row.record)+': '+error.message+' No settings changed.');}
       }
-      processingDialog.close();
+      if(processingDialog.open)processingDialog.close();
       for(const row of targets){
         if(row===batch.active)continue;
         if(JSON.stringify(canonicalProcessing(row.options))!==JSON.stringify(opt))enqueueRecord(row,{...row.options,...opt});
@@ -2923,7 +2961,7 @@ $('processingDialogForm').onsubmit=event=>{
       if(batch.active)task(()=>batchOverview(opt));
       else{renderBatch();updateBatchControls();pumpBatch();}
     }else{
-      processingDialog.close();
+      if(processingDialog.open)processingDialog.close();
       if(!changed)return;
       const old=edit.original;
       $('fitStart').value=opt.startStep;$('fitEnd').value=opt.endStep??$('fitEnd').max;
@@ -2936,8 +2974,7 @@ $('processingDialogForm').onsubmit=event=>{
         opt.motionMethod!==old.motionMethod?'motion':opt.percentile!==old.percentile?'norm':null;
       processRecording(restart,JSON.stringify(opt.filter)!==JSON.stringify(old.filter)?opt.filter:undefined);
     }
-  }catch(error){$('adjustError').textContent=error.message;$('adjustError').hidden=false;}
-};
+}
 function qualityFactorLabel(factor,channel) {
   const {key,label,value,weight,points,weak,strong}=factor;
   const {metrics,plots}=channel;
@@ -3948,7 +3985,7 @@ async function renderSignalQuality(area) {
   if(openQualityHelp&&workflow.contains(openQualityHelp.button))hideQualityHelp();
   workflow.replaceChildren();
   if(!info){area.append(el('div','empty','Load data first.'));return}
-  workflow.append(processingSchematic(info,processingOptions(info),()=>openProcessingDialog()));
+  workflow.append(processingSchematic(info,processingOptions(info),step=>adjustProcessing(null,step)));
   const progress=el('div','hint','Calculating signal quality…');
   area.append(progress);
   await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
@@ -4091,6 +4128,10 @@ const importPaint=()=>new Promise(resolve=>{
 function updateUploadControls() {
   csvInput.disabled=$('csvFolder').disabled=busy;
   $('demoBtn').disabled=busy;
+  const loaded=Boolean(batch?.rows.length||info);
+  uploadZone.classList.toggle('has-data',loaded);
+  $('importMode').hidden=!loaded;$('importAdd').disabled=busy;
+  if(!loaded)$('importAdd').checked=false;
 }
 
 function initializeRecording() {
@@ -4117,13 +4158,13 @@ function importCSVs(files,folder=false,skipped=0,demo=false) {
     if (folder || entries.length || skipped) status('No supported files found.'+(skipped?` Skipped ${skipped} other ${skipped===1?'file':'files'}.`:''),'error');
     return;
   }
-  pendingImports.push({entries:csvs,skipped,demo});
+  pendingImports.push({entries:csvs,skipped,demo,add:stage==='load'&&!$('importMode').hidden&&$('importAdd').checked});
   loadNextImport();
 }
 
 function loadNextImport() {
   if (busy || !pendingImports.length) return;
-  const {entries,skipped,demo}=pendingImports.shift();
+  const {entries,skipped,demo,add}=pendingImports.shift();
   return task(async()=>{
     status('');
     showImportProgress('Reading CSVs…');
@@ -4137,6 +4178,13 @@ function loadNextImport() {
     const {recordings,files,warnings}=found;
     if(demo) for(const record of recordings) record.photo.demo=true;
     const ignored=skipped+found.skipped;
+    if(add&&recordings.length){
+      if(batch)return await appendBatch(recordings,warnings,ignored);
+      if(singleRecord&&info){
+        const previous=detailOptions(),shared=canonicalProcessing(previous);
+        return await startBatch([singleRecord,...recordings],warnings,ignored,previous,shared);
+      }
+    }
     if(recordings.length>1) {
       return await startBatch(recordings,warnings,ignored);
     }
@@ -4168,6 +4216,10 @@ function loadNextImport() {
         throw Error(photo.name+' · '+error.message);
       }
       initializeRecording();
+      // Retain file handles (not parsed CSV strings) so a later Add can
+      // promote the current single recording into a batch without data loss.
+      singleRecord={...record,photo:{...photo,text:undefined},tracking:null,events:null};
+      singleAppliedEvents=null;
       analyticsPhoto=demo?null:photo;
       fpAnalytics.record('import',analyticsPhoto,info);
       // Fit while the raw preview and any event/tracking files are loading.
@@ -4198,7 +4250,7 @@ function loadNextImport() {
           if(batch?.active) {
             batch.active.record.tracking={...tracking,text:undefined};
             batch.active.attachmentsChanged=true;
-          }
+          }else if(singleRecord)singleRecord.tracking={...tracking,text:undefined};
           notes.push('Loaded tracking · '+tracking.name);
         } catch (error) {
           errors.push(tracking.name+' · '+error.message);
@@ -4218,7 +4270,7 @@ function loadNextImport() {
             batch.active.record.events={...events,text:undefined};
             batch.active.attachmentsChanged=true;
             batch.appliedEvents=null;
-          }
+          }else if(singleRecord){singleRecord.events={...events,text:undefined};singleAppliedEvents=null;}
           const inputs=summary.channels.map(channel=>channel.name).join(', ');
           notes.push(`Loaded events · ${events.name} · ${inputs}`);
           info=call('info');
@@ -5363,6 +5415,7 @@ function applyEventTypes() {
   const rules={types:eventTypesForEngine(),derived:derivedForEngine(),polarity:eventPolarity()};
   const result=call('define_events',rules);
   if(batch?.active) batch.appliedEvents=structuredClone({rules,eventDefs,derivedDefs});
+  else if(singleRecord)singleAppliedEvents=structuredClone({rules,eventDefs,derivedDefs});
   info=call('info');
   drawEventResult(result);
   return result;
@@ -5524,8 +5577,8 @@ update();
 render();
 </script>
 <script src="qc-report.js?v=0.44.29"></script>
-<script src="batch-ui.js?v=0.44.35"></script>
-<script src="guide.js?v=0.44.35"></script>
+<script src="batch-ui.js?v=0.44.39"></script>
+<script src="guide.js?v=0.44.39"></script>
 <script id="firefox-folder-note-script">
 if (/\bFirefox\/\d+/i.test(navigator.userAgent)) {
   document.querySelectorAll('[data-firefox-folder-note]').forEach(note => { note.hidden = false; });
