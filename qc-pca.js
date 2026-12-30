@@ -20,6 +20,50 @@
       error:points.length?null:'No scored recording channels with both QC metrics.'};
   }
 
+  const clamp=v=>Math.max(0,Math.min(1,v));
+  // Signed shifted logarithms keep zero as a valid measurement and prevent
+  // high outliers from consuming all of the plot. Labels remain in raw units.
+  const logAxis=(v,k)=>Math.sign(v)*Math.log10(1+Math.abs(v)/k);
+  const unlogAxis=(v,k)=>Math.sign(v)*k*Math.expm1(Math.abs(v)*Math.LN10);
+  function medianShape(entries){
+    const shapes=entries.flatMap(({score})=>{
+      if(!values(score))return [];
+      const shape=score.peakFeatures?.shape;
+      if(finite(shape))return [clamp(shape)];
+      const factor=score.factors?.find(f=>f.key==='peak_quality'),base=clamp(factor?.value/6);
+      return base>0&&finite(factor?.quality)?[clamp((factor.quality/(100*base)-.8)/.2)]:[];
+    }).sort((a,b)=>a-b);
+    const m=Math.floor(shapes.length/2);
+    return shapes.length?(shapes[m]+shapes[Math.floor((shapes.length-1)/2)])/2:.5;
+  }
+  function estimatedQC(overlap,peak,shape){
+    return 70*clamp(peak/6)*(.8+.2*clamp(shape))+30*clamp((.85-Math.abs(overlap))/.8);
+  }
+  function plotAxes(points){
+    const xmax=points.reduce((m,p)=>Math.max(m,p.overlap),.10);
+    const ymax=points.reduce((m,p)=>Math.max(m,p.peak),1);
+    const ymin=points.reduce((m,p)=>Math.min(m,p.peak),0);
+    const xRange=[-.025,logAxis(Math.min(1.05,xmax*1.12+.01),.01)];
+    const yRange=[Math.min(-.025,logAxis(ymin,1)-.04),logAxis(ymax,1)+.08];
+    const xticks=[0,.01,.03,.1,.3,1];
+    const positives=[.3,1,3,10,30,100,300,1000,3000,10000];
+    const yticks=[...positives.slice().reverse().map(v=>-v),0,...positives];
+    const ticks=(raw,k,range)=>{
+      const vals=raw.filter(v=>logAxis(v,k)>=range[0]&&logAxis(v,k)<=range[1]);
+      return {tickmode:'array',tickvals:vals.map(v=>logAxis(v,k)),ticktext:vals.map(String)};
+    };
+    return {xRange,yRange,xTicks:ticks(xticks,.01,xRange),yTicks:ticks(yticks,1,yRange)};
+  }
+  function decileGrid(axes,shape){
+    const span=(range,n)=>Array.from({length:n},(_,j)=>range[0]+(range[1]-range[0])*j/(n-1));
+    const x=span(axes.xRange,100),y=span(axes.yRange,110);
+    return {x,y,z:y.map(v=>x.map(u=>estimatedQC(Math.max(0,unlogAxis(u,.01)),unlogAxis(v,1),shape)))};
+  }
+  function transparent(color,alpha){
+    if(/^#[0-9a-f]{6}$/i.test(color))return 'rgba('+[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)).join(',')+','+alpha+')';
+    return color;
+  }
+
   // Show the first 15 minutes in the hover preview.
   function batchPreview(data,id) {
     const info=data?.info;
@@ -187,7 +231,7 @@
     const result=compute(entries);
     note.textContent=scope+' · '+result.n+' scored channel'+(result.n===1?'':'s')+(result.skipped?' · '+result.skipped+' unscored/incomplete omitted':'');
     doc.getElementById('qcPlotWait').hidden=true;
-    details.textContent='Each dot is one channel. Better recordings tend toward the upper left. Hover or tap to preview the trace.';
+    details.textContent='Log-like axes retain zero. Each dot is one channel; hover or tap for its trace. Shaded 10-point QC bands assume the median peak shape, so actual scores may differ.';
     const plotly=root.Plotly;
     if(plotly)plotly.purge(chart);
     chart.hidden=preview.hidden=details.hidden=!!result.error||!plotly;
@@ -213,26 +257,33 @@
     dialog.addEventListener('close',()=>observer?.disconnect(),{once:true});
     const css=root.getComputedStyle(doc.documentElement),color=key=>css.getPropertyValue(key).trim();
     const ink=color('--text'),bg=color('--panel'),grid=color('--border'),muted=color('--muted');
-    const xmax=points.reduce((max,p)=>Math.max(max,p.overlap),.1);
+    const axes=plotAxes(points),shape=medianShape(entries),contour=decileGrid(axes,shape);
     const axis=title=>({title,gridcolor:grid,zeroline:true,zerolinecolor:muted,zerolinewidth:1,automargin:true});
-    const data=[{type:'scatter',mode:'markers',name:'Channels',x:points.map(p=>p.overlap),y:points.map(p=>p.peak),
-      customdata:points.map(p=>[esc(p.name),p.score]),
-      hovertemplate:'%{customdata[0]}<br>QC %{customdata[1]}<br>Reference overlap %{x:.3f}<br>Peak quality %{y:.2f}×<extra></extra>',
-      marker:{size:10,opacity:.86,color:points.map(p=>p.score),cmin:0,cmax:100,
-        colorscale:[[0,color('--danger')],[.5,color('--warn')],[1,color('--accent2')]],
-        colorbar:{title:'QC',thickness:12,len:.8},line:{width:.5,color:bg}}}];
+    const colorscale=[[0,color('--danger')],[.5,color('--warn')],[1,color('--accent2')]];
+    const data=[
+      {type:'contour',...contour,hoverinfo:'skip',showscale:false,showlegend:false,
+        zmin:0,zmax:100,autocontour:false,contours:{start:10,end:90,size:10,coloring:'fill',showlines:true,
+          showlabels:true,labelfont:{color:muted,size:10},labelformat:'.0f'},
+        colorscale:colorscale.map(([stop,col])=>[stop,transparent(col,.12)]),
+        line:{color:transparent(muted,.45),width:.8}},
+      {type:'scatter',mode:'markers',name:'Channels',
+        x:points.map(p=>logAxis(p.overlap,.01)),y:points.map(p=>logAxis(p.peak,1)),
+        customdata:points.map(p=>[esc(p.name),p.score,p.overlap,p.peak]),
+        hovertemplate:'%{customdata[0]}<br>QC %{customdata[1]}<br>Reference overlap %{customdata[2]:.3f}<br>Peak quality %{customdata[3]:.2f}×<extra></extra>',
+        marker:{size:points.length>100?7:9,opacity:.87,color:points.map(p=>p.score),cmin:0,cmax:100,
+          colorscale,colorbar:{title:'QC',thickness:12,len:.8},line:{width:.5,color:bg}}}];
     const layout={autosize:true,paper_bgcolor:bg,plot_bgcolor:bg,font:{color:ink,size:12},showlegend:false,
       margin:{l:64,r:65,t:16,b:58},hovermode:'closest',
-      xaxis:{...axis('Reference overlap |r| · lower is better'),range:[-.015,Math.min(1.025,xmax*1.10+.02)]},
-      yaxis:{...axis('Peak quality (×) · higher is better'),rangemode:'tozero'}};
+      xaxis:{...axis('Reference overlap |r| · lower is better'),range:axes.xRange,...axes.xTicks},
+      yaxis:{...axis('Peak quality (×) · higher is better'),range:axes.yRange,...axes.yTicks}};
     plotly.newPlot(chart,data,layout,{responsive:true,displaylogo:false,toImageButtonOptions:{filename:'FPViz_QC_plot'}})
       .then(()=>{
-        const pick=event=>{const point=event.points?.find(p=>p.curveNumber===0);if(point)select(point.pointNumber);};
+        const pick=event=>{const point=event.points?.find(p=>p.curveNumber===1);if(point)select(point.pointNumber);};
         chart.on('plotly_hover',pick);
         chart.on('plotly_click',pick);
       })
       .catch(()=>{chart.hidden=preview.hidden=true;message.hidden=false;message.textContent='Unable to draw the QC plot.';});
   }
-  root.FPVizQCPlot={compute,values,open,waitForBatch,batchPreview,correctedPreview,previewColumns,visitPreview,sharedPreviewRange};
+  root.FPVizQCPlot={compute,values,logAxis,unlogAxis,medianShape,estimatedQC,plotAxes,decileGrid,open,waitForBatch,batchPreview,correctedPreview,previewColumns,visitPreview,sharedPreviewRange};
   if(typeof module!=='undefined'&&module.exports)module.exports=root.FPVizQCPlot;
 })(typeof window==='undefined'?globalThis:window);
