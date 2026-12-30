@@ -45,6 +45,9 @@
       try { eventSummary = run('load_events', {text: await events.file.text(), name: events.name}); }
       catch (error) { warnings.push(events.name + ' · ' + error.message); }
     }
+    const loaded = run('info');
+    if (!eventSummary && loaded.event_source === 'embedded') eventSummary = run('event_summary');
+    if (loaded.event_warning) warnings.push(loaded.event_warning);
     if (options.ranges?.length) run('set_slice', {ranges: options.ranges});
     if (options.trackingReview) {
       try { run('apply_tracking_review',options.trackingReview); }
