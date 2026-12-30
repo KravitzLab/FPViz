@@ -2249,10 +2249,10 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
       return mapped;
     }
 
-    eventOverlay({ space = 'data', lo = null, hi = null }) {
-      if (!this.eventTypes || !this.raw) return [];
+    eventOverlay({ space = 'data', lo = null, hi = null, types = this.eventTypes }) {
+      if (!types || !this.raw) return [];
       const raw = this.raw.TimeStamp_Sec;
-      return this.eventTypes.filter(type => type.show).map(({ name, color, times }) => {
+      return types.filter(type => type.show).map(({ name, color, times }) => {
         // Search the cached events directly. A one-minute pan should only
         // allocate space for timestamps that are actually on screen.
         const original = space === 'raw', key = original ? null : 't';
@@ -2265,6 +2265,19 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
         for (let i = start; i < end; i++) visible.push(original ? events[i] : events[i].t);
         return { name, color, times: visible, ...(lo === null && hi === null ? {} : { total: stop - first }) };
       });
+    }
+
+    // Preview pulse onsets before the user has defined any event types.
+    // Once definitions exist, respect their names, colors and visibility.
+    eventPreview(args = {}) {
+      if (this.ttlTypes?.length || !this.eventSource) return this.eventOverlay(args);
+      const palette=['#e8b45e','#c4a6ff','#56bddd','#ef766f','#7cd2a0','#e0a3dd'];
+      const types=[...this.eventSource.channels].map(([name,channel], i)=>({
+        name, color:palette[i%palette.length], show:true,
+        times:channelPulses(channel,activeState(channel)).map(pulse=>pulse.onset)
+          .filter(t=>t>=this.raw.TimeStamp_Sec[0]&&t<=this.raw.TimeStamp_Sec.at(-1))
+      }));
+      return this.eventOverlay({...args,types:[...types,...(this.movement?.types??[])]});
     }
 
     eventsCSV() {
@@ -2760,34 +2773,54 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
     return [min - pad, max + pad];
   }
 
-  // Batch workers keep the range of each time bin, never a line between
-  // its extrema. Empty bins preserve pauses on the original time axis.
-  function amplitudeEnvelope(time, y, bins) {
+  // Preserve extrema AND endpoint order for a continuous compact preview.
+  // Run IDs prevent a connector across acquisition gaps or explicit cuts.
+  function previewGapLimit(time) {
+    const steps=[], stride=Math.max(1,Math.floor(time.length/1024));
+    for(let i=1;i<time.length;i+=stride){
+      const dt=time[i]-time[i-1];
+      if(finite(time[i])&&finite(time[i-1])&&dt>0)steps.push(dt);
+    }
+    return steps.length ? 1.5*N.median(Float64Array.from(steps)) : Infinity;
+  }
+
+  function amplitudeEnvelope(time, y, bins, segments = null) {
     const start = time[0], end = time.at(-1);
     const low = new Float64Array(bins).fill(Infinity);
     const high = new Float64Array(bins).fill(-Infinity);
-    const scale = (bins - 1) / (end - start || 1);
+    const first = new Float32Array(bins), last = new Float32Array(bins);
+    const firstRun = new Uint32Array(bins), lastRun = new Uint32Array(bins);
+    const scale = (bins - 1) / (end - start || 1), gap=previewGapLimit(time);
+    let run=0, previous=-2;
     for (let i = 0; i < time.length; i++) {
       if (!finite(time[i]) || !finite(y[i])) continue;
+      if(previous!==i-1 || (i>0&&(time[i]-time[i-1]>gap || segments&&segments[i]!==segments[i-1])))run++;
+      if(!run)run=1;
+      previous=i;
       const j = Math.round((time[i] - start) * scale);
+      if(!firstRun[j]){first[j]=y[i];firstRun[j]=run;}
+      last[j]=y[i];lastRun[j]=run;
       low[j] = Math.min(low[j], y[i]);
       high[j] = Math.max(high[j], y[i]);
     }
-    return {start, end, low, high};
+    return {start, end, low, high, first, last, firstRun, lastRun};
   }
 
   function segmentedTrace(time, y, segments, name, color, limit, mask, previewBins = 0, distribution = false) {
     const limits = traceLimits(y, mask, distribution);
     if (previewBins && time.length > previewBins) {
-      return {name, color, limits, envelope: amplitudeEnvelope(time, y, previewBins)};
+      return {name, color, limits, envelope: amplitudeEnvelope(time, y, previewBins, segments)};
     }
+    const gapLimit=previewBins ? previewGapLimit(time) : Infinity;
     if (previewBins) limit = Infinity;
-    const gaps = segments.length ? segments.at(-1) - segments[0] : 0;
+    const boundary=i=>segments[i]!==segments[i-1]||time[i]-time[i-1]>gapLimit;
+    let gaps=previewBins ? 0 : segments.length ? segments.at(-1)-segments[0] : 0;
+    if(previewBins)for(let i=1;i<time.length;i++)if(boundary(i))gaps++;
     if (!gaps) return { ...trace(time, y, name, color, 'line', limit), limits };
     const xs = new Float64Array(time.length + gaps), ys = new Float64Array(xs.length);
     let out = 0;
     for (let i = 0; i < time.length; i++) {
-      if (i && segments[i] !== segments[i - 1]) {
+      if (i && boundary(i)) {
         xs[out] = NaN;
         ys[out++] = NaN;
       }
@@ -2816,8 +2849,7 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
     if (plot.x) copy.x = plot.x.slice();
     if (plot.y) copy.y = plot.y.slice();
     if (plot.envelope) {
-      const {low,high,...bounds} = plot.envelope;
-      copy.envelope = {...bounds,low:low.slice(),high:high.slice()};
+      copy.envelope = Object.fromEntries(Object.entries(plot.envelope).map(([k,v])=>[k,ArrayBuffer.isView(v)?v.slice():v]));
     }
     if (plot.limits) {
       copy.limits = {};
@@ -4417,6 +4449,7 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
       event_summary: args => session.eventSummary(args),
       define_events: args => session.defineEvents(args),
       event_overlay: args => session.eventOverlay(args),
+      event_preview: args => session.eventPreview(args),
       events_csv: () => session.eventsCSV(),
       event_measures: () => eventMeasures.map(({ id, label, kinds, compare = false }) => ({ id, label, kinds, compare })),
       perievent: args => session.perieventAnalysis(args),
