@@ -481,27 +481,20 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media (max-width: 1000px) { .perievent-plots { grid-template-columns: minmax(0, 1fr); } }
 
 
-.qc-pca-dialog { width:min(1280px,96vw); max-height:92vh; overflow:auto; padding:18px; color:var(--text); background:var(--panel); border:1px solid var(--border); border-radius:12px; }
-.qc-pca-dialog::backdrop { background:#0009; }
-.qc-pca-dialog h2 { margin:0; font-size:19px; }
-.qc-pca-content { display:grid; grid-template-columns:minmax(0,1fr) minmax(285px,340px); align-items:start; gap:14px; }
-#qcPCAPlot { height:clamp(260px,48vh,500px); min-width:0; }
-.qc-pca-main { min-width:0; }
-#qcPCAPreview { background:var(--panel2); border:1px solid var(--border); border-radius:7px; padding:6px 8px; }
-.qc-pca-preview-head { display:flex; gap:8px; align-items:flex-start; height:34px; }
-#qcPCAFilename { flex:1; min-width:0; font-size:12px; line-height:16px; overflow-wrap:anywhere; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
-#qcPCAPreviewQC { font-size:12px; font-weight:650; white-space:nowrap; }
-#qcPCAPreviewQC[data-level="Strong"] { color:var(--accent2); } #qcPCAPreviewQC[data-level="Review"] { color:var(--warn); } #qcPCAPreviewQC[data-level="Poor"] { color:var(--danger); }
-#qcPCATrace { display:block; width:100%; height:90px; }
-#qcPCAWaveforms { height:340px; min-width:0; }
-#qcPCAWaveformNote { margin:4px 0; }
-#qcPCALoadings { border-collapse:collapse; font-size:12px; font-variant-numeric:tabular-nums; margin-top:12px; width:100%; }
-#qcPCALoadings th,#qcPCALoadings td { text-align:right; border-bottom:1px solid var(--border); padding:6px 5px; }
-#qcPCALoadings :is(th,td):first-child { text-align:left; }
-#qcPCALoadings th { color:var(--muted); }
-#qcPCALoadings caption { text-align:left; font-weight:600; margin-bottom:3px; }
-.qc-pca-toolbar { display:flex; justify-content:flex-end; margin-bottom:8px; }
-@media(max-width:700px) { .qc-pca-dialog { padding:10px; } .qc-pca-content { grid-template-columns:minmax(0,1fr); } }
+.qc-plot-dialog { width:min(850px,96vw); max-height:92vh; overflow:auto; padding:18px; color:var(--text); background:var(--panel); border:1px solid var(--border); border-radius:12px; }
+.qc-plot-dialog::backdrop { background:#0009; }
+.qc-plot-dialog h2 { margin:0; font-size:19px; }
+.qc-plot-content { display:grid; grid-template-columns:minmax(0,1fr); align-items:start; gap:10px; }
+#qcPlotPlot { height:clamp(260px,48vh,500px); min-width:0; }
+.qc-plot-main { min-width:0; }
+#qcPlotPreview { background:var(--panel2); border:1px solid var(--border); border-radius:7px; padding:6px 8px; }
+.qc-plot-preview-head { display:flex; gap:8px; align-items:flex-start; height:34px; }
+#qcPlotFilename { flex:1; min-width:0; font-size:12px; line-height:16px; overflow-wrap:anywhere; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+#qcPlotPreviewQC { font-size:12px; font-weight:650; white-space:nowrap; }
+#qcPlotPreviewQC[data-level="Strong"] { color:var(--accent2); } #qcPlotPreviewQC[data-level="Review"] { color:var(--warn); } #qcPlotPreviewQC[data-level="Poor"] { color:var(--danger); }
+#qcPlotTrace { display:block; width:100%; height:90px; }
+.qc-plot-toolbar { display:flex; justify-content:flex-end; margin-bottom:8px; }
+@media(max-width:700px) { .qc-plot-dialog { padding:10px; } .qc-plot-content { grid-template-columns:minmax(0,1fr); } }
 
 #qualityPanels { font-variant-numeric:tabular-nums; }
 #qualityPanels .qc-label, #batchOverview .qc-label { display:inline-flex; align-items:center; gap:4px; min-width:0; }
@@ -774,7 +767,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.44.31</span>
+      <span id="appVersion">v0.44.32</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -1296,8 +1289,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     </div>
     <button id="batchPause" type="button">Pause</button>
     <div id="batchReportTools" hidden>
-      <button id="batchPCA" type="button" aria-haspopup="dialog">PCA plot</button>
-      <button id="batchReport" type="button" title="PDF of recordings in the current order · first 15 minutes · 10 per page">Download Report</button>
+      <button id="batchQCPlot" type="button" aria-haspopup="dialog">QC plot</button>
+      <button id="batchReport" type="button" title="PDF of recordings in the current order · displayed time windows · 10 per page">Download Report</button>
     </div>
     <button id="batchCSV" type="button" hidden>Summary CSV</button>
     <button id="batchZIP" type="button" class="primary" hidden>Download ZIP</button>
@@ -1309,24 +1302,22 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 </div>
 </main></div><footer class="usage-footer">FPViz · Research preview</footer>
 <dialog id="usageDialog" class="usage-dialog" aria-labelledby="usageTitle"><h2 id="usageTitle">Usage tracking</h2><p>FPViz reports visits, app version, random browser and session IDs, recording counts and hours processed to the lab’s restricted Cloudflare analytics service, which also records country.</p><p><strong>No experimental data, filenames, tracking positions or analysis results are uploaded.</strong></p><label class="usage-toggle"><span>Reporting is optional. Feel free to turn it off.</span><span class="usage-switch"><input id="analyticsConsent" type="checkbox" role="switch" aria-label="Enable usage reporting"><span class="usage-switch-track" aria-hidden="true"></span><span class="usage-switch-state" aria-hidden="true"></span></span></label><p id="analyticsStatus" class="hint" role="status"></p><div class="usage-actions"><small><a href="https://analytics-dashboard.lex-kravitz.workers.dev/" target="_blank" rel="noopener noreferrer">Analytics dashboard</a> (authorized users only)</small><form method="dialog"><button type="submit">OK</button></form></div></dialog>
-<dialog id="qcPCADialog" class="qc-pca-dialog" aria-labelledby="qcPCATitle">
-  <div class="splithead"><h2 id="qcPCATitle">QC PCA</h2><form method="dialog"><button type="submit">Close</button></form></div>
-  <p id="qcPCANote" class="hint" aria-live="polite"></p>
-  <p id="qcPCAEmpty" class="empty" hidden></p>
-  <div id="qcPCAWait" hidden>
-    <p id="qcPCAWaitCount" role="status"></p>
-    <progress id="qcPCAWaitProgress" aria-label="Recordings processed for PCA" style="width:100%"></progress>
-    <button id="qcPCAResume" type="button" hidden>Resume processing</button>
+<dialog id="qcPlotDialog" class="qc-plot-dialog" aria-labelledby="qcPlotTitle">
+  <div class="splithead"><h2 id="qcPlotTitle">QC plot</h2><form method="dialog"><button type="submit">Close</button></form></div>
+  <p id="qcPlotNote" class="hint" aria-live="polite"></p>
+  <p id="qcPlotEmpty" class="empty" hidden></p>
+  <div id="qcPlotWait" hidden>
+    <p id="qcPlotWaitCount" role="status"></p>
+    <progress id="qcPlotWaitProgress" aria-label="Recordings processed for QC plot" style="width:100%"></progress>
+    <button id="qcPlotResume" type="button" hidden>Resume processing</button>
   </div>
-  <div class="qc-pca-content"><div class="qc-pca-main">
-    <div id="qcPCAPreview" hidden><div class="qc-pca-preview-head"><strong id="qcPCAFilename"></strong><span id="qcPCAPreviewQC"></span></div><canvas id="qcPCATrace" role="img" aria-label="Corrected Z-score, first 15 minutes, shared vertical scale"></canvas></div>
-    <div id="qcPCAPlot" aria-label="PC1 versus PC2 of QC factors"></div>
-  </div><aside id="qcPCASide"><table id="qcPCALoadings" aria-label="Correlation loadings"></table>
-    <div id="qcPCAWaveforms" aria-label="Mean corrected positive transients by QC score"></div>
-    <p id="qcPCAWaveformNote" class="hint"></p></aside></div>
-  <p id="qcPCAMethod" class="hint"></p>
+  <div class="qc-plot-content"><div class="qc-plot-main">
+    <div id="qcPlotPreview" hidden><div class="qc-plot-preview-head"><strong id="qcPlotFilename"></strong><span id="qcPlotPreviewQC"></span></div><canvas id="qcPlotTrace" role="img" aria-label="Corrected Z-score, first 15 minutes, shared vertical scale"></canvas></div>
+    <div id="qcPlotPlot" aria-label="Peak quality versus absolute reference overlap"></div>
+  </div></div>
+  <p id="qcPlotMethod" class="hint"></p>
 </dialog>
-<script src="qc-pca.js?v=0.44.0"></script>
+<script src="qc-pca.js?v=0.44.32"></script>
 <script src="numerics.js?v=0.44.0"></script>
 <script src="peak-qc-shared.js?v=0.44.20"></script>
 <script src="engine.js?v=0.44.30"></script>
@@ -2813,9 +2804,11 @@ function processingSchematic(state,options,onAdjust) {
   const band=state?.bandpass_filter;
   const filter=band?[band.low!=null?'≥'+band.low:null,band.high!=null?'≤'+band.high:null].filter(Boolean).join(' · ')+' Hz':'Unfiltered';
   qualityTooltip(help,'FPViz processing workflow',[
-    'Exponential fits remove slow bleaching from fluorescence and reference. '+method+' fits the detrended reference to the signal; the fitted component is subtracted.',
-    'Z-scores use the mean and variation of the lowest '+percentile+'% of corrected samples. The analysis filter is '+filter+' (default: zero-phase 2 Hz low-pass, independently within retained segments).',
-    'QC uses standardized OLS correction over the retained recording.',
+    '1. Remove the slow fading from both light signals.',
+    '2. Use the reference signal to estimate and remove shared noise, such as movement.',
+    '3. Use the lowest '+percentile+'% of values as the baseline. Z-scores show how far the signal rises or falls compared with normal baseline variation.',
+    band?'4. Filter out unwanted fluctuations ('+filter+'). The default smooths fast noise above 2 Hz.':'4. No frequency filter is applied.',
+    'The QC score checks for clear peaks and how much the corrected signal still follows the reference.',
     {label:'Adjust settings',action:onAdjust}
   ]);
   heading.append(el('span','','Processing'),help);
@@ -3944,11 +3937,11 @@ async function renderSignalQuality(area) {
   const channels=call('quality_data',options).map(c=>({...c,suggestions:c.suggestions.map(FPVizEngine.artifactReviewRange)}));
   qualityReports=channels;showQCSuggestions(channels);
   if(channels.length)recordAnalysis();
-  const pca=el('button','','PCA plot');
+  const pca=el('button','','QC plot');
   pca.type='button';pca.setAttribute('aria-haspopup','dialog');
   pca.onclick=()=>{
-    if(batch?.active)openBatchPCA(channels);
-    else FPVizQCPCA.open(channels.map(c=>({name:info.name+' · '+c.label,score:c.score,waveform:c.plots?.meanCorrectedPeak,preview:FPVizQCPCA.correctedPreview(c,info.raw_first)})),'Current recording');
+    if(batch?.active)openBatchQCPlot(channels);
+    else FPVizQCPlot.open(channels.map(c=>({name:info.name+' · '+c.label,score:c.score,preview:FPVizQCPlot.correctedPreview(c,info.raw_first)})),'Current recording');
   };
   $('qcViewActions').append(pca);
   const viewer=qualityViewer(channels);
@@ -5495,7 +5488,7 @@ update();
 render();
 </script>
 <script src="qc-report.js?v=0.44.29"></script>
-<script src="batch-ui.js?v=0.44.31"></script>
+<script src="batch-ui.js?v=0.44.32"></script>
 <script src="guide.js?v=0.44.31"></script>
 </body></html>
 
