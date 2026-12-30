@@ -563,6 +563,27 @@ function miniChart(series, title, options = {}) {
     if (line.dash) key.classList.add('dashed');
     header.append(key);
   }
+  const eventOverlay = options.overlay || [];
+  const eventState = options.row && options.scaleKey ? (options.row.eventVisibility ??= {}) : {};
+  const eventKey = options.scaleKey ?? 'events';
+  if(eventOverlay.some(evt=>evt.times?.length)){
+    const toggle=el('button','batch-key batch-events-toggle','Events');
+    toggle.type='button';
+    toggle.style.setProperty('--line',qcTrace?'#f4a340':eventOverlay[0].color);
+    const reflect=()=>{
+      const visible=eventState[eventKey]!==false;
+      toggle.setAttribute('aria-pressed',String(visible));
+      toggle.title=visible?'Hide event markers':'Show event markers';
+    };
+    reflect();
+    toggle.onclick=event=>{
+      event.stopPropagation();
+      eventState[eventKey]=eventState[eventKey]===false;
+      reflect();
+      canvas.draw();
+    };
+    header.append(toggle);
+  }
   if(options.qcPan){
     const group=el('div','batch-trace-duration');
     group.setAttribute('role','group');
@@ -672,10 +693,23 @@ function miniChart(series, title, options = {}) {
       ctx.globalAlpha = .28;
       ctx.fillRect(X(start),top,Math.max(2,X(end)-X(start)),bottom-top);
     }
-    for (const evt of options.overlay || []) {
-      ctx.fillStyle = qcTrace ? '#f4a340' : evt.color;
-      ctx.globalAlpha = qcTrace ? .7 : .4;
-      for (const t of evt.times) if(t>=xmin&&t<=xmax) ctx.fillRect(X(t),top,qcTrace?1.5:1,bottom-top);
+    if(eventState[eventKey]!==false){
+      // Fill all QC markers in a single path so neighboring events do not
+      // accumulate opacity where their vertical lines overlap.
+      if(qcTrace && eventOverlay.length){
+        ctx.fillStyle='#f4a340';
+        ctx.globalAlpha=.30;
+        ctx.beginPath();
+        for(const evt of eventOverlay)for(const t of evt.times)
+          if(t>=xmin&&t<=xmax)ctx.rect(X(t),top,1,bottom-top);
+        ctx.fill();
+      }else for(const evt of eventOverlay){
+        ctx.fillStyle=evt.color;
+        ctx.globalAlpha=.30;
+        ctx.beginPath();
+        for(const t of evt.times)if(t>=xmin&&t<=xmax)ctx.rect(X(t),top,1,bottom-top);
+        ctx.fill();
+      }
     }
     if(options.video && density?.max){
       densityBands??=FPVizEngine.trackingDensityBands(series,density);

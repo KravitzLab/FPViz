@@ -76,6 +76,11 @@ main.batch-mode #loadStatus { margin:6px 0; }
 .batch-key { display:inline-flex; align-items:center; gap:5px; }
 .batch-key::before { content:""; width:15px; border-top:2px solid var(--line); }
 .batch-key.dashed::before { border-top-style:dashed; }
+.batch-caption .batch-events-toggle { appearance:none; background:none; border:0; border-radius:3px; color:var(--text); font:inherit; font-weight:600; padding:0 2px; cursor:pointer; }
+.batch-caption .batch-events-toggle::before { opacity:.55; }
+.batch-caption .batch-events-toggle[aria-pressed="false"] { opacity:.55; text-decoration:line-through; }
+.batch-caption .batch-events-toggle:hover { text-decoration:underline; }
+.batch-caption .batch-events-toggle:focus-visible { outline:1px solid var(--accent2); outline-offset:2px; }
 .batch-plot canvas { display:block; width:100%; max-width:100%; min-width:0; height:84px; }
 .batch-tracking-review { display:grid; grid-template-columns:minmax(0,280px) minmax(0,1fr); align-items:center; gap:12px; min-width:0; }
 .batch-tracking-review .batch-position-plot canvas { height:110px; }
