@@ -99,8 +99,6 @@ main.batch-mode #loadStatus { margin:6px 0; }
 .processing-flow { list-style:none; margin:0; padding:0; display:grid; gap:7px; }
 .processing-flow li { position:relative; text-align:center; border:1px solid var(--border); border-radius:4px; background:var(--panel); color:var(--text); font-size:10.5px; padding:2px 3px; line-height:1.25; }
 .processing-flow li+li::before { content:'↓'; position:absolute; top:-9px; left:50%; transform:translateX(-50%); color:var(--accent2); font-size:9px; line-height:9px; }
-.processing-adjust { justify-self:start; border:0; padding:0; background:none; font-size:10.5px; color:var(--muted); text-decoration:underline; text-underline-offset:2px; }
-.processing-adjust:hover { color:var(--text); }
 .quality-breakdown.processing-breakdown { grid-template-columns:minmax(115px,145px) repeat(2,minmax(0,1fr)) minmax(95px,1fr); align-items:start; }
 .batch-factor { display:grid; min-width:0; grid-template-rows:auto auto auto; gap:4px; }
 .batch-factor-head { display:flex; align-items:baseline; gap:3px 6px; flex-wrap:wrap; }
@@ -205,3 +203,16 @@ main.batch-mode #loadStatus { margin:6px 0; }
 .batch-trace-duration button { background:none; border:1px solid transparent; color:var(--muted); padding:3px 5px; font-size:11px; font-weight:500; }
 .batch-trace-duration button[aria-pressed="true"] { color:var(--accent2); border-color:var(--border); background:var(--panel2); }
 .batch-trace-duration button:hover:enabled { color:var(--accent2); }
+
+/* Settings popup, independent of the recording's chart layout. */
+.processing-dialog { box-sizing:border-box; width:min(430px,calc(100vw - 28px)); max-height:calc(100dvh - 28px); overflow:auto; padding:20px; color:var(--text); background:var(--panel); border:1px solid var(--border); border-radius:12px; }
+.processing-dialog::backdrop { background:#0009; }
+.processing-dialog h2 { font-size:18px; margin:0 0 3px; }
+.processing-dialog #processingDialogName { margin:0 0 15px; overflow-wrap:anywhere; }
+.processing-dialog-fields { display:grid; gap:9px; }
+.processing-dialog-fields label { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.25fr); align-items:center; gap:8px; font-size:13px; }
+.processing-dialog-fields select,.processing-dialog-fields input { min-width:0; width:100%; box-sizing:border-box; }
+.adjust-cutoffs:not([hidden]) { display:grid; gap:9px; }
+.adjust-all:not([hidden]) { display:flex; align-items:center; gap:5px; margin-top:15px; font-size:12px; }
+.processing-dialog-actions { display:flex; gap:8px; justify-content:flex-end; margin-top:16px; }
+#adjustError { color:var(--danger); margin:10px 0 0; }
