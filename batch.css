@@ -18,7 +18,7 @@ main.batch-mode #loadStatus { margin:6px 0; }
 .batch-title { flex:1 1 auto; gap:3px 14px; }
 .batch-title h2 { margin:0; font-size:18px; letter-spacing:-.35px; white-space:nowrap; }
 #batchProgress, #batchPosition, #batchStage, #batchNotices { color:var(--muted); font-size:12px; }
-#batchSearch { flex:0 1 190px; min-width:110px; }
+#batchSort { flex:0 0 auto; }
 #batchCurrent { flex:1 1 220px; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:13px; font-weight:600; }
 #batchDetail { padding:8px 12px; background:var(--panel); border:1px solid var(--border); border-radius:9px; margin-bottom:10px; }
 #batchBack, #batchCopy { color:var(--accent2); }
@@ -149,7 +149,7 @@ main.batch-mode #loadStatus { margin:6px 0; }
   .batch-open { margin-left:auto; }
   .batch-tools { gap:6px; }
   .batch-title { flex-basis:100%; }
-  #batchSearch, .batch-tools select { flex:1 1 125px; }
+  #batchSort { flex:0 0 auto; }
   main.batch-mode .upload-zone { justify-content:center; }
   main.batch-mode .browse-row { margin:0; }
   #batchCurrent { flex:1 1 100%; order:-1; }
@@ -183,12 +183,8 @@ main.batch-mode #loadStatus { margin:6px 0; }
   #batchStage button + span { margin:0; }
 }
 
-#batchShareYLabel { display:inline-flex; align-items:center; gap:5px; font-size:12px; white-space:nowrap; cursor:pointer; }
-#batchShareY { margin:0; }
-#batchRows.shared-qc-scale .batch-qc .trace-scale { display:none; }
-
 #batchReportTools { display:inline-flex; align-items:center; flex-wrap:nowrap; gap:8px; }
-#batchReportDuration { display:inline-flex; align-items:center; gap:1px; white-space:nowrap; }
-#batchReportDuration button { background:none; border:1px solid transparent; color:var(--muted); padding:3px 5px; font-size:11px; font-weight:500; }
-#batchReportDuration button[aria-pressed="true"] { color:var(--accent2); border-color:var(--border); background:var(--panel2); }
-#batchReportDuration button:hover:enabled { color:var(--accent2); }
+.batch-trace-duration { display:inline-flex; align-items:center; gap:1px; white-space:nowrap; margin-left:auto; }
+.batch-trace-duration button { background:none; border:1px solid transparent; color:var(--muted); padding:3px 5px; font-size:11px; font-weight:500; }
+.batch-trace-duration button[aria-pressed="true"] { color:var(--accent2); border-color:var(--border); background:var(--panel2); }
+.batch-trace-duration button:hover:enabled { color:var(--accent2); }
