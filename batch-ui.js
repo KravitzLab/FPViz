@@ -348,6 +348,8 @@ async function batchOverview(processingSettings=null) {
   window.scrollTo(0, batch.scroll);
 }
 async function inspectRecording(row, targetStage=stage) {
+  // Pre-Processing is an overview in batch mode, not a recording detail view.
+  if (targetStage === 'quality') return;
   if (row.state !== 'done' || !row.data.info || busy) return;
   await task(async () => {
     const previous = batch.active;
@@ -851,7 +853,7 @@ function attachQCTracePan(canvas,pan){
   });
 }
 
-function batchScore(channel, quality, focusFlag) {
+function batchScore(channel, quality) {
   const area = el('div','batch-score-row');
   const {score,plots} = quality;
   const report = {plots,score,wave:channel.wave,signal_color:channel.colors.signal};
@@ -871,7 +873,7 @@ function batchScore(channel, quality, focusFlag) {
     figure.figure=()=>qualityMini(factor,report);
     metricVisibility.observe(figure);
     return figure;
-  },focusFlag));
+  }));
   return area;
 }
 
@@ -930,13 +932,7 @@ function channelOverview(row, channel, index) {
     }
   } else if (stage === 'quality' && q) {
     c.classList.add('batch-qc');
-    c.replaceChildren(batchScore(channel,q,async flag=>{
-      await inspectRecording(row,'quality');
-      if(batch.active!==row)return;
-      const panel=$('quality-heading-'+index)?.closest('.quality-channel');
-      const button=Array.from(panel?.querySelectorAll('button[data-review-flag]')??[]).find(b=>b.dataset.reviewFlag===flag.key);
-      if(button)button.click();
-    }));
+    c.replaceChildren(batchScore(channel,q));
     if (norm) {
       const trace = plot([{...norm[0],color:channel.colors.signal}],
         '', {
@@ -1017,13 +1013,8 @@ function batchRecordingMeta(row,ready) {
     const stem=value=>value.replace(/\.(zip|csv)$/i,'').toLowerCase();
     const repeated=folder&&stem(path.at(-1))===stem(title);
     const identity=folder?(repeated?folder:folder+' / '+title):title;
-    const heading=el(ready?'button':'div','batch-folder batch-filename',number+'   ·   '+identity);
+    const heading=el('h3','batch-folder batch-filename',number+'   ·   '+identity);
     heading.title=record.path;
-    if(ready){
-      heading.type='button';
-      heading.setAttribute('aria-label','Review recording: '+record.path);
-      heading.onclick=event=>{event.stopPropagation();inspectRecording(row,'quality');};
-    }
     meta.append(heading);
   } else {
     const heading=el('h3','',title);
@@ -1044,7 +1035,7 @@ function batchRecordingMeta(row,ready) {
     }
     if(input?.periods.length>1&&['load','quality'].includes(stage)) {
       const periods=el('span','',input.periods.length+' periods'+(qc?'':' · '+formatPeakTime(input.recorded_s)+' recorded'));
-      periods.title=(qc?formatPeakTime(input.recorded_s)+' recorded. ':'')+'Longest pause '+formatPeakTime(input.longest_gap_s)+'. Open Quality Control to keep one period.';
+      periods.title=(qc?formatPeakTime(input.recorded_s)+' recorded. ':'')+'Longest pause '+formatPeakTime(input.longest_gap_s)+'. Load this recording individually to keep one period.';
       meta.append(periods);
     }
   }
