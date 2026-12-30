@@ -227,11 +227,11 @@
     const chart=doc.getElementById('qcPlotPlot'),note=doc.getElementById('qcPlotNote');
     const message=doc.getElementById('qcPlotEmpty'),preview=doc.getElementById('qcPlotPreview');
     const canvas=doc.getElementById('qcPlotTrace'),filename=doc.getElementById('qcPlotFilename');
-    const previewQC=doc.getElementById('qcPlotPreviewQC'),details=doc.getElementById('qcPlotMethod');
+    const previewQC=doc.getElementById('qcPlotPreviewQC'),metrics=doc.getElementById('qcPlotMetrics'),details=doc.getElementById('qcPlotMethod');
     const result=compute(entries);
     note.textContent=scope+' · '+result.n+' scored channel'+(result.n===1?'':'s')+(result.skipped?' · '+result.skipped+' unscored/incomplete omitted':'');
     doc.getElementById('qcPlotWait').hidden=true;
-    details.textContent='Log-like axes retain zero. Each dot is one channel; hover or tap for its trace. Shaded 10-point QC bands assume the median peak shape, so actual scores may differ.';
+    details.textContent='Log-like axes retain zero. Each dot is one channel; hover or tap for its trace. 10-point QC contour lines assume the median peak shape, so actual scores may differ.';
     const plotly=root.Plotly;
     if(plotly)plotly.purge(chart);
     chart.hidden=preview.hidden=details.hidden=!!result.error||!plotly;
@@ -247,6 +247,7 @@
       const point=points[index];
       filename.textContent=filename.title=point.name;
       previewQC.textContent='QC '+point.score;
+      metrics.textContent='Ref '+point.overlap.toFixed(3)+' · Peak '+point.peak.toFixed(2)+'×';
       previewQC.dataset.level=point.score>=80?'Strong':point.score>=50?'Review':'Poor';
       currentPreview=entries[point.entryIndex]?.preview;
       drawPreview(canvas,currentPreview,sharedRange);
@@ -262,14 +263,13 @@
     const colorscale=[[0,color('--danger')],[.5,color('--warn')],[1,color('--accent2')]];
     const data=[
       {type:'contour',...contour,hoverinfo:'skip',showscale:false,showlegend:false,
-        zmin:0,zmax:100,autocontour:false,contours:{start:10,end:90,size:10,coloring:'fill',showlines:true,
+        zmin:0,zmax:100,autocontour:false,contours:{start:10,end:90,size:10,coloring:'none',showlines:true,
           showlabels:true,labelfont:{color:muted,size:10},labelformat:'.0f'},
-        colorscale:colorscale.map(([stop,col])=>[stop,transparent(col,.12)]),
-        line:{color:transparent(muted,.45),width:.8}},
+        line:{color:transparent(muted,.48),width:.8}},
       {type:'scatter',mode:'markers',name:'Channels',
         x:points.map(p=>logAxis(p.overlap,.01)),y:points.map(p=>logAxis(p.peak,1)),
         customdata:points.map(p=>[esc(p.name),p.score,p.overlap,p.peak]),
-        hovertemplate:'%{customdata[0]}<br>QC %{customdata[1]}<br>Reference overlap %{customdata[2]:.3f}<br>Peak quality %{customdata[3]:.2f}×<extra></extra>',
+        hoverinfo:'none', // Keep hover/click events, but never overlay the plot with a label.
         marker:{size:points.length>100?7:9,opacity:.87,color:points.map(p=>p.score),cmin:0,cmax:100,
           colorscale,colorbar:{title:'QC',thickness:12,len:.8},line:{width:.5,color:bg}}}];
     const layout={autosize:true,paper_bgcolor:bg,plot_bgcolor:bg,font:{color:ink,size:12},showlegend:false,
