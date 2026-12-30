@@ -248,6 +248,9 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .tracking-preview-target h2, .tracking-preview-target .batch-caption { padding-inline-end:22px; }
 @media(min-width:851px) { .load-preview.no-tracking { grid-column:2 / -1; } }
 #loadStatus { margin: 10px 0 0; padding: 8px; }
+.import-progress { display:grid; gap:6px; width:100%; flex:1 1 100%; min-width:0; padding:5px 0 0; text-align:left; font-size:11.5px; color:var(--muted); }
+.import-progress progress { width:100%; height:7px; accent-color:var(--accent2); }
+#importProgressLabel { overflow-wrap:anywhere; }
 .preview-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -770,7 +773,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.44.36</span>
+      <span id="appVersion">v0.44.37</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -849,6 +852,10 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
           <label for="csvFolder" class="browse-button">Browse folder</label>
           <input class="upload-input" id="csvFiles" type="file" accept=".csv,.zip,text/csv,application/zip,application/x-zip-compressed" multiple aria-label="Browse for CSV or ZIP files" aria-describedby="csvFormat">
           <label for="csvFiles" class="browse-button">CSV or ZIP</label>
+        </div>
+        <div id="importProgress" class="import-progress" hidden>
+          <span id="importProgressLabel" role="status" aria-live="polite"></span>
+          <progress id="importMeter" aria-label="Import progress"></progress>
         </div>
         <span id="csvFormat" hidden>Choose folders, ZIP archives or photometry CSVs. Use RWD or Time, Fluorescence and Isosbestic with optional X_position and Y_position. Tracking and events CSVs can be included. Videos are skipped. Each photometry CSV is analyzed separately. Processed photometry uses time in seconds, fluorescence, and isobestic. Raw RWD and tracking timestamps use milliseconds.</span>
       </div>
@@ -1325,7 +1332,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <script src="numerics.js?v=0.44.0"></script>
 <script src="peak-qc-shared.js?v=0.44.20"></script>
 <script src="engine.js?v=0.44.30"></script>
-<script src="batch-files.js?v=0.44.21"></script>
+<script src="batch-files.js?v=0.44.37"></script>
 <script src="batch.js?v=0.44.27"></script>
 <script src="analytics.js?v=0.44.0"></script>
 <script src="sample-data.js?v=0.44.0"></script>
@@ -4067,6 +4074,18 @@ area.className='plots-grid';if(!info){area.append(el('div','empty','Load data fi
 const uploadZone=$('drop');
 const csvInput=$('csvFiles');
 const pendingImports=[];
+function showImportProgress(message,done=null,total=null){
+  const meter=$('importMeter');
+  $('importProgress').hidden=false;
+  $('importProgressLabel').textContent=message;
+  if(Number.isFinite(done)&&total>0){meter.max=total;meter.value=done;}
+  else meter.removeAttribute('value');
+}
+function hideImportProgress(){$('importProgress').hidden=true;}
+const importPaint=()=>new Promise(resolve=>{
+  const timer=setTimeout(resolve,80);
+  if(document.visibilityState!=='hidden')requestAnimationFrame(()=>setTimeout(()=>{clearTimeout(timer);resolve();},0));
+});
 
 function updateUploadControls() {
   csvInput.disabled=$('csvFolder').disabled=busy;
@@ -4094,47 +4113,31 @@ function importCSVs(files,folder=false,skipped=0,demo=false) {
     (!folder || !entry.path.includes('/') || !/\.zip$/i.test(entry.file.name)));
   skipped+=entries.length-csvs.length;
   if (!csvs.length) {
-    if (entries.length || skipped) status(`No supported files found. Skipped ${skipped} other ${skipped===1?'file':'files'}.`,'error');
+    if (folder || entries.length || skipped) status('No supported files found.'+(skipped?` Skipped ${skipped} other ${skipped===1?'file':'files'}.`:''),'error');
     return;
   }
   pendingImports.push({entries:csvs,skipped,demo});
   loadNextImport();
 }
 
-// Read only supported files when walking a dropped folder.
-async function collectEntries(roots) {
-  const entries=[];
-  let skipped=0;
-  async function walk(entry) {
-    if (entry.isDirectory) {
-      const reader=entry.createReader();
-      for (;;) {
-        const batch=await new Promise((resolve,reject)=>reader.readEntries(resolve,reject));
-        if (!batch.length) break;
-        for (const child of batch) await walk(child);
-      }
-    } else if (FPVizFiles.input(entry.name)) {
-      const file=await new Promise((resolve,reject)=>entry.file(resolve,reject));
-      entries.push({file,path:entry.fullPath.replace(/^\//,'')});
-    } else skipped++;
-  }
-  for (const root of roots) await walk(root);
-  return {entries,skipped};
-}
-
 function loadNextImport() {
   if (busy || !pendingImports.length) return;
   const {entries,skipped,demo}=pendingImports.shift();
   return task(async()=>{
-    status('Reading CSVs…');
+    status('');
+    showImportProgress('Reading CSVs…');
+    await importPaint();
+    try {
     const found=await FPVizFiles.discover(entries,call,(done,total,phase)=>{
-      if (total>1) status((phase==='duplicates'?'Checking for duplicate recordings… ':'Reading files… ')+done+' / '+total);
+      const message=(phase==='duplicates'?'Checking duplicate recordings… ':'Reading files… ')+done+' / '+total;
+      showImportProgress(message,done,total);
+      if(stage!=='load')status(message);
     },{checkDuplicates:!demo});
     const {recordings,files,warnings}=found;
     if(demo) for(const record of recordings) record.photo.demo=true;
     const ignored=skipped+found.skipped;
     if(recordings.length>1) {
-      return startBatch(recordings,warnings,ignored);
+      return await startBatch(recordings,warnings,ignored);
     }
     const record=recordings[0], photo=record?.photo;
     if(!record && !files.length) throw Error(warnings[0]||'No supported CSVs found.');
@@ -4238,6 +4241,7 @@ function loadNextImport() {
     await render();
     if (skippedParts.length) notes.push('Skipped '+skippedParts.join(' and ')+'.');
     status([...notes,...errors].join('\n'),errors.length ? notes.length ? 'warn' : 'error' : 'ok');
+    } finally {hideImportProgress();}
   }).then(()=>{
     // Ask for channel names once the import has finished, so saving them is not blocked.
     if (channelPromptPending && !busy) {
@@ -4275,10 +4279,26 @@ uploadZone.ondrop=event=>{
     importCSVs(Array.from(event.dataTransfer.files));
     return;
   }
-  status('Scanning folder…');
-  collectEntries(roots)
-    .then(({entries,skipped})=>importCSVs(entries,true,skipped))
-    .catch(error=>status('Could not read the folder · '+(error.message||error),'error'));
+  // Lock the import controls and paint the indicator before walking the
+  // filesystem. The queued CSV import begins when this task finishes.
+  task(async()=>{
+    status('');
+    showImportProgress('Scanning folder…');
+    try {
+      await importPaint();
+      let lastUpdate=-Infinity;
+      const {entries,skipped}=await FPVizFiles.collectEntries(roots,progress=>{
+        const now=performance.now();
+        if(progress.phase==='scan'){
+          if(now-lastUpdate<70)return;
+          lastUpdate=now;
+          showImportProgress('Scanning folder… '+progress.found.toLocaleString()+' files found · '+progress.directories.toLocaleString()+' folders scanned');
+        }else showImportProgress('Opening files… '+progress.done+' / '+progress.total,progress.done,progress.total);
+      });
+      importCSVs(entries,true,skipped);
+    }catch(error){throw Error('Could not read the folder · '+(error.message||error));}
+    finally{if(!pendingImports.length)hideImportProgress();}
+  });
 };
 const sampleLoader=FPVizSamples.createLoader();
 let sampleWarmScheduled=false,sampleWarmAgain=false;
