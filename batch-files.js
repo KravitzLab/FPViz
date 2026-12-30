@@ -17,6 +17,58 @@
   const view = async blob => new DataView(await blob.arrayBuffer());
   const invalid = 'The ZIP directory is missing or damaged.';
 
+  // A dropped folder can contain thousands of unrelated files and remote
+  // filesystem entries. Enumerate a bounded number of directories in
+  // parallel, then acquire only supported File handles in bounded groups.
+  // Keep the original native traversal order, even when reads finish out of order.
+  async function collectEntries(roots, progress=()=>{}, concurrency=8) {
+    concurrency=Math.max(1,Math.min(16,Math.floor(concurrency)||8));
+    const directories=[], files=[];
+    let skipped=0, scanned=0, completedDirs=0;
+    const pathOf=entry=>entry.fullPath.replace(/^\//,'');
+    function add(entry,order) {
+      if(!entry)return;
+      if(entry.isDirectory){directories.push({entry,order});return;}
+      scanned++;
+      const path=pathOf(entry);
+      if(!input(entry.name)||(path.includes('/')&&/\.zip$/i.test(entry.name))){skipped++;return;}
+      files.push({entry,order,path});
+    }
+    Array.from(roots).forEach((entry,j)=>add(entry,[j]));
+    const report=()=>progress({phase:'scan',directories:completedDirs,scanned,found:files.length,skipped});
+    report();
+    for(let cursor=0;cursor<directories.length;){
+      const group=directories.slice(cursor,cursor+concurrency);cursor+=group.length;
+      await Promise.all(group.map(async ({entry,order})=>{
+        const reader=entry.createReader();let child=0;
+        for(;;){
+          const chunk=await new Promise((resolve,reject)=>reader.readEntries(resolve,reject));
+          if(!chunk.length)break;
+          for(const item of chunk)add(item,[...order,child++]);
+          report();
+        }
+        completedDirs++;report();
+      }));
+    }
+    files.sort((a,b)=>{
+      for(let j=0;j<Math.min(a.order.length,b.order.length);j++){
+        if(a.order[j]!==b.order[j])return a.order[j]-b.order[j];
+      }
+      return a.order.length-b.order.length;
+    });
+    const entries=[];
+    progress({phase:'open',done:0,total:files.length});
+    for(let j=0;j<files.length;j+=concurrency){
+      const group=await Promise.all(files.slice(j,j+concurrency).map(async ({entry,path})=>{
+        const file=await new Promise((resolve,reject)=>entry.file(resolve,reject));
+        return {file,path};
+      }));
+      entries.push(...group);
+      progress({phase:'open',done:entries.length,total:files.length});
+    }
+    return {entries,skipped};
+  }
+
   // Read the central directory first. The local header may omit sizes when
   // the archive was streamed. Ignore videos without ever inflating them.
   async function unzip(file) {
@@ -179,17 +231,19 @@
       const file = photos[j];
       progress(j, photos.length, 'duplicates');
       try {
-        const text = await file.file.text();
-        const sig = classify('duplicate_fingerprint', {text});
-        // Byte-identical CSVs are also worth flagging when short or flat.
-        // SHA-256 is available on secure origins; numeric matching is still
-        // available when SubtleCrypto is unavailable.
-        let digest = null;
-        try {
-          if (root.crypto?.subtle) digest = Array.from(new Uint8Array(
-            await root.crypto.subtle.digest('SHA-256', await file.file.arrayBuffer())),
-            x => x.toString(16).padStart(2, '0')).join('');
-        } catch { /* numeric matching still works */ }
+        // Read once from disk: use the same bytes to decode the CSV and
+        // compute its exact SHA-256 fingerprint. Particularly important for
+        // folders stored on external/network/cloud-synced drives.
+        let text,digest=null;
+        if(root.crypto?.subtle){
+          const bytes=await file.file.arrayBuffer();
+          text=decoder.decode(bytes);
+          try {
+            digest=Array.from(new Uint8Array(await root.crypto.subtle.digest('SHA-256',bytes)),
+              x=>x.toString(16).padStart(2,'0')).join('');
+          } catch { /* numeric matching still works */ }
+        } else text=await file.file.text();
+        const sig=classify('duplicate_fingerprint',{text});
         const current = {file, sig, digest};
         const candidates = new Map(), checked = new Map(), complete = new Set();
         for (const old of prior) {
@@ -452,6 +506,6 @@
     }
   }
 
-  root.FPVizFiles = {input, discover, pair, unzip, archive, orderedPipeline};
+  root.FPVizFiles = {input, collectEntries, discover, pair, unzip, archive, orderedPipeline};
   if (typeof module !== 'undefined') module.exports = root.FPVizFiles;
 })(globalThis);
