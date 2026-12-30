@@ -9,7 +9,7 @@ function stopBatchWorkers() {
   batchWorkers.clear();
 }
 function closeBatch() {
-  batch?.pcaWait?.cancel();
+  batch?.qcPlotWait?.cancel();
   stopBatchWorkers();
   batchCharts.disconnect();
   $('batchRows').replaceChildren();
@@ -219,7 +219,7 @@ function updateReportButton() {
   $("batchReportTools").hidden = stage !== "quality";
   $("batchCSV").hidden = $("batchZIP").hidden = stage !== "export";
   button.disabled = busy || !batch.visible?.length || batch.rows.some(row => row.state !== "done");
-  $("batchPCA").disabled = busy || !batch.visible?.length;
+  $("batchQCPlot").disabled = busy || !batch.visible?.length;
 }
 function updateBatchControls() {
   const {rows,active,paused} = batch;
@@ -237,8 +237,8 @@ function updateBatchControls() {
   $('batchPause').textContent = paused ? 'Resume' : 'Pause';
   $('batchCSV').disabled = $('batchZIP').disabled = busy || !done;
   updateReportButton();
-  const pcaWait=batch.pcaWait;
-  if(pcaWait&&!pcaWait.update()&&batch.pcaWait===pcaWait)batch.pcaWait=null;
+  const qcPlotWait=batch.qcPlotWait;
+  if(qcPlotWait&&!qcPlotWait.update()&&batch.qcPlotWait===qcPlotWait)batch.qcPlotWait=null;
   $('batchZIP').title = 'All recordings';
   $('batchOverview').hidden = !!active;
   $('batchDetail').hidden = !active;
@@ -402,14 +402,14 @@ $('batchCopy').onclick = () => task(async () => {
   pumpBatch();
 });
 $('batchCSV').onclick = () => download('FPViz_summary.csv',FPVizBatch.summaryCSV(batch.rows),'text/csv');
-function openBatchPCA(currentChannels) {
+function openBatchQCPlot(currentChannels) {
   const owner=batch;
   if(!owner)return;
   // Even with a search filter, wait for the entire loaded batch.
   if(owner.rows.some(row=>row.state!=='done')){
-    owner.pcaWait=FPVizQCPCA.waitForBatch(owner,()=>{
-      owner.pcaWait=null;
-      if(batch===owner)openBatchPCA(currentChannels);
+    owner.qcPlotWait=FPVizQCPlot.waitForBatch(owner,()=>{
+      owner.qcPlotWait=null;
+      if(batch===owner)openBatchQCPlot(currentChannels);
     },()=>{
       if(batch!==owner)return;
       owner.paused=false;
@@ -427,13 +427,13 @@ function openBatchPCA(currentChannels) {
     }
     for(const channel of quality) {
       const label=channel.label??row.data.info?.channels?.find(c=>c.id===channel.id)?.label??channel.id;
-      entries.push({name:row.record.path+' · '+label,score:channel.score,waveform:channel.plots?.meanCorrectedPeak,
-        preview:row===batch.active&&currentChannels?FPVizQCPCA.correctedPreview(channel,info.raw_first):FPVizQCPCA.batchPreview(row.data,channel.id)});
+      entries.push({name:row.record.path+' · '+label,score:channel.score,
+        preview:row===batch.active&&currentChannels?FPVizQCPlot.correctedPreview(channel,info.raw_first):FPVizQCPlot.batchPreview(row.data,channel.id)});
     }
   }
-  FPVizQCPCA.open(entries,rows.length===batch.rows.length?'All loaded recordings':'Matching recordings');
+  FPVizQCPlot.open(entries,rows.length===batch.rows.length?'All loaded recordings':'Matching recordings');
 }
-$('batchPCA').onclick=()=>openBatchPCA();
+$('batchQCPlot').onclick=()=>openBatchQCPlot();
 $("batchReport").onclick = () => task(async () => {
   const rows = batchOrder();
   if (!rows.length) return;
