@@ -84,7 +84,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.44.15');
+      worker = new Worker('batch-worker.js?v=0.44.21');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -881,10 +881,10 @@ function batchRecordingMeta(row,ready) {
     const {input}=data.info;
     const sampling=formatPeakTime(duration)+'   ·   '+Number(data.info.rate.toFixed(2))+' Hz';
     if(qc) {
-      meta.title=record.path+'\n'+sampling+(data.info.event_file?' · Events':'');
-      if(data.info.event_file)meta.append(el('span','','Events'));
+      meta.title=record.path+'\n'+sampling+(data.info.event_file?' · '+data.info.event_file:'')+(data.info.event_warning?'\n'+data.info.event_warning:'');
+      if(data.info.event_file)meta.append(el('span','',data.info.event_source==='embedded'?'Events ⚠':'Events'));
     } else {
-      const time=el('span','',sampling+(data.info.event_file?'   ·   Events':''));
+      const time=el('span','',sampling+(data.info.event_file?(data.info.event_source==='embedded'?'   ·   Events ⚠':'   ·   Events'):''));
       time.title=acquisitionNote(input);
       meta.append(time);
     }
