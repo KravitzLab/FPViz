@@ -96,11 +96,17 @@ main.batch-mode #loadStatus { margin:6px 0; }
   gap:clamp(12px,1.4vw,22px); min-width:0;
 }
 .batch-score-row > .qc-review-column { grid-column:3; }
-.processing-workflow:not(:empty) { margin:0 0 12px; padding:10px 12px; background:var(--panel); border:1px solid var(--border); border-radius:8px; }
+.processing-workflow:not(:empty) { margin:0 0 12px; padding:4px 0; }
 .processing-schematic { min-width:0; display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; color:var(--muted); }
 .processing-schematic-title { display:flex; align-items:center; gap:5px; font-size:12px; }
 .processing-flow { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:18px; flex:1 1 420px; max-width:680px; }
-.processing-flow li { position:relative; text-align:center; border:1px solid var(--border); border-radius:4px; background:var(--panel); color:var(--text); font-size:12px; padding:5px 6px; line-height:1.25; }
+.processing-flow li { position:relative; min-width:0; --step-color:#83a5cc; }
+.processing-flow li[data-step="motion"] { --step-color:#b49ad1; }
+.processing-flow li[data-step="norm"] { --step-color:#67b7a0; }
+.processing-flow li[data-step="filter"] { --step-color:#c6aa74; }
+.processing-flow button { display:block; width:100%; height:100%; border:1px solid color-mix(in srgb,var(--step-color) 38%,var(--border)); background:color-mix(in srgb,var(--step-color) 15%,var(--panel)); color:var(--text); font-size:12px; padding:6px; line-height:1.25; font-weight:500; white-space:normal; }
+.processing-flow button:hover:not(:disabled) { border-color:var(--step-color); background:color-mix(in srgb,var(--step-color) 24%,var(--panel)); }
+.processing-reset { color:var(--muted); background:transparent; border:1px solid var(--border); font-size:12px; padding:5px 9px; }
 .processing-flow li+li::before { content:'→'; position:absolute; top:50%; left:-10px; transform:translate(-50%,-50%); color:var(--accent2); font-size:12px; line-height:12px; }
 .batch-factor { display:grid; min-width:0; grid-template-rows:auto auto auto; gap:4px; }
 .batch-factor-head { display:flex; align-items:baseline; gap:3px 6px; flex-wrap:wrap; }
