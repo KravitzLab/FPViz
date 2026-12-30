@@ -74,22 +74,25 @@ test('RWD without Events column is flagged, and generic named recording is not',
   assert.ok(!run('quality_data')[0].score.review?.flags?.some(f=>f.key==='missing_events'));
 });
 
-test('preview shows unclassified pulse onsets without defining event types',()=>{
+test('preview shows all raw TTL onsets as one orange series independent of event definitions',()=>{
   const run=createEngine();
   run('load',{text:makePhoto(),name:'Fluorescence.csv',unit:'ms'});
   const fallback=run('event_preview');
-  assert.deepEqual(fallback.find(g=>g.name.includes('500 ms')).times,[2]);
-  assert.deepEqual(fallback.find(g=>g.name.includes('unknown')).times,[.4]);
+  assert.deepEqual(fallback[0].times,[.4,2]);
+  assert.equal(fallback[0].color,'#f4a340');
+  assert.equal(fallback.length,1);
   assert.equal(run('info').event_types.length,0);
   run('load_events',{text:sidecar});
   const preview=run('event_preview');
-  assert.equal(preview.length,2);
-  assert.notEqual(preview[0].color,preview[1].color);
+  assert.equal(preview.length,1);
+  assert.equal(preview[0].times.length,2);
   assert.ok(Math.abs(preview[0].times[0]-.3752)<1e-9);
   run('define_events',rules);
-  assert.equal(run('event_preview')[0].name,'Pulse');
+  assert.equal(run('event_overlay')[0].name,'Pulse');
+  assert.deepEqual(run('event_preview'),preview);
   run('define_events',{...rules,types:rules.types.map(t=>({...t,show:false}))});
-  assert.equal(run('event_preview').length,0);
+  assert.equal(run('event_overlay').length,0);
+  assert.deepEqual(run('event_preview'),preview);
 });
 test('compact trace endpoints connect only within the same acquisition or splice run',()=>{
   const {amplitudeEnvelope}=require('../engine.js');
@@ -100,4 +103,20 @@ test('compact trace endpoints connect only within the same acquisition or splice
   assert.equal(new Set(gap.firstRun.filter(Boolean)).size,2);
   const cut=amplitudeEnvelope([0,1,2,3],[1,2,3,4],4,[0,0,1,1]);
   assert.deepEqual(Array.from(cut.firstRun),[1,1,2,2]);
+});
+
+test('interactive QC window clamps to the recording and slices the full preview',()=>{
+  const {qcWindow,panTrace}=require('../batch.js');
+  const {amplitudeEnvelope}=require('../engine.js');
+  const time=Array.from({length:101},(_,i)=>i),y=time.map(i=>i*2);
+  const line={envelope:amplitudeEnvelope(time,y,101),limits:{auto:[0,200]}};
+  const data={info:{first:0,last:100},norm:[{series:[line]}],panNorm:[{series:[line]}]};
+  assert.deepEqual(qcWindow(data.info,20,95),{start:80,end:100,span:20,canPan:true});
+  assert.deepEqual(qcWindow(data.info,null,95),{start:0,end:100,span:100,canPan:false});
+  const p=panTrace(data,0,20,50);
+  assert.equal(p.envelope.start,50);assert.equal(p.envelope.end,70);
+  assert.equal(p.envelope.low[0],100);assert.equal(p.envelope.high.at(-1),140);
+  assert.equal(panTrace(data,0,null,50),line);
+  const sparse={info:data.info,norm:[{series:[{x:[0,20,40,null,60,80,100],y:[0,1,2,null,3,4,5]}]}]};
+  assert.deepEqual(panTrace(sparse,0,50,30).x,[40,null,60,80]);
 });
