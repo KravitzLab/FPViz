@@ -85,7 +85,7 @@ const FPVizReport = (() => {
     return new Blob(parts,{type:'application/pdf'});
   }
 
-  function trace(ctx, series, flags, start, end, x, y, w, h) {
+  function trace(ctx, series, flags, start, end, x, y, w, h, events=[]) {
     if (!series?.limits) return false;
     const range=fixedRange;
     const env = series.envelope;
@@ -95,6 +95,9 @@ const FPVizReport = (() => {
     ctx.beginPath();
     ctx.rect(x,y,w,h);
     ctx.clip();
+    ctx.fillStyle='#d98927';ctx.globalAlpha=.65;
+    for(const group of events)for(const t of group.times??[])if(t>=start&&t<=end)ctx.fillRect(timeX(t),y,.65,h);
+    ctx.globalAlpha=1;
     // Artifact intervals are small amber markers, not a shaded plot background.
     ctx.fillStyle = amber;
     for (const f of flags) ctx.fillRect(timeX(f.start),y,Math.max(1.6,timeX(f.end)-timeX(f.start)),1.2);
@@ -172,7 +175,7 @@ const FPVizReport = (() => {
     return true;
   }
 
-  function draw(ctx, rows, page, total, sort, all, seconds, span, summaryPages, reviews, links) {
+  function draw(ctx, rows, page, total, sort, all, windows, summaryPages, reviews, links) {
     function box(x,y,w,h,color) {
       ctx.fillStyle=color;
       ctx.fillRect(x,y,w,h);
@@ -199,15 +202,12 @@ const FPVizReport = (() => {
     const count = total===all ? total : total+' of '+all;
     text(count+' recording'+(all===1?'':'s')+'    ·    '+sort,32,44,8.5,muted);
     text('Overview '+(page+1)+' of '+summaryPages,592,30,9,ink,true,120,'right');
-    const minutes=Math.max(0,Math.floor((seconds??span)/60+1e-9));
-    const endLabel=String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
-    text('00:00–'+endLabel+'   /   corrected Z-score',592,44,8,muted,false,240,'right');
+    text('Displayed time windows   /   corrected Z-score',592,44,8,muted,false,240,'right');
     const units = rows.map(rowUnits);
     let top=55;
     rows.forEach((row,i) => {
       const {data,record,index,options}=row;
       const {info,quality}=data;
-      const plots=FPVizBatch.reportPlots(data,seconds);
       const h=units[i]*rowHeight;
       const title=recordingName(record);
       const path=record.path.split('/');
@@ -230,15 +230,12 @@ const FPVizReport = (() => {
           const factor=score?.factors?.find(f=>f.key===key) ?? (key==='decay_rise'?{value:score?.decay_rise}:null);
           text(label+'  '+(Number.isFinite(factor?.points)?reportPoints(score,factor)+'/'+factor.weight:'—'),starts[j],y+11,7.5,ink,false,starts[j+1]-starts[j]-3);
         });
-        const series=plots[k]?.series[0];
-        const start=info.raw_first, end=start+span;
+        const {series,start,end}=windows.get(row)[k];
         const plotTop=y+15;
-        if (!trace(ctx,series,q?.flagged || [],start,end,203,plotTop,328,plotHeight))
+        if (!trace(ctx,series,q?.flagged || [],start,end,203,plotTop,328,plotHeight,data.eventPreview??data.overlay??[]))
           text(info.norm?'No retained samples in this window':'Corrected trace unavailable',203,y+block-6,7,muted);
-        if (i===0 && k===0) {
-          text('00:00',203,y+block-.5,6,muted);
-          text(endLabel,531,y+block-.5,6,muted,false,45,'right');
-        }
+        text(formatPeakTime(start),203,y+block-.5,6,muted);
+        text(formatPeakTime(end),531,y+block-.5,6,muted,false,55,'right');
         const reason=score?.reason || '';
         const short=reason.includes('five upward')?'Few peaks':reason.includes('five peaks')?'Few timed peaks':reason.includes('60 seconds')?'Short trace':reason.includes('5 Hz')?'Low rate':reason.includes('Uneven')?'Uneven time':reason.includes('reference is flat')?'Flat reference':reason.includes('Reference fit')?'No ref. fit':reason.includes('baseline')?'No baseline':q?'Low variation':'No QC';
         const review=reviews.get(row)?.get(k),labels={high_frequency:'High-freq noise',sharp_artifact:'Sharp artifacts',missing_events:'Missing Events.csv'};
@@ -262,7 +259,7 @@ const FPVizReport = (() => {
       });
       top+=h;
     });
-    text('Processed · Shared −10 to +30 Z · amber: artifact or clipped excursion · Select Review to inspect flags',20,bottom-23,8,muted,false,510);
+    text('Processed · Shared −10 to +30 Z · amber: event, artifact or clipped excursion · Select Review to inspect flags',20,bottom-23,8,muted,false,510);
   }
 
   // All channel rows occupy identical physical space, even in multi-channel files.
@@ -355,7 +352,7 @@ const FPVizReport = (() => {
     text('Review flags are advisory: they do not remove samples or deduct points.',20,771,8,muted);
   }
 
-  async function build(rows, sort, all, progress, _shareY = false, seconds = 900) {
+  async function build(rows, sort, all, progress) {
     if (!rows.length) throw Error('No matching recordings.');
     const canvas=document.createElement('canvas');
     canvas.width=width*3;
@@ -376,7 +373,12 @@ const FPVizReport = (() => {
     }
     if(group.length)groups.push(group);
     entries.forEach((e,i)=>{e.page=groups.length+i;});
-    const span=seconds ?? Math.max(1,...rows.map(({data}) => data.info ? data.info.raw_last-data.info.raw_first : 0));
+    // Snapshot every channel's independent zoom and pan before the first page yields.
+    const windows=new Map(rows.map(row=>[row,row.data.info?.channels.map((_,k)=>{
+      const key=row.qcDurations?.[k]??'900', seconds=key==='all'?null:Number(key);
+      const view=FPVizBatch.qcWindow(row.data.info,seconds,row.qcPan?.[k]);
+      return {...view,series:FPVizBatch.panTrace(row.data,k,seconds,view.start)};
+    })??[]]));
     async function render(pageHeight,paint){
       progress(images.length+1,groups.length+entries.length);
       canvas.height=pageHeight*3;ctx.scale(3,3);
@@ -387,7 +389,7 @@ const FPVizReport = (() => {
     }
     for(const [page,group] of groups.entries()){
       const extra=Math.max(0,group.reduce((n,r)=>n+rowUnits(r),0)-perPage);
-      await render(height+extra*rowHeight,links=>draw(ctx,group,page,rows.length,sort,all,seconds,span,groups.length,reviews,links));
+      await render(height+extra*rowHeight,links=>draw(ctx,group,page,rows.length,sort,all,windows,groups.length,reviews,links));
     }
     for(const entry of entries)await render(height,links=>reviewPage(ctx,entry,links));
     canvas.width=0;
