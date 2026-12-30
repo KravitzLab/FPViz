@@ -108,6 +108,7 @@
     if (info.slice&&info.tracking) out.trackingRetained=plots('tracking-retained')[0]??null;
     out.events = eventSummary?.channels.map(({name, pulses}) => ({name, pulses}));
     if (info.event_types.length) out.overlay = run('event_overlay');
+    if (info.event_file || info.event_types.length) out.eventPreview = run('event_preview');
     if (info.fit) out.fit = plots('fit');
     if (info.motion) out.motion = run('plots', {stage:'motion', limit, previewBins, regressionOnly:true});
     try {
