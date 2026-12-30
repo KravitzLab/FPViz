@@ -2064,10 +2064,10 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
         }
       }
       const warning = cells
-        ? 'Events.csv missing or unusable · Using the fluorescence Events column; timestamps and pulse widths are limited to the sampling interval (same-sample pulses may have zero width).'
-        : 'Events.csv missing or unusable · No embedded Events column is available.';
+        ? 'No Events.csv · Embedded events'
+        : 'No Events.csv · No events';
       this.settings.event_source = cells ? 'embedded' : 'missing';
-      this.settings.event_warning = warning + (unsupported ? ' ' + unsupported + ' unsupported embedded annotations skipped.' : '');
+      this.settings.event_warning = warning + (unsupported ? ' ' + unsupported + ' annotations skipped.' : '');
       if (cells) this.eventSource = {name: this.name + ' · Events column', rows, scale: this.scale, origin: 0, channels};
     }
 
@@ -4325,13 +4325,24 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
     return false; // score depends on the actual current processing
   }
 
+  // Acquisition metadata is advisory, not part of the cached numerical QC.
+  // Re-evaluate it on every report so attaching Events.csv clears the flag.
+  function eventReviewFlag(session, report) {
+    if (!session.settings.event_warning) return report;
+    const flag = {key:'missing_events', label:'Missing Events.csv',
+      detail:session.settings.event_source === 'embedded'
+        ? 'Embedded event timing is approximate.' : 'No event source available.'};
+    const review = report.score.review ?? {};
+    return {...report, score:{...report.score, review:{...review, flags:[...(review.flags ?? []),flag]}}};
+  }
+
   function qualityData(session, args) {
     if (!session.data) throw Error('Load photometry first.');
     const key = qualityKey(session, args);
     if (!hasQuality(session.qualityCache, key)) {
       // Recompute after any change to the actual processed signal.
       const reports = computeQuality(session, args, null);
-      if (typeof structuredClone !== 'function') return reports;
+      if (typeof structuredClone !== 'function') return reports.map(report => eventReviewFlag(session,report));
       session.qualityCache = { reports, ...key };
     }
     // Keep callers from altering cached scores or sample buffers. Channel
@@ -4341,7 +4352,7 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
       report.label = channel.label;
       report.signal_color = channel.colors.signal;
       if (key.includeTrace) report.corrected = corrected;
-      return structuredClone(report);
+      return eventReviewFlag(session,structuredClone(report));
     });
   }
 
