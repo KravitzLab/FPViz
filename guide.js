@@ -106,7 +106,7 @@
     start: ['Try a recording in three steps',
       flow(['Raw signal','Corrected','Peaks'],[raw,wave,marked],'Removing slow drift makes the peaks easier to compare.'),
       ['1. Load data','Choose Load sample data to open eight examples, then open a recording to explore it, or drop in your own CSV. Check that the duration looks right.'],
-      ['2. Pre-Processing','Review the amber artifact suggestions in one compact panel or drag across raw traces to mark exclusions. Suggested cuts include an extra four seconds on either side where available. Apply updates the selection without a popup; undo or restore all if needed. Open the question mark on the processing schematic, then Adjust settings. Apply changes to all loaded recordings or dismiss with Escape or a click outside. Then open Tracking if available.'],
+      ['2. Pre-Processing','Review the amber artifact suggestions in one compact panel or drag across raw traces to mark exclusions. Suggested cuts include an extra four seconds on either side where available. Apply updates the selection without a popup; undo or restore all if needed. Open the question mark on the shared processing schematic at the top, then Adjust settings. Apply changes to all loaded recordings or dismiss with Escape or a click outside. Then open Tracking if available.'],
       ['3. Peak Detection','Choose 1m and look at the marked peaks. Adjust Minimum prominence, then open Export to save your results.'],
       'A fixed 2 Hz low-pass is used for analysis by default; you can skip the filter controls and event analysis on your first pass.',
       ['load','quality','batch']],
