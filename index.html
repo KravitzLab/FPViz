@@ -591,7 +591,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .qc-trend svg { display:block; width:100%; height:48px; color:var(--grade); overflow:visible; }
 .qc-trend .marker { display:none; stroke:var(--panel); stroke-width:1.5; }
 .qc-trend.active .marker { display:block; }
-.quality-breakdown { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:end; gap:15px; }
+.processing-back { display:flex; margin:0 0 10px; }
+ .quality-breakdown { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:end; gap:15px; }
 .qc-review-column { min-width:0; align-self:start; display:grid; align-content:start; gap:4px; font-size:12px; color:var(--muted); overflow-wrap:anywhere; }
 .qc-review-column .qc-review-clear { color:var(--muted); }
 .qc-review-column .qc-review-flag { color:var(--warn); line-height:1.25; }
@@ -763,7 +764,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 
 </style>
 <link rel="stylesheet" href="guide.css?v=0.44.20">
-<link rel="stylesheet" href="batch.css?v=0.44.28">
+<link rel="stylesheet" href="batch.css?v=0.44.29">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -773,7 +774,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.44.28</span>
+      <span id="appVersion">v0.44.29</span>
       <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -939,6 +940,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   </div>
 </section>
 <section class="section" id="processing">
+  <div class="processing-back"><button id="processingBack" type="button">‹ Pre-Processing overview</button></div>
   <div id="processingProgress" class="status processing-progress" hidden>
     <span id="processingStatus" role="status" aria-live="polite"></span>
     <progress id="processingMeter" value="0" max="4" aria-label="Preprocessing progress"></progress>
@@ -1043,7 +1045,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <section class="section" id="quality">
   <div class="card slice-card" id="qcExclusions">
     <div class="qc-toolbar" aria-label="Artifact review controls">
-      <h2>Quality Control</h2>
+      <h2>Artifact review</h2>
       <fieldset class="slice-mode" aria-label="Drag selection mode">
         <label><input type="radio" name="sliceMode" id="sliceExclude" checked> Exclude</label>
         <label><input type="radio" name="sliceMode" id="sliceInclude"> Keep</label>
@@ -1332,7 +1334,7 @@ function updateExports(n) {
     $(id+'Status').classList.toggle('ready',!reason);
   }
 }
-const tabs=[['load','Load data'],['quality','Quality Control'],['tracking','Tracking'],['processing','Preprocessing'],['peaks','Peak Detection'],['events','Event Detection'],['perievent','Perievent Analysis'],['export','Export']];
+const tabs=[['load','Load data'],['quality','Pre-Processing'],['tracking','Tracking'],['peaks','Peak Detection'],['events','Event Detection'],['perievent','Perievent Analysis'],['export','Export']];
 const processingViews=[['fit','Bleaching correction'],['motion','Motion correction'],['norm','Final Z-scored trace'],['filtering','Frequency filtering']];
 const processingPlots=['fit','debleach','motion','norm'];
 let processingView='norm';
@@ -1401,7 +1403,8 @@ updatePeakZoomControls();
 updateSpectralZoomControls();
 updateUploadControls();
 $('openTrackingPreview').disabled=busy;
-updateTabs(tabBar,stage);
+updateTabs(tabBar,stage==='processing'?'quality':stage);
+$('processingBack').disabled=busy;
 updateTabs(processingNav,processingView);
 for (const [key] of processingViews) $(key).hidden=key!==processingView;
 updateProcessingInputs();
@@ -1552,7 +1555,7 @@ async function go(k){
     window.scrollTo(0,0);
     return render();
   }
-  if (info && !info.norm && ['processing','peaks','events','perievent','export'].includes(k)) {
+  if (info && !info.norm && ['quality','processing','peaks','events','perievent','export'].includes(k)) {
     await processRecording();
   } else if (k!=='peaks') await render();
   if (k==='peaks' && info?.norm) await runPeakDetection();
@@ -1571,6 +1574,7 @@ function showStage(k) {
   update();
   if (enteringQuality || k==='tracking') window.scrollTo(0,0);
 }
+$('processingBack').onclick=()=>go('quality');
 const tabBar = $('tabs');
 const processingNav = $('processingViews');
 
@@ -2778,6 +2782,29 @@ function qualityScoreHelp(score) {
   help.onclick=event=>{event.stopPropagation();hideQualityHelp();window.FPVizGuide.open('quality');};
   return help;
 }
+function processingSchematic(state,options,onAdjust) {
+  const panel=el('div','processing-schematic');
+  const heading=el('div','processing-schematic-title');
+  const help=el('button','qc-help','?');
+  help.type='button';help.setAttribute('aria-label','How FPViz processes the recording');
+  const method=(options?.motionMethod??state?.motionMethod)==='lowess'?'LOWESS':'OLS';
+  const percentile=options?.percentile??25;
+  const band=state?.bandpass_filter;
+  const filter=band?[band.low!=null?'≥'+band.low:null,band.high!=null?'≤'+band.high:null].filter(Boolean).join(' · ')+' Hz':'Unfiltered';
+  qualityTooltip(help,'FPViz processing workflow',[
+    'Exponential fits remove slow bleaching from fluorescence and reference. '+method+' fits the detrended reference to the signal; the fitted component is subtracted.',
+    'Z-scores use the mean and variation of the lowest '+percentile+'% of corrected samples. The analysis filter is '+filter+' (default: zero-phase 2 Hz low-pass, independently within retained segments).',
+    'QC always uses the standardized OLS correction and is calculated over the retained recording. Adjust opens the full processing settings and diagnostic plots.'
+  ]);
+  help.onpointerleave=()=>{if(openQualityHelp?.button===help)hideQualityHelp();};
+  help.onclick=event=>{event.stopPropagation();hideQualityHelp();window.FPVizGuide.open('processing');};
+  heading.append(el('span','','Processing'),help);
+  const flow=el('ol','processing-flow');
+  for(const step of ['Bleaching fit',method+' correction',percentile+'% Z-score',filter])flow.append(el('li','',step));
+  const edit=el('button','processing-adjust','Adjust ›');edit.type='button';edit.setAttribute('aria-label','Adjust preprocessing settings');edit.onclick=event=>{event.stopPropagation();onAdjust();};
+  panel.append(heading,flow,edit);
+  return panel;
+}
 function qualityFactorLabel(factor,channel) {
   const {key,label,value,weight,points,weak,strong}=factor;
   const {metrics,plots}=channel;
@@ -3374,7 +3401,8 @@ function qualityOverview(channel,focusBlock,reviewArtifacts,focusFlag) {
   head.append(number,qualityTrend(channel.windows,focusBlock));
   total.append(head,qualityLosses(score,reviewArtifacts,true));
   const showSpectrum=hasHighFrequencyFlag(score)&&Boolean(score.review?.spectrum);
-  const breakdown=el('div','quality-breakdown');
+  const breakdown=el('div','quality-breakdown processing-breakdown');
+  breakdown.append(processingSchematic(info,{motionMethod:$('motionMethod').value,percentile:number('percentile')},()=>go('processing')));
   for(const factor of orderedQualityFactors(score)) {
     const {weight,points,quality}=factor;
     const component=el('div','quality-component');
@@ -5342,9 +5370,9 @@ $('renameChannels').onclick=()=>openChannelDialog();
 update();
 render();
 </script>
-<script src="qc-report.js?v=0.44.23"></script>
-<script src="batch-ui.js?v=0.44.28"></script>
-<script src="guide.js?v=0.44.28"></script>
+<script src="qc-report.js?v=0.44.29"></script>
+<script src="batch-ui.js?v=0.44.29"></script>
+<script src="guide.js?v=0.44.29"></script>
 </body></html>
 
 
