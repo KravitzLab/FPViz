@@ -941,8 +941,13 @@ function batchRecordingMeta(row,ready) {
     const stem=value=>value.replace(/\.(zip|csv)$/i,'').toLowerCase();
     const repeated=folder&&stem(path.at(-1))===stem(title);
     const identity=folder?(repeated?folder:folder+' / '+title):title;
-    const heading=el('div','batch-folder batch-filename',number+'   ·   '+identity);
+    const heading=el(ready?'button':'div','batch-folder batch-filename',number+'   ·   '+identity);
     heading.title=record.path;
+    if(ready){
+      heading.type='button';
+      heading.setAttribute('aria-label','Review recording: '+record.path);
+      heading.onclick=event=>{event.stopPropagation();inspectRecording(row,'quality');};
+    }
     meta.append(heading);
   } else {
     const heading=el('h3','',title);
