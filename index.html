@@ -868,8 +868,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media(max-width:990px){.slice-score-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.slice-stage-arrow{display:none}.slice-score-tile{padding:6px 8px}}
 @media(max-width:460px){.slice-score-row{gap:5px}.slice-score-tile{padding:5px 7px}.slice-stage-label{font-size:12px}.slice-tile-score{gap:5px}.slice-tile-controls{gap:5px}.slice-tile-controls label{font-size:11px}.slice-actions{margin-left:0}}
 </style>
-<link rel="stylesheet" href="guide.css?v=0.45.21">
-<link rel="stylesheet" href="batch.css?v=0.45.21">
+<link rel="stylesheet" href="guide.css?v=0.45.22">
+<link rel="stylesheet" href="batch.css?v=0.45.22">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body class="fpviz-welcome">
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -880,7 +880,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.45.21</span>
+      <span id="appVersion">v0.45.22</span>
       <button type="button" id="kl-feedback-open" aria-haspopup="dialog" aria-controls="kl-feedback-dialog">Submit feedback</button> <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -1190,13 +1190,13 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
         <div class="slice-tile-head"><span id="sliceToggle1" class="slice-stage-label slice-rule-toggle">Trim data</span><input type="checkbox" id="sliceTrimEnabled" hidden><label class="slice-auto-zoom" title="Automatically fit the retained time range after slicing"><span>Auto-zoom</span><span class="slice-switch"><input id="sliceAutoZoom" type="checkbox" role="switch" aria-label="Auto-zoom" checked><span aria-hidden="true"></span></span></label></div>
         <div class="slice-tile-score"><span id="sliceBadge1" class="slice-badge">…</span><span id="sliceRetained1" class="hint"></span></div>
         <div class="slice-tile-controls"><div class="slice-trim-slider" id="sliceTrimSlider"><div class="slice-trim-rail"></div><input id="sliceTrimLow" type="range" min="0" max="1" step="any" value="0" aria-label="Trim start"><input id="sliceTrimHigh" type="range" min="0" max="1" step="any" value="1" aria-label="Trim end"></div>
-        <div class="slice-trim-fields"><label>Start <input id="sliceTrimStart" type="number" min="0" step="5" value="0" aria-label="Retained start in minutes"></label><label>End <input id="sliceTrimEnd" type="number" min="0" step="5" value="0" aria-label="Retained end in minutes"></label><span class="slice-trim-unit">min</span></div><div class="slice-trim-actions"><button id="sliceTrimRule" type="button" aria-pressed="false" title="Enable or disable the configured trim rule">Trim off</button><button id="sliceRezero" type="button" aria-pressed="false" title="Set time zero to each trace’s current first retained sample. Trim uses this clock; original timestamps and exports remain unchanged. Click again to restore the original clock.">Re-zero</button></div></div>
+        <div class="slice-trim-fields"><label>Start <input id="sliceTrimStart" type="number" min="0" step="5" value="0" aria-label="Retained start in minutes"></label><label>End <input id="sliceTrimEnd" type="number" min="0" step="5" value="0" aria-label="Retained end in minutes"></label><span class="slice-trim-unit">min</span></div><div class="slice-trim-actions"><button id="sliceTrimRule" type="button" aria-pressed="false" title="Enable or disable the configured trim rule">Trim off</button></div></div>
       </div>
       <span class="slice-stage-arrow" aria-hidden="true">→</span>
       <div id="sliceStep3" class="slice-score-tile">
-        <div class="slice-tile-head"><button type="button" id="sliceToggle3" class="slice-stage-label slice-rule-toggle" aria-pressed="false" title="Keep only around events">Keep around events</button><input type="checkbox" id="sliceEventEnabled" hidden></div>
+        <div class="slice-tile-head"><button type="button" id="sliceToggle3" class="slice-stage-label slice-rule-toggle" aria-pressed="false" title="Retain only event-related data">Retain only event-related data</button><input type="checkbox" id="sliceEventEnabled" hidden></div>
         <div class="slice-tile-score"><span id="sliceBadge3" class="slice-badge">…</span><span id="sliceRetained3" class="hint"></span></div>
-        <div class="slice-tile-controls slice-event-controls"><label>Events <select id="sliceEventChannel" aria-label="Events to keep"><option value="">All events</option></select></label><label>Window <select id="sliceEventWindow" aria-label="Time on either side of events"><option value="30">±30 s</option><option value="60" selected>±1 min</option><option value="120">±2 min</option><option value="300">±5 min</option></select></label></div>
+        <div class="slice-tile-controls slice-event-controls"><label>Events <select id="sliceEventChannel" aria-label="Events to keep"><option value="">All events</option></select></label><label>Retain <select id="sliceEventWindow" aria-label="Time on either side of events"><option value="30">±30 s</option><option value="60" selected>±1 min</option><option value="120">±2 min</option><option value="300">±5 min</option></select></label></div>
       </div>
     </div>
     <div id="sliceBadgeContext" class="hint" hidden>Badges preview the highlighted recording.</div>
@@ -1212,10 +1212,10 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   </aside>
   <div id="sliceWorkspace">
     <div id="sliceViewControls" class="slice-view-controls" hidden>
-      <div id="sliceSelectAllLabel" role="group" aria-label="Select recordings" hidden><button id="sliceSelectAll" type="button">Select all</button><button id="sliceSelectNone" type="button">None</button></div><strong id="sliceRecordingCount" hidden></strong><div id="singleSliceScores" class="slice-recording-scores" hidden></div>
-      <div id="sliceBatchHead" class="slice-batch-head" hidden><span id="sliceBatchProgress" class="hint" role="status"></span><button id="sliceBatchPause" type="button" hidden>Pause</button></div>
+      <label id="sliceSelectAllLabel" hidden title="Select or deselect all recordings for shared slicing"><input id="sliceSelectAll" type="checkbox" aria-label="Select all recordings" checked><span>All</span></label><strong id="sliceRecordingCount" hidden></strong><div id="singleSliceScores" class="slice-recording-scores" hidden></div>
+      <button id="sliceRezero" type="button" aria-pressed="false" title="Set time zero to each trace’s current first retained sample. Trim uses this clock; original timestamps and exports remain unchanged. Click again to restore the original clock.">Re-zero</button><div id="sliceBatchHead" class="slice-batch-head" hidden><span id="sliceBatchProgress" class="hint" role="status"></span><button id="sliceBatchPause" type="button" hidden>Pause</button></div>
       <div class="slice-window-buttons" role="group" aria-label="Shared trace time window">
-        <output id="sliceCursor" aria-label="Cursor coordinates, elapsed time and Z-score" title="Cursor position (time, Z-score)">(—, —)</output>
+        <output id="sliceCursor" aria-label="Trace coordinates, elapsed time and Z-score" title="Nearest plotted photometry sample (time, Z-score)">(—, —)</output>
         <button id="sliceShowEvents" type="button" aria-pressed="true" title="Show or hide retained event markers (display only)">Events</button>
         <button id="sliceViewPrev" type="button" aria-label="Previous time window" title="Previous time window">‹</button>
         <button data-slice-span="300" type="button">5m</button>
@@ -1497,9 +1497,9 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <script src="qc-pca.js?v=0.44.36"></script>
 <script src="numerics.js?v=0.44.0"></script>
 <script src="peak-qc-shared.js?v=0.44.20"></script>
-<script src="engine.js?v=0.45.21"></script>
+<script src="engine.js?v=0.45.22"></script>
 <script src="batch-files.js?v=0.44.37"></script>
-<script src="batch.js?v=0.45.21"></script>
+<script src="batch.js?v=0.45.22"></script>
 <script src="analytics.js?v=0.44.0"></script>
 <script src="sample-data.js?v=0.44.0"></script>
 <script src="tracking-view.js?v=0.44.0"></script>
@@ -2639,6 +2639,45 @@ function setSliceOverviewWindow(span,start){
     return busy?redraw():task(redraw);
   }
 }
+// Find a real point represented by a trace, not the arbitrary mouse Y.
+const slicePointCache=new WeakMap();
+function nearestSliceSample(series,target,intervals,visible){
+  if(!Number.isFinite(target)||!series)return null;
+  let a=0,b=intervals.length;
+  while(a<b){const m=(a+b)>>1;if(intervals[m].end<target)a=m+1;else b=m;}
+  const interval=intervals[a];
+  if(!interval||target<interval.start)return null;
+  let best=null,distance=Infinity;
+  const lo=Math.max(interval.start,visible[0]),hi=Math.min(interval.end,visible[1]);
+  const consider=(x,y)=>{
+    if(!Number.isFinite(x)||!Number.isFinite(y)||x<lo||x>hi)return;
+    const d=Math.abs(x-target);
+    if(d<distance){distance=d;best={x,y};}
+  };
+  const env=series.envelope;
+  if(env){
+    const n=env.low.length,step=(env.end-env.start)/Math.max(1,n-1);
+    if(!(step>0)||!env.lowTime)return null;
+    const bin=Math.round((target-env.start)/step);
+    for(let i=Math.max(0,bin-1);i<=Math.min(n-1,bin+1);i++){
+      for(const key of ['low','high','first','last'])consider(env[key+'Time'][i],env[key][i]);
+    }
+    // Empty envelope columns represent gaps. Do not snap across them.
+    return distance<=step*1.5?best:null;
+  }
+  let stored=slicePointCache.get(series),points=stored?.points;
+  if(!points||stored.x!==series.x||stored.y!==series.y){
+    points=[];
+    for(let i=0;i<(series.x?.length??0);i++)if(Number.isFinite(series.x[i])&&Number.isFinite(series.y[i]))points.push(i);
+    slicePointCache.set(series,{x:series.x,y:series.y,points});
+  }
+  a=0;b=points.length;
+  while(a<b){const m=(a+b)>>1;if(series.x[points[m]]<target)a=m+1;else b=m;}
+  // Explicit null separators mark real gaps in ordinary line previews.
+  if(a>0&&a<points.length&&points[a]-points[a-1]>1&&target>series.x[points[a-1]]&&target<series.x[points[a]])return null;
+  for(const k of [a-1,a])if(k>=0&&k<points.length){const i=points[k];consider(series.x[i],series.y[i]);}
+  return best;
+}
 function sliceCursorText(x,y,view){
   if(!Number.isFinite(x)||!view)return '(—, —)';
   const unit=sliceAxisUnit(view),digits=unit.seconds===3600?3:unit.seconds===60?2:1;
@@ -2662,6 +2701,7 @@ function panSliceByPixels(pixels,width){
     if(requested===null)return;
     const next=sliceOverviewView(duration,requested,view.start+delta);
     if(Math.abs(next.start-view.start)<1e-6)return;
+    updateSliceCursor();
     if(batch&&!batch.active){
       batch.sliceWindowStart=next.start;updateBatchSliceScale();
     }else{
@@ -2900,10 +2940,11 @@ async function drawSliceChart(){
       if(e.target.closest('.nsewdrag'))e.stopPropagation();
     },{capture:true,passive:true});
     chart.addEventListener('pointermove',e=>{
-      const rect=plotRect(e),x=chart.layout?.xaxis?.range,y=chart.layout?.yaxis?.range;
-      if(!rect||!x?.every(Number.isFinite)||!y?.every(Number.isFinite)){updateSliceCursor();return;}
+      const rect=plotRect(e),x=chart.layout?.xaxis?.range;
+      if(!rect||!x?.every(Number.isFinite)){updateSliceCursor();return;}
       const origin=sliceClockOrigin(info),view={start:x[0]-origin,end:x[1]-origin,span:x[1]-x[0]};
-      updateSliceCursor(view.start+(e.clientX-rect.left)/rect.width*view.span,y[1]-(e.clientY-rect.top)/rect.height*(y[1]-y[0]),view);
+      const sample=nearestSliceSample(chart.data?.[0],x[0]+(e.clientX-rect.left)/rect.width*view.span,sliceSelectionIntervals(),x);
+      updateSliceCursor(sample?sample.x-origin:null,sample?.y,view);
     });
     chart.addEventListener('pointerleave',()=>updateSliceCursor());
     chart.on('plotly_selected',selectSliceRange);
@@ -6277,8 +6318,8 @@ update();
 render();
 </script>
 <script src="qc-report.js?v=0.44.29"></script>
-<script src="batch-ui.js?v=0.45.21"></script>
-<script src="guide.js?v=0.45.21"></script>
+<script src="batch-ui.js?v=0.45.22"></script>
+<script src="guide.js?v=0.45.22"></script>
 <script id="firefox-folder-note-script">
 if (/\bFirefox\/\d+/i.test(navigator.userAgent)) {
   document.querySelectorAll('[data-firefox-folder-note]').forEach(note => { note.hidden = false; });

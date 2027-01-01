@@ -50,3 +50,15 @@
 #guidePage .guide-math { margin:18px 0; padding:12px 14px; background:var(--panel2); border-radius:9px; }
 #guidePage .guide-math summary { cursor:pointer; color:var(--accent2); font-weight:600; }
 #guidePage .guide-math figure { background:var(--panel); }
+
+/* A welcoming reading width with readable diagrams and optional technical detail. */
+#guide{width:min(950px,95vw);height:min(720px,92dvh)}
+#guidePage{padding:26px 34px;font-size:15px;line-height:1.55}
+#guidePage figure{margin:15px 0 18px;padding:13px 14px}
+#guidePage svg{max-width:520px}
+#guidePage .guide-math{font-size:14px}
+@media(max-width:680px){
+  #guide{width:100vw;height:100dvh}
+  #guidePage{padding:18px 20px}
+  #guidePage figure{padding:8px 5px}
+}

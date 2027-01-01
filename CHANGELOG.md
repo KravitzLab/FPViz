@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.45.22
+- Slice Data cursor reports real plotted sample time and Z-score, not pointer height; compact envelopes retain exact timestamps of represented data points without storing full recordings.
+- Rename the event rule Retain only event-related data, label the duration Retain, use a single master selection checkbox, and move Re-zero to the trace toolbar. Increase desktop sidebar spacing.
+- Rewrite all in-app help topics for first-time users with simple diagrams and expandable technical details.
+
 ## 0.45.21
 - Add a live time/Z-score cursor beside Events. Horizontal trackpad scroll and touch swipes pan all recording traces together without changing selection; mouse drag still removes local intervals. Reuse existing canvases for smooth shared navigation.
 - Simplify the sidebar to Reset slicing, Trim data and Keep around events, with event options always visible and no automatic artifact finder.

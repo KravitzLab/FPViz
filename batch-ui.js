@@ -109,7 +109,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.45.21');
+      worker = new Worker('batch-worker.js?v=0.45.22');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -492,8 +492,9 @@ function updateBatchAutoSliceControls(){
   const targets=batchSliceTargets(),enabled=targets.length>0&&sliceTrimDuration()>0&&!busy;
   $('qcExclusions').classList.add('auto-batch-slice');
   $('sliceSelectAllLabel').hidden=false;
-  $('sliceSelectAll').disabled=busy||targets.length===batch.rows.length;
-  $('sliceSelectNone').disabled=busy||!targets.length;
+  $('sliceSelectAll').disabled=busy||!batch.rows.length;
+  $('sliceSelectAll').checked=targets.length===batch.rows.length;
+  $('sliceSelectAll').indeterminate=targets.length>0&&targets.length<batch.rows.length;
   $('sliceDraftStatus').textContent='';
   $('sliceCalc').textContent='';
   $('sliceBadgeContext').hidden=true;$('sliceManualActions').hidden=true;$('sliceEventResult').hidden=true;
@@ -535,8 +536,7 @@ function selectSliceTargets(rows){
     row.sliceCard?.querySelector('.slice-recording-name')?.setAttribute('aria-pressed',String(selected.size===1&&row.sliceIncluded));
   }
 }
-$('sliceSelectAll').onclick=()=>selectSliceTargets(batch.rows);
-$('sliceSelectNone').onclick=()=>selectSliceTargets([]);
+$('sliceSelectAll').onchange=()=>selectSliceTargets($('sliceSelectAll').checked?batch.rows:[]);
 function editSliceRecording(row){if(!busy)selectSliceTargets([row]);}
 function queueSliceWorkflow(row,workflow){
   const applied=row.sliceWorkflow??workflowFromRanges(row.options.ranges);
@@ -660,7 +660,7 @@ function drawCompactSlice(canvas,preview,clock,view,color,eventChannels=null,sho
   }
   const series=preview.plots.flatMap(p=>p.series);
   const [lo,hi]=FPVizEngine.traceRange(series,'auto')??[-5,15];
-  canvas.sliceYLimits=[lo,hi];
+  canvas.sliceCursorSeries=series[0];
   const Y=v=>Math.max(1,Math.min(h-1,h-2-(h-4)*(v-lo)/(hi-lo)));
   ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=.8;
   series.forEach((s,index)=>{
@@ -669,12 +669,12 @@ function drawCompactSlice(canvas,preview,clock,view,color,eventChannels=null,sho
     if(env){
       // The source's bounded envelope preserves spikes and run IDs. Do not
       // draw between bins separated by a cut or acquisition gap.
-      const {low,high,first,last,firstRun,lastRun}=env,step=(env.end-env.start)/low.length;
+      const {low,high,first,last,firstRun,lastRun}=env,step=(env.end-env.start)/Math.max(1,low.length-1);
       let prev=null;ctx.beginPath();
       const firstBin=Math.max(0,Math.floor((visible[0]-env.start)/step)-1),lastBin=Math.min(low.length-1,Math.ceil((visible[1]-env.start)/step)+1);
       for(let i=firstBin;i<=lastBin;i++){
         if(!(low[i]<=high[i])){prev=null;continue;}
-        const x=X(env.start+(i+.5)*step);
+        const x=X(env.start+i*step);
         ctx.moveTo(x,Y(low[i]));ctx.lineTo(x,Y(high[i]));
         if(prev&&firstRun?.[i]===prev.run){ctx.moveTo(prev.x,Y(prev.y));ctx.lineTo(x,Y(first[i]));}
         prev=lastRun?.[i]?{x,y:last[i],run:lastRun[i]}:null;
@@ -692,14 +692,13 @@ function drawCompactSlice(canvas,preview,clock,view,color,eventChannels=null,sho
   });
   ctx.restore();
 }
-function compactSliceCoordinates(clientX,clientY,rect,clock,view,limits){
-  if(!(rect.width>0)||!(rect.height>4))return {x:null,y:null};
-  const f=(clientX-rect.left)/rect.width,g=clientY-rect.top;
-  if(f<0||f>1||g<0||g>rect.height)return {x:null,y:null};
-  const x=view.start+f*view.span,t=(clock.origin??clock.first)+x;
-  if(!limits||t<clock.first||t>clock.last)return {x,y:null};
-  const [lo,hi]=limits;
-  return {x,y:lo+(rect.height-2-g)/(rect.height-4)*(hi-lo)};
+function compactSliceCoordinates(clientX,rect,clock,view,series){
+  if(!(rect.width>0))return {x:null,y:null};
+  const f=(clientX-rect.left)/rect.width;
+  if(f<0||f>1)return {x:null,y:null};
+  const origin=clock.origin??clock.first,visible=[origin+view.start,origin+view.end];
+  const sample=nearestSliceSample(series,visible[0]+f*view.span,clock.intervals,visible);
+  return sample?{x:sample.x-origin,y:sample.y}:{x:null,y:null};
 }
 function attachCompactSliceDrag(canvas,body,row,clock,view){
   let drag=null;
@@ -732,7 +731,7 @@ function attachCompactSliceDrag(canvas,body,row,clock,view){
     row.sliceDragCanvas=canvas;canvas.setPointerCapture(e.pointerId);e.preventDefault();
   };
   canvas.onpointermove=e=>{
-    if(e.pointerType!=='touch'&&canvas.sliceYLimits){const {x,y}=compactSliceCoordinates(e.clientX,e.clientY,canvas.getBoundingClientRect(),clock,view,canvas.sliceYLimits);updateSliceCursor(x,y,view);}
+    if(e.pointerType!=='touch'&&canvas.sliceCursorSeries){const {x,y}=compactSliceCoordinates(e.clientX,canvas.getBoundingClientRect(),clock,view,canvas.sliceCursorSeries);updateSliceCursor(x,y,view);}
     if(drag?.id!==e.pointerId)return;
     placeCompactSliceMark(drag.mark,drag.start,time(e),clock,view);
   };

@@ -2790,12 +2790,16 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
     return steps.length ? 1.5*N.median(Float64Array.from(steps)) : Infinity;
   }
 
-  function amplitudeEnvelope(time, y, bins, segments = null) {
+  function amplitudeEnvelope(time, y, bins, segments = null, cursorTimes = false) {
     const start = time[0], end = time.at(-1);
     const low = new Float64Array(bins).fill(Infinity);
     const high = new Float64Array(bins).fill(-Infinity);
-    const first = new Float32Array(bins), last = new Float32Array(bins);
+    const PointValue=cursorTimes?Float64Array:Float32Array;
+    const first = new PointValue(bins), last = new PointValue(bins);
     const firstRun = new Uint32Array(bins), lastRun = new Uint32Array(bins);
+    // Only Slice Data needs exact timestamps of the real samples represented
+    // by the envelope. Keep this bounded by bins, not acquisition length.
+    const pointTimes=cursorTimes?Object.fromEntries(['lowTime','highTime','firstTime','lastTime'].map(key=>[key,new Float64Array(bins).fill(NaN)])):null;
     const scale = (bins - 1) / (end - start || 1), gap=previewGapLimit(time);
     let run=0, previous=-2;
     for (let i = 0; i < time.length; i++) {
@@ -2804,18 +2808,18 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
       if(!run)run=1;
       previous=i;
       const j = Math.round((time[i] - start) * scale);
-      if(!firstRun[j]){first[j]=y[i];firstRun[j]=run;}
-      last[j]=y[i];lastRun[j]=run;
-      low[j] = Math.min(low[j], y[i]);
-      high[j] = Math.max(high[j], y[i]);
+      if(!firstRun[j]){first[j]=y[i];firstRun[j]=run;if(pointTimes)pointTimes.firstTime[j]=time[i];}
+      last[j]=y[i];lastRun[j]=run;if(pointTimes)pointTimes.lastTime[j]=time[i];
+      if(y[i]<low[j]){low[j]=y[i];if(pointTimes)pointTimes.lowTime[j]=time[i];}
+      if(y[i]>high[j]){high[j]=y[i];if(pointTimes)pointTimes.highTime[j]=time[i];}
     }
-    return {start, end, low, high, first, last, firstRun, lastRun};
+    return {start, end, low, high, first, last, firstRun, lastRun,...pointTimes};
   }
 
-  function segmentedTrace(time, y, segments, name, color, limit, mask, previewBins = 0, distribution = false) {
+  function segmentedTrace(time, y, segments, name, color, limit, mask, previewBins = 0, distribution = false, cursorTimes = false) {
     const limits = traceLimits(y, mask, distribution);
     if (previewBins && time.length > previewBins) {
-      return {name, color, limits, envelope: amplitudeEnvelope(time, y, previewBins, segments)};
+      return {name, color, limits, envelope: amplitudeEnvelope(time, y, previewBins, segments, cursorTimes)};
     }
     const gapLimit=previewBins ? previewGapLimit(time) : Infinity;
     if (previewBins) limit = Infinity;
@@ -2870,9 +2874,9 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
   // release obsolete signal arrays after normalization or artifact edits.
   // Interactive plots revisit the same full trace and zoom windows when
   // tabs, plot colors or other display controls change.
-  function sessionTrace(session, time, values, segments, name, color, limit, mask, bins, distribution, first, stop) {
+  function sessionTrace(session, time, values, segments, name, color, limit, mask, bins, distribution, first, stop, cursorTimes = false) {
     const build = () => segmentedTrace(time, values.subarray(first, stop), segments, name, color, limit,
-      mask?.subarray(first, stop), bins, distribution);
+      mask?.subarray(first, stop), bins, distribution, cursorTimes);
     const compact = bins && time.length > bins && first === 0 && stop === values.length;
     // Limit both the number of windows and the size of the cached plot.
     // Small windows cost less to build than to keep a second copy.
@@ -2884,7 +2888,7 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
     const entries = cache.get(values) ?? [];
     const index = entries.findIndex(c => c.time === time.buffer && c.offset === time.byteOffset &&
       c.length === time.length && c.segments === segments.buffer && c.segmentOffset === segments.byteOffset &&
-      c.mask === mask && c.bins === bins && c.distribution === distribution && c.limit === limit &&
+      c.mask === mask && c.bins === bins && c.distribution === distribution && c.cursorTimes === cursorTimes && c.limit === limit &&
       c.first === first && c.stop === stop);
     if (index >= 0) {
       const [cached] = entries.splice(index, 1);
@@ -2896,7 +2900,7 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
     // than the plot limit; avoid retaining those oversized arrays.
     if (!interactive || plot.x.length <= 24000) {
       entries.push({time:time.buffer, offset:time.byteOffset, length:time.length, segments:segments.buffer,
-        segmentOffset:segments.byteOffset, mask, bins, distribution, limit, first, stop, plot:cloneTracePreview(plot)});
+        segmentOffset:segments.byteOffset, mask, bins, distribution, cursorTimes, limit, first, stop, plot:cloneTracePreview(plot)});
       if (entries.length > (compact ? 1 : 3)) entries.shift();
       cache.set(values, entries);
     }
@@ -2925,7 +2929,7 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
     };
     const mask = channel => fullMask(channel)?.subarray(first, stop);
     const T = (channel, values, name, color) =>
-      sessionTrace(session, time, values, segments, name, color, limit, fullMask(channel), previewBins, stage === 'norm' && !!previewBins, first, stop);
+      sessionTrace(session, time, values, segments, name, color, limit, fullMask(channel), previewBins, stage === 'norm' && !!previewBins, first, stop, stage==='slice-processed');
     // Time-axis plots carry eventSpace so the page can overlay decoded events.
     const space = stage === 'slice' || stage === 'load' ? 'raw' : 'data';
     const P = (title, series, y = 'Signal (AU)', x = 'Time (s)') => ({

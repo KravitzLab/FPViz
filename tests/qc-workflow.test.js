@@ -13,7 +13,7 @@ test('a single plot and top selection timeline are used, with advanced controls 
  const slice=part('<section class="section" id="slice">','<section class="section" id="quality">');
  assert.equal((slice.match(/id="slicePlot"/g)||[]).length,1);
  for(const i of [0,1,3])assert.ok(slice.includes('id="sliceStep'+i+'"'));
- for(const [i,label] of [[0,'Reset slicing'],[1,'Trim data'],[3,'Keep around events']])assert.ok(slice.indexOf(label)>slice.indexOf('id="sliceStep'+i+'"'));
+ for(const [i,label] of [[0,'Reset slicing'],[1,'Trim data'],[3,'Retain only event-related data']])assert.ok(slice.indexOf(label)>slice.indexOf('id="sliceStep'+i+'"'));
  for(const id of ['sliceAllData','sliceTrimLow','sliceTrimHigh','sliceTrimEnabled','sliceAutoZoom','sliceEventEnabled','sliceEventChannel','applySliceAll'])assert.ok(slice.includes('id="'+id+'"'));
  assert.ok(slice.indexOf('id="sliceTimeline"')<slice.indexOf('id="slicePlot"'));
  assert.match(slice,/<details[^>]*id="sliceDetails">/);
@@ -370,8 +370,10 @@ test('slicing controls are independent of the always-on direct removal cursor an
  assert.match(slice,/<span id="sliceToggle1"[^>]*>Trim data/);
  assert.doesNotMatch(slice,/id="sliceToggle2"/);
  assert.match(slice,/<button[^>]*id="sliceToggle3"[^>]*aria-pressed="false"/);
- assert.match(slice,/id="sliceSelectAll"[^>]*>Select all/);
- assert.match(slice,/id="sliceSelectNone"[^>]*>None/);
+ assert.match(slice,/id="sliceSelectAll" type="checkbox"[^>]*aria-label="Select all recordings"/);
+ assert.doesNotMatch(slice,/id="sliceSelectNone"/);
+ assert.match(slice,/<label>Retain <select id="sliceEventWindow"/);
+ assert.ok(slice.indexOf('id="sliceRezero"')>slice.indexOf('id="sliceViewControls"'));
  assert.doesNotMatch(slice,/id="sliceFindArtifacts"/);
  assert.match(slice,/id="sliceRezero"[^>]*aria-pressed="false"[^>]*>Re-zero/);
  assert.doesNotMatch(slice,/id="sliceRemoveArtifacts"/);
@@ -500,17 +502,28 @@ test('pointer drag always removes data regardless of the sidebar operation, and 
  canvas.onpointerdown(event(50));canvas.onpointerup(event(50));assert.deepEqual(clicks,[row]);
 });
 
-test('coordinate readout matches the hovered lane and its re-zeroed elapsed clock',()=>{
+test('coordinate readout uses real plotted samples and re-zeroed time; never mouse Y or gaps',()=>{
  const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
  const ctx=vm.createContext({});
  vm.runInContext(js.slice(js.indexOf('function compactSliceCoordinates('),js.indexOf('function attachCompactSliceDrag(')),ctx);
- vm.runInContext(part('function sliceAxisUnit(', 'function sliceTimeTicks(')+part('function sliceCursorText(', 'function updateSliceCursor('),ctx);
- const rect={left:10,top:100,width:200,height:104},clock={first:1000,last:1450,origin:1100},view={start:100,end:500,span:400};
- const point=ctx.compactSliceCoordinates(110,152,rect,clock,view,[-5,15]);
- assert.equal(point.x,300);assert.equal(point.y,5);
- assert.equal(ctx.sliceCursorText(point.x,point.y,view),'(5.00 m, 5.00 Z)');
- assert.equal(ctx.compactSliceCoordinates(210,152,rect,clock,view,[-5,15]).y,null);
+ vm.runInContext(part('const slicePointCache=', 'function updateSliceCursor(')+part('function sliceAxisUnit(', 'function sliceTimeTicks('),ctx);
+ const rect={left:10,top:100,width:200,height:104},clock={first:1000,last:1450,origin:1100,intervals:[{start:1200,end:1350},{start:1390,end:1450}]},view={start:100,end:500,span:400};
+ const series={x:[1200,1300,1349,null,1398,1401,1450],y:[-2,3,7,null,4,8.25,6]};
+ const point=ctx.compactSliceCoordinates(110,rect,clock,view,series);
+ assert.equal(point.x,301);assert.equal(point.y,8.25);
+ assert.equal(ctx.sliceCursorText(point.x,point.y,view),'(5.02 m, 8.25 Z)');
+ assert.equal(ctx.compactSliceCoordinates(90,rect,clock,view,series).y,null); // gap
+ assert.equal(ctx.compactSliceCoordinates(210,rect,clock,view,series).y,null); // past end
  assert.equal(ctx.sliceCursorText(null,null,view),'(—, —)');
+ assert.equal(ctx.nearestSliceSample({x:[1,2,null,10,11],y:[5,8,null,2,4]},5,[{start:1,end:11}],[1,11]),null);
+ const {amplitudeEnvelope}=require('../engine.js');
+ const times=[1200,1201,1202,1203,1204,1205,1206,1207,1208,1209,1210];
+ const values=[5,2,9,6,4,8,1,10,3,7,6];
+ const env=amplitudeEnvelope(times,values,4,null,true);
+ for(const k of ['low','high','first','last'])for(let j=0;j<env[k].length;j++)if(Number.isFinite(env[k+'Time'][j]))assert.equal(env[k][j],values[times.indexOf(env[k+'Time'][j])]);
+ const sample=ctx.nearestSliceSample({envelope:env},1207.1,[{start:1200,end:1210}],[1200,1210]);
+ assert.equal(sample.x,1207);assert.equal(sample.y,10);
+ assert.equal(amplitudeEnvelope(times,values,4).lowTime,undefined); // other summaries retain original bounded footprint
 });
 test('horizontal wheel and touch swipe pan without deleting, while vertical scroll and pinch pass through',()=>{
  const calls=[],listeners={},touchEnds=[],ctx=vm.createContext({busy:false,panSliceByPixels:(...args)=>{calls.push(args);return true;}});
@@ -532,7 +545,7 @@ test('shared panning coalesces movement into a single frame and cancels pending 
  const batch={sliceAutoZoomPending:[{}],sliceWindowStart:0,sliceWindowSpan:300},frames=[],redraws=[];
  const ctx=vm.createContext({batch,stage:'slice',busy:false,requestAnimationFrame:fn=>{frames.push(fn);return frames.length;},
   sliceViewState:()=>({duration:900,requested:300,view:{start:batch.sliceWindowStart,end:batch.sliceWindowStart+300,span:300}}),
-  updateBatchSliceScale:()=>redraws.push(batch.sliceWindowStart)});
+  updateBatchSliceScale:()=>redraws.push(batch.sliceWindowStart),updateSliceCursor(){}});
  vm.runInContext(part('function sliceOverviewView(', 'function sliceAxisUnit(')+part('let slicePanFrame=', 'function attachSliceNavigation('),ctx);
  assert.equal(ctx.panSliceByPixels(100,300),true);assert.equal(ctx.panSliceByPixels(50,300),true);
  assert.equal(batch.sliceAutoZoomPending,null);assert.equal(frames.length,1);frames.shift()();
