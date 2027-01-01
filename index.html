@@ -869,7 +869,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media(max-width:460px){.slice-score-row{gap:5px}.slice-score-tile{padding:5px 7px}.slice-stage-label{font-size:12px}.slice-tile-score{gap:5px}.slice-tile-controls{gap:5px}.slice-tile-controls label{font-size:11px}.slice-actions{margin-left:0}}
 </style>
 <link rel="stylesheet" href="guide.css?v=0.45.22">
-<link rel="stylesheet" href="batch.css?v=0.45.24">
+<link rel="stylesheet" href="batch.css?v=0.45.25">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body class="fpviz-welcome">
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -880,7 +880,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.45.24</span>
+      <span id="appVersion">v0.45.25</span>
       <button type="button" id="kl-feedback-open" aria-haspopup="dialog" aria-controls="kl-feedback-dialog">Submit feedback</button> <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -1213,7 +1213,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div id="sliceWorkspace">
     <div id="sliceViewControls" class="slice-view-controls" hidden>
       <label id="sliceSelectAllLabel" hidden title="Select or deselect all recordings for shared slicing"><input id="sliceSelectAll" type="checkbox" aria-label="Select all recordings" checked><span>All</span></label><strong id="sliceRecordingCount" hidden></strong><div id="singleSliceScores" class="slice-recording-scores" hidden></div>
-      <div class="slice-clock-controls"><button id="sliceRezero" type="button" aria-pressed="false" title="Keep each trace’s first retained sample at time zero, including after later front cuts. Trim uses this clock; original timestamps and exports remain unchanged. Click again to restore the original clock.">Re-zero</button><label class="slice-auto-zoom" title="Automatically fit the retained time range after slicing"><span>Auto-zoom</span><span class="slice-switch"><input id="sliceAutoZoom" type="checkbox" role="switch" aria-label="Auto-zoom" checked><span aria-hidden="true"></span></span></label></div><div id="sliceBatchHead" class="slice-batch-head" hidden><span id="sliceBatchProgress" class="hint" role="status"></span><button id="sliceBatchPause" type="button" hidden>Pause</button></div>
+      <div class="slice-clock-controls"><label class="slice-auto-zoom" title="Keep each trace’s first retained sample at time zero, including after later front cuts. Trim uses this clock; original timestamps and exports remain unchanged. Turn off to restore the original clock."><span>Re-zero</span><span class="slice-switch"><input id="sliceRezero" type="checkbox" role="switch" aria-label="Re-zero"><span aria-hidden="true"></span></span></label><label class="slice-auto-zoom" title="Automatically fit the retained time range after slicing"><span>Auto-zoom</span><span class="slice-switch"><input id="sliceAutoZoom" type="checkbox" role="switch" aria-label="Auto-zoom" checked><span aria-hidden="true"></span></span></label></div>
       <div class="slice-window-buttons" role="group" aria-label="Shared trace time window">
         <button id="sliceShowEvents" type="button" aria-pressed="true" title="Show or hide retained event markers (display only)">Events</button>
         <button id="sliceViewPrev" type="button" aria-label="Previous time window" title="Previous time window">‹</button>
@@ -1227,6 +1227,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
       </div>
     </div>
     <div id="sliceRecordingList" hidden></div>
+    <div id="sliceBatchHead" class="slice-batch-head" hidden><span id="sliceBatchProgress" class="hint" role="status"></span><button id="sliceBatchPause" type="button" hidden>Pause</button></div>
     <section id="sliceInspect">
     <div class="slice-timeline-head">
       <span id="sliceHint" class="hint" hidden>Drag to exclude artifacts in this recording</span>
@@ -2599,7 +2600,7 @@ function sliceViewState(){
   return {duration,requested:span,view:sliceOverviewView(duration,span,start)};
 }
 function updateSliceClockControls(){
-  $('sliceRezero').setAttribute('aria-pressed',String(sliceRezero));
+  $('sliceRezero').checked=sliceRezero;
   $('sliceRezero').disabled=busy||(!info&&!batch);
 }
 function refreshSliceViewToolbar(){
@@ -2676,12 +2677,14 @@ function nearestSliceSample(series,target,intervals,visible){
 }
 function sliceCursorText(x,y,view){
   if(!Number.isFinite(x)||!view)return '(—, —)';
-  const unit=sliceAxisUnit(view),digits=unit.seconds===3600?3:unit.seconds===60?2:1;
-  return '('+ (x/unit.seconds).toFixed(digits)+' '+unit.label+', '+(Number.isFinite(y)?y.toFixed(2)+' Z':'—')+')';
+  const unit=sliceAxisUnit(view);
+  return '('+ (x/unit.seconds).toFixed(1)+' '+unit.label+', '+(Number.isFinite(y)?y.toFixed(1)+' Z':'—')+')';
 }
-function updateSliceCursor(x=null,y=null,view=null){
+function updateSliceCursor(x=null,y=null,view=null,color=''){
   const output=$('sliceCursor'),text=sliceCursorText(x,y,view);
   if(output.textContent!==text)output.textContent=text;
+  const traceColor=Number.isFinite(x)&&Number.isFinite(y)?color:'';
+  if(output.style.color!==traceColor)output.style.color=traceColor;
 }
 let slicePanFrame=0,slicePanDelta=0;
 function panSliceByPixels(pixels,width){
@@ -2771,9 +2774,9 @@ function zoomToRetainedSlice(infos){
   const span=start<=1e-6&&end>=duration-1e-6?null:end-start;
   return setSliceOverviewWindow(span,start);
 }
-$('sliceRezero').onclick=()=>{
-  if(busy)return;
-  sliceRezero=!sliceRezero;
+$('sliceRezero').onchange=()=>{
+  if(busy){updateSliceClockControls();return;}
+  sliceRezero=$('sliceRezero').checked;
   if(batch)batch.sliceAutoZoomPending=null;
   const records=batch&&!batch.active?batch.rows.filter(row=>row.sliceReady&&!row.sliceError).map(row=>row.data.info):[info];
   if(batch&&!batch.active)syncBatchSliceFields();else syncWorkflowFields();
@@ -2939,7 +2942,7 @@ async function drawSliceChart(){
       if(!rect||!x?.every(Number.isFinite)){updateSliceCursor();return;}
       const origin=sliceClockOrigin(info),view={start:x[0]-origin,end:x[1]-origin,span:x[1]-x[0]};
       const sample=nearestSliceSample(chart.data?.[0],x[0]+(e.clientX-rect.left)/rect.width*view.span,sliceSelectionIntervals(),x);
-      updateSliceCursor(sample?sample.x-origin:null,sample?.y,view);
+      updateSliceCursor(sample?sample.x-origin:null,sample?.y,view,chart.data?.[0]?.line?.color);
     });
     chart.addEventListener('pointerleave',()=>updateSliceCursor());
     chart.on('plotly_selected',selectSliceRange);
@@ -6313,8 +6316,8 @@ update();
 render();
 </script>
 <script src="qc-report.js?v=0.44.29"></script>
-<script src="batch-ui.js?v=0.45.24"></script>
-<script src="guide.js?v=0.45.24"></script>
+<script src="batch-ui.js?v=0.45.25"></script>
+<script src="guide.js?v=0.45.25"></script>
 <script id="firefox-folder-note-script">
 if (/\bFirefox\/\d+/i.test(navigator.userAgent)) {
   document.querySelectorAll('[data-firefox-folder-note]').forEach(note => { note.hidden = false; });

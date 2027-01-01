@@ -223,7 +223,7 @@ main.batch-mode #loadStatus { margin:6px 0; }
 
 /* Slice Data: shared rules in a compact left sidebar, aligned overview at right. */
 #slice.active,main.batch-mode #slice.active{display:grid;grid-template-columns:minmax(238px,270px) minmax(0,1fr);align-items:start;gap:10px 20px}
-#sliceBatchHead{display:flex;align-items:center;gap:6px;margin:0;min-width:0}
+#sliceBatchHead:not([hidden]){display:flex;align-items:center;gap:6px;margin:5px 0 0;min-width:0}
 .slice-batch-head button{font-size:12px;padding:3px 9px}
 #qcExclusions{min-width:0;padding:0;border:0;margin:0;background:none}
 #qcExclusions .slice-score-row{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:0 0 6px}
@@ -393,12 +393,12 @@ main.batch-mode #loadStatus { margin:6px 0; }
 .slice-compact-canvas,#sliceTimeline,#slicePlot .nsewdrag,#slicePlot .selectdrag{cursor:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2232%22%20height%3D%2232%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cpath%20d%3D%22M13%203v8m0%204v8M3%2013h8m4%200h8%22%20stroke%3D%22%23111%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M13%203v8m0%204v8M3%2013h8m4%200h8%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%2223%22%20cy%3D%2223%22%20r%3D%227%22%20fill%3D%22%23df5350%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M19.5%2023h7%22%20stroke%3D%22%23fff%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E") 13 13,crosshair !important}
 
 /* Readout sits at the right edge of the navigation controls. */
-#sliceCursor{display:inline-block;min-width:126px;text-align:right;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;margin-left:5px}
+#sliceCursor{display:inline-block;width:126px;flex:0 0 126px;text-align:right;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;margin-left:5px;overflow:hidden;text-overflow:ellipsis}
 #qcExclusions .slice-event-controls{display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
 #qcExclusions .slice-event-controls label{display:grid;grid-template-columns:49px minmax(0,1fr);align-items:center;gap:6px;margin:0}
 #qcExclusions .slice-event-controls select{width:100%;font-size:11px;padding:4px 6px}
 #slicePlot .nsewdrag{touch-action:pan-y}
-@media(max-width:760px){#sliceCursor{min-width:104px;font-size:10px;margin-left:2px}}
+@media(max-width:760px){#sliceCursor{width:104px;flex-basis:104px;font-size:10px;margin-left:2px}}
 
 /* Airier slicing controls, a single master checkbox, and the clock at the trace origin. */
 @media(min-width:761px){
@@ -421,8 +421,6 @@ main.batch-mode #loadStatus { margin:6px 0; }
 #sliceViewControls{justify-content:flex-start;gap:5px 7px;flex-wrap:wrap}
 #sliceSelectAllLabel{width:var(--slice-label-width);padding:0 2px;gap:7px;cursor:pointer;font-size:12px;color:var(--muted)}
 #sliceSelectAll{width:16px;height:16px;margin:0;accent-color:var(--accent2);cursor:pointer}
-#sliceRezero{font-size:12px;padding:4px 9px;white-space:nowrap}
-#sliceRezero[aria-pressed=true]{border-color:var(--accent2);color:var(--accent2);background:color-mix(in srgb,var(--accent2) 10%,var(--panel))}
 #sliceViewControls .slice-window-buttons{flex:1;justify-content:flex-end}
 #sliceBatchHead{font-size:11px}
 @media(max-width:760px){

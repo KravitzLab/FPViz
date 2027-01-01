@@ -336,7 +336,7 @@ function updateBatchControls() {
   const stacked=stage==='slice';
   $('batchOverview').hidden = !!active||stacked;
   $('batchDetail').hidden = !active||stacked;
-  // Keep progress during processing, but no completed-result banner.
+  // Keep progress below the traces, out of the toolbar's layout. No completed-result banner.
   // Per-file warning markers retain any failed-slice details.
   $('sliceBatchHead').hidden=!stacked||done;
   $('sliceBatchProgress').textContent=done?'':message;
@@ -728,7 +728,7 @@ function attachCompactSliceDrag(canvas,body,row,clock,view){
     row.sliceDragCanvas=canvas;canvas.setPointerCapture(e.pointerId);e.preventDefault();
   };
   canvas.onpointermove=e=>{
-    if(e.pointerType!=='touch'&&canvas.sliceCursorSeries){const {x,y}=compactSliceCoordinates(e.clientX,canvas.getBoundingClientRect(),clock,view,canvas.sliceCursorSeries);updateSliceCursor(x,y,view);}
+    if(e.pointerType!=='touch'&&canvas.sliceCursorSeries){const {x,y}=compactSliceCoordinates(e.clientX,canvas.getBoundingClientRect(),clock,view,canvas.sliceCursorSeries);updateSliceCursor(x,y,view,sliceTraceColor(row.index));}
     if(drag?.id!==e.pointerId)return;
     placeCompactSliceMark(drag.mark,drag.start,time(e),clock,view);
   };

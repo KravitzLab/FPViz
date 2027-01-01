@@ -366,7 +366,7 @@ test('slicing controls are independent of the always-on direct removal cursor an
  const slice=part('<section class="section" id="slice">','<section class="section" id="quality">');
  const css=fs.readFileSync(require.resolve('../batch.css'),'utf8');
  assert.match(slice,/id="sliceAutoZoom" type="checkbox" role="switch"[^>]*checked/);
- assert.equal((slice.match(/role="switch"/g)||[]).length,1);
+ assert.equal((slice.match(/role="switch"/g)||[]).length,2);
  assert.match(slice,/<span id="sliceToggle1"[^>]*>Trim data/);
  assert.doesNotMatch(slice,/id="sliceToggle2"/);
  assert.match(slice,/<button[^>]*id="sliceToggle3"[^>]*aria-pressed="false"/);
@@ -375,7 +375,7 @@ test('slicing controls are independent of the always-on direct removal cursor an
  assert.match(slice,/<label>Retain <select id="sliceEventWindow"/);
  assert.ok(slice.indexOf('id="sliceRezero"')>slice.indexOf('id="sliceViewControls"'));
  assert.doesNotMatch(slice,/id="sliceFindArtifacts"/);
- assert.match(slice,/id="sliceRezero"[^>]*aria-pressed="false"[^>]*>Re-zero/);
+ assert.match(slice,/id="sliceRezero" type="checkbox" role="switch" aria-label="Re-zero">/);
  assert.doesNotMatch(slice,/id="sliceRemoveArtifacts"/);
  assert.match(slice,/<div class="slice-tile-controls slice-event-controls">/);
  assert.doesNotMatch(slice,/class="slice-event-settings"/);
@@ -530,10 +530,12 @@ test('coordinate readout uses real plotted samples and re-zeroed time; never mou
  const series={x:[1200,1300,1349,null,1398,1401,1450],y:[-2,3,7,null,4,8.25,6]};
  const point=ctx.compactSliceCoordinates(110,rect,clock,view,series);
  assert.equal(point.x,301);assert.equal(point.y,8.25);
- assert.equal(ctx.sliceCursorText(point.x,point.y,view),'(5.02 m, 8.25 Z)');
+ assert.equal(ctx.sliceCursorText(point.x,point.y,view),'(5.0 m, 8.3 Z)');
  assert.equal(ctx.compactSliceCoordinates(90,rect,clock,view,series).y,null); // gap
  assert.equal(ctx.compactSliceCoordinates(210,rect,clock,view,series).y,null); // past end
  assert.equal(ctx.sliceCursorText(null,null,view),'(—, —)');
+ assert.equal(ctx.sliceCursorText(4500,2.14,{span:7200}),'(1.3 h, 2.1 Z)');
+ assert.equal(ctx.sliceCursorText(5.14,-1.26,{span:50}),'(5.1 s, -1.3 Z)');
  assert.equal(ctx.nearestSliceSample({x:[1,2,null,10,11],y:[5,8,null,2,4]},5,[{start:1,end:11}],[1,11]),null);
  const {amplitudeEnvelope}=require('../engine.js');
  const times=[1200,1201,1202,1203,1204,1205,1206,1207,1208,1209,1210];
@@ -570,4 +572,23 @@ test('shared panning coalesces movement into a single frame and cancels pending 
  assert.equal(batch.sliceAutoZoomPending,null);assert.equal(frames.length,1);frames.shift()();
  assert.deepEqual(redraws,[150]);
  ctx.panSliceByPixels(2000,300);frames.shift()();assert.deepEqual(redraws,[150,600]);
+});
+
+test('slice switch and cursor reflect the displayed clock and trace, and transient progress stays outside the toolbar',()=>{
+ const css=fs.readFileSync(require.resolve('../batch.css'),'utf8');
+ const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
+ const slice=part('<section class="section" id="slice">','<section class="section" id="quality">');
+ assert.ok(slice.indexOf('id="sliceBatchHead"')>slice.indexOf('id="sliceRecordingList"'));
+ assert.match(css,/#sliceCursor\{[^}]*width:126px;flex:0 0 126px/);
+ assert.match(js,/updateSliceCursor\(x,y,view,sliceTraceColor\(row.index\)\)/);
+ assert.match(html,/updateSliceCursor\(sample\?sample.x-origin:null,sample\?\.y,view,chart.data\?\.\[0\]\?\.line\?\.color\)/);
+ const nodes={sliceRezero:{checked:false,disabled:false},sliceCursor:{textContent:'',style:{color:''}}};
+ const ctx=vm.createContext({$:id=>nodes[id],sliceRezero:true,busy:false,info:{},batch:null,sliceAxisUnit:()=>({label:'m',seconds:60})});
+ vm.runInContext(part('function updateSliceClockControls(', 'function refreshSliceViewToolbar(')+part('function sliceCursorText(', 'let slicePanFrame='),ctx);
+ ctx.updateSliceClockControls();assert.equal(nodes.sliceRezero.checked,true);
+ ctx.sliceRezero=false;ctx.updateSliceClockControls();assert.equal(nodes.sliceRezero.checked,false);
+ ctx.updateSliceCursor(301,2.14,{span:400},'#8ab4ff');
+ assert.equal(nodes.sliceCursor.textContent,'(5.0 m, 2.1 Z)');assert.equal(nodes.sliceCursor.style.color,'#8ab4ff');
+ ctx.updateSliceCursor(301,2.14,{span:400},'#f4bc70');assert.equal(nodes.sliceCursor.style.color,'#f4bc70');
+ ctx.updateSliceCursor();assert.equal(nodes.sliceCursor.textContent,'(—, —)');assert.equal(nodes.sliceCursor.style.color,'');
 });

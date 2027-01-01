@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.45.25
+- Make Re-zero a matching on/off switch, initially off.
+- Keep batch progress below the traces and reserve a fixed width for the cursor readout, avoiding toolbar and trace jumps during drag exclusions and refitting.
+- Show elapsed time and Z-score to one decimal in the hovered trace color.
+
 ## 0.45.24
 - Give available Reset slicing, Undo and Redo buttons a muted blue fill while leaving disabled actions gray.
 - Group Auto-zoom with Re-zero above the traces, and move the live coordinate readout after the time navigation arrows.
