@@ -517,3 +517,37 @@ main.batch-mode #slice.active #sliceWorkspace{height:100%;min-height:0;display:f
   main.batch-mode #sliceViewControls #sliceShowEvents{margin-right:0}
   main.batch-mode #sliceSort{width:96px;max-width:96px}
 }
+
+/* Load data is the setup page: one import card and the processing recipe,
+   with a text-only inventory after a batch is loaded. */
+#load .load-grid{grid-template-columns:minmax(235px,270px) minmax(0,1fr);grid-auto-rows:auto;align-items:start}
+#load .load-processing{min-width:0;padding:16px}
+#load .load-processing h2{font-size:17px;margin:0 0 14px}
+#loadProcessingWorkflow .processing-schematic{gap:10px}
+#loadProcessingWorkflow .processing-schematic-title>span{display:none}
+#loadProcessingWorkflow .processing-flow{max-width:none;flex:1 1 320px}
+#loadProcessingWorkflow .processing-flow button{min-height:42px}
+#loadProcessingNote{margin:12px 0 0;line-height:1.6}
+#loadProcessingWorkflow .qc-help,.slice-qc-dialog .qc-help{border:1px solid var(--border);background:transparent;border-radius:50%;width:18px;height:18px;padding:0;color:var(--muted);font-size:11px;line-height:1}
+main.batch-mode #load .load-processing{margin-top:12px}
+main.batch-mode:has(#load.active) #batchRows{gap:4px}
+main.batch-mode:has(#load.active) #batchRows .batch-card{padding:7px 12px;gap:12px;grid-template-columns:minmax(160px,1fr) minmax(0,1fr)}
+main.batch-mode:has(#load.active) #batchRows .batch-meta{align-content:center;gap:1px}
+.workflow-tabs button[data-tab]:disabled{color:var(--muted);opacity:.35;cursor:not-allowed}
+button.slice-row-badge{border:0;padding:0;background:none;border-radius:5px;font:inherit;color:var(--grade);cursor:pointer}
+button.slice-row-badge:hover .slice-mini-shield,button.slice-row-badge:focus-visible .slice-mini-shield{filter:brightness(1.2)}
+button.slice-row-badge:focus-visible{outline:1px solid var(--accent2);outline-offset:2px}
+.slice-qc-dialog{width:min(1160px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:16px;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:12px;overflow:auto}
+.slice-qc-dialog::backdrop{background:#000a}
+.slice-qc-dialog-head{position:sticky;top:-16px;z-index:2;padding:10px 0;background:var(--bg)}
+.slice-qc-dialog-head h2{font-size:17px;margin:0;overflow-wrap:anywhere}
+.slice-qc-dialog-head form{margin-left:auto}
+.slice-qc-dialog-head button{font-size:12px;padding:6px 10px}
+#sliceQCDialogStatus{margin:3px 0 12px}
+#sliceQCDialogBody{display:grid;gap:9px}
+.slice-qc-dialog .slice-qc-card{grid-template-columns:clamp(155px,17vw,210px) minmax(0,1fr)}
+.slice-qc-dialog .batch-qc>.batch-plot canvas{height:120px}
+@media(max-width:850px){
+  #load .load-grid{grid-template-columns:minmax(0,1fr)}
+  .slice-qc-dialog .slice-qc-card{grid-template-columns:minmax(0,1fr);gap:8px}
+}

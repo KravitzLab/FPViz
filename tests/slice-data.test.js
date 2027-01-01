@@ -118,8 +118,8 @@ test('slice page does not compute or draw local QC, but keeps overall scores',()
   assert.doesNotMatch(source,/run\('slice_qc'|preview\.local|sliceWindowSeconds/);
  }
  assert.doesNotMatch(html,/sliceQCTraces|sliceTimelineReports/);
- assert.match(html,/sliceQCBadge\('Full',full\)/);
- assert.match(html,/sliceQCBadge\('Slice',sliced\)/);
+ assert.match(html,/sliceQCBadge\('Full',full,'',true,\(\)=>openSingleSliceQC\('Full'\)\)/);
+ assert.match(html,/sliceQCBadge\('Slice',sliced,'',true,\(\)=>openSingleSliceQC\('Slice'\)\)/);
 });
 
 test('four stages intersect time and event filters, with no restoration of artifacts',()=>{
@@ -233,4 +233,19 @@ test('disabled trim restores the full timing range without restoring manual arti
  assert.deepEqual(disabled[3].intervals.map(r=>[r.start,r.end]),[[40,169.9],[180.1,220]]);
  assert.deepEqual(enabled[3].intervals.map(r=>[r.start,r.end]),[[120,169.9],[180.1,220]]);
  assert.deepEqual(e('slice_workflow_plans',rule),enabled);
+});
+
+test('single-recording detailed QC snapshot has matching scores and non-destructive processed previews',async()=>{
+ const e=eFixture();process(e);
+ const before=e('info'),audit=e('audit');
+ const full=await e('slice_stage_preview',{fitMethod:'fast',filter:{mode:'default'},includeDetails:true});
+ const {ranges}=e('slice_event_groups');
+ const sliced=await e('slice_stage_preview',{ranges,fitMethod:'fast',filter:{mode:'default'},includeDetails:true,forceRefit:true});
+ assert.equal(full.qc.quality[0].score.value,full.reports[0].score.value);
+ assert.equal(sliced.qc.quality[0].score.value,sliced.reports[0].score.value);
+ assert.equal(full.qc.info.n,7200);assert.ok(sliced.qc.info.n<7200);
+ assert.ok(full.qc.norm[0].series[0]);assert.ok(sliced.qc.norm[0].series[0]);
+ assert.ok(sliced.qc.quality[0].plots);assert.equal(sliced.qc.quality[0].times.length,sliced.qc.quality[0].trend.length);
+ assert.ok(full.qc.eventPreview[0].times.length>=sliced.qc.eventPreview[0].times.length);
+ assert.deepEqual(e('info'),before);assert.equal(e('audit'),audit);
 });

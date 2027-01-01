@@ -9,41 +9,25 @@ function element(tag='div'){
     setAttribute(key,value){this[key]=value;}};
 }
 const el=(tag,cls,text)=>Object.assign(element(tag),{cls,text});
-test('single recording preview navigates to Tracking only with position data and no active task',async()=>{
-  const button={hidden:true}, calls=[], scrolled=[], photo=element(), tracking=element();
-  photo.parentElement=element();tracking.parentElement=element();
-  let data=[];
-  const ctx=vm.createContext({stage:'load',busy:false,info:{input:{position_columns:[]},channels:[{}]},
-    $:id=>id==='openTrackingPreview'?button:element(),
-    go:async key=>calls.push(key),window:{Plotly:{},scrollTo:(...args)=>scrolled.push(args)},
-    call:()=>data,el,plotScale(){},draw:async()=>{},trackingMessage:()=>'',pendingTracking:null,openQualityHelp:null});
-  vm.runInContext(part(html,'async function openTrackingPreview()','function showStage(k)')+
-    part(html,'async function renderLoadPreviews(','function eventSliceOptions('),ctx);
-  await ctx.renderLoadPreviews(photo,tracking);
-  assert.equal(button.hidden,true);await button.onclick();assert.deepEqual(calls,[]);
-  data=[{videoCoordinates:false},{videoCoordinates:true}];
-  await ctx.renderLoadPreviews(photo,tracking);assert.equal(button.hidden,false);
-  ctx.busy=true;await button.onclick();assert.deepEqual(calls,[]);
-  ctx.busy=false;await button.onclick();assert.deepEqual(calls,['tracking']);assert.deepEqual(scrolled,[[0,0]]);
-  assert.match(html,/current==='tracking-preview'\?\{staticPlot:true,displayModeBar:false\}/);
+
+test('Load Data has the processing workflow and no photometry or tracking preview panes',()=>{
+  const load=part(html,'<section class="section active" id="load"','<section class="section" id="tracking">');
+  assert.match(load,/id="loadProcessingWorkflow"/);
+  assert.doesNotMatch(load,/id="(?:photoPreview|trackingPreview|openTrackingPreview)"/);
+  assert.doesNotMatch(html,/function renderLoadPreviews/);
 });
-test('batch tracking click targets its own recording and does not trigger the parent card',async()=>{
+test('batch Load Data lists the recording status without rendering plots',()=>{
   const row={record:{path:'example/Fluorescence.csv',photo:{name:'Fluorescence.csv'}},index:0,card:element(),
-    state:'done',data:{info:{channels:[],raw_first:0,raw_last:100,rate:30,input:{periods:[]}},raw:[{}, {series:[]}] }};
+    state:'done',data:{info:{channels:[],raw_first:0,raw_last:100,rate:30,input:{periods:[]},tracking:true,event_file:'Events.csv'},raw:[{}, {series:[]}] }};
   const calls=[],ctx=vm.createContext({stage:'load',batch:{active:null},el,openQualityHelp:null,batchCharts:{remove(){}},
-    formatPeakTime:()=>'',acquisitionNote:()=>'',channelOverview:()=>element(),
-    miniChart:()=>element(),inspectRecording:async(...args)=>calls.push(args)});
+    formatPeakTime:()=>'',acquisitionNote:()=>'',channelOverview:()=>assert.fail('No load preview'),
+    miniChart:()=>assert.fail('No load preview'),inspectRecording:async(...args)=>calls.push(args)});
   vm.runInContext(part(batchSource,'function batchRowVisible(','function rowSliceWorkflow(')+part(batchSource,'function recordingName(','function renderBatch()'),ctx);
   ctx.refreshBatchRow(row);
-  const preview=row.card.children[1].children[0].children[1], button=preview.children[0];
-  assert.equal(button.tag,'button');assert.match(button['aria-label'],/Open tracking: example/);
-  let stopped=false;await button.onclick({stopPropagation(){stopped=true;}});
-  assert.equal(stopped,true);assert.deepEqual(calls,[[row,'tracking']]);
-  await row.card.onclick();assert.deepEqual(calls,[[row,'tracking'],[row]]);
-  row.data.raw=[{}];ctx.refreshBatchRow(row);
-  assert.equal(row.card.children[1].children[0].children[1].children.length,0);
-  row.data.raw=[{}, {series:[]}];row.state='running';ctx.refreshBatchRow(row);
-  assert.equal(row.card.children[1].children[0].children[1].children.length,0);
+  const status=row.card.children[1].children[0];
+  assert.match(status.text,/Tracking attached · Events attached · Ready for Slice Data/);
+  assert.equal(row.card.children[1].children.length,1);
+  row.card.onclick();assert.deepEqual(calls,[[row]]);
 });
 test('batch detail loads the selected recording before switching to its requested stage',async()=>{
   const row={state:'done',data:{info:{}},options:{},record:{path:'selected.csv'}};

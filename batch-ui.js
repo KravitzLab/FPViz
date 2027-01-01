@@ -36,7 +36,7 @@ function closeBatch() {
   $('status').hidden = $('loadStatus').hidden = true;
 }
 function batchDefaultOptions(){
-  return {percentile:number('percentile'),prominence:number('prominence'),fitMethod:preferredFitMethod,filter:{mode:'default'}};
+  return {...structuredClone(loadProcessingOptions),prominence:number('prominence')};
 }
 function makeBatchRow(record,index,options){
   return {index,record:{...record,id:++nextRecording},state:'waiting',
@@ -109,7 +109,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.45.22');
+      worker = new Worker('batch-worker.js?v=0.45.34');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -191,6 +191,11 @@ async function processLane(owner) {
               row.sliceWorkflow=structuredClone(workflow);row.sliceUndo=null;row.sliceError=null;row.sliceRejectedWorkflow=null;
             }else{row.sliceError=data.sliceUpdate.reason??'Could not apply this slice.';row.sliceRejectedWorkflow=structuredClone(request.options.pendingSliceWorkflow);}
           }
+        }
+        if(row.data===data||row.data.info===data.info){
+          if(data.fullQuality&&data.info?.norm&&qcFullWindow(row,data)&&qcScoresMatch(data.fullQuality.reports,data.quality))
+            row.fullQCDetails={key:data.fullQuality.key,data:compactQCData(data)};
+          else if(row.fullQCDetails?.key!==data.fullQuality?.key)delete row.fullQCDetails;
         }
         fpAnalytics.record('import',row.record.photo,data.info);
         if(data.info?.norm || data.quality?.length)fpAnalytics.record('analysis',row.record.photo,data.info);
@@ -287,7 +292,7 @@ function selectedQCDuration(row,index) {
 }
 function updateReportButton() {
   const button = $("batchReport");
-  $("batchReportTools").hidden = stage !== "quality";
+  $("batchReportTools").hidden = stage !== "export";
   $("batchCSV").hidden = $("batchZIP").hidden = stage !== "export";
   const included=batchIncludedRows();
   button.disabled = busy || !included.length || included.some(row => row.state !== "done");
@@ -345,7 +350,7 @@ function updateBatchControls() {
   $('sliceBatchPause').hidden=done;
   $('sliceBatchPause').textContent=paused?'Resume':'Pause';
   document.querySelector('main').classList.toggle('batch-mode', !active);
-  updateBatchWorkflow();
+  updateBatchWorkflow();updateLoadWorkflow();
   if(stacked){refreshBatchSliceEventOptions();updateBatchSliceScale();updateBatchAutoSliceControls();return;}
   if (!active) return;
   const available = navigable(), pos = available.indexOf(active);
@@ -381,6 +386,7 @@ function detailOptions() {
   };
 }
 function enqueueRecord(row, options) {
+  if(row.attachmentsChanged)delete row.fullQCDetails;
   row.options = structuredClone(options);
   row.data = {cache:row.data.cache, info:row.data.info, raw:row.data.raw, fullQuality:row.data.fullQuality};
   row.sliceReady=false;row.state = 'waiting';
@@ -856,7 +862,7 @@ function refreshSliceRecordingRow(row){
   for(const [label,quality] of [['Full',data.fullQuality?.reports],['Slice',blocked?null:data.quality]]){
     const value=sliceLowestQuality(quality);
     const detail=quality?.length>1?'Lowest channel · '+quality.map(q=>q.id+': '+(q.score?.value??'unscored')).join(' · '):'';
-    scores.append(sliceQCBadge(label,value,detail,false));
+    scores.append(sliceQCBadge(label,value,detail,false,quality?.length?()=>openBatchSliceQC(row,label):null));
   }
   const percent=sliceRetentionPercent(row);
   scores.append(sliceRetention(percent));
@@ -1165,7 +1171,7 @@ function miniChart(series, title, options = {}) {
   const box = el('div',options.video?'batch-plot batch-position-plot':'batch-plot'), header = el('div','batch-caption');
   if(title)header.append(el('strong','',title));
   const canvas = el('canvas');
-  const qcTrace = stage === 'quality' && Boolean(options.qcPan);
+  const qcTrace = Boolean(options.qcPan);
   if (qcTrace) canvas.dataset.qcTrace = '';
   const scale = !qcTrace && !options.video && series.some(s => s.limits)
     ? scaleMenu(header, options.scaleKey, options.channel+' · '+title, () => canvas.draw(), options.row) : null;
@@ -1516,13 +1522,13 @@ function batchScoreBadge(channel, quality, multi=false) {
   return badge;
 }
 
-function channelOverview(row, channel, index) {
+function channelOverview(row, channel, index, reportStage=stage) {
   const {data:d,options:o} = row;
   const c = el('div','batch-channel'), name = el('span','batch-channel-name',channel.wave ? channel.label+' · '+signalLabel(channel) : channel.label);
   name.style.setProperty('--line',channel.colors.signal);
   c.append(name);
-  const view = stage === 'processing' ? (batch.view === 'motion' ? 'regression' : batch.view) : stage;
-  const key = stage === 'perievent' && d.info.channels.length === 1 ? 'perievent:mean' : view+':'+index;
+  const view = reportStage === 'processing' ? (batch.view === 'motion' ? 'regression' : batch.view) : reportStage;
+  const key = reportStage === 'perievent' && d.info.channels.length === 1 ? 'perievent:mean' : view+':'+index;
   const plot = (series,title,options) => {
     const box = miniChart(series,title,{...options, row, scaleKey:options?.scaleKey??key, channel:channel.label});
     c.append(box);
@@ -1533,9 +1539,9 @@ function channelOverview(row, channel, index) {
   const normLabel = d.info.motionMethod==='lowess'?'LOWESS Z-score · ':'Corrected Z-score · ';
   const raw = d.raw?.[0]?.series.slice(index*2,index*2+2);
   const q = d.quality?.[index];
-  if (stage === 'load'||stage==='slice') {
+  if (reportStage === 'load'||reportStage==='slice') {
     if (raw) plot(raw,'Raw signal (AU)',{legend:true,alignTime:true});
-  } else if (stage === 'processing') {
+  } else if (reportStage === 'processing') {
     if (batch.view === 'fit' && d.fit) plot(d.fit[index].series, 'Bleaching (AU)', {legend:true});
     if (batch.view === 'motion' && d.motion) {
       const {series,referenceTiming}=d.motion[index];
@@ -1555,7 +1561,7 @@ function channelOverview(row, channel, index) {
       const band = filter ? [filter.low && '≥ '+filter.low,filter.high && '≤ '+filter.high].filter(Boolean).join(' · ')+' Hz' : 'Filter off';
       plot(s.traces,band,{legend:true});
     }
-  } else if (stage === 'quality' && q) {
+  } else if (reportStage === 'quality' && q) {
     c.classList.add('batch-qc');
     c.replaceChildren(batchScore(channel,q));
     if (norm) {
@@ -1581,28 +1587,108 @@ function channelOverview(row, channel, index) {
       c.prepend(name);
       note('Corrected trace unavailable.');
     }
-  } else if (stage === 'quality' && raw) {
+  } else if (reportStage === 'quality' && raw) {
     plot(raw,'Raw signal · QC pending',{legend:true,alignTime:true});
-  } else if (stage === 'peaks' && d.peakPlots) {
+  } else if (reportStage === 'peaks' && d.peakPlots) {
     const {count} = d.peaks.channels?.[index] ?? d.peaks;
     const [line,markers] = d.peakPlots[index*2].series;
     plot([{...line,color:channel.colors.signal},markers],count+' peaks · prominence '+d.peaks.prominence+' Z',{peaks:true});
     plot(d.peakPlots[index*2+1].series,'Mean transient',{unit:'s',empty:'No complete peaks'});
     c.classList.add('with-small');
-  } else if (stage === 'events') {
+  } else if (reportStage === 'events') {
     const types = d.info.event_types;
     const counts = (types.length ? types : d.events || []).map(t => t.name+' × '+(t.count ?? t.pulses));
     if (norm && (d.events || types.length)) plot(d.spectra?.[index].traces.slice(-1) || norm,counts.join(' · ')||'No pulses',{overlay:d.overlay});
     else note(counts.join(' · ') || 'No events attached');
-  } else if (stage === 'perievent') {
+  } else if (reportStage === 'perievent') {
     if (d.means) plot([d.means[index]],d.peri.type+' · '+d.peri.complete+' / '+d.peri.events+' trials',{unit:'s'});
     else note(!d.events && !d.info.movement ? 'No events attached' : !d.info.event_types.length ? 'Define event types first' : 'Choose an event and run alignment');
-  } else if (stage === 'export') {
+  } else if (reportStage === 'export') {
     const items = [d.info.norm && 'Processed', d.peaks && 'Peaks', d.info.event_types.length && 'Events', d.peri && 'Perievent', 'Audit'];
     note(d.errors.length ? 'Review before exporting' : items.filter(Boolean).join('   ·   '));
   }
   if (c.children.length === 1) note(row.state === 'done' ? 'Unavailable' : 'Processing…');
   return c;
+}
+
+function qcScoresMatch(expected,actual){
+  return !!expected?.length&&expected.length===actual?.length&&expected.every((q,i)=>q.id===actual[i].id&&Object.is(q.score?.value,actual[i].score?.value));
+}
+function qcFullWindow(row,data){
+  return !data.info?.slice&&(row.options.startStep??0)===0&&row.options.endStep==null;
+}
+function compactQCData(data){
+  const {info,quality,norm,eventPreview,overlay}=data;
+  return {info,quality:quality?.map(({id,score,plots,flagged,times,trend,breaks})=>({id,score,plots,flagged,times,trend,breaks})),norm,eventPreview,overlay};
+}
+function relabelFullQC(data,row){
+  const channels=row.data.info?.channels;
+  return channels?.length===data.info?.channels?.length?{...data,info:{...data.info,channels}}:data;
+}
+let sliceQCRequest=0;
+function closeSliceQCContent(){
+  const body=$('sliceQCDialogBody');
+  if(openQualityHelp&&body.contains(openQualityHelp.button))hideQualityHelp();
+  batchCharts.remove(body);body.replaceChildren();
+}
+$('sliceQCDialog').addEventListener('close',()=>{sliceQCRequest++;closeSliceQCContent();});
+function beginSliceQC(name,label){
+  closeSliceQCContent();
+  $('sliceQCDialogTitle').textContent=name+' · '+(label==='Full'?'Full recording QC':'Current slice QC');
+  $('sliceQCDialogStatus').textContent='Loading quality report…';
+  if(!$('sliceQCDialog').open)$('sliceQCDialog').showModal();
+  return ++sliceQCRequest;
+}
+function displaySliceQC(request,data,expected=null){
+  if(request!==sliceQCRequest||!$('sliceQCDialog').open)return;
+  if(!data?.quality?.length||!data.info){$('sliceQCDialogStatus').textContent='QC details are not available yet.';return;}
+  if(expected&&!qcScoresMatch(expected,data.quality)){
+    $('sliceQCDialogStatus').textContent='The recalculated full report does not match the saved badge. Reset slicing or reprocess this recording to update its QC.';return;
+  }
+  const scope=$('sliceQCDialogBody'),view={data,options:{},scales:new Map()};
+  $('sliceQCDialogStatus').textContent='Peak quality (70 points) + reference overlap (30 points). Flags are review only.';
+  for(const [index,channel] of data.info.channels.entries()){
+    const q=data.quality[index];if(!q)continue;
+    const report=el('article','batch-card slice-qc-card'),meta=el('div','batch-meta batch-qc-meta'),body=el('div','batch-body');
+    meta.append(el('h3','batch-filename',channel.label),batchScoreBadge(channel,q));
+    body.append(channelOverview(view,channel,index,'quality'));
+    report.append(meta,body);scope.append(report);
+  }
+  requestAnimationFrame(()=>{
+    if(request!==sliceQCRequest||!$('sliceQCDialog').open)return;
+    for(const f of scope.querySelectorAll('.batch-figure'))if(!f.firstChild)f.append(f.figure());
+    for(const c of scope.querySelectorAll('canvas'))c.draw?.();
+  });
+}
+function openSingleSliceQC(label){
+  const snapshot=sliceSnapshots.get(slicePlanKey(slicePlans[label==='Full'?0:3]));
+  const request=beginSliceQC(info?.name??'Recording',label);
+  displaySliceQC(request,snapshot?.qc,snapshot?.reports);
+}
+async function openBatchSliceQC(row,label){
+  const data=row.data,full=data.fullQuality,request=beginSliceQC(recordingName(row.record),label);
+  if(label==='Slice'){displaySliceQC(request,row.sliceError?null:data);return;}
+  if(!full?.reports?.length){displaySliceQC(request,null);return;}
+  if(row.fullQCDetails?.key===full.key&&qcScoresMatch(full.reports,row.fullQCDetails.data.quality)){
+    displaySliceQC(request,relabelFullQC(row.fullQCDetails.data,row),full.reports);return;
+  }
+  if(qcFullWindow(row,data)&&qcScoresMatch(full.reports,data.quality)){displaySliceQC(request,data,full.reports);return;}
+  // The current slice is not the full recording. Reopen the immutable
+  // original file in an isolated worker with the recipe belonging to its
+  // saved Full badge. Never modify the current selection or its options.
+  const lane=batchLane();
+  try{
+    const recipe=JSON.parse(full.key);
+    const options={...canonicalProcessing(row.options),fitMethod:recipe.fitMethod,motionMethod:recipe.method,
+      percentile:recipe.percentile,filter:recipe.filter,startStep:0,endStep:null,ranges:[],
+      channels:row.options.channels,prominence:row.options.prominence};
+    const report=await lane.run({record:row.record,options,includeFullQuality:false},()=>{});
+    if(qcScoresMatch(full.reports,report.quality)&&row.data.fullQuality?.key===full.key)
+      row.fullQCDetails={key:full.key,data:compactQCData(report)};
+    displaySliceQC(request,report,full.reports);
+  }catch(error){
+    if(request===sliceQCRequest&&$('sliceQCDialog').open)$('sliceQCDialogStatus').textContent='Could not open the full QC report: '+error.message;
+  }finally{lane.close();}
 }
 
 function recordingName(record) {
@@ -1612,17 +1698,6 @@ function recordingName(record) {
   return generic && parent && !/\.zip$/i.test(parent) ? parent : record.photo.name;
 }
 
-function linkTrackingPreview(preview,row) {
-  preview.classList.add('tracking-preview-target');
-  const button=el('button','tracking-preview-link','›');
-  button.type='button';
-  button.setAttribute('aria-label','Open tracking: '+row.record.path);
-  button.onclick=event=>{
-    event.stopPropagation();
-    return inspectRecording(row,'tracking');
-  };
-  preview.append(button);
-}
 function batchRecordingMeta(row,ready) {
   const {record,index,data,state}=row;
   const qc=stage==='quality';
@@ -1698,7 +1773,9 @@ function refreshBatchRow(row) {
   card.onclick = canOpen ? () => inspectRecording(row) : null;
   const meta=batchRecordingMeta(row,ready);
   const body = el('div','batch-body');
-  if (data.info && (data.raw || state === 'done')) {
+  if(stage==='load'){
+    body.append(el('span','batch-note',ready?(data.info.tracking?'Tracking attached · ':'')+(data.info.event_file?'Events attached · ':'')+'Ready for Slice Data':state==='running'?'Processing…':state==='waiting'?'Queued':'Could not load'));
+  }else if (data.info && (data.raw || state === 'done')) {
     const channels = data.info.channels.map((channel,i) => channelOverview(row,channel,i));
     if(stage==='tracking'){
       const review=data.info.tracking_review, position=data.info.slice?data.trackingRetained:data.raw?.[1];
@@ -1709,17 +1786,6 @@ function refreshBatchRow(row) {
       if(review)summary.append(el('span','',review.spikes+' flagged · '+review.healed+' healed'+(review.excluded?' · '+review.excluded+' area-excluded':'')),el('span','',review.coverage.toFixed(1)+'% position coverage'));
       else if(data.info.tracking)summary.append(el('span','','Open to calibrate and clean up tracking.'));
       panel.append(summary);body.append(panel);
-    } else if (stage === 'load' && data.raw) {
-      // Position belongs to the recording, including when it has several fibers.
-      const preview = el('div','batch-preview'), signals = el('div','batch-signals');
-      signals.append(...channels);
-      const position = data.raw[1];
-      const tracking = position
-        ? miniChart(position.series,data.info.tracking_source === 'embedded' ? 'Position' : 'Tracking (px)',{video:true,density:position.density})
-        : el('div','batch-no-tracking','No tracking');
-      if(position && ready && row.sliceIncluded!==false) linkTrackingPreview(tracking,row);
-      preview.append(signals,tracking);
-      body.append(preview);
     } else body.append(...channels);
   }
   if (state !== 'done' && !body.children.length) body.append(el('div','batch-placeholder'));

@@ -73,7 +73,7 @@ test('batch QC has one compact recording identity and hides duration and rate wi
     setAttribute(k,v){this.attrs[k]=v;}
   }
   const ctx=vm.createContext({stage:'quality',el:(...args)=>new Node(...args),formatPeakTime:()=> '37:14',acquisitionNote:()=> 'Sampling information'});
-  vm.runInContext(batch.slice(batch.indexOf('function recordingName('),batch.indexOf('function linkTrackingPreview('))+
+  vm.runInContext(batch.slice(batch.indexOf('function recordingName('),batch.indexOf('function batchRecordingMeta('))+
     batch.slice(batch.indexOf('function batchRecordingMeta('),batch.indexOf('function refreshBatchRow(')),ctx);
   const info={raw_first:0,raw_last:2234,rate:15,event_file:true,input:{periods:[]}};
   const row={record:{path:'Sample 1.zip/Sample 1/Fluorescence.csv',photo:{name:'Fluorescence.csv'}},index:1,data:{info},state:'done'};

@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.45.34
+- Move the editable processing recipe onto Load data with per-step explanations. Remove photometry and tracking preview panes and use compact batch import status rows instead. Disable analysis tabs before data are loaded.
+- Remove the Pre-Processing tab; open the exact Full or Slice QC report from its shield in Slice Data, retaining score components, diagnostic plots, review flags, and the processed trace. Keep batch QC plot and PDF report tools in Export.
+
 ## 0.45.33
 - Align the master Include checkbox with recording checkboxes, right-align the other toolbar controls, and add separation between Redo and Show events. Simplify sorting to load order, filename, Full QC, Slice QC and Kept (highest first).
 

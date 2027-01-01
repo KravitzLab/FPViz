@@ -2,10 +2,12 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
 const part=(start,end)=>html.slice(html.indexOf(start),html.indexOf(end,html.indexOf(start)));
-test('Slice Data follows Load, contains artifact selection and precedes Pre-Processing',()=>{
+test('Slice Data follows Load and precedes Tracking without a Pre-Processing tab',()=>{
  const tabs=JSON.parse(html.match(/const tabs=(\[[^;]+\]);/)[1].replaceAll("'",'"'));
- assert.deepEqual(tabs.slice(0,3).map(x=>x[0]),['load','slice','quality']);
+ assert.deepEqual(tabs.slice(0,3).map(x=>x[0]),['load','slice','tracking']);
  assert.match(html,/<section[^>]+id="slice"/);
+ assert.ok(!tabs.some(([k])=>k==='quality'||k==='processing'));
+ assert.match(html,/id="sliceQCDialog"/);
  const quality=part('<section class="section" id="slice">','<section class="section" id="events">');
  for(const id of ['slicePlot','sliceRanges','applySlice','sliceAllData','applySliceAll','qualityPanels','sliceShowEvents','undoSlice','redoSlice'])assert.ok(quality.includes('id="'+id+'"'));
 });
@@ -28,8 +30,8 @@ test('a single plot and top selection timeline are used, with advanced controls 
 test('moving from Slice Data to Tracking does not silently apply a draft',async()=>{
  const draft=[{mode:'exclude',start:3,end:5}],calls=[];
  const ctx=vm.createContext({stage:'slice',busy:false,sliceRanges:draft,hasSliceDraft:()=>true,qualityDraftChange:()=>({count:1}),
- task:async(fn)=>fn(),applySlice:async(...args)=>calls.push(args),showStage:k=>calls.push(k),batch:null,info:null,render:async()=>{}});
- vm.runInContext(part('async function go(k)','async function openTrackingPreview()'),ctx);
+ task:async(fn)=>fn(),applySlice:async(...args)=>calls.push(args),showStage:k=>calls.push(k),batch:null,info:null,hasLoadedData:()=>true,render:async()=>{}});
+ vm.runInContext(part('async function go(k)','function showStage(k)'),ctx);
  await ctx.go('tracking');assert.equal(calls.length,1);assert.equal(calls[0],'tracking');
 });
 
@@ -420,7 +422,7 @@ test('compact stacked lanes use shared QC headings, label-free accessible badges
  const render=js.slice(js.indexOf('function renderBatchSliceList('),js.indexOf('function slicePreviewClock('));
  assert.match(render,/\['Full','Slice','Kept'\]/);
  const row=js.slice(js.indexOf('function refreshSliceRecordingRow('),js.indexOf('async function maybeAutoOpenSlice('));
- assert.match(row,/sliceQCBadge\(label,value,detail,false\)/);
+ assert.match(row,/sliceQCBadge\(label,value,detail,false,quality\?\.length\?\(\)=>openBatchSliceQC\(row,label\):null\)/);
  assert.match(row,/trace\.append\(head,body\);\s*card\.replaceChildren\(title,trace\)/);
  const ctx=vm.createContext({el(tag,cls,txt){return {cls,txt,dataset:{},children:[],attrs:{},append(...nodes){this.children.push(...nodes)},setAttribute(k,v){this.attrs[k]=v;}};}});
  vm.runInContext(html.slice(html.indexOf('function sliceQualityLevel('),html.indexOf('function sliceRetention(')),ctx);
@@ -429,6 +431,11 @@ test('compact stacked lanes use shared QC headings, label-free accessible badges
  assert.equal(full.attrs['aria-label'],'Full QC 99/100 · Strong');
  assert.equal(slice.attrs['aria-label'],'Slice QC 59/100 · Review');
  assert.equal(ctx.sliceQCBadge('Full',99).children.length,2);
+ let opened=0,stopped=false;
+ const button=ctx.sliceQCBadge('Full',99,'',false,()=>opened++);
+ assert.equal(button.type,'button');assert.equal(button.attrs['aria-haspopup'],'dialog');
+ button.onclick({stopPropagation(){stopped=true;}});
+ assert.equal(opened,1);assert.equal(stopped,true);
  assert.doesNotMatch(html,/id="sliceDragHint"/);
  assert.match(fs.readFileSync(require.resolve('../batch.css'),'utf8'),/slice-compact-canvas,#sliceTimeline,#slicePlot \.nsewdrag[^\n]+cursor:url\("data:image\/svg\+xml,/);
 });

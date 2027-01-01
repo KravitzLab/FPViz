@@ -85,8 +85,9 @@ test('batch default fallback generates an explicit warning and exports unfiltere
 });
 test('single and batch browser entry points select the default and Help explains processed-signal QC',()=>{
   const html=fs.readFileSync(require.resolve('../index.html'),'utf8'),batchUI=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8'),guide=fs.readFileSync(require.resolve('../guide.js'),'utf8');
-  assert.match(html,/call\('norm',\{\s*start:info.first,end:null,percentile:number\('percentile'\),defaultFilter:true/);
-  assert.match(batchUI,/filter:\{mode:'default'\}/);
+  assert.match(html,/call\('norm',\{\s*start:info.first,end:null,percentile:number\('percentile'\),defaultFilter:selectedFilter\?\.mode==='default'/);
+  assert.match(html,/function defaultProcessingOptions\(\)\{[^}]*filter:\{mode:'default'\}/);
+  assert.match(batchUI,/return \{\.\.\.structuredClone\(loadProcessingOptions\),prominence:/);
   assert.match(guide,/actual processed signal/);
   assert.match(guide,/Changing it can change the score/);
   assert.doesNotMatch(html,/id="[^"]*[Aa]daptive[^"]*"/);

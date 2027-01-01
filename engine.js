@@ -4038,7 +4038,7 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
   // Independent, disposable processing session. The raw arrays are shared
   // read-only; fit, selection, tracking, exports and audit of the live session
   // remain untouched until the user explicitly applies the final selection.
-  async function sliceStagePreview(session,{ranges=[],fitMethod='legacy',method='ols',percentile=25,fitWindow=null,filter=undefined,forceRefit=false,validateOnly=false,artifactThreshold=null}={},fitInBackground) {
+  async function sliceStagePreview(session,{ranges=[],fitMethod='legacy',method='ols',percentile=25,fitWindow=null,filter=undefined,forceRefit=false,validateOnly=false,artifactThreshold=null,includeDetails=false}={},fitInBackground) {
     const plan=session.previewSlice({ranges});
     if(plan.samples<6)return {reports:[],plots:[],error:'Not enough retained samples.'};
     let copy=session;
@@ -4059,10 +4059,22 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
     }
     if(artifactThreshold!==null)return {artifactRanges:amplitudeArtifactRanges(copy,artifactThreshold)};
     if(validateOnly)return {reports:[],plots:[]};
-    const reports=qualityData(copy,{...bounds,percentile}).map(c=>({
+    const quality=qualityData(copy,{...bounds,percentile});
+    const reports=quality.map(c=>({
       id:c.id,label:c.label,score:c.score,suggestions:c.suggestions.map(artifactReviewRange)
     }));
-    return {reports,plots:plots(copy,{stage:'slice-processed',limit:8000})};
+    const result={reports,plots:plots(copy,{stage:'slice-processed',limit:8000})};
+    if(includeDetails){
+      // Compact diagnostics for the exact same score, rather than fitting
+      // again when a shield is clicked. No full-resolution arrays are kept.
+      if(copy!==session)copy.eventSource=session.eventSource;
+      result.qc={info:copy.info(),quality:quality.map(c=>({
+        id:c.id,score:c.score,plots:c.plots,flagged:c.suggestions.map(artifactReviewRange),
+        times:c.windows.map(w=>w.start/60),trend:c.windows.map(w=>w.score.value),breaks:c.windows.map(w=>w.newRun)
+      })),norm:plots(copy,{stage:'norm',limit:1000,previewBins:4096,processed:true}),
+      eventPreview:copy.eventPreview()};
+    }
+    return result;
   }
 
   // Detect excursions in the exact full-resolution displayed processed Z.

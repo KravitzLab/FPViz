@@ -843,7 +843,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media(max-width:460px){.slice-score-row{gap:5px}.slice-score-tile{padding:5px 7px}.slice-stage-label{font-size:12px}.slice-tile-score{gap:5px}.slice-tile-controls{gap:5px}.slice-tile-controls label{font-size:11px}.slice-actions{margin-left:0}}
 </style>
 <link rel="stylesheet" href="guide.css?v=0.45.22">
-<link rel="stylesheet" href="batch.css?v=0.45.33">
+<link rel="stylesheet" href="batch.css?v=0.45.34">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -854,7 +854,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.45.33</span>
+      <span id="appVersion">v0.45.34</span>
       <button type="button" id="kl-feedback-open" aria-haspopup="dialog" aria-controls="kl-feedback-dialog">Submit feedback</button> <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -951,14 +951,10 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
         <button id="demoBtn" type="button"><span>Don't have data yet?</span><strong>Load Sample Data</strong></button>
       </div>
     </div>
-    <section class="card load-preview" aria-labelledby="photoPreviewTitle">
-      <h2 id="photoPreviewTitle">Photometry preview</h2>
-      <div id="photoPreview" class="preview-body"></div>
-    </section>
-    <section class="card load-preview tracking-preview-target" aria-labelledby="trackingPreviewTitle">
-      <h2 id="trackingPreviewTitle">Tracking preview</h2>
-      <div id="trackingPreview" class="preview-body"></div>
-      <button id="openTrackingPreview" class="tracking-preview-link" type="button" aria-label="Open tracking" hidden>›</button>
+    <section class="card load-processing" aria-label="Processing workflow">
+      <h2>Processing workflow</h2>
+      <div id="loadProcessingWorkflow" class="processing-workflow"></div>
+      <p id="loadProcessingNote" class="hint">These settings will be applied automatically to each recording after loading. Hover over a step to learn what it does; click to change its settings.</p>
     </section>
   </div>
 </section>
@@ -1455,6 +1451,11 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 </div>
 </main></div>
 <dialog id="usageDialog" class="usage-dialog" aria-labelledby="usageTitle"><h2 id="usageTitle">Usage tracking</h2><p>FPViz reports visits, app version, random browser and session IDs, recording counts and hours processed to the lab’s restricted Cloudflare analytics service, which also records country.</p><p><strong>No experimental data, filenames, tracking positions or analysis results are uploaded.</strong></p><label class="usage-toggle"><span>Reporting is optional. Feel free to turn it off.</span><span class="usage-switch"><input id="analyticsConsent" type="checkbox" role="switch" aria-label="Enable usage reporting"><span class="usage-switch-track" aria-hidden="true"></span><span class="usage-switch-state" aria-hidden="true"></span></span></label><p id="analyticsStatus" class="hint" role="status"></p><div class="usage-actions"><small><a href="https://analytics-dashboard.lex-kravitz.workers.dev/" target="_blank" rel="noopener noreferrer">Analytics dashboard</a> (authorized users only)</small><form method="dialog"><button type="submit">OK</button></form></div></dialog>
+<dialog id="sliceQCDialog" class="slice-qc-dialog" aria-labelledby="sliceQCDialogTitle">
+  <div class="splithead slice-qc-dialog-head"><h2 id="sliceQCDialogTitle">Quality report</h2><form method="dialog"><button type="submit" autofocus>Close</button></form></div>
+  <p id="sliceQCDialogStatus" class="hint" role="status" aria-live="polite"></p>
+  <div id="sliceQCDialogBody"></div>
+</dialog>
 <dialog id="qcPlotDialog" class="qc-plot-dialog" aria-labelledby="qcPlotTitle">
   <div class="splithead"><h2 id="qcPlotTitle">QC plot</h2><form method="dialog"><button type="submit">Close</button></form></div>
   <p id="qcPlotNote" class="hint" aria-live="polite"></p>
@@ -1473,7 +1474,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <script src="qc-pca.js?v=0.44.36"></script>
 <script src="numerics.js?v=0.44.0"></script>
 <script src="peak-qc-shared.js?v=0.44.20"></script>
-<script src="engine.js?v=0.45.22"></script>
+<script src="engine.js?v=0.45.34"></script>
 <script src="batch-files.js?v=0.44.37"></script>
 <script src="batch.js?v=0.45.22"></script>
 <script src="analytics.js?v=0.44.0"></script>
@@ -1499,7 +1500,7 @@ function updateExports(n) {
     $(id+'Status').classList.toggle('ready',!reason);
   }
 }
-const tabs=[['load','Load data'],['slice','Slice Data'],['quality','Pre-Processing'],['tracking','Tracking'],['peaks','Peak Detection'],['events','Event Detection'],['perievent','Perievent Analysis'],['export','Export']];
+const tabs=[['load','Load data'],['slice','Slice Data'],['tracking','Tracking'],['peaks','Peak Detection'],['events','Event Detection'],['perievent','Perievent Analysis'],['export','Export']];
 const processingViews=[['fit','Bleaching correction'],['motion','Motion correction'],['norm','Final Z-scored trace'],['filtering','Frequency filtering']];
 const processingPlots=['fit','debleach','motion','norm'];
 let processingView='norm';
@@ -1563,6 +1564,8 @@ let preferredFitMethod='fast';
 try { if(localStorage.getItem('fpviz-fit-method')==='legacy') preferredFitMethod='legacy'; } catch {}
 $('fitMethod').value=preferredFitMethod;
 let call=newEngine(), batch=null;
+let loadProcessingOptions={...defaultProcessingOptions(),fitMethod:preferredFitMethod},singlePendingFilter;
+function hasLoadedData(){return Boolean(batch?.rows.length||info);}
 
 function number(id){let v=$(id).value;if(v.trim()===''||!Number.isFinite(Number(v)))throw Error('Enter a valid number for '+id);return +v}
 function basename(){return (info?.name||'photometry').replace(/\.csv$/i,'')}
@@ -1573,7 +1576,7 @@ if (batch) updateBatchControls();
 updatePeakZoomControls();
 updateSpectralZoomControls();
 updateUploadControls();
-$('openTrackingPreview').disabled=busy;
+updateLoadWorkflow();
 updateTabs(tabBar,stage==='processing'?'quality':stage);
 
 $('processingBack').disabled=busy;
@@ -1584,7 +1587,7 @@ updateSliceControls();
 updateEventControls();
 updateTrackingControls();
 updateChannelSummary();
-const ready={eventsApply:n?.event_file,periBtn:n?.norm&&n.event_types.length};updateExports(n);for(let [k,v] of Object.entries(ready))$(k).disabled=busy||!v;for (const bar of [tabBar,processingNav]) for (const button of bar.querySelectorAll('button[data-tab]')) button.disabled=busy;$('theme').disabled=busy;$('prominence').disabled=!n?.norm;
+const ready={eventsApply:n?.event_file,periBtn:n?.norm&&n.event_types.length};updateExports(n);for(let [k,v] of Object.entries(ready))$(k).disabled=busy||!v;for (const bar of [tabBar,processingNav]) for (const button of bar.querySelectorAll('button[data-tab]')) button.disabled=busy||(bar===tabBar&&button.dataset.tab!=='load'&&!hasLoadedData());$('theme').disabled=busy;$('prominence').disabled=!n?.norm;
 updateSpectralFilterControls();
 if (!n?.fit) results.fit=null;
 if (!n?.norm) results.norm=null;
@@ -1716,7 +1719,8 @@ function syncProcessingSliders(){
 }
 async function task(fn,msg){if(busy)return;busy=true;update();try{await fn();if(msg)status(msg,'ok')}catch(e){status(String(e.message||e),'error')}finally{busy=false;update();loadNextImport();if(typeof maybeAutoOpenSlice==='function')maybeAutoOpenSlice();if(peakRunPending){peakRunPending=false;setTimeout(runPeakDetection,0)}}}
 async function go(k){
-  if(busy)return;
+  if(busy||k!=='load'&&!hasLoadedData())return;
+  if(k==='quality'||k==='processing')k='slice';
   // Switching to batch Pre-Processing always returns to the overview.
   if(batch?.active&&(['quality','slice'].includes(k)||(k!=='load'&&batch.active.sliceIncluded===false))){
     await task(async()=>{
@@ -1740,12 +1744,6 @@ async function go(k){
   else if (k!=='peaks') await render();
   if (k==='peaks' && info?.norm) await runPeakDetection();
 }
-async function openTrackingPreview(){
-  if(busy||stage!=='load'||$('openTrackingPreview').hidden)return;
-  window.scrollTo(0,0);
-  await go('tracking');
-}
-$('openTrackingPreview').onclick=openTrackingPreview;
 function showStage(k) {
   const enteringQuality=k==='quality'&&stage!==k;
   if (enteringQuality || k==='load'||k==='slice') $('status').hidden=true;
@@ -2445,10 +2443,6 @@ function clearPlots(area) {
 
 const signalLabel=c=>c.wave?c.wave+' nm':'Fluorescence';
 const referenceLabel=c=>c.wave?'410 nm':'Isosbestic';
-function trackingMessage() {
-  return info?.input?.position_columns.length
-    ? 'No usable X/Y positions.' : 'No tracking has been uploaded.';
-}
 function acquisitionNote(input) {
   if(!input) return '';
   const notes=[];
@@ -2456,33 +2450,6 @@ function acquisitionNote(input) {
   if(input.periods.length>1) notes.push(input.periods.length+' periods · longest pause '+formatPeakTime(input.longest_gap_s));
   return notes.join(' · ');
 }
-async function renderLoadPreviews(photo,tracking) {
-  const [photometry,position]=info ? call('plots',{stage:'load'}) : [];
-  const hideTracking=Boolean(info?.input && !position);
-  tracking.parentElement.hidden=hideTracking;
-  $('openTrackingPreview').hidden=!position;
-  photo.parentElement.classList.toggle('no-tracking',hideTracking);
-  $('photoPreviewTitle').textContent=hideTracking && info.input.position_columns.length
-    ? 'Photometry preview · No usable X/Y positions' : 'Photometry preview';
-  const previews=[
-    [photo,photometry,'Load a photometry CSV to see the signal.','photometry-preview'],
-    [tracking,position,pendingTracking
-      ? pendingTracking.name+' is ready. Load a photometry CSV to pair it.'
-      : trackingMessage(),'tracking-preview']
-  ];
-  if(hideTracking)previews.pop();
-  await Promise.all(previews.map(async ([pane,data,message,filename])=>{
-    if (!data || !window.Plotly) {
-      pane.append(el('div','empty',data ? 'Preview unavailable. Check your internet connection.' : message));
-      return;
-    }
-    const plot=el('div','plot');
-    pane.append(plot);
-    if(!data.videoCoordinates)plotScale(plot,$('photoPreviewTitle'),info.channels.length===1?'load:0':'load:combined');
-    await draw(plot,data,filename);
-  }));
-}
-
 function eventSliceOptions(){
   const selected=$('sliceEventChannel').value, window=number('sliceEventWindow');
   return {before:window,after:window,channels:selected?[selected]:null};
@@ -2522,13 +2489,15 @@ function sliceTimeTicks(view){
 function sliceQualityLevel(score){
   return !Number.isFinite(score)?'Unscored':score>=80?'Strong':score>=50?'Review':'Poor';
 }
-function sliceQCBadge(label,score,detail='',showLabel=true){
-  const badge=el('span','slice-row-badge');
+function sliceQCBadge(label,score,detail='',showLabel=true,onOpen=null){
+  const badge=el(onOpen?'button':'span','slice-row-badge');
+  if(onOpen){badge.type='button';badge.setAttribute('aria-haspopup','dialog');badge.onclick=event=>{event.stopPropagation();onOpen();};}
   badge.dataset.level=sliceQualityLevel(score);
   if(showLabel)badge.append(el('span','slice-row-label',label));
   badge.append(el('strong','slice-mini-shield',score??'—'));
   badge.title=label+' QC '+(score??'unscored')+'/100 · '+badge.dataset.level+(detail?' · '+detail:'');
-  badge.setAttribute('aria-label',badge.title);
+  badge.setAttribute('aria-label',badge.title+(onOpen?' · Open quality report':''));
+  if(onOpen)badge.title+=' · Click for quality report';
   return badge;
 }
 function sliceRetention(percent){
@@ -2954,7 +2923,7 @@ function drawSliceBadges(){
   const comparison=$('singleSliceScores');comparison.replaceChildren();
   const full=sliceSnapshots.get(slicePlanKey(slicePlans[0]))?.reports?.[channel]?.score?.value;
   const sliced=sliceSnapshots.get(slicePlanKey(slicePlans[3]))?.reports?.[channel]?.score?.value;
-  comparison.append(sliceQCBadge('Full',full),sliceQCBadge('Slice',sliced),sliceRetention(slicePlans[3]?100*slicePlans[3].samples/info.raw_n:null));
+  comparison.append(sliceQCBadge('Full',full,'',true,()=>openSingleSliceQC('Full')),sliceQCBadge('Slice',sliced,'',true,()=>openSingleSliceQC('Slice')),sliceRetention(slicePlans[3]?100*slicePlans[3].samples/info.raw_n:null));
   const active=[sliceIsAllData(),sliceTrimActive(sliceWorkflow),!!sliceWorkflow.autoArtifact,!!sliceWorkflow.events];
   for(const i of [0,1,3]){
     const plan=slicePlans[i],snapshot=sliceSnapshots.get(slicePlanKey(plan)),score=snapshot?.reports?.[channel]?.score;
@@ -2980,7 +2949,7 @@ async function loadSliceTimeline(){
     const key=slicePlanKey(plan)+(forceRefit?'|trim':'');
     if(!sliceSnapshots.has(key)){
       await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
-      try{sliceSnapshots.set(key,await call('slice_stage_preview',{ranges:plan.ranges,...options,fitWindow:bounds,forceRefit}));}
+      try{sliceSnapshots.set(key,await call('slice_stage_preview',{ranges:plan.ranges,...options,fitWindow:bounds,forceRefit,includeDetails:true}));}
       catch(error){sliceSnapshots.set(key,{reports:[],plots:[],error:error.message||String(error)});}
     }
     return sliceSnapshots.get(key);
@@ -3439,7 +3408,8 @@ function positionQualityHelp() {
   const {button,tip}=openQualityHelp;
   if(!button.isConnected)return hideQualityHelp();
   const rect=button.getBoundingClientRect(),gap=8;
-  const firstRow=tabBar.getBoundingClientRect().bottom+gap;
+  const modal=button.closest('dialog[open]');
+  const firstRow=modal?Math.max(12,modal.getBoundingClientRect().top+gap):tabBar.getBoundingClientRect().bottom+gap;
   if(rect.bottom<=firstRow||rect.top>=innerHeight)return hideQualityHelp();
   tip.style.maxHeight=Math.max(0,innerHeight-firstRow-12)+'px';
   const {width,height}=tip.getBoundingClientRect();
@@ -3496,7 +3466,7 @@ function qualityTooltip(button,title,paragraphs,onToggle) {
     hideQualityHelp();
     openQualityHelp={button,tip,pinned,onToggle};
     if(button.hasAttribute('aria-expanded'))button.setAttribute('aria-expanded','true');
-    document.body.append(tip);
+    (button.closest('dialog[open]')??document.body).append(tip);
     tip.hidden=false;
     onToggle?.(true);
     positionQualityHelp();
@@ -3679,7 +3649,9 @@ function processingSchematic(state,options,onAdjust,shared=false) {
   for(const [key,label] of [['fit','Bleaching fit'],['motion',method+' correction'],['norm',percentile+'% Z-score'],['filter',filter]]){
     const item=el('li','processing-step');item.dataset.step=key;
     const button=el('button','',label);button.type='button';button.disabled=!onAdjust;
-    button.setAttribute('aria-label','Adjust '+label);button.onclick=()=>onAdjust?.(key);
+    button.setAttribute('aria-label','Adjust '+label);
+    button.title=({fit:'Fit and remove slow fluorescence decline from photobleaching.',motion:'Use the reference signal to estimate shared noise, including motion, then subtract it.',norm:'Express the corrected trace relative to the lowest '+percentile+'% of values (quiet baseline).',filter:band?'Reduce fluctuations outside the selected frequency range ('+filter+').':'Keep the corrected signal without frequency filtering.'})[key]+' Applied to each recording after loading.';
+    button.onclick=()=>onAdjust?.(key);
     item.append(button);flow.append(item);
   }
   const reset=el('button','processing-reset','Restore defaults');reset.type='button';reset.disabled=!onAdjust;reset.onclick=()=>onAdjust?.('defaults');
@@ -3694,7 +3666,7 @@ const filterChoice=(state)=>state?.photometry_filter?.mode==='default'||!state?.
   ?{mode:'default'}:state.bandpass_filter?{low:state.bandpass_filter.low,high:state.bandpass_filter.high}:null;
 function processingOptions(state){
   return {startStep:number('fitStart'),endStep:$('fitEnd').value===$('fitEnd').max?null:number('fitEnd'),
-    fitMethod:$('fitMethod').value,motionMethod:$('motionMethod').value,percentile:number('percentile'),filter:filterChoice(state)};
+    fitMethod:$('fitMethod').value,motionMethod:$('motionMethod').value,percentile:number('percentile'),filter:!state?.norm&&singlePendingFilter!==undefined&&!batch?.active?singlePendingFilter:filterChoice(state)};
 }
 function canonicalProcessing(options){
   return {startStep:options.startStep??0,endStep:options.endStep??null,fitMethod:options.fitMethod??'legacy',
@@ -3703,10 +3675,26 @@ function canonicalProcessing(options){
 }
 function processingContext(row=null){
   const state=row?.data.info??info;
-  if(busy||!state||(row&&row.state!=='done')||processingDialog.open)return null;
-  return {row,state,owner:batch,original:canonicalProcessing(row?row.options:processingOptions(state))};
+  if(busy||(row&&row.state!=='done')||processingDialog.open)return null;
+  const preset=!state&&!batch&&stage==='load';
+  if(!state&&!preset)return null;
+  return {row,state,owner:batch,preset,original:canonicalProcessing(preset?loadProcessingOptions:row?row.options:processingOptions(state))};
 }
 function defaultProcessingOptions(){return {startStep:0,endStep:null,fitMethod:'fast',motionMethod:'ols',percentile:25,filter:{mode:'default'}};}
+function updateLoadWorkflow(){
+  if(stage!=='load')return;
+  const holder=$('loadProcessingWorkflow');
+  const included=batch?batchIncludedRows():[];
+  const source=included.filter(r=>r.state==='done'&&r.data.info&&!r.sliceError).reduce((a,r)=>!a||r.data.info.duration>a.data.info.duration?r:a,null);
+  const options=canonicalProcessing(batch?((source??included[0])?.options??loadProcessingOptions):info?processingOptions(info):loadProcessingOptions);
+  const editable=!busy&&(!batch||!!source&&included.every(r=>r.state==='done'));
+  const key=JSON.stringify([options,editable,source?.record.id]);
+  if(holder.dataset.workflowKey===key)return;
+  if(openQualityHelp&&holder.contains(openQualityHelp.button))hideQualityHelp();
+  holder.dataset.workflowKey=key;
+  holder.replaceChildren(processingSchematic(null,options,editable?step=>adjustProcessing(source,step):null,true));
+  $('loadProcessingNote').textContent=batch?'Settings apply to included recordings. Click a step to change them after processing finishes.':info?'Click a step to change processing settings and recalculate the recording.':'These settings will be applied automatically to each recording after loading. Hover over a step to learn what it does; click to change its settings.';
+}
 function adjustProcessing(row,step){
   if(step==='defaults'){
     const edit=processingContext(row);
@@ -3721,8 +3709,8 @@ function openProcessingDialog(row=null,step='all'){
   const {state,original:opt}=edit;
   processingEdit={...edit,step};
   $('processingDialogTitle').textContent=({fit:'Bleaching fit',motion:'Reference correction',norm:'Z-score',filter:'Frequency filter'})[step]??'Processing settings';
-  $('processingDialogName').textContent=batch?(batchIncludedRows().length===1?'1 included recording':'All '+batchIncludedRows().length+' included recordings'):row?recordingName(row.record):info.name;
-  const steps=Math.max(1,Math.ceil((state.last-state.first)/300));
+  $('processingDialogName').textContent=edit.preset?'Settings for newly loaded recordings':batch?(batchIncludedRows().length===1?'1 included recording':'All '+batchIncludedRows().length+' included recordings'):row?recordingName(row.record):info.name;
+  const steps=state?Math.max(1,Math.ceil((state.last-state.first)/300)):1;
   for(const [id,start] of [['adjustFitStart',true],['adjustFitEnd',false]]){
     const select=$(id);select.replaceChildren();
     for(let n=start?0:1;n<=(start?steps-1:steps);n++){
@@ -3737,7 +3725,7 @@ function openProcessingDialog(row=null,step='all'){
   pct.value=opt.percentile;
   $('adjustFilter').value=opt.filter?.mode==='default'?'default':opt.filter?'custom':'off';
   $('adjustLow').value=opt.filter?.low??'';$('adjustHigh').value=opt.filter?.high??(opt.filter?.mode==='default'?2:'');
-  for(const field of processingDialog.querySelectorAll('[data-processing-step]'))field.hidden=step!=='all'&&field.dataset.processingStep!==step;
+  for(const field of processingDialog.querySelectorAll('[data-processing-step]'))field.hidden=(step!=='all'&&field.dataset.processingStep!==step)||(edit.preset&&!!field.querySelector('#adjustFitStart,#adjustFitEnd'));
   $('adjustCutoffs').hidden=(step!=='all'&&step!=='filter')||$('adjustFilter').value!=='custom';
   $('adjustApply').textContent=batch?.rows.length>1?'Apply to all':'Apply';
   $('adjustError').hidden=true;processingDialog.showModal();
@@ -3752,13 +3740,13 @@ processingDialog.addEventListener('click',event=>{
 });
 processingDialog.addEventListener('close',()=>{if(!processingDialog.open)processingEdit=null;});
 function validateProcessingChoice(state,options,jitter){
-  FPVizBatch.bounds(state,options);
+  if(state)FPVizBatch.bounds(state,options);
   const f=options.filter;
   if(!f||f.mode==='default')return;
   const {low,high}=f;
   if(low===null&&high===null)throw Error('Enter at least one cutoff or turn the filter off.');
-  if([low,high].some(v=>v!==null&&(!Number.isFinite(v)||v<=0||v>=state.rate/2)))
-    throw Error('Cutoffs must be above zero and below '+(state.rate/2).toFixed(2)+' Hz.');
+  if([low,high].some(v=>v!==null&&(!Number.isFinite(v)||v<=0||state&&v>=state.rate/2)))
+    throw Error(state?'Cutoffs must be above zero and below '+(state.rate/2).toFixed(2)+' Hz.':'Cutoffs must be positive numbers.');
   if(low!==null&&high!==null&&low>=high)throw Error('Low cutoff must be below high cutoff.');
   if(jitter>.02)throw Error('Custom filtering requires evenly sampled data.');
 }
@@ -3781,6 +3769,11 @@ $('processingDialogForm').onsubmit=event=>{
 function applyProcessingSettings(edit,opt){
     validateProcessingChoice(edit.state,opt,edit.row?.data.spectra?.[0]?.jitter);
     const changed=JSON.stringify(opt)!==JSON.stringify(edit.original);
+    if(edit.preset){
+      loadProcessingOptions=structuredClone(opt);
+      if(processingDialog.open)processingDialog.close();
+      updateLoadWorkflow();return;
+    }
     if(batch){
       const included=batchIncludedRows();
       if(included.some(row=>row.state!=='done'))throw Error('Wait for included recordings to finish processing, then apply.');
@@ -3793,6 +3786,7 @@ function applyProcessingSettings(edit,opt){
         catch(error){throw Error(recordingName(row.record)+': '+error.message+' No settings changed.');}
       }
       if(processingDialog.open)processingDialog.close();
+      loadProcessingOptions={...structuredClone(opt),startStep:0,endStep:null};
       for(const row of targets){
         if(row===batch.active)continue;
         if(JSON.stringify(canonicalProcessing(row.options))!==JSON.stringify(opt))enqueueRecord(row,{...row.options,...opt});
@@ -3801,7 +3795,8 @@ function applyProcessingSettings(edit,opt){
       else{renderBatch();updateBatchControls();pumpBatch();}
     }else{
       if(processingDialog.open)processingDialog.close();
-      if(!changed)return;
+      if(!changed&&info?.norm)return;
+      loadProcessingOptions={...structuredClone(opt),startStep:0,endStep:null};
       const old=edit.original;
       $('fitStart').value=opt.startStep;$('fitEnd').value=opt.endStep??$('fitEnd').max;
       $('fitMethod').value=opt.fitMethod;$('motionMethod').value=opt.motionMethod;$('percentile').value=opt.percentile;
@@ -3811,7 +3806,7 @@ function applyProcessingSettings(edit,opt){
       syncProcessingSliders();
       const restart=opt.startStep!==old.startStep||opt.endStep!==old.endStep||opt.fitMethod!==old.fitMethod?'fit':
         opt.motionMethod!==old.motionMethod?'motion':opt.percentile!==old.percentile?'norm':null;
-      processRecording(restart,JSON.stringify(opt.filter)!==JSON.stringify(old.filter)?opt.filter:undefined);
+      processRecording(restart,!info?.norm||JSON.stringify(opt.filter)!==JSON.stringify(old.filter)?opt.filter:undefined);
     }
 }
 function qualityFactorLabel(factor,channel) {
@@ -4790,10 +4785,9 @@ function qualityPlotLayout(chart,x,y,top) {
 async function render(){let token=++renderToken;
 const plotArea=$('plotArea'),slicePlot=$('slicePlot'),peakPlot=$('peakPlots'),peakSummaryPlot=$('peakSummaryPlots'),qualityPanels=$('qualityPanels'),area=stage==='peaks'?peakPlot:plotArea;
 qualityReports=[];
-const photo=$('photoPreview'),tracking=$('trackingPreview');
-// The single-channel processing headings and load preview survive plot teardown.
-document.querySelectorAll('.processing-pane .trace-scale,#photoPreviewTitle .trace-scale').forEach(node=>node.remove());
-for (const container of [plotArea,slicePlot,$('sliceTimeline'),$('qualityViewActions'),peakPlot,peakSummaryPlot,qualityPanels,$('spectralPlots'),photo,tracking,$('motionFitPlots'),$('perieventPlots'),...processingPlots.map(step=>$(step+'Plots'))]) clearPlots(container);
+// The processing headings survive plot teardown.
+document.querySelectorAll('.processing-pane .trace-scale').forEach(node=>node.remove());
+for (const container of [plotArea,slicePlot,$('sliceTimeline'),$('qualityViewActions'),peakPlot,peakSummaryPlot,qualityPanels,$('spectralPlots'),$('motionFitPlots'),$('perieventPlots'),...processingPlots.map(step=>$(step+'Plots'))]) clearPlots(container);
 $('sliceCalc').replaceChildren();
 clearPlots($('movementPlot'));
 clearTrackingPreview();
@@ -4815,13 +4809,7 @@ if(stage==='perievent'){
   catch(error){ if(token===renderToken) status(String(error.message||error),'error'); }
   return;
 }
-if(stage==='load'){
-  try {
-    await renderLoadPreviews(photo,tracking);
-  }
-  catch(error){ if(token===renderToken) status(String(error.message||error),'error'); }
-  return;
-}
+if(stage==='load'){updateLoadWorkflow();return;}
 if(stage==='processing'){
   try { await renderPreprocessing(); }
   catch(error){ if(token===renderToken) status(String(error.message||error),'error'); }
@@ -4867,8 +4855,10 @@ function updateUploadControls() {
 
 function initializeRecording() {
   resetSliceClock();
-  $('motionMethod').value='ols';
-  $('fitMethod').value=preferredFitMethod;
+  $('motionMethod').value=loadProcessingOptions.motionMethod;
+  $('fitMethod').value=loadProcessingOptions.fitMethod;
+  $('percentile').value=loadProcessingOptions.percentile;
+  singlePendingFilter=structuredClone(loadProcessingOptions.filter);
   singleScales.clear();
   results={};
   processingView='norm';
@@ -4954,10 +4944,9 @@ function loadNextImport() {
       singleAppliedEvents=null;
       analyticsPhoto=demo?null:photo;
       fpAnalytics.record('import',analyticsPhoto,info);
-      // Fit while the raw preview and any event/tracking files are loading.
-      // Processing still publishes its results only when requested.
+      // Warm the fit while event/tracking files are attached.
       if (stage==='load' && !pendingImports.length) {
-        call('prepare_fits',fitWindow()).catch(()=>{}); // Reattempt on demand in Preprocessing or QC.
+        call('prepare_fits',fitWindow()).catch(()=>{}); // Reattempt during processing.
       }
       const inHours=info.duration>=3600;
       const duration=(info.duration/(inHours?3600:60)).toLocaleString(undefined,{maximumFractionDigits:2});
@@ -5023,7 +5012,11 @@ function loadNextImport() {
       }
     }
     refreshEventSummary();
-    await render();
+    if(photo&&info&&!info.norm){
+      try{await processRecordingInner(undefined,singlePendingFilter);}
+      catch(error){errors.push('Processing · '+error.message);}
+    }else await render();
+    if(photo&&info?.photometry_filter?.reason)notes.push('Default 2 Hz filter unavailable · '+info.photometry_filter.reason+' Using unfiltered analysis.');
     if (skippedParts.length) notes.push('Skipped '+skippedParts.join(' and ')+'.');
     status([...notes,...errors].join('\n'),errors.length ? notes.length ? 'warn' : 'error' : 'ok');
     } finally {hideImportProgress();}
@@ -5138,7 +5131,8 @@ function processRecording(changedStage, selectedFilter) {
   return task(()=>processRecordingInner(changedStage,selectedFilter));
 }
 async function processRecordingInner(changedStage, selectedFilter) {
-    let lastPaint=-Infinity;
+    if(selectedFilter===undefined)selectedFilter=(!info?.norm&&singlePendingFilter!==undefined&&!batch?.active)?singlePendingFilter:filterChoice(info);
+    let lastPaint=-Infinity,normalized=false;
     async function showProcessingStep(message,completed) {
       if (stage==='processing') {
         $('processingProgress').hidden=false;
@@ -5171,13 +5165,16 @@ async function processRecordingInner(changedStage, selectedFilter) {
       if (!info.norm) {
         await showProcessingStep('Calculating Z-scores…',2);
         results.norm=call('norm',{
-          start:info.first,end:null,percentile:number('percentile'),defaultFilter:true
+          start:info.first,end:null,percentile:number('percentile'),defaultFilter:selectedFilter?.mode==='default'
         });
+        normalized=true;
       }
       if(selectedFilter!==undefined){
-        if(selectedFilter?.mode==='default')call('set_default_photometry_filter');
-        else call('set_bandpass_filter',selectedFilter??{enabled:false});
+        if(selectedFilter?.mode==='default'){if(!normalized)call('set_default_photometry_filter');}
+        else{try{call('set_bandpass_filter',selectedFilter??{enabled:false});}
+          catch(error){singlePendingFilter=selectedFilter;call('clear_processing',{stage:'norm'});throw error;}}
       }
+      singlePendingFilter=undefined;
     } finally {
       try {
         await showProcessingStep('Drawing plots…',3);
@@ -6310,8 +6307,8 @@ update();
 render();
 </script>
 <script src="qc-report.js?v=0.44.29"></script>
-<script src="batch-ui.js?v=0.45.31"></script>
-<script src="guide.js?v=0.45.33"></script>
+<script src="batch-ui.js?v=0.45.34"></script>
+<script src="guide.js?v=0.45.34"></script>
 <script id="firefox-folder-note-script">
 if (/\bFirefox\/\d+/i.test(navigator.userAgent)) {
   document.querySelectorAll('[data-firefox-folder-note]').forEach(note => { note.hidden = false; });
