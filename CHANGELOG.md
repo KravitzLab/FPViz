@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.45.1
+
+- Mark the FPViz wordmark as beta software in active development.
+
 ## 0.45.0
 
 - Add Slice Data immediately after Load: choose raw-event inputs with customizable pre/post windows, score event regions, inspect local QC windows and review suggested exclusions, then apply or undo slices with before/after scores. Open individual recordings from the batch Slice Data tab.
