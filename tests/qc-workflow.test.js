@@ -69,3 +69,29 @@ test('timeline shading uses complement of the actual sample selection',()=>{
  assert.deepEqual(JSON.parse(JSON.stringify(ctx.sliceExcludedIntervals([{start:10,end:30},{start:60,end:90}]))),[{start:0,end:10},{start:30,end:60},{start:90,end:100}]);
  assert.deepEqual(JSON.parse(JSON.stringify(ctx.sliceExcludedIntervals([]))),[{start:0,end:100}]);
 });
+
+test('Slice Data auto-opens the first viable recording in file order, once, after its worker finishes',async()=>{
+ const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
+ const first={state:'waiting',data:{}},second={state:'done',data:{info:{}}};
+ const calls=[],batch={rows:[first,second],active:null};
+ const ctx=vm.createContext({stage:'slice',batch,busy:false,inspectRecording:async(row,stage)=>calls.push([row,stage])});
+ vm.runInContext(js.slice(js.indexOf('async function maybeAutoOpenSlice('),js.indexOf("$('sliceBatchPause').onclick")),ctx);
+ assert.equal(await ctx.maybeAutoOpenSlice(),false);
+ first.state='done';first.data.info={};
+ assert.equal(await ctx.maybeAutoOpenSlice(),true);
+ assert.deepEqual(calls,[[first,'slice']]);
+ assert.equal(await ctx.maybeAutoOpenSlice(),false);
+ batch.sliceAutoOpened=false;first.data={};
+ assert.equal(await ctx.maybeAutoOpenSlice(),true);
+ assert.deepEqual(calls[1],[second,'slice']);
+ assert.ok(html.includes('id="sliceRecordingList"'));
+});
+
+test('stacked previews preserve excluded intervals on the original clock',()=>{
+ const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
+ const ctx=vm.createContext({});
+ vm.runInContext(js.slice(js.indexOf('function slicePreviewClock('),js.indexOf('function editSliceRecording(')),ctx);
+ const clock=ctx.slicePreviewClock({raw_first:0,raw_last:1000,slice:{periods:[{start_s:100,end_s:200},{start_s:500,end_s:900}]}});
+ assert.deepEqual(JSON.parse(JSON.stringify(clock.excluded)),[{mode:'exclude',start:0,end:100},{mode:'exclude',start:200,end:500},{mode:'exclude',start:900,end:1000}]);
+ assert.deepEqual(Array.from(clock.intervals,r=>[r.start,r.end]),[[100,200],[500,900]]);
+});

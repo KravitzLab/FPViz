@@ -220,3 +220,26 @@ main.batch-mode #loadStatus { margin:6px 0; }
 .adjust-all:not([hidden]) { display:flex; align-items:center; gap:5px; margin-top:15px; font-size:12px; }
 .processing-dialog-actions { display:flex; gap:8px; justify-content:flex-end; margin-top:16px; }
 #adjustError { color:var(--danger); margin:10px 0 0; }
+
+/* Slice Data is an in-place editor within the full recording stack. */
+main.batch-mode #slice.active{display:block}
+.slice-batch-head{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:0 0 6px}
+.slice-batch-head button{font-size:12px;padding:4px 10px}
+#sliceRecordingList{display:grid;gap:10px;min-width:0}
+.slice-recording{min-width:0;border:1px solid var(--border);border-radius:9px;background:var(--panel);padding:10px 12px;scroll-margin-top:90px}
+.slice-recording.editing{border-color:var(--accent)}
+.slice-recording-header{display:flex;align-items:center;gap:10px;margin-bottom:6px;min-width:0}
+.slice-recording-title{font-size:13px;font-weight:650;color:var(--text);text-align:left;min-width:0;overflow-wrap:anywhere;border:0;background:none;padding:0;margin:0;flex:1 1 auto}
+button.slice-recording-title:hover{color:var(--accent2)}
+.slice-recording-edit{font-size:12px;padding:3px 8px;color:var(--accent2);white-space:nowrap}
+.slice-recording .slice-recording-body{min-width:0}
+.slice-recording .slice-recording-preview{display:grid;gap:6px;cursor:pointer}
+.slice-recording .batch-plot canvas{height:116px}
+.slice-recording .slice-preview-timeline{height:10px;position:relative;background:rgba(239,118,111,.45);border-radius:3px;overflow:hidden;margin:2px 30px 0 44px}
+.slice-recording .slice-preview-timeline span{position:absolute;top:0;bottom:0;background:var(--accent);opacity:.8}
+.slice-recording .slice-preview-legend{display:flex;gap:10px;font-size:11px;color:var(--muted);align-items:center;flex-wrap:wrap}
+.slice-recording .slice-preview-legend b{color:var(--accent2)}
+.slice-recording .slice-preview-legend .slice-preview-qc{color:#83aaf0}
+#sliceRecordingList #qcExclusions{border:0;margin:0;padding:2px 0 0;background:transparent}
+#sliceRecordingList #slicePlot .plot{height:clamp(230px,34vh,370px);min-height:230px}
+@media(max-width:550px){.slice-recording{padding:8px}.slice-recording-header{gap:6px}.slice-recording .batch-plot canvas{height:100px}}

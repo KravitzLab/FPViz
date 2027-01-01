@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.45.7
+
+- Stack all loaded recordings on Slice Data, automatically opening the first in file order. Edit each recording in place with one interactive engine; remaining recordings use lightweight original-clock processed traces, local QC and event previews. Remove the recording pager on this tab and compact the four slicing controls.
+
 ## 0.45.6
 
 - Make cumulative QC shields interactive cards: full recording reset, dual-handle time trim, optional local QC threshold rejection, and event-centered retention. Drag the timeline for recording-specific manual exclusions.

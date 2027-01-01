@@ -807,39 +807,39 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .slice-details .period-picker{margin:0}
 @media(max-width:650px){.slice-score-row{gap:6px}.slice-score-tile{flex-wrap:wrap}.slice-chart-head .hint{margin-left:0}.slice-actions{gap:5px}}
 
-.slice-score-row{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:stretch;margin-bottom:14px}
-.slice-score-tile{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;min-width:0;gap:9px;padding:12px;border:1px solid var(--border);border-radius:9px;background:var(--panel);color:var(--text)}
+.slice-score-row{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:stretch;margin-bottom:8px}
+.slice-score-tile{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;min-width:0;gap:4px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text)}
 .slice-score-tile.active{border-color:#38ad86;background:rgba(56,173,134,.10)}
-.slice-tile-head{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:26px}
+.slice-tile-head{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:21px}
 .slice-stage-label{font-size:14px;font-weight:650}.slice-stage-arrow{align-self:center;color:var(--muted);font-size:20px}
-.slice-tile-score{display:flex;align-items:center;justify-content:center;gap:8px;min-height:53px}
-.slice-badge{display:flex;align-items:center;justify-content:center;min-width:50px}
-.slice-badge .qc-shield{flex:0 0 49px;width:49px;height:49px;color:var(--grade);font-size:24px;letter-spacing:-.5px;padding-bottom:5px}
-.slice-badge .qc-shield .qc-beta{font-size:8px}
+.slice-tile-score{display:flex;align-items:center;justify-content:center;gap:7px;min-height:36px}
+.slice-badge{display:flex;align-items:center;justify-content:center;min-width:37px}
+.slice-badge .qc-shield{flex:0 0 37px;width:37px;height:37px;color:var(--grade);font-size:18px;letter-spacing:-.5px;padding-bottom:4px}
+.slice-badge .qc-shield .qc-beta{font-size:7px}
 .slice-badge[data-level="Strong"]{--grade:var(--accent2)}.slice-badge[data-level="Review"]{--grade:var(--warn)}.slice-badge[data-level="Poor"]{--grade:var(--danger)}.slice-badge[data-level="Unscored"]{--grade:var(--muted)}
-.slice-tile-controls{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 10px;min-height:50px}
+.slice-tile-controls{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px 8px;min-height:28px}
 .slice-tile-controls label{display:flex;align-items:center;gap:4px;margin:0;font-size:12px;color:var(--muted);white-space:nowrap}
-.slice-tile-controls input[type=number]{width:54px;padding:4px}.slice-tile-controls select{width:auto;max-width:100%;padding:4px}
+.slice-tile-controls input[type=number]{width:52px;padding:2px 4px}.slice-tile-controls select{width:auto;max-width:100%;padding:2px 4px}
 .slice-switch{display:inline-flex;position:relative;flex:0 0 34px;height:20px;cursor:pointer}
 .slice-switch input{position:absolute;inset:0;opacity:0;cursor:pointer;margin:0;width:100%;height:100%}
 .slice-switch span{pointer-events:none;width:34px;border:1px solid var(--border);border-radius:12px;background:var(--panel2)}
 .slice-switch span::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:var(--muted);transition:transform .12s}
 .slice-switch input:checked+span{background:#38ad86;border-color:#38ad86}.slice-switch input:checked+span::after{transform:translateX(14px);background:white}
 .slice-switch input:focus-visible+span{outline:2px solid var(--accent2);outline-offset:2px}.slice-switch input:disabled+span{opacity:.5}
-.slice-trim-slider{position:relative;width:100%;height:22px;--lo:0%;--hi:100%;margin:0 6px}
-.slice-trim-rail{position:absolute;left:7px;right:7px;top:9px;height:4px;border-radius:3px;background:linear-gradient(to right,var(--border) 0 var(--lo),#38ad86 var(--lo) var(--hi),var(--border) var(--hi) 100%)}
-.slice-trim-slider input{appearance:none;-webkit-appearance:none;background:transparent;border:0;position:absolute;inset:0;width:100%;height:22px;margin:0;padding:0;pointer-events:none;outline:none}
+.slice-trim-slider{position:relative;width:100%;height:18px;--lo:0%;--hi:100%;margin:0 6px}
+.slice-trim-rail{position:absolute;left:7px;right:7px;top:7px;height:4px;border-radius:3px;background:linear-gradient(to right,var(--border) 0 var(--lo),#38ad86 var(--lo) var(--hi),var(--border) var(--hi) 100%)}
+.slice-trim-slider input{appearance:none;-webkit-appearance:none;background:transparent;border:0;position:absolute;inset:0;width:100%;height:18px;margin:0;padding:0;pointer-events:none;outline:none}
 .slice-trim-slider input::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;pointer-events:auto;cursor:ew-resize;width:15px;height:15px;border-radius:50%;background:var(--accent2);border:2px solid var(--panel)}
 .slice-trim-slider input::-moz-range-thumb{pointer-events:auto;cursor:ew-resize;width:13px;height:13px;border-radius:50%;background:var(--accent2);border:2px solid var(--panel)}
 .slice-trim-slider input:focus-visible::-webkit-slider-thumb{outline:2px solid var(--text)}.slice-trim-slider input:focus-visible::-moz-range-thumb{outline:2px solid var(--text)}
 .slice-trim-fields{display:flex;justify-content:center;flex-wrap:wrap;gap:5px}
 .slice-controls-row{align-items:center;min-height:38px}.slice-actions{margin-left:auto;gap:6px}#applySliceAll{font-weight:750;padding-inline:20px}
 #sliceTimeline[data-disabled="true"]{opacity:1}
-@media(max-width:990px){.slice-score-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.slice-stage-arrow{display:none}.slice-score-tile{padding:10px}}
-@media(max-width:460px){.slice-score-row{gap:5px}.slice-score-tile{padding:8px}.slice-stage-label{font-size:12px}.slice-tile-score{gap:5px}.slice-tile-controls{gap:5px}.slice-tile-controls label{font-size:11px}.slice-actions{margin-left:0}}
+@media(max-width:990px){.slice-score-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.slice-stage-arrow{display:none}.slice-score-tile{padding:6px 8px}}
+@media(max-width:460px){.slice-score-row{gap:5px}.slice-score-tile{padding:5px 7px}.slice-stage-label{font-size:12px}.slice-tile-score{gap:5px}.slice-tile-controls{gap:5px}.slice-tile-controls label{font-size:11px}.slice-actions{margin-left:0}}
 </style>
 <link rel="stylesheet" href="guide.css?v=0.44.20">
-<link rel="stylesheet" href="batch.css?v=0.44.41">
+<link rel="stylesheet" href="batch.css?v=0.45.7">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -850,7 +850,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.45.6</span>
+      <span id="appVersion">v0.45.7</span>
       <button type="button" id="kl-feedback-open" aria-haspopup="dialog" aria-controls="kl-feedback-dialog">Submit feedback</button> <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -1145,12 +1145,13 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   </div>
 </section>
 <section class="section" id="slice">
+  <div id="sliceBatchHead" class="slice-batch-head" hidden><span id="sliceBatchProgress" class="hint" role="status"></span><button id="sliceBatchPause" type="button" hidden>Pause</button></div>
   <div class="card slice-card" id="qcExclusions">
     <div class="slice-score-row" id="sliceScores" aria-label="Cumulative slicing steps">
       <div id="sliceStep0" class="slice-score-tile">
         <div class="slice-tile-head"><span class="slice-stage-label">All data</span><label class="slice-switch" title="Restore all data"><input type="checkbox" role="switch" id="sliceAllData" aria-label="Restore all data"><span aria-hidden="true"></span></label></div>
         <div class="slice-tile-score"><span id="sliceBadge0" class="slice-badge">…</span><span id="sliceRetained0" class="hint"></span></div>
-        <div class="slice-tile-controls"><span class="hint">Restore full recording</span></div>
+        
       </div>
       <span class="slice-stage-arrow" aria-hidden="true">→</span>
       <div id="sliceStep1" class="slice-score-tile">
@@ -1206,6 +1207,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
       <ul id="sliceRanges" class="slice-ranges" aria-label="Manual exclusions" hidden></ul>
     </details>
   </div>
+  <div id="sliceRecordingList" hidden></div>
 </section>
 <section class="section" id="quality">
   <div id="singleProcessingWorkflow" class="processing-workflow"></div>
@@ -1450,9 +1452,9 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <script src="qc-pca.js?v=0.44.36"></script>
 <script src="numerics.js?v=0.44.0"></script>
 <script src="peak-qc-shared.js?v=0.44.20"></script>
-<script src="engine.js?v=0.45.6"></script>
+<script src="engine.js?v=0.45.7"></script>
 <script src="batch-files.js?v=0.44.37"></script>
-<script src="batch.js?v=0.45.6"></script>
+<script src="batch.js?v=0.45.7"></script>
 <script src="analytics.js?v=0.44.0"></script>
 <script src="sample-data.js?v=0.44.0"></script>
 <script src="tracking-view.js?v=0.44.0"></script>
@@ -1688,7 +1690,7 @@ function syncProcessingSliders(){
   $('fitEndValue').textContent=info?sliderSeconds('fitEnd').toLocaleString(undefined,{maximumFractionDigits:1})+' s':'—';
   $('percentileValue').textContent=$('percentile').value+'%';
 }
-async function task(fn,msg){if(busy)return;busy=true;update();try{await fn();if(msg)status(msg,'ok')}catch(e){status(String(e.message||e),'error')}finally{busy=false;update();loadNextImport();if(peakRunPending){peakRunPending=false;setTimeout(runPeakDetection,0)}}}
+async function task(fn,msg){if(busy)return;busy=true;update();try{await fn();if(msg)status(msg,'ok')}catch(e){status(String(e.message||e),'error')}finally{busy=false;update();loadNextImport();if(typeof maybeAutoOpenSlice==='function')maybeAutoOpenSlice();if(peakRunPending){peakRunPending=false;setTimeout(runPeakDetection,0)}}}
 async function go(k){
   if(busy)return;
   // Switching to batch Pre-Processing always returns to the overview.
@@ -1701,9 +1703,11 @@ async function go(k){
     return;
   }
   
+  if(k==='slice'&&stage!=='slice'&&batch&&!batch.active)batch.sliceAutoOpened=false;
   showStage(k);
   if (batch && !batch.active) {
     window.scrollTo(0,0);
+    if(k==='slice'){await render();await maybeAutoOpenSlice();return;}
     return render();
   }
   if (info && !info.norm && ['slice','quality','processing','peaks','events','perievent','export'].includes(k)) {
@@ -4283,6 +4287,12 @@ for (const container of [plotArea,slicePlot,$('sliceTimeline'),$('qualityViewAct
 $('sliceCalc').replaceChildren();
 clearPlots($('movementPlot'));
 clearTrackingPreview();
+if(typeof renderBatchSliceList==='function'){
+  if(batch&&stage==='slice'){
+    renderBatchSliceList();
+    if(!batch.active)return;
+  }else resetSliceRecordingList();
+}
 if(batch && !batch.active) { renderBatch(); return; }
 if(stage==='tracking'){try{await renderTrackingReview()}catch(error){if(token===renderToken)status(String(error.message||error),'error')}return;}
 if(stage==='events' && info?.movement) {
@@ -5782,8 +5792,8 @@ update();
 render();
 </script>
 <script src="qc-report.js?v=0.44.29"></script>
-<script src="batch-ui.js?v=0.45.6"></script>
-<script src="guide.js?v=0.45.6"></script>
+<script src="batch-ui.js?v=0.45.7"></script>
+<script src="guide.js?v=0.45.7"></script>
 <script id="firefox-folder-note-script">
 if (/\bFirefox\/\d+/i.test(navigator.userAgent)) {
   document.querySelectorAll('[data-firefox-folder-note]').forEach(note => { note.hidden = false; });

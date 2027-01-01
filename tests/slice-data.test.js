@@ -171,6 +171,17 @@ test('batch rule transfer resolves against each target and cannot replace its se
  assert.deepEqual(a.info.slice.periods.map(p=>p.start_s),[40,120.1]);
  assert.deepEqual(b.info.slice.periods.map(p=>p.start_s),[190]);
  assert.deepEqual(a.sliceUpdate.workflow,workflow);
+ // The compact recording list uses raw acquisition coordinates, including
+ // the real gap caused by the manual exclusion, not a concatenated clock.
+ const stacked=a.slicePreview;
+ assert.ok(stacked.plots.length===1&&!stacked.error);
+ assert.equal(stacked.windowSeconds,120);
+ const line=stacked.plots[0].series[0];
+ assert.equal(line.x[0],40);
+ assert.ok(line.x.every(t=>!Number.isFinite(t)||t<=109.9||t>=120.1));
+ assert.ok(stacked.local[0].windows.every(w=>w.start>=40&&w.end<=160));
+ assert.deepEqual(stacked.events[0].times,[100]);
+
  const previous=[{mode:'include',start:30,end:150}];
  const skipped=await Batch.process({record:record(13,250),options:{...base,ranges:previous,pendingSliceWorkflow:{...workflow,events:{...workflow.events,channels:['Input2']}}}});
  assert.equal(skipped.sliceUpdate.skipped,true);

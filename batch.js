@@ -115,12 +115,12 @@
         }
       }
     }
-    return {run, results, cache: fitCache, errors, warnings, eventSummary, eventResult, fitWindow,sliceUpdate};
+    return {run, results, cache: fitCache, errors, warnings, eventSummary, eventResult, fitWindow,sliceUpdate,sliceWindowSeconds:(!sliceUpdate?.skipped?options.pendingSliceWorkflow?.autoQC?.windowSeconds:undefined)??options.sliceWindowSeconds??120};
   }
 
   // Only lightweight plot series and scalar metrics leave a worker. Full
   // raw, fitted, corrected and trial arrays are released between recordings.
-  function summarize({run, results, cache, errors, warnings, eventSummary, fitWindow,sliceUpdate}, includeRaw = true) {
+  function summarize({run, results, cache, errors, warnings, eventSummary, fitWindow,sliceUpdate,sliceWindowSeconds=120}, includeRaw = true) {
     const info = run('info'), plots = stage => run('plots', {stage, limit, previewBins});
     const out = {info, errors, warnings, cache, peaks: results.peaks, peri: results.perievent};
     if(sliceUpdate)out.sliceUpdate=sliceUpdate;
@@ -162,6 +162,15 @@
     } catch (error) { errors.push('QC · ' + error.message); }
     if (info.norm) {
       out.norm = run('plots',{stage:'norm',limit,previewBins,processed:true});
+      // Slice Data lists every recording using bounded, original-clock
+      // previews. The interactive editor still opens just one full session.
+      try {
+        const local=run('slice_qc',{windowSeconds:sliceWindowSeconds});
+        out.slicePreview={plots:run('plots',{stage:'slice-processed',limit,previewBins}),
+          local:local.map(({id,label,windows})=>({id,label,windows:windows.map(({start,end,value})=>({start,end,value}))})),
+          events:run('slice_event_groups').groups,windowSeconds:sliceWindowSeconds};
+      }catch(error){out.slicePreview={error:error.message};}
+
       // A bounded, higher-resolution envelope lets the browser pan any
       // part of the trace without refitting or retaining full sample arrays.
       const panBins=Math.min(16384,Math.max(previewBins,Math.ceil(info.duration*4)));
