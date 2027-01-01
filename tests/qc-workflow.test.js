@@ -13,7 +13,7 @@ test('a single plot and top selection timeline are used, with advanced controls 
  const slice=part('<section class="section" id="slice">','<section class="section" id="quality">');
  assert.equal((slice.match(/id="slicePlot"/g)||[]).length,1);
  for(const i of [0,1,3])assert.ok(slice.includes('id="sliceStep'+i+'"'));
- for(const [i,label] of [[0,'Reset slicing'],[1,'Trim data'],[3,'Retain only event-related data']])assert.ok(slice.indexOf(label)>slice.indexOf('id="sliceStep'+i+'"'));
+ for(const [i,label] of [[0,'Reset slicing'],[1,'Trim data'],[3,'Filter non-event data']])assert.ok(slice.indexOf(label)>slice.indexOf('id="sliceStep'+i+'"'));
  for(const id of ['sliceAllData','sliceTrimLow','sliceTrimHigh','sliceTrimEnabled','sliceAutoZoom','sliceEventEnabled','sliceEventChannel','applySliceAll'])assert.ok(slice.includes('id="'+id+'"'));
  assert.ok(slice.indexOf('id="sliceTimeline"')<slice.indexOf('id="slicePlot"'));
  assert.match(slice,/<details[^>]*id="sliceDetails">/);
@@ -379,7 +379,7 @@ test('slicing controls are independent of the always-on direct removal cursor an
  assert.match(slice,/<label>Retain <select id="sliceEventWindow"/);
  assert.ok(slice.indexOf('id="sliceRezero"')>slice.indexOf('id="sliceViewControls"'));
  assert.doesNotMatch(slice,/id="sliceFindArtifacts"/);
- assert.match(slice,/id="sliceRezero" type="checkbox" role="switch" aria-label="Re-zero">/);
+ assert.match(slice,/id="sliceRezero" type="checkbox" role="switch" aria-label="Auto-zero" checked>/);
  assert.doesNotMatch(slice,/id="sliceRemoveArtifacts"/);
  assert.match(slice,/<div class="slice-tile-controls slice-event-controls">/);
  assert.doesNotMatch(slice,/class="slice-event-settings"/);
@@ -484,7 +484,8 @@ test('a shared 0–60 minute trim after re-zero translates each selected file on
  a.data.info={...a.data.info,slice:null};
  assert.equal(ctx.sliceClockOrigin(a.data.info),100);
  assert.equal(ctx.sliceRezero,true);
- ctx.resetSliceClock();assert.equal(ctx.sliceClockOrigin(a.data.info,a),100);
+ ctx.sliceRezero=false;ctx.resetSliceClock();assert.equal(ctx.sliceRezero,true);assert.equal(ctx.sliceClockOrigin(a.data.info,a),100);
+ assert.match(html,/let sliceRezero=true;/);
 });
 
 test('re-zeroing sets independent display origins while original event matching and drag timestamps remain intact',()=>{
@@ -574,7 +575,7 @@ test('shared panning coalesces movement into a single frame and cancels pending 
  const ctx=vm.createContext({batch,stage:'slice',busy:false,requestAnimationFrame:fn=>{frames.push(fn);return frames.length;},
   sliceViewState:()=>({duration:900,requested:300,view:{start:batch.sliceWindowStart,end:batch.sliceWindowStart+300,span:300}}),
   updateBatchSliceScale:()=>redraws.push(batch.sliceWindowStart),updateSliceCursor(){}});
- vm.runInContext(part('function sliceOverviewView(', 'function sliceAxisUnit(')+part('let slicePanFrame=', 'function attachSliceNavigation('),ctx);
+ vm.runInContext(part('function sliceOverviewView(', 'function sliceAxisUnit(')+part('let slicePanFrame=', '// Pan the shared time window'),ctx);
  assert.equal(ctx.panSliceByPixels(100,300),true);assert.equal(ctx.panSliceByPixels(50,300),true);
  assert.equal(batch.sliceAutoZoomPending,null);assert.equal(frames.length,1);frames.shift()();
  assert.deepEqual(redraws,[150]);
@@ -679,4 +680,28 @@ test('changing inclusion refits to current included bounds without waiting on ex
  ctx.selectSliceTargets([long,short]);assert.deepEqual(zooms,[1200]);assert.ok(batch.sliceAutoZoomPending);
  long.state='done';long.sliceDesired=null;ctx.flushBatchSliceAutoZoom();assert.deepEqual(zooms,[1200,6000]);
  ctx.sliceAutoZoomEnabled=false;ctx.selectSliceTargets([short]);assert.deepEqual(zooms,[1200,6000]);
+});
+
+test('left and right arrow keys pan all traces without interfering with form controls or other pages',()=>{
+ const pans=[],listeners={},doc={querySelector:()=>null,addEventListener:(type,fn)=>listeners[type]=fn};
+ const ctx=vm.createContext({document:doc,stage:'slice',busy:false,panSliceByPixels:(...args)=>{pans.push(args);return true;}});
+ vm.runInContext(part('function handleSliceArrowKey(', '// Horizontal scroll navigates'),ctx);
+ let prevented=0;
+ const key=(key,extra={})=>listeners.keydown({key,target:{closest:()=>null},preventDefault(){prevented++;},...extra});
+ key('ArrowRight');key('ArrowLeft');
+ assert.deepEqual(pans,[[20,100],[-20,100]]);
+ for(const extra of [{ctrlKey:true},{shiftKey:true},{target:{closest:()=>({})}},{defaultPrevented:true}])key('ArrowRight',extra);
+ key('ArrowUp');ctx.stage='tracking';key('ArrowRight');ctx.stage='slice';ctx.busy=true;key('ArrowRight');
+ ctx.busy=false;doc.querySelector=()=>({});key('ArrowRight');
+ assert.equal(pans.length,2);assert.equal(prevented,2);
+});
+test('excluded rows replace QC badges with an explicit label without removing their data',()=>{
+ const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8'),css=fs.readFileSync(require.resolve('../batch.css'),'utf8');
+ assert.match(js,/el\('span','slice-excluded-label','Excluded'\)/);
+ assert.match(css,/\.slice-recording\.slice-unchecked \.slice-recording-scores>:not\(\.slice-excluded-label\)\{display:none\}/);
+ assert.match(css,/\.slice-recording\.slice-unchecked \.slice-excluded-label\{display:block\}/);
+ assert.match(css,/\.slice-recording\.slice-unchecked \.slice-recording-trace\{filter:grayscale\(1\);opacity:\.57\}/);
+ assert.match(html,/class="slice-trim-fields"><input id="sliceTrimStart"/);
+ assert.match(html,/aria-label="Retained start in minutes"/);
+ assert.match(html,/aria-label="Retained end in minutes"/);
 });

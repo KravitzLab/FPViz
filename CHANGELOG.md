@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.45.29
+- Rename Re-zero to Auto-zero and enable it for newly loaded recordings by default. Use Filter non-event data for event-window slicing.
+- Simplify the trim range inputs, add left/right arrow-key panning, and replace unchecked recording QC badges with an Excluded label and slightly darker gray traces.
+
 ## 0.45.28
 - Auto-zoom fits only included recordings, including when checkboxes change; excluded edits do not move the viewport. Brighten gray excluded traces and QC badges.
 

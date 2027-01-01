@@ -12,5 +12,5 @@ test('every in-app help topic has a schematic, working related links, and access
  for(const id of ['quality','qcref','qcreview','methods','processing','slice','spectral','load','tracking'])assert.ok(ctx.topics[id].some(x=>typeof x==='string'&&x.startsWith('<details')),id+' needs details');
  assert.match(ctx.topics.quality.join(' '),/Peak points = 70/);
  assert.match(ctx.topics.qcref.join(' '),/Reference points = 30/);
- assert.match(ctx.topics.slice.join(' '),/Retain only event-related data/);
+ assert.match(ctx.topics.slice.join(' '),/Filter non-event data/);
 });

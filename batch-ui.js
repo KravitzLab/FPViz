@@ -444,7 +444,7 @@ function updateBatchSliceScale(){
     if(tick.fraction>.999)label.classList.add('last');
     return label;
   }));
-  const caption=$('sliceBatchAxisCaption');if(caption)caption.textContent=(sliceRezero?'Re-zeroed time (':'Time (')+sliceAxisUnit(view).label+')';
+  const caption=$('sliceBatchAxisCaption');if(caption)caption.textContent=(sliceRezero?'Auto-zeroed time (':'Time (')+sliceAxisUnit(view).label+')';
   for(const row of batch.rows)if(!updateCompactSliceViewport(row,view))refreshSliceRecordingRow(row);
   if(durationChanged&&!batch.sliceSliderDragging)syncBatchSliceFields();
   refreshSliceViewToolbar();
@@ -812,6 +812,7 @@ function refreshSliceRecordingRow(row){
   }
   const percent=emptyEvent?0:blocked?null:ready?100*data.info.n/data.info.raw_n:null;
   scores.append(sliceRetention(percent));
+  const excluded=el('span','slice-excluded-label','Excluded');excluded.title='Not included in analysis or exports';scores.append(excluded);
   const pending=!!row.sliceDesired;
   const notes=[...(data.errors??[]),...(data.warnings??[]),...(blocked?['Excluded from analysis: '+row.sliceError]:[])];
   if(pending||!ready||blocked||notes.length){
@@ -830,7 +831,7 @@ function refreshSliceRecordingRow(row){
     const clock=slicePreviewClock(data.info,sliceRezero,sliceClockOrigin(data.info)),canvas=el('canvas','slice-compact-canvas');
     canvas.setAttribute('role','img');
     canvas.setAttribute('aria-label','Processed Z-score and retained events: '+row.record.path);
-    canvas.setAttribute('aria-description','Mouse drag removes data from this recording only. Swipe or scroll horizontally to pan all traces. Click to edit only this recording.');
+    canvas.setAttribute('aria-description','Mouse drag removes data from this recording only. Swipe, scroll horizontally, or use the left and right arrow keys to pan all traces. Click to edit only this recording.');
     canvas.draw=()=>drawCompactSlice(canvas,data.slicePreview,clock,view,sliceTraceColor(row.index),row.sliceWorkflow?.events?.channels,sliceEventsVisible);
     attachCompactSliceDrag(canvas,body,row,clock,view);
     attachSliceNavigation(canvas,()=>canvas.getBoundingClientRect(),()=>{row.slicePanCanvas=canvas;},tap=>{
