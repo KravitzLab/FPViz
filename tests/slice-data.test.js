@@ -199,3 +199,15 @@ test('elapsed trim endpoints are relative to each raw start and clamp at the rec
  assert.equal(e('slice_workflow_plans',{trimStop:1800})[3].samples,7200);
  assert.equal(e('slice_workflow_plans',{trimStart:300,trimStop:200})[3].samples,0);
 });
+
+test('disabled trim restores the full timing range without restoring manual artifacts or event filtering',()=>{
+ const e=eFixture();
+ const rule={trimStart:120,trimStop:500,trimEnabled:true,artifacts:[{start:170,end:180}],events:{before:60,after:60,channels:['Input1']}};
+ const enabled=e('slice_workflow_plans',rule);
+ const disabled=e('slice_workflow_plans',{...rule,trimEnabled:false});
+ assert.equal(disabled[1].samples,7200);
+ assert.ok(disabled[2].samples<disabled[1].samples);
+ assert.deepEqual(disabled[3].intervals.map(r=>[r.start,r.end]),[[40,169.9],[180.1,220]]);
+ assert.deepEqual(enabled[3].intervals.map(r=>[r.start,r.end]),[[120,169.9],[180.1,220]]);
+ assert.deepEqual(e('slice_workflow_plans',rule),enabled);
+});

@@ -286,7 +286,7 @@ main.batch-mode #loadStatus { margin:6px 0; }
 /* Auto-applied batch slicing, with QC comparison on each recording. */
 #qcExclusions.auto-batch-slice .slice-tile-score{display:none}
 #qcExclusions.auto-batch-slice .slice-tile-head{grid-column:1/-1}
-#sliceUseVisible{font-size:11px;padding:4px 7px;width:100%;background:transparent}
+#sliceAutoZoom{font-size:11px;padding:4px 7px;width:100%;background:transparent}
 #sliceSelectAllLabel{display:flex;gap:5px;align-items:center;font-size:12px;white-space:nowrap}
 #sliceSelectAllLabel[hidden]{display:none}
 #sliceSelectAll,.slice-recording-check{accent-color:var(--accent2);margin:0;width:14px;height:14px;flex:none}
@@ -321,3 +321,19 @@ main.batch-mode #loadStatus { margin:6px 0; }
 #sliceShowEvents[aria-pressed=true]{color:#ff9229;border-color:#ff9229;background:#ff922916}
 :root[data-theme=light] #sliceShowEvents[aria-pressed=true]{color:#b75a04;border-color:#cf721c}
 @media(max-width:760px){#qcExclusions #sliceStep0{grid-column:1/-1}}
+
+/* Trim slider accepts both track clicks and handle dragging. */
+#qcExclusions .slice-score-tile{cursor:pointer}
+#qcExclusions .slice-score-tile.mixed{border-color:var(--accent2);border-style:dashed}
+#qcExclusions .slice-trim-slider{touch-action:none;cursor:ew-resize;height:20px;margin:0 3px}
+#qcExclusions .slice-trim-slider .slice-trim-rail{top:8px}
+#qcExclusions .slice-trim-slider input{height:20px}
+#qcExclusions #sliceStep1:not(.active):not(.mixed) .slice-trim-slider{opacity:.67}
+#qcExclusions .slice-trim-fields{gap:4px 6px;align-items:center;flex-wrap:nowrap}
+#qcExclusions .slice-trim-fields input[type=number]{width:57px}
+.slice-trim-unit{font-size:11px;color:var(--muted)}
+#qcExclusions .slice-switch input:indeterminate+span{border-color:var(--accent2)}
+#qcExclusions .slice-switch input:indeterminate+span::after{background:var(--accent2);transform:translateX(7px)}
+#qcExclusions .slice-reset-switch input:indeterminate+span::after{transform:translateX(5px)}
+
+@media(max-width:520px){#qcExclusions #sliceStep1{grid-column:1/-1}}

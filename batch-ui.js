@@ -108,7 +108,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.45.11');
+      worker = new Worker('batch-worker.js?v=0.45.12');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -492,16 +492,25 @@ function updateBatchAutoSliceControls(){
   $('applySlice').hidden=$('applySliceAll').hidden=true;
   $('undoSlice').hidden=false;$('undoSlice').disabled=busy||!batch.sliceUndoStack?.length;
   $('undoSlice').textContent='↶ Undo';$('redoSlice').disabled=busy||!batch.sliceRedoStack?.length;
-  for(const id of ['sliceAllData','sliceTrimStart','sliceTrimEnd','sliceTrimLow','sliceTrimHigh','sliceUseVisible','sliceAutoQC','sliceQCThreshold','sliceQCWindow','sliceEventEnabled','sliceEventChannel','sliceEventWindow'])$(id).disabled=!enabled;
+  for(const id of ['sliceAllData','sliceTrimStart','sliceTrimEnd','sliceTrimLow','sliceTrimHigh','sliceTrimEnabled','sliceAutoZoom','sliceAutoQC','sliceQCThreshold','sliceQCWindow','sliceEventEnabled','sliceEventChannel','sliceEventWindow'])$(id).disabled=!enabled;
   const rules=targets.map(rowSliceWorkflow);
-  const full=rule=>!rule.trimStart&&!rule.trimEnd&&rule.trimStop==null&&!rule.autoQC&&!rule.events&&!rule.artifacts?.length&&!rule.legacyKeep?.length;
-  $('sliceAllData').checked=rules.length>0&&rules.every(full);
-  $('sliceAllData').indeterminate=rules.some(full)&&!rules.every(full);
-  for(const [id,key] of [['sliceAutoQC','autoQC'],['sliceEventEnabled','events']]){
-    $(id).indeterminate=rules.some(r=>!!r[key])&&rules.some(r=>!r[key]);
+  function controlState(id,check){
+    const yes=rules.some(check),all=rules.length>0&&rules.every(check);
+    $(id).checked=all;$(id).indeterminate=yes&&!all;
+    return {all,mixed:yes&&!all};
   }
-  const active=[$('sliceAllData').checked,!!(sliceWorkflow.trimStart||sliceWorkflow.trimEnd||sliceWorkflow.trimStop!=null||sliceWorkflow.legacyKeep?.length),!!(sliceWorkflow.autoQC||sliceWorkflow.artifacts.length),!!sliceWorkflow.events];
-  active.forEach((value,i)=>$('sliceStep'+i).classList.toggle('active',value));
+  const states=[controlState('sliceAllData',sliceWorkflowIsFull),controlState('sliceTrimEnabled',sliceTrimActive),
+    controlState('sliceAutoQC',r=>!!r.autoQC),controlState('sliceEventEnabled',r=>!!r.events)];
+  states.forEach(({all,mixed},i)=>{
+    $('sliceStep'+i).classList.toggle('active',all);
+    $('sliceStep'+i).classList.toggle('mixed',mixed);
+  });
+  const pending=batch.sliceAutoZoomPending;
+  if(pending&&!busy&&pending.every(row=>row.state==='done'&&!row.sliceDesired)){
+    batch.sliceAutoZoomPending=null;
+    zoomToRetainedSlice(pending.filter(row=>row.sliceReady).map(row=>row.data.info));
+  }
+  $('sliceAutoZoom').textContent=batch.sliceAutoZoomPending?'Auto-zoom…':'Auto-zoom';
   refreshSliceViewToolbar();
 }
 function selectSliceTargets(rows){
@@ -542,7 +551,8 @@ function editBatchSliceWorkflow(edit,kind){
   const targets=batchSliceTargets();
   if(!targets.length)return;
   const before=structuredClone(sliceWorkflow);edit();
-  const fields=kind==='trim'?['trimStart','trimEnd','trimStop','legacyKeep']:
+  const fields=kind==='trim'?['trimStart','trimEnd','trimStop','legacyKeep','trimEnabled']:
+    kind==='trimEnabled'?['trimEnabled']:
     kind==='autoQC'||kind==='events'||kind==='artifacts'?[kind]:
     Object.keys(sliceWorkflow).filter(key=>JSON.stringify(before[key])!==JSON.stringify(sliceWorkflow[key]));
   // Patch the changed rule only; other rules and individual artifacts
@@ -791,7 +801,7 @@ async function inspectRecording(row, targetStage=stage) {
 function copySliceRules(source,target){
   return {...emptySliceWorkflow(),
     artifacts:structuredClone(target.artifacts??[]),
-    trimStart:source.trimStart,trimEnd:source.trimEnd,...(source.trimStop!==undefined?{trimStop:source.trimStop}:{}),
+    trimStart:source.trimStart,trimEnd:source.trimEnd,...(source.trimStop!==undefined?{trimStop:source.trimStop}:{}),...(source.trimEnabled!==undefined?{trimEnabled:source.trimEnabled}:{}),
     autoQC:structuredClone(source.autoQC??null),events:structuredClone(source.events??null)};
 }
 $('applySliceAll').onclick=()=>task(async()=>{

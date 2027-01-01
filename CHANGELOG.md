@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.45.12
+- Make both trim handles snap to five-minute increments, allow nearest-handle track clicks, and retain the exact acquisition endpoint.
+- Add Auto-zoom to the retained original-clock bounds after processing; replace Use visible window.
+- Toggle slicing rules by clicking their cards or switches. Trim disable/enable preserves per-recording endpoints and other rules; show one minutes unit.
+
 ## 0.45.11
 - Slice Data: enlarge QC badges and color the sliced score by its change relative to full QC, with a signed point-change arrow.
 - Adapt time ticks to seconds, minutes or hours at the visible zoom; brighten all retained event markers and add a display-only Events toggle.

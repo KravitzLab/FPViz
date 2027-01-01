@@ -4013,7 +4013,8 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
     const stop=workflow.trimStop==null?last-trimEnd:Math.min(last,first+Math.max(0,Number(workflow.trimStop)||0));
     const trimmed=clean([{start:first+trimStart,end:stop}],'include');
     const legacy=workflow.legacyKeep?.length?clean(workflow.legacyKeep,'include'):full;
-    const timeKeep=intersect(legacy,trimmed);
+    // A disabled trim keeps its configured endpoints for a future re-enable.
+    const timeKeep=workflow.trimEnabled===false?full:intersect(legacy,trimmed);
     const make=(keep,exclude)=>!keep.length?[{mode:'exclude',start:first,end:last}]:
       [...(keep.length===1&&keep[0].start===first&&keep[0].end===last?[]:keep),...exclude];
     const eventKeep=workflow.events?intersect(timeKeep,sliceEventGroups(session,workflow.events).ranges):timeKeep;
