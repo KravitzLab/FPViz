@@ -1,0 +1,74 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
+const part=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
+const plain=x=>JSON.parse(JSON.stringify(x));
+function context(extra={}){
+  const c=vm.createContext({structuredClone, ...extra});
+  vm.runInContext(part('function canonicalProcessing(','function adjustProcessing(')+part('function validateProcessingChoice(','$(\'processingDialogForm\').onsubmit')+part('function applyProcessingSettings(','function qualityFactorLabel('),c);
+  return c;
+}
+test('portable recipe round trips custom, default and disabled filters without private or file-specific fields',()=>{
+  const c=context();
+  for(const filter of [null,{mode:'default'},{low:null,high:1.5},{low:.05,high:2},{low:.1,high:null}]){
+    const options={...c.defaultProcessingOptions(),motionMethod:'lowess',percentile:35,filter,startStep:2,endStep:12,ranges:[{start:0,end:10}],name:'subject.csv'};
+    const json=c.serializeProcessingSettings(options);
+    assert.deepEqual(plain(c.parseProcessingSettings(json)),{fitMethod:'fast',motionMethod:'lowess',percentile:35,filter});
+    assert.doesNotMatch(json,/startStep|endStep|ranges|subject\.csv/);
+  }
+});
+test('malformed, incompatible, and scientifically invalid recipe files are rejected before changes',()=>{
+  const c=context(),v=JSON.parse(c.serializeProcessingSettings(c.defaultProcessingOptions()));
+  for(const value of ['{broken','null','{}',JSON.stringify({...v,version:2})])
+    assert.throws(()=>c.parseProcessingSettings(value),/JSON|compatible/);
+  for(const change of [{fitMethod:'legacy'},{motionMethod:'bad'},{percentile:37},{percentile:105},{percentile:'25'},{filter:{}},{filter:{low:0,high:1}},{filter:{low:4,high:2}},{filter:{low:null,high:null}},{filter:{low:'1',high:2}}])
+    assert.throws(()=>c.parseProcessingSettings(JSON.stringify({...v,processing:{...v.processing,...change}})),/fit|method|percentile|filter|cutoff|Cutoff/);
+});
+test('loading a recipe before data updates the real import defaults, and saving uses the visible recipe',async()=>{
+  const nodes={loadProcessingWorkflow:{dataset:{},replaceChildren(v){this.flow=v}},loadProcessingNote:{},saveProcessingSettings:{},loadProcessingSettings:{}};
+  const messages=[],downloads=[],c=context({stage:'load',info:null,busy:false,batch:null,loadProcessingOptions:{fitMethod:'fast',motionMethod:'ols',percentile:25,filter:{mode:'default'}},
+    processingDialog:{open:false},openQualityHelp:null,$:id=>nodes[id],
+    processingSchematic:(s,options)=>options,status:(...args)=>messages.push(args),download:(...args)=>downloads.push(args)});
+  const json=c.serializeProcessingSettings({fitMethod:'fast',motionMethod:'lowess',percentile:40,filter:null});
+  await c.loadProcessingPreset({size:json.length,text:async()=>json});
+  assert.equal(c.loadProcessingOptions.motionMethod,'lowess');assert.equal(c.loadProcessingOptions.percentile,40);assert.equal(c.loadProcessingOptions.filter,null);
+  assert.equal(nodes.loadProcessingWorkflow.flow.percentile,40);
+  c.saveProcessingPreset();assert.equal(downloads[0][0],'FPViz-processing-settings.json');
+  assert.equal(c.parseProcessingSettings(downloads[0][1]).percentile,40);
+  await c.loadProcessingPreset({size:7,text:async()=>'{oops'});
+  assert.equal(messages.at(-1)[1],'error');assert.equal(c.loadProcessingOptions.percentile,40);
+});
+test('loading a recipe into a batch validates all included recordings first and preserves fit bounds, manual slices, and excluded rows',()=>{
+  const rows=[0,1,2].map(i=>({state:'done',record:{path:i+'.csv'},data:{info:{first:0,last:3600,rate:i===1?4:10,duration:3600},spectra:[{jitter:.001}]},options:{startStep:i,endStep:8,fitMethod:'fast',motionMethod:'ols',percentile:25,filter:{mode:'default'},ranges:[{start:60,end:120}]},sliceIncluded:i!==2}));
+  const changed=[],c=context({batch:{rows,active:null},info:null,loadProcessingOptions:{},processingDialog:{open:false},
+    batchIncludedRows:()=>rows.filter(r=>r.sliceIncluded),FPVizBatch:require('../batch.js'),recordingName:r=>r.path,
+    enqueueRecord:(row,opt)=>{changed.push(row);row.options=opt;},updateBatchControls(){},renderBatch(){},pumpBatch(){}});
+  const edit={state:rows[0].data.info,row:rows[0],original:c.canonicalProcessing(rows[0].options)};
+  const opt={...edit.original,percentile:35,filter:{low:null,high:3}};
+  assert.throws(()=>c.applyProcessingSettings(edit,opt,{preserveFitWindow:true}),/1\.csv.*No settings changed/);
+  assert.equal(changed.length,0);assert.equal(rows[0].options.percentile,25);
+  c.applyProcessingSettings(edit,{...opt,filter:{low:null,high:1.5}},{preserveFitWindow:true});
+  assert.deepEqual(changed,rows.slice(0,2));
+  assert.deepEqual(rows.map(r=>r.options.startStep),[0,1,2]);assert.deepEqual(rows.map(r=>r.options.percentile),[35,35,25]);
+  assert.deepEqual(plain(rows[1].options.ranges),[{start:60,end:120}]);
+  assert.equal(c.loadProcessingOptions.startStep,0);assert.equal(c.loadProcessingOptions.endStep,null);
+});
+test('bleaching explanation is an accessible illustration rather than a solver selector; FPX is a separate tab',()=>{
+  assert.match(html,/<dialog id="bleachingHelp"[\s\S]*?<svg role="img"[\s\S]*?Raw fluorescence[\s\S]*?After subtraction[\s\S]*?<\/dialog>/);
+  assert.doesNotMatch(html,/value="legacy"|fpviz-fit-method|adjustFitMethod/);
+  assert.match(html,/key==='fit'\?\$\('bleachingHelp'\)\.showModal\(\)/);
+  assert.match(html,/href="https:\/\/kravitzlab\.github\.io\/FPX\/" target="_blank" rel="noopener noreferrer"/);
+});
+test('single load preview requests filtered data and the actual QC report, never the raw or tracking preview',()=>{
+  const source=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8'),calls=[],children=[];
+  const info={name:'test.csv',duration:900,rate:10,norm:true,event_file:'Events.csv',channels:[{id:'CH1'}]};
+  const el=(tag,cls,text)=>({tag,cls,text,children:[],append(...nodes){this.children.push(...nodes)}});
+  const holder=el('div'),plots=[{series:[{y:[1,2]}]}],reports=[{id:'CH1',score:{value:90},plots:{},suggestions:[],windows:[]}];
+  const ctx=vm.createContext({info,stage:'load',el,$:()=>holder,formatPeakTime:()=>'',processingOptions:()=>({}),fitWindow:()=>({}),
+    channelOverview:(row,channel,index,stage)=>{children.push({row,channel,index,stage});return el('div')},
+    FPVizEngine:{artifactReviewRange:x=>x},call:(op,args)=>{calls.push([op,args]);return op==='plots'?plots:op==='quality_data'?reports:[];}});
+  vm.runInContext(source.slice(source.indexOf('function renderSingleLoadPreview('),source.indexOf('function renderBatch()')),ctx);
+  ctx.renderSingleLoadPreview();
+  assert.equal(holder.hidden,false);assert.equal(calls[0][0],'plots');assert.equal(calls[0][1].stage,'norm');assert.equal(calls[0][1].processed,true);
+  assert.equal(children[0].row.data.norm,plots);assert.equal(children[0].row.data.quality[0].score.value,90);assert.equal(children[0].stage,'load');
+});

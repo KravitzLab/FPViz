@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.45.35
+- Save and load portable JSON processing recipes on Load data; preserve recording-specific fit windows and slicing. Add a link to the companion FPX workflow explorer.
+- Remove the selectable legacy bleaching solver and show an illustrated explanation of bleaching correction instead. Keep the existing numerical fallback for ill-conditioned fits.
+- Keep the Add/Replace import pane on the left after loading and show compact processed Z-score previews, QC shields and events in the right column.
+
 ## 0.45.34
 - Move the editable processing recipe onto Load data with per-step explanations. Remove photometry and tracking preview panes and use compact batch import status rows instead. Disable analysis tabs before data are loaded.
 - Remove the Pre-Processing tab; open the exact Full or Slice QC report from its shield in Slice Data, retaining score components, diagnostic plots, review flags, and the processed trace. Keep batch QC plot and PDF report tools in Export.

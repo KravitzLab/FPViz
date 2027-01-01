@@ -16,18 +16,28 @@ test('Load Data has the processing workflow and no photometry or tracking previe
   assert.doesNotMatch(load,/id="(?:photoPreview|trackingPreview|openTrackingPreview)"/);
   assert.doesNotMatch(html,/function renderLoadPreviews/);
 });
-test('batch Load Data lists the recording status without rendering plots',()=>{
-  const row={record:{path:'example/Fluorescence.csv',photo:{name:'Fluorescence.csv'}},index:0,card:element(),
-    state:'done',data:{info:{channels:[],raw_first:0,raw_last:100,rate:30,input:{periods:[]},tracking:true,event_file:'Events.csv'},raw:[{}, {series:[]}] }};
+test('batch Load Data shows processed previews and attachment status without raw or tracking plots',()=>{
+  const channel={id:'CH1',label:'CH1'},row={record:{path:'example/Fluorescence.csv',photo:{name:'Fluorescence.csv'}},index:0,card:element(),
+    state:'done',data:{info:{norm:true,channels:[channel],raw_first:0,raw_last:100,rate:30,input:{periods:[]},tracking:true,event_file:'Events.csv'},raw:[{}, {series:[]}],norm:[{series:[{y:[1,2,3]}]}]}};
   const calls=[],ctx=vm.createContext({stage:'load',batch:{active:null},el,openQualityHelp:null,batchCharts:{remove(){}},
-    formatPeakTime:()=>'',acquisitionNote:()=>'',channelOverview:()=>assert.fail('No load preview'),
-    miniChart:()=>assert.fail('No load preview'),inspectRecording:async(...args)=>calls.push(args)});
-  vm.runInContext(part(batchSource,'function batchRowVisible(','function rowSliceWorkflow(')+part(batchSource,'function recordingName(','function renderBatch()'),ctx);
+    formatPeakTime:()=>'',acquisitionNote:()=>'',channelOverview:(...args)=>{calls.push(args);return el('div','processed','Actual processed trace');},
+    miniChart:()=>assert.fail('No raw/tracking preview'),inspectRecording:async(...args)=>calls.push(args)});
+  vm.runInContext(part(batchSource,'function batchRowVisible(','function rowSliceWorkflow(')+part(batchSource,'function recordingName(','function clearSingleLoadPreview('),ctx);
   ctx.refreshBatchRow(row);
-  const status=row.card.children[1].children[0];
-  assert.match(status.text,/Tracking attached · Events attached · Ready for Slice Data/);
-  assert.equal(row.card.children[1].children.length,1);
-  row.card.onclick();assert.deepEqual(calls,[[row]]);
+  const [meta,body]=row.card.children;
+  assert.match(meta.children.at(-1).text,/Tracking attached · Events attached · Processed/);
+  assert.equal(body.children[0].text,'Actual processed trace');
+  assert.deepEqual(calls[0],[row,channel,0,'load']);
+  assert.equal(row.card.onclick,null);
+  const open=meta.children.find(e=>e.cls==='batch-open');open.onclick({stopPropagation(){}});assert.deepEqual(calls[1],[row]);
+});
+test('batch overview mounts in the right Load Data pane, then returns to shared analysis area',()=>{
+  const original={},overview={parentElement:original},holder={append(v){v.parentElement=this}},plotArea={after(v){v.parentElement=original}};
+  const ctx=vm.createContext({stage:'load',$:id=>({batchOverview:overview,loadPreviews:holder,plotArea})[id]});
+  vm.runInContext(part(batchSource,'function mountBatchOverview(','function updateBatchControls('),ctx);
+  ctx.mountBatchOverview();assert.equal(overview.parentElement,holder);
+  ctx.stage='slice';ctx.mountBatchOverview();assert.equal(overview.parentElement,original);
+  assert.match(html,/id="importAdd" type="checkbox" role="switch"/);
 });
 test('batch detail loads the selected recording before switching to its requested stage',async()=>{
   const row={state:'done',data:{info:{}},options:{},record:{path:'selected.csv'}};

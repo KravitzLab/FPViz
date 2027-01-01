@@ -520,7 +520,7 @@ main.batch-mode #slice.active #sliceWorkspace{height:100%;min-height:0;display:f
 
 /* Load data is the setup page: one import card and the processing recipe,
    with a text-only inventory after a batch is loaded. */
-#load .load-grid{grid-template-columns:minmax(235px,270px) minmax(0,1fr);grid-auto-rows:auto;align-items:start}
+#load .load-grid{display:grid;grid-template-columns:minmax(235px,270px) minmax(0,1fr);grid-auto-rows:auto;align-items:start}
 #load .load-processing{min-width:0;padding:16px}
 #load .load-processing h2{font-size:17px;margin:0 0 14px}
 #loadProcessingWorkflow .processing-schematic{gap:10px}
@@ -529,10 +529,23 @@ main.batch-mode #slice.active #sliceWorkspace{height:100%;min-height:0;display:f
 #loadProcessingWorkflow .processing-flow button{min-height:42px}
 #loadProcessingNote{margin:12px 0 0;line-height:1.6}
 #loadProcessingWorkflow .qc-help,.slice-qc-dialog .qc-help{border:1px solid var(--border);background:transparent;border-radius:50%;width:18px;height:18px;padding:0;color:var(--muted);font-size:11px;line-height:1}
-main.batch-mode #load .load-processing{margin-top:12px}
-main.batch-mode:has(#load.active) #batchRows{gap:4px}
-main.batch-mode:has(#load.active) #batchRows .batch-card{padding:7px 12px;gap:12px;grid-template-columns:minmax(160px,1fr) minmax(0,1fr)}
-main.batch-mode:has(#load.active) #batchRows .batch-meta{align-content:center;gap:1px}
+#load .load-right{min-width:0}
+main.batch-mode #load .load-controls{padding:10px 12px;margin-bottom:12px;border:1px solid var(--border);background:var(--panel);border-radius:9px}
+main.batch-mode #load .upload-zone{display:grid;min-height:108px;gap:4px;padding:9px 12px}
+main.batch-mode #load .upload-zone>.hint{display:block}
+main.batch-mode #load .browse-row{margin:0}
+main.batch-mode #load .import-mode{margin-top:8px}
+main.batch-mode #load .load-processing{margin-top:0}
+#loadPreviews #batchRows{gap:8px}
+#loadPreviews .batch-card{padding:10px 12px;gap:12px;grid-template-columns:minmax(120px,185px) minmax(0,1fr)}
+#loadPreviews .batch-meta{align-content:center;gap:4px}
+#loadPreviews .batch-channel.load-processed-channel{display:grid;align-items:center;grid-template-columns:45px minmax(0,1fr);gap:8px}
+#loadPreviews .load-processed-channel .slice-mini-shield{width:40px;height:40px}
+#loadPreviews .load-processed-channel .batch-caption .batch-channel-name{flex:auto;margin-right:auto}
+#loadPreviews .load-processed-channel .batch-plot canvas{height:92px}
+#loadPreviews .single-load-card{margin:0 0 12px}
+#loadPreviews .batch-tools{padding-top:0}
+@media(max-width:650px){#loadPreviews .batch-card{grid-template-columns:minmax(0,1fr)}#loadPreviews .batch-meta{border-right:0;padding-right:0}}
 .workflow-tabs button[data-tab]:disabled{color:var(--muted);opacity:.35;cursor:not-allowed}
 button.slice-row-badge{border:0;padding:0;background:none;border-radius:5px;font:inherit;color:var(--grade);cursor:pointer}
 button.slice-row-badge:hover .slice-mini-shield,button.slice-row-badge:focus-visible .slice-mini-shield{filter:brightness(1.2)}
@@ -551,3 +564,27 @@ button.slice-row-badge:focus-visible{outline:1px solid var(--accent2);outline-of
   #load .load-grid{grid-template-columns:minmax(0,1fr)}
   .slice-qc-dialog .slice-qc-card{grid-template-columns:minmax(0,1fr);gap:8px}
 }
+
+
+/* Portable presets and the companion workflow explorer. */
+.load-workflow-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+#load .load-workflow-heading h2{margin:0}
+.processing-preset-actions{display:flex;gap:6px;flex-wrap:wrap}
+.processing-preset-actions button{font-size:12px;padding:6px 10px}
+#load .fpx-intro{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;border-top:1px solid var(--border);margin-top:16px;padding-top:15px}
+.fpx-intro>div{flex:1 1 280px}
+.fpx-intro strong{font-size:14px}
+#load .fpx-intro p{margin:4px 0 0;line-height:1.55}
+.fpx-link{color:var(--accent2);font-weight:650;white-space:nowrap;text-decoration:none;border:1px solid var(--accent);border-radius:6px;padding:8px 12px;background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.fpx-link:hover{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.bleaching-help{width:min(555px,calc(100vw - 28px))}
+.bleaching-help .splithead button{font-size:12px;padding:5px 10px}
+.bleaching-figure{margin:16px 0 0}
+.bleaching-figure svg{display:block;width:100%;height:auto;background:var(--bg);border:1px solid var(--border);border-radius:8px}
+.bleaching-figure figcaption{margin-top:8px;line-height:1.5}
+.bleach-label{fill:var(--text);font-size:12px;font-weight:600}
+.bleach-caption{fill:var(--muted);font-size:11px}
+.bleach-axis,.bleach-zero{stroke:var(--border);stroke-width:1;fill:none}
+.bleach-zero{stroke-dasharray:3 4}
+.bleach-signal{stroke:var(--accent2);stroke-width:1.5;fill:none;stroke-linejoin:round}
+.bleach-fit{stroke:var(--warn);stroke-width:2;fill:none;stroke-dasharray:5 3}
