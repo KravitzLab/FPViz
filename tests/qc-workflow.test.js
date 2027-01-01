@@ -306,7 +306,7 @@ test('dragging to reject an artifact edits only that recording, even while other
 test('compact drag uses original acquisition time within a zoom, including reverse drags and cancellation',()=>{
  const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
  const row={sliceReady:true},batch={rows:[row]},commits=[],clicks=[],refreshes=[],marks=[];
- const ctx=vm.createContext({batch,busy:false,sliceDragMode:'artifacts',el:()=>({style:{},remove(){this.removed=true;}}),addBatchSliceArtifact:(...args)=>{commits.push(args);return true;},editSliceRecording:r=>clicks.push(r),refreshSliceRecordingRow:r=>refreshes.push(r)});
+ const ctx=vm.createContext({batch,busy:false,stage:'slice',orderSliceRows(){},sliceDragMode:'artifacts',el:()=>({style:{},remove(){this.removed=true;}}),addBatchSliceArtifact:(...args)=>{commits.push(args);return true;},editSliceRecording:r=>clicks.push(r),refreshSliceRecordingRow:r=>refreshes.push(r)});
  vm.runInContext(js.slice(js.indexOf('function compactSliceTime('),js.indexOf('function refreshBatchSliceEventOptions(')),ctx);
  vm.runInContext(js.slice(js.indexOf('function attachCompactSliceDrag('),js.indexOf('function refreshSliceRecordingRow(')),ctx);
  const canvas={isConnected:true,getBoundingClientRect:()=>({left:50,width:600}),setPointerCapture:id=>assert.equal(id,1)};
@@ -513,7 +513,7 @@ test('re-zeroing sets independent display origins while original event matching 
 test('pointer drag always removes data regardless of the sidebar operation, and click still selects one trace',()=>{
  const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
  const row={sliceReady:true},batch={rows:[row]},calls=[],marks=[],clicks=[];
- const ctx=vm.createContext({batch,busy:false,
+ const ctx=vm.createContext({batch,busy:false,stage:'slice',orderSliceRows(){},
   el:(tag,cls)=>({cls,style:{},remove(){}}),addBatchSliceArtifact:(...args)=>{calls.push(args);return true;},editSliceRecording:r=>clicks.push(r),refreshSliceRecordingRow(){}});
  vm.runInContext(js.slice(js.indexOf('function compactSliceTime('),js.indexOf('function refreshBatchSliceEventOptions(')),ctx);
  vm.runInContext(js.slice(js.indexOf('function attachCompactSliceDrag('),js.indexOf('function refreshSliceRecordingRow(')),ctx);
@@ -704,4 +704,49 @@ test('excluded rows replace QC badges with an explicit label without removing th
  assert.match(html,/class="slice-trim-fields"><input id="sliceTrimStart"/);
  assert.match(html,/aria-label="Retained start in minutes"/);
  assert.match(html,/aria-label="Retained end in minutes"/);
+});
+
+test('slice sorting uses displayed QC, retained percent and inclusion without altering recording identity or load order',()=>{
+ const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
+ const make=(name,full,slice,kept,include=true)=>({record:{name},sliceIncluded:include,card:{name},
+  data:{fullQuality:{reports:full==null?[]:[{score:{value:full}},{score:{value:full+1}}]},quality:slice==null?[]:[{score:{value:slice}}],
+  info:{norm:true,n:kept,raw_n:100},slicePreview:{plots:[{}]}}});
+ const a=make('Sample 10',100,60,40),b=make('Sample 2',80,96,80),c=make('Sample 1',99,99,99,false),d=make('Sample 3',null,null,20);
+ const rows=[a,b,c,d],ctx=vm.createContext({recordingName:record=>record.name});
+ vm.runInContext(js.slice(js.indexOf('function sliceLowestQuality('),js.indexOf('function orderSliceRows(')),ctx);
+ const sorted=mode=>Array.from(ctx.sortedSliceRows(rows,mode));
+ assert.deepEqual(sorted('input'),rows);
+ assert.deepEqual(sorted('name'),[c,b,d,a]);
+ assert.deepEqual(sorted('full-desc'),[a,b,c,d]);
+ assert.deepEqual(sorted('full-asc'),[b,a,c,d]);
+ assert.deepEqual(sorted('slice-desc'),[b,a,c,d]);
+ assert.deepEqual(sorted('kept-asc'),[d,a,b,c]);
+ assert.deepEqual(sorted('kept-desc'),[b,a,d,c]);
+ assert.deepEqual(sorted('included'),[a,b,d,c]);
+ assert.deepEqual(rows,[a,b,c,d]);
+ assert.equal(ctx.sliceLowestQuality([{score:{value:87}},{score:{value:72}}]),72);
+ b.sliceError='No eligible event data';assert.equal(ctx.sliceRetentionPercent(b),0);
+ assert.deepEqual(sorted('slice-desc'),[a,b,c,d]);
+});
+test('sorting reorders only the trace cards and defers moves while a pointer gesture is active',()=>{
+ const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
+ const a={sliceCard:{id:'a'},record:{name:'A'}},b={sliceCard:{id:'b'},record:{name:'B'}},rows=[b,a],moves=[];
+ const pane={children:[b.sliceCard,a.sliceCard],insertBefore(card,before){moves.push(card);this.children.splice(this.children.indexOf(card),1);this.children.splice(before?this.children.indexOf(before):this.children.length,0,card);}};
+ const batch={rows,sliceSort:'name'},ctx=vm.createContext({batch,stage:'slice',$:()=>pane,recordingName:r=>r.name});
+ vm.runInContext(js.slice(js.indexOf('function sliceLowestQuality('),js.indexOf("$('sliceSort').onchange")),ctx);
+ b.sliceDragCanvas={isConnected:true};ctx.orderSliceRows();assert.equal(moves.length,0);
+ delete b.sliceDragCanvas;ctx.orderSliceRows();assert.deepEqual(pane.children,[a.sliceCard,b.sliceCard]);assert.deepEqual(moves,[a.sliceCard]);
+ ctx.orderSliceRows();assert.equal(moves.length,1);assert.deepEqual(batch.rows,[b,a]);
+});
+test('the trace scroll pane alone contains the recording cards and the shared axis is outside it',()=>{
+ const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8'),css=fs.readFileSync(require.resolve('../batch.css'),'utf8');
+ const render=js.slice(js.indexOf('function renderBatchSliceList('),js.indexOf('function slicePreviewClock('));
+ assert.match(render,/pane\.append\(row\.sliceCard\)/);
+ assert.match(render,/list\.append\(pane\);[\s\S]*?axisWrap\.append\(axis\)[\s\S]*?list\.append\(axisWrap\)/);
+ assert.match(css,/#sliceTraceScroll\{[^}]*overflow-y:auto[^}]*overscroll-behavior-y:contain[^}]*scrollbar-gutter:stable/);
+ assert.match(css,/\.slice-axis-wrap\{[^}]*scrollbar-gutter:stable/);
+ assert.match(css,/body:has\(main\.batch-mode #slice\.active\)\{height:100dvh;overflow:hidden/);
+ assert.ok(html.indexOf('id="sliceSort"')<html.indexOf('id="sliceRezero"'));
+ assert.doesNotMatch(html,/FPViz · Research preview/);
+ assert.match(html,/\.workflow-tabs #guideOpen \{ margin-inline-start:auto; \}/);
 });

@@ -420,7 +420,7 @@ function sliceTraceColor(index,light=document.documentElement.dataset.theme==='l
 function resetSliceRecordingList(){
   const list=$('sliceRecordingList');
   batchCharts.remove(list);list.replaceChildren();list.hidden=true;
-  $('qcExclusions').hidden=false;$('sliceBatchHead').hidden=true;
+  $('qcExclusions').hidden=false;$('sliceBatchHead').hidden=true;$('sliceSortLabel').hidden=true;
   $('sliceInspect').hidden=false;
   $('sliceInspectButton').textContent='Inspect selected trace';
 }
@@ -449,6 +449,49 @@ function updateBatchSliceScale(){
   if(durationChanged&&!batch.sliceSliderDragging)syncBatchSliceFields();
   refreshSliceViewToolbar();
 }
+// Sort the presentation only: source rows retain their identity, input
+// order, editing focus, inclusion, and undo/redo history.
+function sliceLowestQuality(quality){
+  const values=(quality??[]).map(q=>q.score?.value).filter(Number.isFinite);
+  return values.length?Math.min(...values):null;
+}
+function sliceRetentionPercent(row){
+  if(row.sliceError)return /no (matching source events|eligible event data)/i.test(row.sliceError)?0:null;
+  const data=row.data,info=data.info;
+  return info?.norm&&data.slicePreview?.plots?.length&&info.raw_n>0?100*info.n/info.raw_n:null;
+}
+function sortedSliceRows(rows,mode='input'){
+  if(mode==='input')return rows.slice();
+  if(mode==='name')return rows.slice().sort((a,b)=>recordingName(a.record).localeCompare(recordingName(b.record),undefined,{numeric:true,sensitivity:'base'}));
+  if(mode==='included')return rows.slice().sort((a,b)=>Number(a.sliceIncluded===false)-Number(b.sliceIncluded===false));
+  const [metric,direction]=mode.split('-'),sign=direction==='asc'?1:-1;
+  const value=row=>{
+    if(row.sliceIncluded===false)return null;
+    if(metric==='full')return sliceLowestQuality(row.data.fullQuality?.reports);
+    if(metric==='slice')return row.sliceError?null:sliceLowestQuality(row.data.quality);
+    if(metric==='kept')return sliceRetentionPercent(row);
+    return null;
+  };
+  return rows.map(row=>({row,value:value(row)})).sort((a,b)=>{
+    const av=Number.isFinite(a.value),bv=Number.isFinite(b.value);
+    return av&&bv?sign*(a.value-b.value):Number(bv)-Number(av);
+  }).map(entry=>entry.row);
+}
+function orderSliceRows(){
+  if(!batch||stage!=='slice')return;
+  const pane=$('sliceTraceScroll');
+  if(!pane||batch.rows.some(row=>row.sliceDragCanvas?.isConnected||row.slicePanCanvas?.isConnected))return;
+  const cards=sortedSliceRows(batch.rows,batch.sliceSort).map(row=>row.sliceCard);
+  // Move existing rows only when necessary, never recreate a canvas when
+  // a sort or background QC result changes its place.
+  for(let i=0;i<cards.length;i++)if(pane.children[i]!==cards[i])pane.insertBefore(cards[i],pane.children[i]??null);
+}
+$('sliceSort').onchange=()=>{
+  if(!batch)return;
+  batch.sliceSort=$('sliceSort').value;
+  orderSliceRows();
+  const pane=$('sliceTraceScroll');if(pane)pane.scrollTop=0;
+};
 function renderBatchSliceList(){
   batchCharts.disconnect();
   const list=$('sliceRecordingList');
@@ -457,18 +500,22 @@ function renderBatchSliceList(){
   $('qcExclusions').hidden=false;
   $('sliceInspect').hidden=true;
   $('sliceSelectAllLabel').hidden=false;
+  $('sliceSortLabel').hidden=false;$('sliceSort').value=batch.sliceSort??'input';
   syncBatchSliceFields();
   const columns=el('div','slice-score-columns');
   for(const label of ['Full','Slice','Kept'])columns.append(el('span','',label));
   list.append(columns);
-  for(const row of batch.rows){
+  const pane=el('div','slice-trace-scroll');pane.id='sliceTraceScroll';pane.tabIndex=0;
+  pane.setAttribute('role','region');pane.setAttribute('aria-label','Recording traces');
+  for(const row of sortedSliceRows(batch.rows,batch.sliceSort)){
     row.sliceCard=el('div','slice-recording');
-    list.append(row.sliceCard);
+    pane.append(row.sliceCard);
   }
-  const axis=el('div','slice-batch-axis');axis.id='sliceBatchAxis';
-  list.append(axis);
-  const caption=el('div','slice-overview-caption');caption.id='sliceBatchAxisCaption';
-  list.append(caption);
+  list.append(pane);
+  const axisWrap=el('div','slice-axis-wrap');
+  const axis=el('div','slice-batch-axis');axis.id='sliceBatchAxis';axisWrap.append(axis);
+  const caption=el('div','slice-overview-caption');caption.id='sliceBatchAxisCaption';axisWrap.append(caption);
+  list.append(axisWrap);
   updateBatchSliceScale();updateBatchAutoSliceControls();
 }
 function slicePreviewClock(info,rezero=false,origin=rezero?sliceDisplayOrigin(info,true):info.raw_first){
@@ -528,6 +575,7 @@ function updateBatchAutoSliceControls(){
   for(const i of [1,3])reflectSliceRuleCard(i);
   $('sliceAutoZoom').checked=sliceAutoZoomEnabled;$('sliceAutoZoom').disabled=!batch.rows.length;
   flushBatchSliceAutoZoom();
+  orderSliceRows();
   refreshSliceViewToolbar();
 }
 function refreshSliceSelectionAppearance(){
@@ -750,6 +798,7 @@ function attachCompactSliceDrag(canvas,body,row,clock,view){
       }else editSliceRecording(row);
     }
     if(needsRefresh)refreshSliceRecordingRow(row);
+    if(batch&&stage==='slice')orderSliceRows();
   }
   canvas.onpointerdown=e=>{
     if(busy||!row.sliceReady||e.pointerType==='touch'||e.button!==0||!e.isPrimary||drag)return;
@@ -778,7 +827,7 @@ function updateCompactSliceViewport(row,view){
   if(!row.slicePanCanvas&&(state.data!==row.data||state.clock.origin!==sliceClockOrigin(row.data.info)))return false;
   Object.assign(state.view,view);
   for(const {mark,start,end} of state.marks)mark.hidden=!placeCompactSliceMark(mark,start,end,state.clock,state.view);
-  state.canvas.draw?.();
+  if(state.canvas.width&&state.canvas.height)state.canvas.draw?.();
   return true;
 }
 function refreshSliceRecordingRow(row){
@@ -802,15 +851,14 @@ function refreshSliceRecordingRow(row){
   name.type='button';name.title=row.record.path+' · Click to edit only this recording; click again to edit all included.';name.disabled=!ready;
   name.setAttribute('aria-label','Edit only '+row.record.path);name.setAttribute('aria-pressed',String(active));
   name.onclick=()=>editSliceRecording(row);head.append(name);
-  const lowest=quality=>{const values=(quality??[]).map(q=>q.score?.value).filter(Number.isFinite);return values.length?Math.min(...values):null;};
   const scores=el('div','slice-recording-scores');
   const blocked=!!row.sliceError,emptyEvent=blocked&&/no (matching source events|eligible event data)/i.test(row.sliceError);
   for(const [label,quality] of [['Full',data.fullQuality?.reports],['Slice',blocked?null:data.quality]]){
-    const value=lowest(quality);
+    const value=sliceLowestQuality(quality);
     const detail=quality?.length>1?'Lowest channel · '+quality.map(q=>q.id+': '+(q.score?.value??'unscored')).join(' · '):'';
     scores.append(sliceQCBadge(label,value,detail,false));
   }
-  const percent=emptyEvent?0:blocked?null:ready?100*data.info.n/data.info.raw_n:null;
+  const percent=sliceRetentionPercent(row);
   scores.append(sliceRetention(percent));
   const excluded=el('span','slice-excluded-label','Excluded');excluded.title='Not included in analysis or exports';scores.append(excluded);
   const pending=!!row.sliceDesired;
@@ -838,6 +886,7 @@ function refreshSliceRecordingRow(row){
       delete row.slicePanCanvas;
       if(tap)editSliceRecording(row);
       if(row.sliceDragRefresh){delete row.sliceDragRefresh;refreshSliceRecordingRow(row);}
+      orderSliceRows();
     });
     const state=row.sliceViewport={canvas,clock,view,data,marks:[]};
     const pendingMark=(start,end)=>{

@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.45.31
+- Add display-only sort options for Slice Data (load order, filename, Full/Slice QC, retained percentage and inclusion).
+- Scroll only the stacked trace lanes when they exceed the available height; keep sidebar, toolbar, column headers and aligned shared time axis stationary. Remove the site-wide research preview footer.
+
 ## 0.45.30
 - Replace the welcome overlay and dimming with a single tab-bar help button. It opens Quick start before data are loaded and changes to page-specific help after loading.
 

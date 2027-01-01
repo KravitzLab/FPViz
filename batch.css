@@ -483,3 +483,25 @@ main.batch-mode #loadStatus { margin:6px 0; }
 #qcExclusions .slice-trim-fields input[type=number]{width:51px;text-align:center;padding:4px 5px;appearance:textfield;-moz-appearance:textfield;font-variant-numeric:tabular-nums}
 #qcExclusions .slice-trim-fields input[type=number]::-webkit-inner-spin-button,
 #qcExclusions .slice-trim-fields input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+
+/* Only the recording lanes scroll; the controls, QC headers and shared
+   axis occupy fixed positions in the viewport-sized Slice Data workspace. */
+body:has(main.batch-mode #slice.active){height:100dvh;overflow:hidden;display:flex;flex-direction:column}
+body:has(main.batch-mode #slice.active)>.app-header,
+body:has(main.batch-mode #slice.active)>.workflow-tabs{flex:none}
+body:has(main.batch-mode #slice.active)>.layout{flex:1 1 0;min-height:0;min-width:0;width:100%;padding-bottom:8px}
+body:has(main.batch-mode #slice.active) main{height:100%;min-height:0}
+main.batch-mode #slice.active{height:100%;min-height:0;grid-template-rows:minmax(0,1fr)}
+main.batch-mode #slice.active #qcExclusions{max-height:100%;overflow-y:auto;overscroll-behavior:contain}
+main.batch-mode #slice.active #sliceWorkspace{height:100%;min-height:0;display:flex;flex-direction:column}
+#sliceViewControls,#sliceBatchHead,.slice-cursor-footer{flex:none}
+#sliceRecordingList{display:flex;flex-direction:column;flex:0 1 auto;min-height:0;gap:3px}
+#sliceRecordingList .slice-score-columns{flex:none}
+#sliceTraceScroll{display:grid;gap:3px;align-content:start;flex:0 1 auto;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-gutter:stable}
+.slice-axis-wrap{flex:none;min-width:0;overflow-y:hidden;scrollbar-width:thin;scrollbar-gutter:stable}
+#sliceSortLabel{display:flex;align-items:center;gap:4px;flex:none;margin:0;font-size:11px;white-space:nowrap;color:var(--muted)}
+#sliceSort{font-size:11px;line-height:1.2;padding:3px 5px;width:auto;max-width:110px}
+@media(max-width:760px){
+  main.batch-mode #slice.active{grid-template-rows:auto minmax(0,1fr)}
+  main.batch-mode #slice.active #qcExclusions{max-height:38dvh}
+}
