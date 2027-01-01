@@ -109,7 +109,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.45.19');
+      worker = new Worker('batch-worker.js?v=0.45.21');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -443,7 +443,7 @@ function updateBatchSliceScale(){
     return label;
   }));
   const caption=$('sliceBatchAxisCaption');if(caption)caption.textContent=(sliceRezero?'Re-zeroed time (':'Time (')+sliceAxisUnit(view).label+')';
-  for(const row of batch.rows)refreshSliceRecordingRow(row);
+  for(const row of batch.rows)if(!updateCompactSliceViewport(row,view))refreshSliceRecordingRow(row);
   if(durationChanged&&!batch.sliceSliderDragging)syncBatchSliceFields();
   refreshSliceViewToolbar();
 }
@@ -495,38 +495,35 @@ function updateBatchAutoSliceControls(){
   $('sliceSelectAll').disabled=busy||targets.length===batch.rows.length;
   $('sliceSelectNone').disabled=busy||!targets.length;
   $('sliceDraftStatus').textContent='';
-  if(batch.sliceArtifactSearch&&!batchArtifactSearchIsCurrent(batch.sliceArtifactSearch))clearBatchArtifactSearch();
   $('sliceCalc').textContent='';
   $('sliceBadgeContext').hidden=true;$('sliceManualActions').hidden=true;$('sliceEventResult').hidden=true;
   $('applySlice').hidden=$('applySliceAll').hidden=true;
   $('undoSlice').hidden=false;$('undoSlice').disabled=busy||!batch.sliceUndoStack?.length;
   $('undoSlice').textContent='↶ Undo';$('redoSlice').disabled=busy||!batch.sliceRedoStack?.length;
-  for(const id of ['sliceAllData','sliceTrimStart','sliceTrimEnd','sliceTrimLow','sliceTrimHigh','sliceTrimEnabled','sliceAutoArtifact','sliceArtifactThreshold','sliceEventEnabled','sliceEventChannel','sliceEventWindow'])$(id).disabled=!enabled;
+  for(const id of ['sliceAllData','sliceTrimStart','sliceTrimEnd','sliceTrimLow','sliceTrimHigh','sliceTrimEnabled','sliceEventEnabled','sliceEventChannel','sliceEventWindow'])$(id).disabled=!enabled;
   const rules=targets.map(rowSliceWorkflow);
   function controlState(id,check){
     const yes=rules.some(check),all=rules.length>0&&rules.every(check);
     $(id).checked=all;$(id).indeterminate=yes&&!all;
     return {all,mixed:yes&&!all};
   }
-  $('sliceAllData').disabled=!enabled||rules.every(sliceWorkflowIsFull)&&!targets.some(row=>row.sliceError)&&!batch.sliceArtifactSearch;
-  const states=[{all:false,mixed:false},controlState('sliceTrimEnabled',sliceTrimActive),
-    controlState('sliceAutoArtifact',r=>!!r.autoArtifact),controlState('sliceEventEnabled',r=>!!r.events)];
-  states.forEach(({all,mixed},i)=>{
+  $('sliceAllData').disabled=!enabled||rules.every(sliceWorkflowIsFull)&&!targets.some(row=>row.sliceError);
+  const states=[[0,{all:false,mixed:false}],[1,controlState('sliceTrimEnabled',sliceTrimActive)],[3,controlState('sliceEventEnabled',r=>!!r.events)]];
+  states.forEach(([i,{all,mixed}])=>{
     $('sliceStep'+i).classList.toggle('active',all);
     $('sliceStep'+i).classList.toggle('mixed',mixed);
   });
-  for(let i=1;i<=3;i++)reflectSliceRuleCard(i);
+  for(const i of [1,3])reflectSliceRuleCard(i);
   $('sliceAutoZoom').checked=sliceAutoZoomEnabled;$('sliceAutoZoom').disabled=!batch.rows.length;
   const pending=batch.sliceAutoZoomPending;
   if(sliceAutoZoomEnabled&&pending&&!busy&&pending.every(row=>row.state==='done'&&!row.sliceDesired)){
     batch.sliceAutoZoomPending=null;
-    zoomToRetainedSlice(pending.filter(row=>row.sliceReady&&!row.sliceError).map(row=>row.data.info));
+    zoomToRetainedSlice(batch.rows.filter(row=>row.sliceReady&&!row.sliceError).map(row=>row.data.info));
   }
   refreshSliceViewToolbar();
 }
 function selectSliceTargets(rows){
   const selected=new Set(rows);
-  if(batch.sliceArtifactSearch&&(batchSliceTargets().some(row=>!selected.has(row))||rows.some(row=>row.sliceIncluded===false)))clearBatchArtifactSearch();
   for(const row of batch.rows)row.sliceIncluded=selected.has(row);
   syncBatchSliceFields();updateBatchAutoSliceControls();
   // Selection changes affect only the small labels, not the canvas data.
@@ -541,52 +538,6 @@ function selectSliceTargets(rows){
 $('sliceSelectAll').onclick=()=>selectSliceTargets(batch.rows);
 $('sliceSelectNone').onclick=()=>selectSliceTargets([]);
 function editSliceRecording(row){if(!busy)selectSliceTargets([row]);}
-// Candidate finding is read-only. Scope and source data identities must
-// still match when the jobs finish; stale searches cannot affect selection.
-function batchArtifactSearchIsCurrent(search){
-  if(!search||!batch)return false;
-  const targets=batchSliceTargets();
-  return search.rows.length===targets.length&&search.rows.every(({row,data,workflow})=>
-    targets.includes(row)&&row.state==='done'&&!row.sliceDesired&&row.data===data&&
-    JSON.stringify(rowSliceWorkflow(row))===JSON.stringify(workflow));
-}
-function clearBatchArtifactSearch(){
-  if(!batch?.sliceArtifactSearch)return;
-  const search=batch.sliceArtifactSearch;batch.sliceArtifactSearch=null;
-  for(const {row} of search.rows)refreshSliceRecordingRow(row);
-}
-async function findBatchSliceArtifacts(){
-  const owner=batch,targets=batchSliceTargets();
-  if(!targets.length||targets.some(row=>!row.sliceReady||row.state!=='done'||row.sliceDesired)||busy)return;
-  clearBatchArtifactSearch();
-  const {threshold}=autoArtifactOptions();
-  const search={threshold,rows:targets.map(row=>({row,data:row.data,workflow:rowSliceWorkflow(row)})),results:new Map(),count:0,finding:true};
-  owner.sliceArtifactSearch=search;
-  updateBatchAutoSliceControls();
-  let next=0;
-  const current=()=>batch===owner&&owner.sliceArtifactSearch===search&&batchArtifactSearchIsCurrent(search);
-  async function findLane(){
-    const lane=batchLane();
-    try{
-      while(current()&&next<search.rows.length){
-        const {row,workflow}=search.rows[next++];
-        try{
-          const result=await lane.run({...batchRequest(row),artifactSearch:{workflow,threshold}},()=>{});
-          if(!current())return;
-          const ranges=result.artifactRanges;
-          search.results.set(row,ranges);search.count+=ranges.length;
-          refreshSliceRecordingRow(row);
-        }catch(error){
-          if(current())search.error='Could not find artifacts in '+recordingName(row.record)+': '+(error.message||String(error));
-        }
-      }
-    }finally{lane.close();}
-  }
-  await Promise.all(Array.from({length:Math.min(2,targets.length)},findLane));
-  if(!current())return;
-  search.finding=false;
-  updateBatchAutoSliceControls();
-}
 function queueSliceWorkflow(row,workflow){
   const applied=row.sliceWorkflow??workflowFromRanges(row.options.ranges);
   if(row.sliceReady&&row.state!=='running'&&JSON.stringify(applied)===JSON.stringify(workflow)){
@@ -595,13 +546,12 @@ function queueSliceWorkflow(row,workflow){
   row.sliceDesired={workflow:structuredClone(workflow)};
   if(row.state==='done'){if(!row.sliceReady){row.sliceDesired=null;return;}row.state='waiting';}
 }
-// Scope the next automatic viewport to the recordings being edited.
+// Wait for every recording, including unchecked rows, before fitting the shared viewport.
 function requestBatchSliceAutoZoom(rows){
   if(!sliceAutoZoomEnabled||!rows.length)return;
-  batch.sliceAutoZoomPending=rows.slice();
+  batch.sliceAutoZoomPending=batch.rows.slice();
 }
 function finishBatchSliceEdit(changes,zoomRows=null){
-  if(batch.sliceArtifactSearch)clearBatchArtifactSearch();
   if(!changes.length){syncBatchSliceFields();updateBatchAutoSliceControls();return;}
   for(const {row,after} of changes)queueSliceWorkflow(row,after);
   if(zoomRows)requestBatchSliceAutoZoom(zoomRows);
@@ -640,7 +590,6 @@ function editBatchSliceWorkflow(edit,kind,trimBounds=null){
 function batchSliceHistory(redo){
   const from=redo?batch.sliceRedoStack:batch.sliceUndoStack;
   if(!from?.length)return;
-  if(batch.sliceArtifactSearch)clearBatchArtifactSearch();
   const changes=from.pop();
   const to=redo?(batch.sliceUndoStack??=[]):(batch.sliceRedoStack??=[]);
   to.push(changes);
@@ -684,7 +633,7 @@ function refreshBatchSliceEventOptions(activeGroups=[]){
   const options=['',...names];
   if(Array.from(picker.options,o=>o.value).join('|')===options.join('|'))return;
   picker.replaceChildren(new Option('All events',''),...Array.from(names,name=>new Option(name,name)));
-  picker.value=selected;updateSliceEventSettingsSummary();
+  picker.value=selected;
 }
 function drawCompactSlice(canvas,preview,clock,view,color,eventChannels=null,showEvents=true){
   const w=canvas.clientWidth,h=canvas.clientHeight;
@@ -711,6 +660,7 @@ function drawCompactSlice(canvas,preview,clock,view,color,eventChannels=null,sho
   }
   const series=preview.plots.flatMap(p=>p.series);
   const [lo,hi]=FPVizEngine.traceRange(series,'auto')??[-5,15];
+  canvas.sliceYLimits=[lo,hi];
   const Y=v=>Math.max(1,Math.min(h-1,h-2-(h-4)*(v-lo)/(hi-lo)));
   ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=.8;
   series.forEach((s,index)=>{
@@ -742,6 +692,15 @@ function drawCompactSlice(canvas,preview,clock,view,color,eventChannels=null,sho
   });
   ctx.restore();
 }
+function compactSliceCoordinates(clientX,clientY,rect,clock,view,limits){
+  if(!(rect.width>0)||!(rect.height>4))return {x:null,y:null};
+  const f=(clientX-rect.left)/rect.width,g=clientY-rect.top;
+  if(f<0||f>1||g<0||g>rect.height)return {x:null,y:null};
+  const x=view.start+f*view.span,t=(clock.origin??clock.first)+x;
+  if(!limits||t<clock.first||t>clock.last)return {x,y:null};
+  const [lo,hi]=limits;
+  return {x,y:lo+(rect.height-2-g)/(rect.height-4)*(hi-lo)};
+}
 function attachCompactSliceDrag(canvas,body,row,clock,view){
   let drag=null;
   const time=e=>{
@@ -762,7 +721,7 @@ function attachCompactSliceDrag(canvas,body,row,clock,view){
     if(needsRefresh)refreshSliceRecordingRow(row);
   }
   canvas.onpointerdown=e=>{
-    if(busy||!row.sliceReady||e.button!==0||!e.isPrimary||drag)return;
+    if(busy||!row.sliceReady||e.pointerType==='touch'||e.button!==0||!e.isPrimary||drag)return;
     const rect=canvas.getBoundingClientRect();
     const original=(clock.origin??clock.first)+view.start+(e.clientX-rect.left)/rect.width*view.span;
     if(!Number.isFinite(original)||original<clock.first||original>clock.last)return;
@@ -773,18 +732,31 @@ function attachCompactSliceDrag(canvas,body,row,clock,view){
     row.sliceDragCanvas=canvas;canvas.setPointerCapture(e.pointerId);e.preventDefault();
   };
   canvas.onpointermove=e=>{
+    if(e.pointerType!=='touch'&&canvas.sliceYLimits){const {x,y}=compactSliceCoordinates(e.clientX,e.clientY,canvas.getBoundingClientRect(),clock,view,canvas.sliceYLimits);updateSliceCursor(x,y,view);}
     if(drag?.id!==e.pointerId)return;
     placeCompactSliceMark(drag.mark,drag.start,time(e),clock,view);
   };
+  canvas.onpointerleave=()=>{if(!drag)updateSliceCursor();};
   canvas.onpointerup=e=>finish(e,true);
   canvas.onpointercancel=canvas.onlostpointercapture=e=>finish(e,false);
+}
+function updateCompactSliceViewport(row,view){
+  const state=row.sliceViewport;
+  if(!state?.canvas.isConnected)return false;
+  if(row.sliceDragCanvas?.isConnected){row.sliceDragRefresh=true;return true;}
+  if(!row.slicePanCanvas&&(state.data!==row.data||state.clock.origin!==sliceClockOrigin(row.data.info,row)))return false;
+  Object.assign(state.view,view);
+  for(const {mark,start,end} of state.marks)mark.hidden=!placeCompactSliceMark(mark,start,end,state.clock,state.view);
+  state.canvas.draw?.();
+  return true;
 }
 function refreshSliceRecordingRow(row){
   const card=row.sliceCard;
   if(!card?.isConnected||stage!=='slice'||!batch)return;
   // A background worker must not replace the pointer-captured canvas
   // while a manual drag is in progress. Refresh after release instead.
-  if(row.sliceDragCanvas?.isConnected){row.sliceDragRefresh=true;return;}
+  if(row.sliceDragCanvas?.isConnected||row.slicePanCanvas?.isConnected){row.sliceDragRefresh=true;return;}
+  delete row.sliceViewport;
   const {data,state}=row,ready=!!data.info?.norm&&!!data.slicePreview?.plots?.length;
   const checked=row.sliceIncluded!==false,active=checked&&batchSliceTargets().length===1;
   const view=sliceOverviewView(batchSliceDuration(),batch.sliceWindowSpan??null,batch.sliceWindowStart??0),color=sliceTraceColor(row.index);
@@ -827,29 +799,35 @@ function refreshSliceRecordingRow(row){
     const clock=slicePreviewClock(data.info,sliceRezero,sliceClockOrigin(data.info,row)),canvas=el('canvas','slice-compact-canvas');
     canvas.setAttribute('role','img');
     canvas.setAttribute('aria-label','Processed Z-score and retained events: '+row.record.path);
-    canvas.setAttribute('aria-description','Drag to remove data from this recording only. Click to select this recording.');
+    canvas.setAttribute('aria-description','Mouse drag removes data from this recording only. Swipe or scroll horizontally to pan all traces. Click to select this recording.');
     canvas.draw=()=>drawCompactSlice(canvas,data.slicePreview,clock,view,sliceTraceColor(row.index),row.sliceWorkflow?.events?.channels,sliceEventsVisible);
     attachCompactSliceDrag(canvas,body,row,clock,view);
+    attachSliceNavigation(canvas,()=>canvas.getBoundingClientRect(),()=>{row.slicePanCanvas=canvas;},tap=>{
+      delete row.slicePanCanvas;
+      if(tap)editSliceRecording(row);
+      if(row.sliceDragRefresh){delete row.sliceDragRefresh;refreshSliceRecordingRow(row);}
+    });
+    const state=row.sliceViewport={canvas,clock,view,data,marks:[]};
+    const pendingMark=(start,end)=>{
+      if(!(end>start))return;
+      const mark=el('span','slice-compact-drag slice-compact-pending');
+      mark.hidden=!placeCompactSliceMark(mark,start,end,clock,view);
+      state.marks.push({mark,start,end});body.append(mark);
+    };
     body.append(canvas);chartVisibility.observe(canvas);
-    for(const range of batch.sliceArtifactSearch?.results.get(row)??[]){
-      const mark=el('span','slice-artifact-proposal');
-      if(placeCompactSliceMark(mark,range.start,range.end,clock,view))body.append(mark);
-    }
     // Immediate local feedback while the replacement fit and QC run.
     const desired=row.sliceDesired?.workflow;
     const appliedTrim=row.sliceWorkflow??workflowFromRanges(row.options.ranges);
     if(desired&&sliceTrimActive(desired)&&['trimStart','trimStop','trimEnd','trimEnabled'].some(k=>desired[k]!==appliedTrim[k])){
       const a=clock.first+desired.trimStart,b=desired.trimStop==null?clock.last-desired.trimEnd:clock.first+desired.trimStop;
       for(const [lo,hi] of [[clock.first,a],[b,clock.last]]){
-        const mark=el('span','slice-compact-drag slice-compact-pending');
-        if(hi>lo&&placeCompactSliceMark(mark,lo,hi,clock,view))body.append(mark);
+        pendingMark(lo,hi);
       }
     }
     const applied=row.sliceWorkflow??workflowFromRanges(row.options.ranges);
     for(const range of row.sliceDesired?.workflow.artifacts??[]){
       if(applied.artifacts?.some(r=>r.start<=range.start&&r.end>=range.end))continue;
-      const mark=el('span','slice-compact-drag slice-compact-pending');
-      if(placeCompactSliceMark(mark,range.start,range.end,clock,view))body.append(mark);
+      pendingMark(range.start,range.end);
     }
   }else body.append(el('div','slice-compact-empty',data.slicePreview?.error??''));
   const trace=el('div','slice-recording-trace');

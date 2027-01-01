@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.45.21
+- Add a live time/Z-score cursor beside Events. Horizontal trackpad scroll and touch swipes pan all recording traces together without changing selection; mouse drag still removes local intervals. Reuse existing canvases for smooth shared navigation.
+- Simplify the sidebar to Reset slicing, Trim data and Keep around events, with event options always visible and no automatic artifact finder.
+- Auto-zoom uses the earliest and latest retained datapoints across all valid recordings, including unchecked files. Manual exclusions preserve the current viewport.
+
 ## 0.45.20
 - Apply the feedback link's final font and styling from the first paint to avoid a header layout shift.
 - Spotlight a large New to FPViz? button in the main analysis preview area before data load, with a blue animated arrow, dimmed inactive content and unchanged upload/sample controls. Respect reduced-motion preferences and restore the normal analysis layout after import.

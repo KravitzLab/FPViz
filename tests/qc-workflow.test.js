@@ -12,9 +12,9 @@ test('Slice Data follows Load, contains artifact selection and precedes Pre-Proc
 test('a single plot and top selection timeline are used, with advanced controls collapsed',()=>{
  const slice=part('<section class="section" id="slice">','<section class="section" id="quality">');
  assert.equal((slice.match(/id="slicePlot"/g)||[]).length,1);
- for(let i=0;i<4;i++)assert.ok(slice.includes('id="sliceStep'+i+'"'));
- for(const [i,label] of ['Reset slicing','Trim data','Reject artifacts','Remove data between events'].entries())assert.ok(slice.indexOf(label)>slice.indexOf('id="sliceStep'+i+'"'));
- for(const id of ['sliceAllData','sliceTrimLow','sliceTrimHigh','sliceTrimEnabled','sliceAutoZoom','sliceAutoArtifact','sliceArtifactThreshold','sliceEventEnabled','sliceEventChannel','applySliceAll'])assert.ok(slice.includes('id="'+id+'"'));
+ for(const i of [0,1,3])assert.ok(slice.includes('id="sliceStep'+i+'"'));
+ for(const [i,label] of [[0,'Reset slicing'],[1,'Trim data'],[3,'Keep around events']])assert.ok(slice.indexOf(label)>slice.indexOf('id="sliceStep'+i+'"'));
+ for(const id of ['sliceAllData','sliceTrimLow','sliceTrimHigh','sliceTrimEnabled','sliceAutoZoom','sliceEventEnabled','sliceEventChannel','applySliceAll'])assert.ok(slice.includes('id="'+id+'"'));
  assert.ok(slice.indexOf('id="sliceTimeline"')<slice.indexOf('id="slicePlot"'));
  assert.match(slice,/<details[^>]*id="sliceDetails">/);
  assert.doesNotMatch(slice,/qcNextTracking|sliceUseVisible/);
@@ -125,7 +125,7 @@ test('shared automatic edits preserve unchecked files, manual exclusions, and pe
  assert.deepEqual(second.sliceDesired.workflow.artifacts,[{start:9,end:10}]);
  assert.equal(third.sliceDesired,undefined);
  assert.equal(batch.sliceUndoStack.length,1);
- assert.deepEqual(Array.from(batch.sliceAutoZoomPending),[first,second]);
+ assert.deepEqual(Array.from(batch.sliceAutoZoomPending),[first,second,third]);
  const old=first.sliceDesired;
  first.state=second.state='running';
  ctx.batchSliceHistory(false);
@@ -207,7 +207,7 @@ test('both slice QC badges use the same absolute grade bands, with a retained-da
  assert.equal(grade(0),'Poor');
  assert.equal(grade(null),'Unscored');
  assert.match(html,/id="sliceAllData" type="button"/);
- assert.match(html,/id="sliceArtifactThreshold"[^>]+value="15"/);
+ assert.doesNotMatch(html,/id="sliceArtifactThreshold"/);
  assert.doesNotMatch(html,/sliceAutoQC|sliceQCThreshold|Remove low QC/);
  assert.match(html,/sliceRetention\(/);
 });
@@ -228,7 +228,7 @@ test('trim snapping uses five-minute grid, exact final endpoint and nearest non-
  assert.deepEqual(json(move('high',6100,6000,6100,6100)),{lo:6000,hi:6100});
  assert.deepEqual(json(move('low',30,0,90,90)),{lo:0,hi:90});
 });
-test('auto-zoom uses the envelope of retained original-clock intervals for all selected recordings',()=>{
+test('auto-zoom uses the envelope of retained original-clock intervals for all recordings',()=>{
  const ctx=vm.createContext({});
  vm.runInContext(part('function sliceRetainedExtent(', 'function zoomToRetainedSlice('),ctx);
  const json=x=>JSON.parse(JSON.stringify(x));
@@ -321,7 +321,7 @@ test('compact drag uses original acquisition time within a zoom, including rever
  canvas.onpointerdown(event(550));canvas.onpointerup(event(200));assert.equal(commits.length,1); // outside actual recording
  canvas.onpointerdown(event(150));canvas.onpointerup(event(650));
  assert.deepEqual(commits.at(-1),[row,1350,1460]); // clamp at recording end
- assert.match(js,/if\(row\.sliceDragCanvas\?\.isConnected\)\{row\.sliceDragRefresh=true;return;\}/);
+ assert.match(js,/if\(row\.sliceDragCanvas\?\.isConnected\|\|row\.slicePanCanvas\?\.isConnected\)\{row\.sliceDragRefresh=true;return;\}/);
 });
 
 test('single recording plot supports horizontal artifact selection as well as the timeline',()=>{
@@ -368,15 +368,16 @@ test('slicing controls are independent of the always-on direct removal cursor an
  assert.match(slice,/id="sliceAutoZoom" type="checkbox" role="switch"[^>]*checked/);
  assert.equal((slice.match(/role="switch"/g)||[]).length,1);
  assert.match(slice,/<span id="sliceToggle1"[^>]*>Trim data/);
- assert.match(slice,/<span id="sliceToggle2"[^>]*>Reject artifacts/);
+ assert.doesNotMatch(slice,/id="sliceToggle2"/);
  assert.match(slice,/<button[^>]*id="sliceToggle3"[^>]*aria-pressed="false"/);
  assert.match(slice,/id="sliceSelectAll"[^>]*>Select all/);
  assert.match(slice,/id="sliceSelectNone"[^>]*>None/);
- assert.match(slice,/id="sliceToggle2"[^>]*>Reject artifacts/);
- assert.match(slice,/id="sliceFindArtifacts"[^>]*>Auto-find/);
+ assert.doesNotMatch(slice,/id="sliceFindArtifacts"/);
  assert.match(slice,/id="sliceRezero"[^>]*aria-pressed="false"[^>]*>Re-zero/);
- assert.match(slice,/id="sliceRemoveArtifacts"[^>]*disabled[^>]*>Remove/);
- assert.match(slice,/<details class="slice-event-settings">/);
+ assert.doesNotMatch(slice,/id="sliceRemoveArtifacts"/);
+ assert.match(slice,/<div class="slice-tile-controls slice-event-controls">/);
+ assert.doesNotMatch(slice,/class="slice-event-settings"/);
+ assert.match(slice,/id="sliceCursor"/);
  assert.doesNotMatch(slice,/id="sliceDragHint"/);
  assert.ok(slice.indexOf('id="sliceAutoZoom"')<slice.indexOf('id="sliceTrimSlider"'));
  assert.match(css,/grid-row:1\/3;grid-column:1/);
@@ -384,30 +385,23 @@ test('slicing controls are independent of the always-on direct removal cursor an
  assert.doesNotMatch(css,/border-left:3px solid var\(--slice-trace-color\)/);
  assert.match(css,/\.slice-score-tile:not\(\.active\):not\(\.mixed\) \.slice-rule-toggle/);
 });
-test('batch auto-zoom queues the selected scope only when enabled',()=>{
+test('batch auto-zoom queues all recordings, including unchecked, only when enabled',()=>{
  const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
- const first={},second={},batch={};
+ const first={},second={},third={sliceIncluded:false},batch={rows:[first,second,third]};
  const ctx=vm.createContext({batch,sliceAutoZoomEnabled:true});
  vm.runInContext(js.slice(js.indexOf('function requestBatchSliceAutoZoom('),js.indexOf('function finishBatchSliceEdit(')),ctx);
  ctx.requestBatchSliceAutoZoom([first,second]);
- assert.deepEqual(Array.from(batch.sliceAutoZoomPending),[first,second]);
+ assert.deepEqual(Array.from(batch.sliceAutoZoomPending),[first,second,third]);
  batch.sliceAutoZoomPending=null;
  ctx.sliceAutoZoomEnabled=false;ctx.requestBatchSliceAutoZoom([first]);
  assert.equal(batch.sliceAutoZoomPending,null);
 });
 
-test('read-only artifact previews are invalid if selection, processing, or rules change',()=>{
+test('automatic artifact finder is removed but manual exclusion remains',()=>{
  const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
- const row={state:'done',sliceReady:true,data:{},sliceWorkflow:{trimStart:0}};
- const other={state:'done',sliceReady:true,data:{},sliceWorkflow:{trimStart:0},sliceIncluded:false};
- const batch={rows:[row,other]},search={rows:[{row,data:row.data,workflow:{trimStart:0}}]};
- const ctx=vm.createContext({batch,structuredClone});
- vm.runInContext(js.slice(js.indexOf('function batchSliceTargets('),js.indexOf('function syncBatchSliceFields(')),ctx);
- vm.runInContext(js.slice(js.indexOf('function batchArtifactSearchIsCurrent('),js.indexOf('function clearBatchArtifactSearch(')),ctx);
- assert.equal(ctx.batchArtifactSearchIsCurrent(search),true);
- other.sliceIncluded=true;assert.equal(ctx.batchArtifactSearchIsCurrent(search),false);other.sliceIncluded=false;
- row.sliceWorkflow.trimStart=300;assert.equal(ctx.batchArtifactSearchIsCurrent(search),false);row.sliceWorkflow.trimStart=0;
- row.data={};assert.equal(ctx.batchArtifactSearchIsCurrent(search),false);
+ assert.doesNotMatch(html,/id="slice(?:FindArtifacts|RemoveArtifacts|AutoArtifact|ArtifactThreshold)"/);
+ assert.doesNotMatch(js,/function (?:findBatchSliceArtifacts|batchArtifactSearchIsCurrent)\(/);
+ assert.match(js,/function addBatchSliceArtifact\(/);
 });
 
 test('compact stacked lanes use shared QC headings, label-free accessible badges, and names over the plots',()=>{
@@ -504,4 +498,44 @@ test('pointer drag always removes data regardless of the sidebar operation, and 
  }
  assert.equal(calls.length,3);
  canvas.onpointerdown(event(50));canvas.onpointerup(event(50));assert.deepEqual(clicks,[row]);
+});
+
+test('coordinate readout matches the hovered lane and its re-zeroed elapsed clock',()=>{
+ const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
+ const ctx=vm.createContext({});
+ vm.runInContext(js.slice(js.indexOf('function compactSliceCoordinates('),js.indexOf('function attachCompactSliceDrag(')),ctx);
+ vm.runInContext(part('function sliceAxisUnit(', 'function sliceTimeTicks(')+part('function sliceCursorText(', 'function updateSliceCursor('),ctx);
+ const rect={left:10,top:100,width:200,height:104},clock={first:1000,last:1450,origin:1100},view={start:100,end:500,span:400};
+ const point=ctx.compactSliceCoordinates(110,152,rect,clock,view,[-5,15]);
+ assert.equal(point.x,300);assert.equal(point.y,5);
+ assert.equal(ctx.sliceCursorText(point.x,point.y,view),'(5.00 m, 5.00 Z)');
+ assert.equal(ctx.compactSliceCoordinates(210,152,rect,clock,view,[-5,15]).y,null);
+ assert.equal(ctx.sliceCursorText(null,null,view),'(—, —)');
+});
+test('horizontal wheel and touch swipe pan without deleting, while vertical scroll and pinch pass through',()=>{
+ const calls=[],listeners={},touchEnds=[],ctx=vm.createContext({busy:false,panSliceByPixels:(...args)=>{calls.push(args);return true;}});
+ vm.runInContext(part('function attachSliceNavigation(', 'function changeSliceOverview('),ctx);
+ const element={addEventListener:(name,fn)=>{listeners[name]=fn;},setPointerCapture(){}};
+ ctx.attachSliceNavigation(element,()=>({width:500}),()=>{},tap=>touchEnds.push(tap));
+ let prevented=0;
+ const wheel=(dx,dy,extra={})=>listeners.wheel({deltaX:dx,deltaY:dy,deltaMode:0,preventDefault(){prevented++;},...extra});
+ wheel(30,2);wheel(2,30);wheel(40,0,{ctrlKey:true});wheel(0,-10,{shiftKey:true});
+ assert.deepEqual(calls,[[30,500],[-10,500]]);assert.equal(prevented,2);
+ const pointer=(type,x,y)=>listeners[type]({type,pointerType:'touch',isPrimary:true,pointerId:7,clientX:x,clientY:y,preventDefault(){prevented++;}});
+ pointer('pointerdown',300,50);pointer('pointermove',200,52);pointer('pointerup',200,52);
+ assert.deepEqual(calls.at(-1),[100,500]);assert.deepEqual(touchEnds,[false]);
+ pointer('pointerdown',100,50);pointer('pointerup',100,50);
+ pointer('pointerdown',100,50);pointer('pointermove',101,80);pointer('pointerup',101,80);
+ assert.deepEqual(touchEnds,[false,true,false]);assert.equal(calls.length,3);
+});
+test('shared panning coalesces movement into a single frame and cancels pending auto-zoom',()=>{
+ const batch={sliceAutoZoomPending:[{}],sliceWindowStart:0,sliceWindowSpan:300},frames=[],redraws=[];
+ const ctx=vm.createContext({batch,stage:'slice',busy:false,requestAnimationFrame:fn=>{frames.push(fn);return frames.length;},
+  sliceViewState:()=>({duration:900,requested:300,view:{start:batch.sliceWindowStart,end:batch.sliceWindowStart+300,span:300}}),
+  updateBatchSliceScale:()=>redraws.push(batch.sliceWindowStart)});
+ vm.runInContext(part('function sliceOverviewView(', 'function sliceAxisUnit(')+part('let slicePanFrame=', 'function attachSliceNavigation('),ctx);
+ assert.equal(ctx.panSliceByPixels(100,300),true);assert.equal(ctx.panSliceByPixels(50,300),true);
+ assert.equal(batch.sliceAutoZoomPending,null);assert.equal(frames.length,1);frames.shift()();
+ assert.deepEqual(redraws,[150]);
+ ctx.panSliceByPixels(2000,300);frames.shift()();assert.deepEqual(redraws,[150,600]);
 });
