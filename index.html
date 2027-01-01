@@ -807,18 +807,36 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .slice-details .period-picker{margin:0}
 @media(max-width:650px){.slice-score-row{gap:6px}.slice-score-tile{flex-wrap:wrap}.slice-chart-head .hint{margin-left:0}.slice-actions{gap:5px}}
 
-.slice-score-row{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;margin-bottom:14px}
-.slice-score-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;gap:4px;padding:10px 5px;border:1px solid var(--border);border-radius:9px;background:var(--panel);color:var(--text);text-align:center}
-.slice-score-tile.active{border-color:#38ad86;background:rgba(56,173,134,.13);box-shadow:0 0 0 1px #38ad86}
-.slice-score-tile strong{font-size:clamp(15px,2.2vw,24px);white-space:nowrap}
-.slice-stage-label{font-size:13px;font-weight:600}.slice-stage-arrow{color:var(--muted);font-size:20px}
-.slice-step{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-height:34px;font-size:13px}
-.slice-step[hidden],#sliceExactRange[hidden]{display:none!important}
-.slice-step label{display:flex;align-items:center;gap:5px;margin:0;font-size:12px;color:var(--muted)}
-.slice-step input[type=number]{width:66px;padding:5px}.slice-step select{width:auto;padding:5px}.slice-step input[type=checkbox]{width:auto}
-.slice-controls-row{align-items:center;min-height:38px}.slice-actions{margin-left:auto;gap:6px}
+.slice-score-row{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:stretch;margin-bottom:14px}
+.slice-score-tile{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;min-width:0;gap:9px;padding:12px;border:1px solid var(--border);border-radius:9px;background:var(--panel);color:var(--text)}
+.slice-score-tile.active{border-color:#38ad86;background:rgba(56,173,134,.10)}
+.slice-tile-head{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:26px}
+.slice-stage-label{font-size:14px;font-weight:650}.slice-stage-arrow{align-self:center;color:var(--muted);font-size:20px}
+.slice-tile-score{display:flex;align-items:center;justify-content:center;gap:8px;min-height:53px}
+.slice-badge{display:flex;align-items:center;justify-content:center;min-width:50px}
+.slice-badge .qc-shield{flex:0 0 49px;width:49px;height:49px;color:var(--grade);font-size:24px;letter-spacing:-.5px;padding-bottom:5px}
+.slice-badge .qc-shield .qc-beta{font-size:8px}
+.slice-badge[data-level="Strong"]{--grade:var(--accent2)}.slice-badge[data-level="Review"]{--grade:var(--warn)}.slice-badge[data-level="Poor"]{--grade:var(--danger)}.slice-badge[data-level="Unscored"]{--grade:var(--muted)}
+.slice-tile-controls{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 10px;min-height:50px}
+.slice-tile-controls label{display:flex;align-items:center;gap:4px;margin:0;font-size:12px;color:var(--muted);white-space:nowrap}
+.slice-tile-controls input[type=number]{width:54px;padding:4px}.slice-tile-controls select{width:auto;max-width:100%;padding:4px}
+.slice-switch{display:inline-flex;position:relative;flex:0 0 34px;height:20px;cursor:pointer}
+.slice-switch input{position:absolute;inset:0;opacity:0;cursor:pointer;margin:0;width:100%;height:100%}
+.slice-switch span{pointer-events:none;width:34px;border:1px solid var(--border);border-radius:12px;background:var(--panel2)}
+.slice-switch span::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:var(--muted);transition:transform .12s}
+.slice-switch input:checked+span{background:#38ad86;border-color:#38ad86}.slice-switch input:checked+span::after{transform:translateX(14px);background:white}
+.slice-switch input:focus-visible+span{outline:2px solid var(--accent2);outline-offset:2px}.slice-switch input:disabled+span{opacity:.5}
+.slice-trim-slider{position:relative;width:100%;height:22px;--lo:0%;--hi:100%;margin:0 6px}
+.slice-trim-rail{position:absolute;left:7px;right:7px;top:9px;height:4px;border-radius:3px;background:linear-gradient(to right,var(--border) 0 var(--lo),#38ad86 var(--lo) var(--hi),var(--border) var(--hi) 100%)}
+.slice-trim-slider input{appearance:none;-webkit-appearance:none;background:transparent;border:0;position:absolute;inset:0;width:100%;height:22px;margin:0;padding:0;pointer-events:none;outline:none}
+.slice-trim-slider input::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;pointer-events:auto;cursor:ew-resize;width:15px;height:15px;border-radius:50%;background:var(--accent2);border:2px solid var(--panel)}
+.slice-trim-slider input::-moz-range-thumb{pointer-events:auto;cursor:ew-resize;width:13px;height:13px;border-radius:50%;background:var(--accent2);border:2px solid var(--panel)}
+.slice-trim-slider input:focus-visible::-webkit-slider-thumb{outline:2px solid var(--text)}.slice-trim-slider input:focus-visible::-moz-range-thumb{outline:2px solid var(--text)}
+.slice-trim-fields{display:flex;justify-content:center;flex-wrap:wrap;gap:5px}
+.slice-controls-row{align-items:center;min-height:38px}.slice-actions{margin-left:auto;gap:6px}#applySliceAll{font-weight:750;padding-inline:20px}
 #sliceTimeline[data-disabled="true"]{opacity:1}
-@media(max-width:650px){.slice-score-row{gap:3px}.slice-stage-arrow{font-size:12px}.slice-stage-label{font-size:10px}.slice-score-tile .hint{font-size:10px}.slice-score-tile{padding:8px 2px}.slice-actions{margin-left:0}}
+@media(max-width:990px){.slice-score-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.slice-stage-arrow{display:none}.slice-score-tile{padding:10px}}
+@media(max-width:460px){.slice-score-row{gap:5px}.slice-score-tile{padding:8px}.slice-stage-label{font-size:12px}.slice-tile-score{gap:5px}.slice-tile-controls{gap:5px}.slice-tile-controls label{font-size:11px}.slice-actions{margin-left:0}}
 </style>
 <link rel="stylesheet" href="guide.css?v=0.44.20">
 <link rel="stylesheet" href="batch.css?v=0.44.41">
@@ -832,7 +850,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.45.5</span>
+      <span id="appVersion">v0.45.6</span>
       <button type="button" id="kl-feedback-open" aria-haspopup="dialog" aria-controls="kl-feedback-dialog">Submit feedback</button> <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -1128,38 +1146,49 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 </section>
 <section class="section" id="slice">
   <div class="card slice-card" id="qcExclusions">
-    <div class="slice-score-row" id="sliceScores" aria-label="Cumulative slicing steps"></div>
+    <div class="slice-score-row" id="sliceScores" aria-label="Cumulative slicing steps">
+      <div id="sliceStep0" class="slice-score-tile">
+        <div class="slice-tile-head"><span class="slice-stage-label">All data</span><label class="slice-switch" title="Restore all data"><input type="checkbox" role="switch" id="sliceAllData" aria-label="Restore all data"><span aria-hidden="true"></span></label></div>
+        <div class="slice-tile-score"><span id="sliceBadge0" class="slice-badge">…</span><span id="sliceRetained0" class="hint"></span></div>
+        <div class="slice-tile-controls"><span class="hint">Restore full recording</span></div>
+      </div>
+      <span class="slice-stage-arrow" aria-hidden="true">→</span>
+      <div id="sliceStep1" class="slice-score-tile">
+        <div class="slice-tile-head"><span class="slice-stage-label">Trim window</span></div>
+        <div class="slice-tile-score"><span id="sliceBadge1" class="slice-badge">…</span><span id="sliceRetained1" class="hint"></span></div>
+        <div class="slice-tile-controls"><div class="slice-trim-slider" id="sliceTrimSlider"><div class="slice-trim-rail"></div><input id="sliceTrimLow" type="range" min="0" max="1" step="any" value="0" aria-label="Trim start"><input id="sliceTrimHigh" type="range" min="0" max="1" step="any" value="1" aria-label="Trim end"></div>
+        <div class="slice-trim-fields"><label>First <input id="sliceTrimStart" type="number" min="0" step="any" value="0" aria-label="Minutes to remove from start"> min</label><label>Last <input id="sliceTrimEnd" type="number" min="0" step="any" value="0" aria-label="Minutes to remove from end"> min</label></div></div>
+      </div>
+      <span class="slice-stage-arrow" aria-hidden="true">→</span>
+      <div id="sliceStep2" class="slice-score-tile">
+        <div class="slice-tile-head"><span class="slice-stage-label">Remove low QC</span><label class="slice-switch" title="Automatically remove low QC periods"><input type="checkbox" role="switch" id="sliceAutoQC" aria-label="Automatically remove low QC periods"><span aria-hidden="true"></span></label></div>
+        <div class="slice-tile-score"><span id="sliceBadge2" class="slice-badge">…</span><span id="sliceRetained2" class="hint"></span></div>
+        <div class="slice-tile-controls"><label>QC below <input id="sliceQCThreshold" type="number" min="0" max="100" step="1" value="60" aria-label="QC cutoff"></label><label>Window <select id="sliceQCWindow"><option value="60">1 min</option><option value="120" selected>2 min</option><option value="300">5 min</option></select></label></div>
+      </div>
+      <span class="slice-stage-arrow" aria-hidden="true">→</span>
+      <div id="sliceStep3" class="slice-score-tile">
+        <div class="slice-tile-head"><span class="slice-stage-label">Around events</span><label class="slice-switch" title="Keep only around events"><input type="checkbox" role="switch" id="sliceEventEnabled" aria-label="Keep only around events"><span aria-hidden="true"></span></label></div>
+        <div class="slice-tile-score"><span id="sliceBadge3" class="slice-badge">…</span><span id="sliceRetained3" class="hint"></span></div>
+        <div class="slice-tile-controls"><label>Events <select id="sliceEventChannel" aria-label="Events to keep"><option value="">All inputs</option></select></label><label>Window <select id="sliceEventWindow" aria-label="Time on either side of events"><option value="30">±30 s</option><option value="60" selected>±1 min</option><option value="120">±2 min</option><option value="300">±5 min</option></select></label></div>
+      </div>
+    </div>
     <div class="slice-controls-row">
-      <div id="sliceStep0" class="slice-step">Full recording</div>
-      <div id="sliceStep1" class="slice-step" hidden>
-        <button id="sliceSuggest" type="button" title="Suggest exclusions for flagged artifacts or low QC. Review before applying.">Suggest exclusions</button>
-        <button id="sliceClearArtifacts" type="button">Clear exclusions</button>
-        <span class="hint">Drag on the timeline to remove a period.</span>
-      </div>
-      <div id="sliceStep2" class="slice-step" hidden>
-        <label>Remove first <input id="sliceTrimStart" type="number" min="0" step="any" value="0" aria-label="Minutes to remove from start"> min</label>
-        <label>Remove last <input id="sliceTrimEnd" type="number" min="0" step="any" value="0" aria-label="Minutes to remove from end"> min</label>
-        <button id="sliceClearTrim" type="button">Clear limits</button>
-      </div>
-      <div id="sliceStep3" class="slice-step" hidden>
-        <label><input id="sliceEventEnabled" type="checkbox"> Keep only around events</label>
-        <label>Events <select id="sliceEventChannel" aria-label="Events to keep"><option value="">All inputs</option></select></label>
-        <label>Window <select id="sliceEventWindow" aria-label="Time on either side of events"><option value="30">±30 s</option><option value="60" selected>±1 min</option><option value="120">±2 min</option><option value="300">±5 min</option></select></label>
-      </div>
+      <span id="sliceDraftStatus" class="hint" role="status"></span><span id="sliceCalc" class="hint" role="status"></span>
       <div class="slice-actions">
         <button id="undoSlice" type="button" hidden>Undo</button>
-        <button id="resetSlice" type="button">Restore all</button>
         <button id="applySlice" class="primary" type="button">Apply slice</button>
+        <button id="applySliceAll" class="primary" type="button" hidden title="Apply these slicing rules to every recording; keep each recording's manual exclusions">Apply to all</button>
         <button id="qcNextTracking" type="button">Pre-Processing ›</button>
       </div>
     </div>
     <div id="sliceEventResult" class="hint" role="status" hidden></div>
     <div class="slice-timeline-head">
-      <span id="sliceHint" class="hint">Green = retained · Red = removed</span>
+      <span id="sliceHint" class="hint">Drag to exclude artifacts in this recording</span>
+      <button id="sliceClearArtifacts" type="button" title="Clear only manual exclusions">Clear manual exclusions</button>
       <span id="sliceSummary" class="hint" role="status"></span>
     </div>
     <div class="slice-timeline-wrap">
-      <div id="sliceTimeline" aria-label="Recording selection timeline; drag to keep or exclude" title="Retained and removed data on the original acquisition clock."></div>
+      <div id="sliceTimeline" aria-label="Recording selection timeline; drag to exclude artifacts" title="Retained and removed data on the original acquisition clock."></div>
       <div class="slice-timeline-labels"><span id="sliceTimeFirst"></span><span id="sliceTimeLast"></span></div>
     </div>
     <div class="slice-chart-head">
@@ -1169,15 +1198,12 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     </div>
     <div id="slicePlot"></div>
     <details class="slice-details" id="sliceDetails">
-      <summary>Exclusion details &amp; QC settings</summary>
+      <summary>Manual exclusion details</summary>
       <div class="qc-toolbar">
         <div class="qc-time-range" id="sliceExactRange"><input id="sliceStart" type="number" step="any" aria-label="Start (s)" title="Start (s)"><span>–</span><input id="sliceEnd" type="number" step="any" aria-label="End (s)" title="End (s)"><span>s</span><button id="addSliceRange" type="button">Add range</button></div>
         
-        <label>QC window <select id="sliceQCWindow"><option value="60">1 min</option><option value="120" selected>2 min</option><option value="300">5 min</option></select></label>
-        <label>Suggest QC below <input id="sliceQCThreshold" type="number" min="0" max="100" step="1" value="60"></label>
-        <label><input id="sliceDropSuggestion" type="checkbox" checked style="width:auto"> or ≥20-point drop</label>
       </div>
-      <ul id="sliceRanges" class="slice-ranges" aria-label="Selected ranges" hidden></ul>
+      <ul id="sliceRanges" class="slice-ranges" aria-label="Manual exclusions" hidden></ul>
     </details>
   </div>
 </section>
@@ -1424,9 +1450,9 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <script src="qc-pca.js?v=0.44.36"></script>
 <script src="numerics.js?v=0.44.0"></script>
 <script src="peak-qc-shared.js?v=0.44.20"></script>
-<script src="engine.js?v=0.45.5"></script>
+<script src="engine.js?v=0.45.6"></script>
 <script src="batch-files.js?v=0.44.37"></script>
-<script src="batch.js?v=0.45.5"></script>
+<script src="batch.js?v=0.45.6"></script>
 <script src="analytics.js?v=0.44.0"></script>
 <script src="sample-data.js?v=0.44.0"></script>
 <script src="tracking-view.js?v=0.44.0"></script>
@@ -1455,9 +1481,9 @@ const processingViews=[['fit','Bleaching correction'],['motion','Motion correcti
 const processingPlots=['fit','debleach','motion','norm'];
 let processingView='norm';
 let sliceRanges=[],qualityReports=[],sliceTimelineReports=[],sliceEventReports=null;
-const emptySliceWorkflow=()=>({artifacts:[],trimStart:0,trimEnd:0,events:null,legacyKeep:null});
-let sliceWorkflow=emptySliceWorkflow(),appliedSliceWorkflow=emptySliceWorkflow(),sliceStep=0,slicePlans=[],sliceSnapshots=new Map(),sliceSnapshotContext='';
-const sliceStepLabels=['All data','Remove artifacts','Time limits','Around events'];
+const emptySliceWorkflow=()=>({artifacts:[],trimStart:0,trimEnd:0,autoQC:null,events:null,legacyKeep:null});
+let sliceWorkflow=emptySliceWorkflow(),appliedSliceWorkflow=emptySliceWorkflow(),sliceAutoRanges=[],sliceRuleError=null,slicePlans=[],sliceSnapshots=new Map(),sliceSnapshotContext='';
+
 let sliceViewRange=null,sliceChartRequest=0,qualityUndo=null;
 let stage='load',info=null,busy=false,results={},renderToken=0,pendingTracking=null;
 let analyticsPhoto=null,singleRecord=null,singleAppliedEvents=null;
@@ -1762,52 +1788,76 @@ function workflowFromRanges(ranges=[]){
 }
 function resetSliceFields(newRecording=false) {
   if(newRecording){
-    appliedSliceWorkflow=structuredClone(batch?.active?.sliceWorkflow??workflowFromRanges(info.slice?.ranges));
-    sliceWorkflow=structuredClone(appliedSliceWorkflow);sliceStep=0;sliceSnapshots.clear();sliceSnapshotContext='';
+    appliedSliceWorkflow={...emptySliceWorkflow(),...structuredClone(batch?.active?.sliceWorkflow??workflowFromRanges(info.slice?.ranges))};
+    sliceWorkflow=structuredClone(appliedSliceWorkflow);sliceAutoRanges=[];sliceRuleError=null;sliceSnapshots.clear();
+    $('sliceQCThreshold').value='60';$('sliceQCWindow').value='120';sliceSnapshotContext='';
     sliceTimelineReports=[];sliceViewRange=null;slicePlans=[];
-    $('sliceEventChannel').replaceChildren(new Option('All inputs',''));$('sliceDisplayChannel').replaceChildren();
+    $('sliceEventChannel').replaceChildren(new Option('All inputs',''));$('sliceEventWindow').value='60';$('sliceDisplayChannel').replaceChildren();
   }
   $('sliceStart').value=info.raw_first;$('sliceEnd').value=info.raw_last;
   syncWorkflowFields();
   syncSlicePlans();
   drawSliceRanges();
 }
+function sliceIsAllData(){
+  return !sliceWorkflow.trimStart&&!sliceWorkflow.trimEnd&&!sliceWorkflow.autoQC&&!sliceWorkflow.events&&!sliceWorkflow.artifacts.length&&!sliceWorkflow.legacyKeep?.length;
+}
+function updateTrimRail(){
+  const lo=$('sliceTrimLow'),hi=$('sliceTrimHigh'),max=Number(lo.max)||1,rail=$('sliceTrimSlider');
+  rail.style.setProperty('--lo',100*Number(lo.value)/max+'%');
+  rail.style.setProperty('--hi',100*Number(hi.value)/max+'%');
+}
 function syncWorkflowFields(){
+  const duration=Math.max(0,info.raw_last-info.raw_first);
+  $('sliceTrimStart').max=$('sliceTrimEnd').max=duration/60;
+  $('sliceTrimLow').max=$('sliceTrimHigh').max=duration;
+  $('sliceTrimLow').value=Math.min(duration,sliceWorkflow.trimStart);
+  $('sliceTrimHigh').value=Math.max(0,duration-sliceWorkflow.trimEnd);
   $('sliceTrimStart').value=Number((sliceWorkflow.trimStart/60).toFixed(4));
   $('sliceTrimEnd').value=Number((sliceWorkflow.trimEnd/60).toFixed(4));
+  updateTrimRail();
+  $('sliceAllData').checked=sliceIsAllData();
+  $('sliceAutoQC').checked=!!sliceWorkflow.autoQC;
+  if(sliceWorkflow.autoQC){
+    $('sliceQCThreshold').value=sliceWorkflow.autoQC.threshold;
+    $('sliceQCWindow').value=sliceWorkflow.autoQC.windowSeconds;
+  }
   $('sliceEventEnabled').checked=!!sliceWorkflow.events;
-  $('sliceEventWindow').value=String(sliceWorkflow.events?.before??60);
-  $('sliceEventChannel').value=sliceWorkflow.events?.channels?.[0]??'';
+  if(sliceWorkflow.events){
+    $('sliceEventWindow').value=String(sliceWorkflow.events.before??60);
+    $('sliceEventChannel').value=sliceWorkflow.events.channels?.[0]??'';
+  }
 }
 function syncSlicePlans(){
   if(!info)return;
-  slicePlans=call('slice_workflow_plans',sliceWorkflow);
+  slicePlans=call('slice_workflow_plans',{...sliceWorkflow,autoRanges:sliceAutoRanges});
   sliceRanges=slicePlans[3].ranges;
 }
 function sliceTime(value){return String(Number(value.toFixed(4)));}
 function hasSliceDraft(){
-  return !!info&&JSON.stringify(sliceWorkflow)!==JSON.stringify(appliedSliceWorkflow);
+  return !!info&&(JSON.stringify(sliceWorkflow)!==JSON.stringify(appliedSliceWorkflow)||Boolean(slicePlans[3]?.changed));
 }
 function updateSliceControls(){
-  const preview=info?slicePlans[sliceStep]:null,final=info?slicePlans[3]:null,dirty=hasSliceDraft();
-  for(let i=0;i<4;i++)$('sliceStep'+i).hidden=i!==sliceStep;
-  for(const id of ['sliceStart','sliceEnd','addSliceRange','sliceClearArtifacts','sliceTrimStart','sliceTrimEnd','sliceClearTrim','sliceQCWindow','sliceQCThreshold','sliceDropSuggestion','sliceDisplayChannel'])$(id).disabled=busy||!info;
-  $('sliceExactRange').hidden=sliceStep!==1;
-  $('applySlice').disabled=busy||!dirty||!final||final.samples<6||!!sliceSnapshots.get(slicePlanKey(final))?.error;
-  $('resetSlice').disabled=busy||!info||(!dirty&&!info.slice&&JSON.stringify(appliedSliceWorkflow)===JSON.stringify(emptySliceWorkflow()));
+  const final=info?slicePlans[3]:null,dirty=hasSliceDraft();
+  const invalid=!final||final.samples<6||!!sliceSnapshots.get(slicePlanKey(final))?.error||!!sliceRuleError;
+  for(const id of ['sliceStart','sliceEnd','addSliceRange','sliceClearArtifacts','sliceTrimStart','sliceTrimEnd','sliceTrimLow','sliceTrimHigh','sliceAllData','sliceAutoQC','sliceQCWindow','sliceQCThreshold','sliceDisplayChannel'])$(id).disabled=busy||!info;
+  $('sliceClearArtifacts').disabled=busy||!info||!sliceWorkflow.artifacts.length;
+  $('applySlice').disabled=busy||!dirty||invalid;
+  $('applySliceAll').hidden=!batch?.active||batch.rows.length<2;
+  $('applySliceAll').disabled=busy||invalid||!batch?.rows.every(row=>row.state==='done');
   $('qcNextTracking').disabled=busy||!info||dirty;
   $('undoSlice').hidden=!dirty&&!qualityUndo;$('undoSlice').disabled=busy;
   $('undoSlice').textContent=dirty?'Cancel draft':'Undo';
-  $('sliceTimeline').dataset.disabled=String(busy||!info||![1,2].includes(sliceStep));
+  $('sliceTimeline').dataset.disabled=String(busy||!info);
   $('goSlice').disabled=busy||!info;
-  $('sliceHint').textContent=sliceStep===1?'Drag to exclude · Amber = suggested':sliceStep===2?'Drag to retain a time range':'Green = retained · Red = removed';
+  $('sliceDraftStatus').textContent=dirty?'Preview · not applied':'';
+  $('sliceHint').textContent='Drag to exclude artifacts in this recording';
   const summary=$('sliceSummary');
-  summary.textContent=!preview?'Load a recording':preview.samples<6?'Not enough retained data':
-    Math.round(100*preview.samples/info.raw_n)+'% retained · '+preview.periods+' period'+(preview.periods===1?'':'s');
-  summary.title=preview?preview.samples.toLocaleString()+' samples':'';
+  summary.textContent=!final?'Load a recording':final.samples<6?'Not enough retained data':
+    Math.round(100*final.samples/info.raw_n)+'% retained · '+final.periods+' period'+(final.periods===1?'':'s');
+  summary.title=final?final.samples.toLocaleString()+' samples':'';
   updateSliceDashboardControls();
   for(const button of $('sliceRanges').querySelectorAll('button'))button.disabled=busy;
-  for(const button of $('sliceScores').querySelectorAll('button'))button.disabled=busy;
 }
 
 function sliceShapes() {
@@ -1824,8 +1874,8 @@ function suggestionShapes(ranges=[]){
 }
 function drawSliceRanges(){
   const list=$('sliceRanges');list.replaceChildren();
-  list.hidden=sliceStep!==1||!sliceWorkflow.artifacts.length;
-  if(sliceStep===1)sliceWorkflow.artifacts.forEach(({start,end},i)=>{
+  list.hidden=!sliceWorkflow.artifacts.length;
+  sliceWorkflow.artifacts.forEach(({start,end},i)=>{
     const item=el('li');item.dataset.mode='exclude';
     const label='Remove '+sliceTime(start)+'–'+sliceTime(end)+' s',remove=el('button','','×');
     remove.type='button';remove.setAttribute('aria-label','Delete range: '+label);
@@ -1836,16 +1886,13 @@ function drawSliceRanges(){
 }
 function addSliceRange(start,end){
   if(!info||!Number.isFinite(start)||!Number.isFinite(end)||start>=end||start<info.raw_first||end>info.raw_last)throw Error('Choose a range within the original recording.');
-  if(sliceStep===1)editSliceWorkflow(()=>{
+  editSliceWorkflow(()=>{
     if(!sliceWorkflow.artifacts.some(r=>r.start===start&&r.end===end))sliceWorkflow.artifacts.push({start,end});
-  });
-  else if(sliceStep===2)editSliceWorkflow(()=>{
-    sliceWorkflow.trimStart=start-info.raw_first;sliceWorkflow.trimEnd=info.raw_last-end;sliceWorkflow.legacyKeep=null;
   });
   $('sliceStart').value=start;$('sliceEnd').value=end;
 }
 function selectSliceRange(event){
-  if(stage!=='slice'||busy||!info||![1,2].includes(sliceStep))return;
+  if(stage!=='slice'||busy||!info)return;
   const limits=event?.range?.x;if(!limits||!limits.every(Number.isFinite))return;
   const start=Math.max(info.raw_first,Math.min(...limits)),end=Math.min(info.raw_last,Math.max(...limits));
   if(start<end)addSliceRange(start,end);
@@ -1877,7 +1924,7 @@ async function commitSliceWorkflow(){
   syncSlicePlans();
   await loadSliceTimeline();
   const final=slicePlans[3],snapshot=sliceSnapshots.get(slicePlanKey(final));
-  if(final.samples<6||snapshot?.error)throw Error(snapshot?.error??'Keep at least six samples.');
+  if(final.samples<6||snapshot?.error||sliceRuleError)throw Error(sliceRuleError??snapshot?.error??'Keep at least six samples.');
   const change=qualityDraftChange();
   appliedSliceWorkflow=structuredClone(sliceWorkflow);
   await applySlice(final.ranges,change);
@@ -1892,7 +1939,7 @@ $('undoSlice').onclick=()=>task(async()=>{
 });
 $('addSliceRange').onclick=()=>{try{addSliceRange(number('sliceStart'),number('sliceEnd'));}catch(error){status(error.message,'error');}};
 $('applySlice').onclick=()=>task(commitSliceWorkflow);
-$('resetSlice').onclick=()=>task(async()=>{const change=qualityDraftChange([]);sliceWorkflow=emptySliceWorkflow();appliedSliceWorkflow=structuredClone(sliceWorkflow);sliceStep=0;await applySlice([],change);});
+$('sliceAllData').onchange=()=>{if($('sliceAllData').checked)editSliceWorkflow(()=>{sliceWorkflow=emptySliceWorkflow();});else $('sliceAllData').checked=sliceIsAllData();};
 $('qcNextTracking').onclick=()=>go('quality');
 $('goSlice').onclick=()=>go('slice');
 
@@ -2377,26 +2424,13 @@ function eventSliceOptions(){
 function updateSliceDashboardControls(){
   const ready=!!info?.event_file;
   for(const id of ['sliceEventEnabled','sliceEventChannel','sliceEventWindow'])$(id).disabled=busy||!ready;
-  const suggestions=info?sliceSuggestions():[];
-  $('sliceSuggest').disabled=busy||!suggestions.length;
-  $('sliceSuggest').textContent=suggestions.length?'Suggest exclusions ('+suggestions.length+')':'Suggest exclusions';
 }
-function isLowQCWindow(w,prev){
-  return w.value!==null&&(w.value<Number($('sliceQCThreshold').value)||
-    ($('sliceDropSuggestion').checked&&!w.newRun&&prev?.value!=null&&prev.value-w.value>=20));
-}
-function lowQCWindows(){
-  const reports=typeof sliceSnapshots!=='undefined'?(sliceSnapshots.get(slicePlanKey(slicePlans[0]))?.local??[]):sliceTimelineReports;
-  const ranges=reports.flatMap(c=>c.windows.filter((w,i)=>w.end>w.start&&isLowQCWindow(w,c.windows[i-1])).map(w=>({start:w.start,end:w.end})));
-  return [...new Map(ranges.map(r=>[r.start+':'+r.end,r])).values()];
-}
-function sliceSuggestions(){
-  const ranges=[...lowQCWindows(),...(sliceSnapshots.get(slicePlanKey(slicePlans[0]))?.reports??[]).flatMap(c=>c.suggestions??[])];
-  return [...new Map(ranges.filter(r=>r.end>r.start).map(({start,end})=>[start+':'+end,{start,end}])).values()];
+function isLowQCWindow(w){
+  return Number.isFinite(w.value)&&w.value<Number($('sliceQCThreshold').value);
 }
 // Exact retained sample intervals from the same selection plan used on Apply.
 function sliceSelectionIntervals(){
-  return slicePlans[sliceStep]?.intervals??[];
+  return slicePlans[3]?.intervals??[];
 }
 function sliceExcludedIntervals(kept){
   const output=[];let last=info.raw_first;
@@ -2428,8 +2462,7 @@ function drawSliceSelectionTimeline(){
   const holder=$('sliceTimeline'),kept=sliceSelectionIntervals();
   holder.replaceChildren(
     ...sliceExcludedIntervals(kept).map(r=>timelineSpan('excluded',r.start,r.end)),
-    ...kept.map(r=>timelineSpan('kept',r.start,r.end)),
-    ...(sliceStep===1?sliceSuggestions():[]).map(r=>timelineSpan('suggested',r.start,r.end))
+    ...kept.map(r=>timelineSpan('kept',r.start,r.end))
   );
   if(sliceViewRange)holder.append(timelineSpan('viewport',...sliceViewRange));
   $('sliceResetZoom').hidden=!sliceViewRange;
@@ -2444,9 +2477,8 @@ function timelineTime(event){
   return info.raw_first+fraction*(info.raw_last-info.raw_first);
 }
 sliceTimeline.onpointerdown=event=>{
-  if(busy||!info||![1,2].includes(sliceStep)||!event.isPrimary||event.button!==0)return;
+  if(busy||!info||!event.isPrimary||event.button!==0)return;
   const start=timelineTime(event),span=timelineSpan('drag',start,start);
-  span.classList.toggle('keep',sliceStep===2);
   timelineDrag={pointer:event.pointerId,start,clientX:event.clientX,span};
   sliceTimeline.append(span);
   sliceTimeline.setPointerCapture(event.pointerId);
@@ -2493,7 +2525,7 @@ async function drawSliceChart(){
   if(!info?.norm||!window.Plotly){holder.replaceChildren(el('div','empty','Processed trace unavailable.'));return;}
   const channelIndex=Number($('sliceDisplayChannel').value)||0;
   const full=[info.raw_first,info.raw_last],range=sliceViewRange??full;
-  const snapshot=sliceSnapshots.get(slicePlanKey(slicePlans[sliceStep]));
+  const snapshot=sliceSnapshots.get(slicePlanKey(slicePlans[3]));
   const data=snapshot?.plots?.[channelIndex];
   if(!data){holder.replaceChildren(el('div','empty',snapshot?.error??'Calculating preview…'));return;}
   let chart=holder.querySelector('.plot');
@@ -2508,7 +2540,7 @@ async function drawSliceChart(){
   layout.legend={orientation:'h',x:0,y:1.02,yanchor:'bottom',font:{size:11}};
   layout.showlegend=true;layout.dragmode='zoom';
   const {groups}=call('slice_event_groups');
-  const selected=sliceStep===3&&sliceWorkflow.events?$('sliceEventChannel').value:'';
+  const selected=sliceWorkflow.events?$('sliceEventChannel').value:'';
   const times=[...new Set(groups.filter(g=>!selected||g.name===selected).flatMap(g=>g.times))].filter(t=>t>=range[0]&&t<=range[1]);
   const x=[],y=[];for(const t of times){x.push(t,t,null);y.push(0,1,null);}
   const events={x,y,type:'scatter',mode:'lines',name:selected||'Events',yaxis:'y3',line:{color:'#f4a340',width:1},opacity:.32,hovertemplate:'Event · %{x:.2f} s<extra></extra>'};
@@ -2526,56 +2558,61 @@ async function drawSliceChart(){
 $('sliceResetZoom').onclick=()=>task(async()=>{sliceViewRange=null;drawSliceSelectionTimeline();await drawSliceChart();});
 function slicePlanKey(plan){return plan?JSON.stringify(plan.intervals):'';}
 function drawSliceBadges(){
-  const holder=$('sliceScores');holder.replaceChildren();
   const channel=Number($('sliceDisplayChannel').value)||0;
-  for(const [i,label] of sliceStepLabels.entries()){
-    if(i)holder.append(el('span','slice-stage-arrow','→'));
-    const plan=slicePlans[i],snapshot=sliceSnapshots.get(slicePlanKey(plan)),report=snapshot?.reports?.[channel],score=report?.score;
-    const tile=el('button','slice-score-tile'+(i===sliceStep?' active':''));tile.type='button';
-    tile.setAttribute('aria-pressed',String(i===sliceStep));
-    tile.append(el('span','slice-stage-label',label),el('strong','',score?.value==null?(snapshot?'Unscored':'…'):score.value+' / 100'),
-      el('span','hint',plan?Math.round(100*plan.samples/info.raw_n)+'% retained'+(score?.technicalCoverage!=null&&score.technicalCoverage<.999?' · '+Math.round(100*score.technicalCoverage)+'% scored':''):''));
-    tile.title=snapshot?.error??(score?Math.round(100*(score.technicalCoverage??0))+'% of retained data scored':'QC not available');
-    tile.disabled=busy;
-    tile.onclick=()=>task(async()=>{sliceStep=i;sliceViewRange=null;sliceTimelineReports=sliceSnapshots.get(slicePlanKey(slicePlans[i]))?.local??[];renderSliceStageResult();drawSliceRanges();drawSliceBadges();drawSliceSelectionTimeline();await drawSliceChart();});
-    holder.append(tile);
+  const active=[sliceIsAllData(),!!(sliceWorkflow.trimStart||sliceWorkflow.trimEnd||sliceWorkflow.legacyKeep?.length),!!(sliceWorkflow.autoQC||sliceWorkflow.artifacts.length),!!sliceWorkflow.events];
+  for(let i=0;i<4;i++){
+    const plan=slicePlans[i],snapshot=sliceSnapshots.get(slicePlanKey(plan)),score=snapshot?.reports?.[channel]?.score;
+    const tile=$('sliceStep'+i),badge=$('sliceBadge'+i);
+    tile.classList.toggle('active',active[i]);
+    badge.dataset.level=score?.label??'Unscored';
+    badge.replaceChildren(snapshot?qualityShield(score??{value:null}):el('span','hint','…'));
+    $('sliceRetained'+i).textContent=plan?Math.round(100*plan.samples/info.raw_n)+'% retained'+(score?.technicalCoverage!=null&&score.technicalCoverage<.999?' · '+Math.round(100*score.technicalCoverage)+'% scored':''):'';
+    tile.title=snapshot?.error??(score?'QC '+(score.value??'unscored')+'/100':'Calculating QC');
   }
 }
 async function loadSliceTimeline(){
   if(!info)return;
-  syncSlicePlans();
-  const bounds=fitWindow(),options={fitMethod:bounds.fitMethod,method:$('motionMethod').value,percentile:number('percentile'),windowSeconds:number('sliceQCWindow')};
-  const context=JSON.stringify([options,info.photometry_filter?.mode,info.bandpass_filter?.low,info.bandpass_filter?.high,info.event_source,info.event_warning,info.channels.map(c=>[c.label,c.colors]),
+  $('sliceCalc').textContent='Updating QC…';
+  sliceRuleError=null;sliceAutoRanges=[];syncSlicePlans();
+  const bounds=fitWindow(),options={fitMethod:bounds.fitMethod,method:$('motionMethod').value,percentile:number('percentile'),windowSeconds:number('sliceQCWindow'),filter:filterChoice(info)};
+  const context=JSON.stringify([options,info.event_source,info.event_warning,info.channels.map(c=>[c.label,c.colors]),
     bounds.start!==info.first||bounds.end!==null?[bounds,info.slice?.ranges]:null]);
   if(context!==sliceSnapshotContext){sliceSnapshots.clear();sliceSnapshotContext=context;}
+  // Score the trim, then compute one non-iterative exclusion pass. Cache
+  // normal stage previews separately from a forced full-window trim refit.
+  const getPreview=async(plan,forceRefit=false)=>{
+    const key=slicePlanKey(plan)+(forceRefit?'|trim':'');
+    if(!sliceSnapshots.has(key)){
+      await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+      try{sliceSnapshots.set(key,await call('slice_stage_preview',{ranges:plan.ranges,...options,fitWindow:bounds,forceRefit}));}
+      catch(error){sliceSnapshots.set(key,{reports:[],local:[],plots:[],error:error.message||String(error)});}
+    }
+    return sliceSnapshots.get(key);
+  };
   drawSliceBadges();drawSliceRanges();drawSliceSelectionTimeline();
-  // Compute each distinct stage only once. All four badges are real rescored
-  // previews; unchanged stages share their cached result.
-  for(const plan of slicePlans){
-    const key=slicePlanKey(plan);
-    if(sliceSnapshots.has(key))continue;
-    await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
-    let snapshot;
-    try{snapshot=await call('slice_stage_preview',{ranges:plan.ranges,...options,fitWindow:bounds});}
-    catch(error){snapshot={reports:[],local:[],plots:[],error:error.message||String(error)};}
-    sliceSnapshots.set(key,snapshot);
-    drawSliceBadges();
+  await getPreview(slicePlans[0]);
+  await getPreview(slicePlans[1]);
+  if(sliceWorkflow.autoQC){
+    const trim=await getPreview(slicePlans[1],!slicePlans[1].changed&&(bounds.start!==info.first||bounds.end!==null));
+    if(trim.error)sliceRuleError=trim.error;
+    else sliceAutoRanges=call('slice_low_qc_ranges',{reports:trim.local,threshold:sliceWorkflow.autoQC.threshold});
+    syncSlicePlans();
   }
-  // Keep the current four results (never retain entire processed recordings).
-  const keys=new Set(slicePlans.map(slicePlanKey));
+  if(sliceWorkflow.events&&!call('slice_event_groups',sliceWorkflow.events).eventCount)sliceRuleError='No matching source events.';
+  for(const plan of slicePlans.slice(2))await getPreview(plan);
+  const keys=new Set(slicePlans.map(slicePlanKey));if(sliceWorkflow.autoQC)keys.add(slicePlanKey(slicePlans[1])+'|trim');
   for(const key of sliceSnapshots.keys())if(!keys.has(key))sliceSnapshots.delete(key);
-  sliceTimelineReports=sliceSnapshots.get(slicePlanKey(slicePlans[sliceStep]))?.local??[];
-  renderSliceStageResult();drawSliceBadges();drawSliceRanges();drawSliceSelectionTimeline();await drawSliceChart();
+  sliceTimelineReports=sliceSnapshots.get(slicePlanKey(slicePlans[3]))?.local??[];
+  $('sliceCalc').textContent='';renderSliceStageResult();drawSliceBadges();drawSliceRanges();drawSliceSelectionTimeline();await drawSliceChart();
 }
 function renderSliceStageResult(){
-  const result=$('sliceEventResult'),snapshot=sliceSnapshots.get(slicePlanKey(slicePlans[sliceStep]));
-  let message=snapshot?.error??'';
-  if(!message&&sliceStep===3){
-    if(!info.event_file)message='No source events in this recording.';
-    else if(sliceWorkflow.events){const {eventCount}=call('slice_event_groups',sliceWorkflow.events);message=eventCount+' source events · overlaps merged; earlier exclusions preserved.';}
-  }
-  if(!message&&sliceStep===2&&sliceWorkflow.legacyKeep?.length)message='Previously selected time ranges retained. Clear limits to remove them.';
-  result.textContent=message;result.hidden=!message;
+  const result=$('sliceEventResult'),snapshot=sliceSnapshots.get(slicePlanKey(slicePlans[3])),messages=[];
+  if(sliceRuleError||snapshot?.error)messages.push(sliceRuleError??snapshot.error);
+  if(sliceWorkflow.autoQC)messages.push(sliceAutoRanges.length+' low-QC period'+(sliceAutoRanges.length===1?'':'s')+' removed');
+  if(sliceWorkflow.events){const {eventCount}=call('slice_event_groups',sliceWorkflow.events);messages.push(eventCount+' source events · overlapping windows merged');}
+  if(!info.event_file)messages.push('No source events');
+  if(sliceWorkflow.legacyKeep?.length)messages.push('Previously selected time ranges retained');
+  result.textContent=messages.join(' · ');result.hidden=!messages.length;
 }
 async function renderSliceDashboard(channels){
   const channel=$('sliceDisplayChannel').value;
@@ -2589,21 +2626,34 @@ async function renderSliceDashboard(channels){
 function editSliceWorkflow(edit){
   return task(async()=>{edit();sliceViewRange=null;syncWorkflowFields();await loadSliceTimeline();});
 }
-$('sliceTrimStart').onchange=$('sliceTrimEnd').onchange=()=>editSliceWorkflow(()=>{
-  sliceWorkflow.trimStart=Math.max(0,number('sliceTrimStart'))*60;
-  sliceWorkflow.trimEnd=Math.max(0,number('sliceTrimEnd'))*60;
+function setTrim(start,end){
+  const duration=info.raw_last-info.raw_first;
+  sliceWorkflow.trimStart=Math.min(duration,Math.max(0,start||0));
+  sliceWorkflow.trimEnd=Math.min(duration,Math.max(0,end||0));
   sliceWorkflow.legacyKeep=null;
-});
-$('sliceClearTrim').onclick=()=>editSliceWorkflow(()=>{sliceWorkflow.trimStart=sliceWorkflow.trimEnd=0;sliceWorkflow.legacyKeep=null;});
+}
+$('sliceTrimStart').onchange=$('sliceTrimEnd').onchange=()=>editSliceWorkflow(()=>setTrim(number('sliceTrimStart')*60,number('sliceTrimEnd')*60));
+for(const id of ['sliceTrimLow','sliceTrimHigh']){
+  $(id).oninput=()=>{
+    const lo=$('sliceTrimLow'),hi=$('sliceTrimHigh'),max=Number(lo.max);
+    if(Number(lo.value)>Number(hi.value))$(id).value=id==='sliceTrimLow'?hi.value:lo.value;
+    $('sliceTrimStart').value=Number((Number(lo.value)/60).toFixed(4));
+    $('sliceTrimEnd').value=Number(((max-Number(hi.value))/60).toFixed(4));
+    updateTrimRail();
+  };
+  $(id).onchange=()=>editSliceWorkflow(()=>setTrim(number('sliceTrimLow'),Number($('sliceTrimLow').max)-number('sliceTrimHigh')));
+}
 $('sliceClearArtifacts').onclick=()=>editSliceWorkflow(()=>{sliceWorkflow.artifacts=[];});
+function autoQCOptions(){
+  const threshold=Math.max(0,Math.min(100,number('sliceQCThreshold')));
+  $('sliceQCThreshold').value=threshold;
+  return {threshold,windowSeconds:number('sliceQCWindow')};
+}
+$('sliceAutoQC').onchange=()=>editSliceWorkflow(()=>{sliceWorkflow.autoQC=$('sliceAutoQC').checked?autoQCOptions():null;});
 $('sliceEventEnabled').onchange=()=>editSliceWorkflow(()=>{sliceWorkflow.events=$('sliceEventEnabled').checked?eventSliceOptions():null;});
 $('sliceEventWindow').onchange=$('sliceEventChannel').onchange=()=>editSliceWorkflow(()=>{sliceWorkflow.events=eventSliceOptions();});
 $('sliceDisplayChannel').onchange=()=>task(async()=>{drawSliceBadges();await drawSliceChart();});
-$('sliceQCWindow').onchange=()=>task(loadSliceTimeline);
-$('sliceQCThreshold').onchange=$('sliceDropSuggestion').onchange=()=>task(async()=>{updateSliceDashboardControls();drawSliceSelectionTimeline();await drawSliceChart();});
-$('sliceSuggest').onclick=()=>editSliceWorkflow(()=>{
-  for(const {start,end} of sliceSuggestions())if(!sliceWorkflow.artifacts.some(r=>r.start===start&&r.end===end))sliceWorkflow.artifacts.push({start,end});
-});
+$('sliceQCWindow').onchange=$('sliceQCThreshold').onchange=()=>editSliceWorkflow(()=>{const rule=autoQCOptions();if(sliceWorkflow.autoQC)sliceWorkflow.autoQC=rule;});
 function spectralWindow() {
   const span=Math.min(spectralSpan??Infinity,info.last-info.first);
   const start=Math.max(info.first,Math.min(info.last-span,spectralStart??info.first));
@@ -4152,10 +4202,10 @@ async function renderSignalQuality(area) {
   const workflow=$('singleProcessingWorkflow');
   if(openQualityHelp&&workflow.contains(openQualityHelp.button))hideQualityHelp();
   workflow.replaceChildren();
-  if(!info){(stage==='slice'?$('sliceScores'):area).replaceChildren(el('div','empty','Load data first.'));return}
+  if(!info){if(stage==='slice'){$('sliceDraftStatus').textContent='Load data first.';}else area.replaceChildren(el('div','empty','Load data first.'));return}
   if(stage==='quality')workflow.append(processingSchematic(info,processingOptions(info),step=>adjustProcessing(null,step)));
   const progress=el('div','hint','Calculating signal quality…');
-  (stage==='slice'?$('sliceScores'):area).append(progress);
+  (stage==='slice'?$('sliceCalc'):area).append(progress);
   await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
   if(!progress.isConnected)return;
   const options={...fitWindow(),includeTrace:true,percentile:number('percentile')};
@@ -4229,7 +4279,8 @@ qualityReports=[];sliceTimelineReports=[];
 const photo=$('photoPreview'),tracking=$('trackingPreview');
 // The single-channel processing headings and load preview survive plot teardown.
 document.querySelectorAll('.processing-pane .trace-scale,#photoPreviewTitle .trace-scale').forEach(node=>node.remove());
-for (const container of [plotArea,slicePlot,$('sliceScores'),$('sliceTimeline'),$('qualityViewActions'),peakPlot,peakSummaryPlot,qualityPanels,$('spectralPlots'),photo,tracking,$('motionFitPlots'),$('perieventPlots'),...processingPlots.map(step=>$(step+'Plots'))]) clearPlots(container);
+for (const container of [plotArea,slicePlot,$('sliceTimeline'),$('qualityViewActions'),peakPlot,peakSummaryPlot,qualityPanels,$('spectralPlots'),photo,tracking,$('motionFitPlots'),$('perieventPlots'),...processingPlots.map(step=>$(step+'Plots'))]) clearPlots(container);
+$('sliceCalc').replaceChildren();
 clearPlots($('movementPlot'));
 clearTrackingPreview();
 if(batch && !batch.active) { renderBatch(); return; }
@@ -5731,8 +5782,8 @@ update();
 render();
 </script>
 <script src="qc-report.js?v=0.44.29"></script>
-<script src="batch-ui.js?v=0.45.4"></script>
-<script src="guide.js?v=0.45.5"></script>
+<script src="batch-ui.js?v=0.45.6"></script>
+<script src="guide.js?v=0.45.6"></script>
 <script id="firefox-folder-note-script">
 if (/\bFirefox\/\d+/i.test(navigator.userAgent)) {
   document.querySelectorAll('[data-firefox-folder-note]').forEach(note => { note.hidden = false; });

@@ -107,7 +107,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.44.27');
+      worker = new Worker('batch-worker.js?v=0.45.6');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -159,9 +159,19 @@ async function processLane(owner) {
         });
         if (batch !== owner) return;
         row.data = {...data, raw: row.data.raw};
+        if(data.sliceUpdate){
+          delete row.options.pendingSliceWorkflow;
+          if(!data.sliceUpdate.skipped){
+            const {workflow,ranges,startStep,endStep}=data.sliceUpdate;
+            row.options={...row.options,ranges,startStep,endStep};
+            row.sliceWorkflow=structuredClone(workflow);
+            row.sliceUndo=null;
+          }
+        }
         fpAnalytics.record('import',row.record.photo,data.info);
         if(data.info?.norm || data.quality?.length)fpAnalytics.record('analysis',row.record.photo,data.info);
       } catch (error) {
+        delete row.options.pendingSliceWorkflow;
         row.data = {errors: [error.message], warnings: []};
       }
       row.state = 'done';
@@ -268,6 +278,11 @@ function updateBatchControls() {
   const finished = rows.filter(r => r.state === 'done');
   const done = finished.length === rows.length;
   const problems = finished.filter(row => row.data.errors?.length).length;
+  if(done&&batch.sliceRuleBatch){
+    const targets=batch.sliceRuleBatch;batch.sliceRuleBatch=null;
+    const skipped=targets.filter(row=>row.data.sliceUpdate?.skipped||!row.data.sliceUpdate).length;
+    status('Slice rules applied to '+(targets.length-skipped)+' / '+targets.length+' other recordings.'+(skipped?' '+skipped+' kept their previous selection or need review. See recording notes.':''),skipped?'warn':'ok');
+  }
   const message = done ? (problems ? problems+' need review' : '') :
     (paused ? 'Paused · ' : '') + finished.length + ' / ' + rows.length + ' processed' + (problems ? ' · ' + problems + ' need review' : '');
   $('batchProgress').textContent = message;
@@ -287,6 +302,7 @@ function updateBatchControls() {
   document.querySelector('main').classList.toggle('batch-mode', !active);
   updateBatchWorkflow();
   if (!active) return;
+  if(stage==='slice'&&info)updateSliceControls();
   const available = navigable(), pos = available.indexOf(active);
   $('batchCurrent').textContent = $('batchCurrent').title = active.record.path;
   $('batchPosition').textContent = (pos+1) + ' / ' + available.length;
@@ -407,6 +423,30 @@ async function inspectRecording(row, targetStage=stage) {
     window.scrollTo(0,0);
   });
 }
+
+// Shared rules are durations, thresholds and event options, not timestamps.
+// Manual exclusions already recorded on each target stay with that file.
+function copySliceRules(source,target){
+  return {...emptySliceWorkflow(),
+    artifacts:structuredClone(target.artifacts??[]),
+    trimStart:source.trimStart,trimEnd:source.trimEnd,
+    autoQC:structuredClone(source.autoQC??null),events:structuredClone(source.events??null)};
+}
+$('applySliceAll').onclick=()=>task(async()=>{
+  if(!batch?.active||batch.rows.some(row=>row.state!=='done'))return;
+  if(hasSliceDraft())await commitSliceWorkflow();
+  const source=structuredClone(appliedSliceWorkflow),current=batch.active;
+  const targets=batch.rows.filter(row=>row!==current&&row.data.info);
+  if(!targets.length){status('No other loaded recordings.','warn');return;}
+  for(const row of targets){
+    const target=row.sliceWorkflow??workflowFromRanges(row.options.ranges);
+    enqueueRecord(row,{...row.options,pendingSliceWorkflow:copySliceRules(source,target)});
+  }
+  batch.sliceRuleBatch=targets;
+  await batchOverview();
+  pumpBatch();
+  if(batch.sliceRuleBatch)status('Applying slice rules to '+targets.length+' other recordings. Individual manual exclusions preserved.','ok');
+});
 
 $('batchBack').onclick = () => task(batchOverview);
 for (const [id, delta] of [['batchNext',1],['batchPrev',-1]]) {
@@ -1113,7 +1153,7 @@ function renderBatch() {
     }
   }
   const hints = {
-    slice:'Open a recording to review QC over time and keep or exclude event windows.',
+    slice:'Open a recording to trim, reject low QC, retain event windows or apply rules to all.',
     tracking: 'QC exclusions are carried into tracking. Open a recording to calibrate and clean it up.',
     processing: 'Open a recording to adjust preprocessing or set a filter for one or all.',
     peaks: 'Open a recording to adjust peak prominence for one or all.',

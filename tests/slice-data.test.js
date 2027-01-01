@@ -53,20 +53,29 @@ test('unscorable fragments cannot silently earn points; partial coverage is expl
  e('set_slice',{ranges:[{mode:'include',start:40,end:60},{mode:'include',start:400,end:420}]});process(e);
  assert.equal(e('quality_data')[0].score.value,null);
 });
-test('local suggestion criteria detect a deterioration only within the same continuous run',()=>{
- const fs=require('node:fs'),vm=require('node:vm'),html=fs.readFileSync(require.resolve('../index.html'),'utf8');
- const controls={sliceQCThreshold:{value:'60'},sliceDropSuggestion:{checked:true}};
- const ctx=vm.createContext({$:id=>controls[id],sliceTimelineReports:[{windows:[
-  {start:0,end:119.9,value:95,newRun:true},
-  {start:120,end:239.9,value:74,newRun:false},
-  {start:400,end:519.9,value:73,newRun:true},
-  {start:520,end:639.9,value:52,newRun:false},
-  {start:640,end:719.9,value:null,newRun:false}
- ]}]});
- vm.runInContext(html.slice(html.indexOf('function isLowQCWindow('),html.indexOf('function sliceSuggestions(')),ctx);
- assert.deepEqual(Array.from(ctx.lowQCWindows(),r=>r.start),[120,520]);
- controls.sliceDropSuggestion.checked=false;
- assert.deepEqual(Array.from(ctx.lowQCWindows(),r=>r.start),[520]);
+test('automatic QC exclusions use a strict threshold, union channels, and retain unscored windows',()=>{
+ const e=eFixture(),reports=[{windows:[
+  {start:0,end:119.9,value:95},{start:120,end:239.9,value:60},
+  {start:400,end:519.9,value:52},{start:520,end:639.9,value:null}
+ ]},{windows:[{start:410,end:550,value:59},{start:600,end:719.9,value:70}]}];
+ assert.deepEqual(e('slice_low_qc_ranges',{reports,threshold:60}),[{start:400,end:550}]);
+ assert.deepEqual(e('slice_low_qc_ranges',{reports,threshold:0}),[]);
+ assert.throws(()=>e('slice_low_qc_ranges',{reports,threshold:101}),/threshold/);
+});
+
+test('automatic rejection is derived from refitted trimmed data, not an already sliced trace',async()=>{
+ const e=eFixture();process(e);
+ const workflow={trimStart:30,trimEnd:20,autoQC:{threshold:60,windowSeconds:120},artifacts:[{start:150,end:160}]};
+ const plans=e('slice_workflow_plans',workflow);
+ const original=e('info'),audit=e('audit');
+ const trim=await e('slice_stage_preview',{ranges:plans[1].ranges,fitMethod:'fast',forceRefit:true,localOnly:true,filter:{mode:'default'}});
+ const expected=e('slice_low_qc_ranges',{reports:trim.local,threshold:60});
+ const resolved=await e('resolve_slice_workflow',{workflow,fitMethod:'fast',filter:{mode:'default'}});
+ assert.deepEqual(resolved.autoRanges,expected);
+ assert.deepEqual(resolved.ranges,e('slice_workflow_plans',{...workflow,autoRanges:expected})[3].ranges);
+ assert.deepEqual(e('info'),original);assert.equal(e('audit'),audit);
+ await assert.rejects(e('resolve_slice_workflow',{workflow:{events:{before:60,after:60,channels:['missing']}}}),/No matching/);
+ await assert.rejects(e('resolve_slice_workflow',{workflow:{trimStart:99999}}),/fewer than six/);
 });
 
 test('combined processed trace retains original clocks and plot gaps after slicing',()=>{
@@ -96,9 +105,9 @@ test('local QC overlay does not turn missing scores into zero or connect gaps',(
 
 test('four stages intersect time and event filters, with no restoration of artifacts',()=>{
  const e=eFixture(),workflow={artifacts:[{start:100,end:110},{start:370,end:390}],trimStart:120,trimEnd:200,events:{before:60,after:60,channels:null}};
- const [all,clean,trim,event]=e('slice_workflow_plans',workflow);
+ const [all,trim,clean,event]=e('slice_workflow_plans',workflow);
  assert.equal(all.samples,7200);
- assert.ok(all.samples>clean.samples&&clean.samples>trim.samples&&trim.samples>event.samples);
+ assert.ok(all.samples>trim.samples&&trim.samples>clean.samples&&clean.samples>event.samples);
  assert.deepEqual(event.intervals.map(r=>[r.start,r.end]),[[120,220],[340,369.9],[390.1,460]]);
  assert.equal(e('slice_workflow_plans',{trimStart:99999})[3].samples,0);
  assert.equal(e('slice_workflow_plans',{events:{before:60,after:60,channels:['missing']}})[3].samples,0);
@@ -144,4 +153,27 @@ test('sliced overall QC equals independently scored processed trace runs, not th
  assert.ok(Math.abs(report.score.technicalCoverage-assessed/time.length)<1e-9);
  for(let k=0;k<2;k++)assert.ok(Math.abs(report.score.factors[k].points-points[k]/assessed)<1e-6);
  assert.equal(report.score.value,Math.round((points[0]+points[1])/assessed));
+});
+
+test('batch rule transfer resolves against each target and cannot replace its selection with an empty event window',async()=>{
+ const Batch=require('../batch.js'), rows=['Time,Fluorescence,Isosbestic'];
+ for(let i=0;i<6000;i++){
+   const t=i/10,phase=t%8,bleach=.1*Math.exp(-t/180),peak=.035*Math.exp(-((phase-4)**2));
+   rows.push([t,1+bleach+.004*Math.sin(t*2.5)+(t<350?peak:.003*Math.sin(t*12)),.9+bleach*.6+.004*Math.sin(t*2.5+.2)+.001*Math.cos(t*7)].join(','));
+ }
+ const record=(id,eventTime)=>({id,warnings:[],photo:{name:'synthetic.csv',type:'processed-photometry',file:{text:async()=>rows.join('\n')}},
+   events:{name:'Events.csv',file:{text:async()=>`TimeStamp,Name,State\n${eventTime},Input1,0\n${eventTime+.1},Input1,1`}}});
+ const base={fitMethod:'fast',percentile:25,prominence:2,filter:{mode:'default'}};
+ const workflow={trimStart:10,trimEnd:10,autoQC:{threshold:0,windowSeconds:120},events:{before:60,after:60,channels:['Input1']},artifacts:[{start:110,end:120}]};
+ const a=await Batch.process({record:record(11,100),options:{...base,pendingSliceWorkflow:workflow}});
+ const b=await Batch.process({record:record(12,250),options:{...base,pendingSliceWorkflow:workflow}});
+ assert.deepEqual(a.errors,[]);assert.deepEqual(b.errors,[]);
+ assert.deepEqual(a.info.slice.periods.map(p=>p.start_s),[40,120.1]);
+ assert.deepEqual(b.info.slice.periods.map(p=>p.start_s),[190]);
+ assert.deepEqual(a.sliceUpdate.workflow,workflow);
+ const previous=[{mode:'include',start:30,end:150}];
+ const skipped=await Batch.process({record:record(13,250),options:{...base,ranges:previous,pendingSliceWorkflow:{...workflow,events:{...workflow.events,channels:['Input2']}}}});
+ assert.equal(skipped.sliceUpdate.skipped,true);
+ assert.deepEqual(skipped.info.slice.ranges,previous);
+ assert.ok(skipped.warnings.some(w=>w.includes('Previous selection retained')));
 });

@@ -7,13 +7,14 @@ test('Slice Data follows Load, contains artifact selection and precedes Pre-Proc
  assert.deepEqual(tabs.slice(0,3).map(x=>x[0]),['load','slice','quality']);
  assert.match(html,/<section[^>]+id="slice"/);
  const quality=part('<section class="section" id="slice">','<section class="section" id="events">');
- for(const id of ['slicePlot','sliceRanges','applySlice','resetSlice','qualityPanels','qcNextTracking'])assert.ok(quality.includes('id="'+id+'"'));
+ for(const id of ['slicePlot','sliceRanges','applySlice','sliceAllData','applySliceAll','qualityPanels','qcNextTracking'])assert.ok(quality.includes('id="'+id+'"'));
 });
 test('a single plot and top selection timeline are used, with advanced controls collapsed',()=>{
  const slice=part('<section class="section" id="slice">','<section class="section" id="quality">');
  assert.equal((slice.match(/id="slicePlot"/g)||[]).length,1);
  for(let i=0;i<4;i++)assert.ok(slice.includes('id="sliceStep'+i+'"'));
- assert.match(html,/sliceStepLabels=\['All data','Remove artifacts','Time limits','Around events'\]/);
+ for(const [i,label] of ['All data','Trim window','Remove low QC','Around events'].entries())assert.ok(slice.indexOf(label)>slice.indexOf('id="sliceStep'+i+'"'));
+ for(const id of ['sliceAllData','sliceTrimLow','sliceTrimHigh','sliceAutoQC','sliceQCThreshold','sliceEventEnabled','sliceEventChannel','applySliceAll'])assert.ok(slice.includes('id="'+id+'"'));
  assert.ok(slice.indexOf('id="sliceTimeline"')<slice.indexOf('id="slicePlot"'));
  assert.match(slice,/<details[^>]*id="sliceDetails">/);
  assert.match(slice,/<option value="60" selected>±1 min<\/option>/);
@@ -43,14 +44,24 @@ test('Apply never prompts even for already processed and tracked recordings, but
  assert.deepEqual(calls,['preview_slice','set_slice','reprocess']);
  ctx.call=()=>({samples:2});await assert.rejects(ctx.applySlice([]),/at least six/);
 });
-test('selection suggestions remain drafts and preserve existing intervals',()=>{
- const controls={sliceSuggest:{}};
+test('manual timeline exclusions remain drafts and preserve earlier rules',()=>{
+ const controls={sliceStart:{},sliceEnd:{}};
  const sliceWorkflow={artifacts:[],trimStart:60,events:{before:60,after:60}};
- const ctx=vm.createContext({$:id=>controls[id],sliceWorkflow,sliceSuggestions:()=>[{start:3,end:4},{start:3,end:4}],editSliceWorkflow:edit=>edit(),applySlice(){assert.fail('Must not apply automatically');}});
- vm.runInContext(part("$('sliceSuggest').onclick=",'function spectralWindow('),ctx);
- controls.sliceSuggest.onclick();
+ const ctx=vm.createContext({$:id=>controls[id],info:{raw_first:0,raw_last:1000},sliceWorkflow,editSliceWorkflow:edit=>edit(),applySlice(){assert.fail('Must not apply automatically');}});
+ vm.runInContext(part('function addSliceRange(','function selectSliceRange('),ctx);
+ ctx.addSliceRange(300,400);ctx.addSliceRange(300,400);
  assert.equal(sliceWorkflow.artifacts.length,1);
  assert.equal(sliceWorkflow.trimStart,60);assert.equal(sliceWorkflow.events.before,60);
+});
+test('batch copies rules but preserves only target-specific manual exclusions',()=>{
+ const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
+ const ctx=vm.createContext({structuredClone,emptySliceWorkflow:()=>({artifacts:[],legacyKeep:null})});
+ vm.runInContext(js.slice(js.indexOf('function copySliceRules('),js.indexOf("$('applySliceAll').onclick")),ctx);
+ const source={artifacts:[{start:12,end:22}],trimStart:60,trimEnd:120,autoQC:{threshold:60,windowSeconds:120},events:{before:60,after:60,channels:null}};
+ const target={artifacts:[{start:33,end:44}]};
+ const copied=JSON.parse(JSON.stringify(ctx.copySliceRules(source,target)));
+ assert.deepEqual(copied,{...source,artifacts:target.artifacts,legacyKeep:null});
+ ctx.copySliceRules(source,target).autoQC.threshold=30;assert.equal(source.autoQC.threshold,60);
 });
 test('timeline shading uses complement of the actual sample selection',()=>{
  const ctx=vm.createContext({info:{raw_first:0,raw_last:100}});

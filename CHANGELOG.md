@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.45.6
+
+- Make cumulative QC shields interactive cards: full recording reset, dual-handle time trim, optional local QC threshold rejection, and event-centered retention. Drag the timeline for recording-specific manual exclusions.
+- Apply slicing rules across the batch, recomputing low-QC periods and event windows independently per recording. Keep individual manual exclusions and skip incompatible selections with a warning.
+
 ## 0.45.5
 
 - Verify current 70/30 processed-signal QC against the shared scorer, including independent duration-weighted continuous runs and stage/apply parity. Correct outdated numerical, UI and tracking regression tests.

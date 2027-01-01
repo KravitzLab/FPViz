@@ -26,8 +26,6 @@
     const errors = [], warnings = [...record.warnings];
     // Each import gives each immutable source File a unique ID. Neither the
     // filename nor a shared settings template can identify a recording.
-    const key = JSON.stringify([record.id, options.ranges ?? [], options.startStep ?? 0, options.endStep ?? null, ...(options.fitMethod === 'fast' ? ['fast-v1'] : [])]);
-    const reuse = record.id != null && cache?.key === key ? cache.parameters : null;
     const run = root.FPVizEngine.createEngine({fitInBackground});
     run('load', {name: photo.name, text: await photo.file.text(), unit: photo.type === 'processed-photometry' ? 's' : 'ms'});
     // Acquisition IDs are immutable for the lifetime of the batch. Raw
@@ -47,6 +45,25 @@
     }
     const loaded = run('info');
     if (!eventSummary && loaded.event_source === 'embedded') eventSummary = run('event_summary');
+    let sliceUpdate;
+    if(options.pendingSliceWorkflow){
+      const workflow=options.pendingSliceWorkflow;
+      try{
+        const processing={fitMethod:options.fitMethod??'legacy',method:options.motionMethod??'ols',percentile:options.percentile??25,filter:options.filter??null};
+        const resolved=await run('resolve_slice_workflow',{workflow,...processing});
+        // Validate the retained data can actually be normalized before
+        // replacing an existing selection. Short or constant fragments may fail.
+        const final=await run('slice_stage_preview',{...processing,ranges:resolved.ranges,forceRefit:true,localOnly:true});
+        if(final.error)throw Error(final.error);
+        options={...options,ranges:resolved.ranges,startStep:0,endStep:null};
+        sliceUpdate={workflow,ranges:resolved.ranges,startStep:0,endStep:null};
+      }catch(error){
+        warnings.push('Slice rules not applied · '+error.message+' Previous selection retained.');
+        sliceUpdate={skipped:true,reason:error.message};
+      }
+    }
+    const key = JSON.stringify([record.id, options.ranges ?? [], options.startStep ?? 0, options.endStep ?? null, ...(options.fitMethod === 'fast' ? ['fast-v1'] : [])]);
+    const reuse = record.id != null && cache?.key === key ? cache.parameters : null;
     if (options.ranges?.length) run('set_slice', {ranges: options.ranges});
     if (options.trackingReview) {
       try { run('apply_tracking_review',options.trackingReview); }
@@ -98,14 +115,15 @@
         }
       }
     }
-    return {run, results, cache: fitCache, errors, warnings, eventSummary, eventResult, fitWindow};
+    return {run, results, cache: fitCache, errors, warnings, eventSummary, eventResult, fitWindow,sliceUpdate};
   }
 
   // Only lightweight plot series and scalar metrics leave a worker. Full
   // raw, fitted, corrected and trial arrays are released between recordings.
-  function summarize({run, results, cache, errors, warnings, eventSummary, fitWindow}, includeRaw = true) {
+  function summarize({run, results, cache, errors, warnings, eventSummary, fitWindow,sliceUpdate}, includeRaw = true) {
     const info = run('info'), plots = stage => run('plots', {stage, limit, previewBins});
     const out = {info, errors, warnings, cache, peaks: results.peaks, peri: results.perievent};
+    if(sliceUpdate)out.sliceUpdate=sliceUpdate;
     if (includeRaw) out.raw = plots('load');
     if (info.slice&&info.tracking) out.trackingRetained=plots('tracking-retained')[0]??null;
     out.events = eventSummary?.channels.map(({name, pulses}) => ({name, pulses}));

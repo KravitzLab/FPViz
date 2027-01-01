@@ -4006,7 +4006,7 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
     const time=session.raw.TimeStamp_Sec, first=time[0], last=time.at(-1);
     const clean=(ranges,mode)=>ranges.map(({start,end})=>({mode,start:Math.max(first,start),end:Math.min(last,end)})).filter(r=>r.end>r.start);
     const intersect=(a,b)=>a.flatMap(x=>b.map(y=>({mode:'include',start:Math.max(x.start,y.start),end:Math.min(x.end,y.end)})).filter(r=>r.end>r.start));
-    const artifacts=clean(workflow.artifacts??[],'exclude');
+    const artifacts=clean([...(workflow.artifacts??[]),...(workflow.autoQC?workflow.autoRanges??[]:[])],'exclude');
     const full=[{mode:'include',start:first,end:last}];
     const trimStart=Math.max(0,Number(workflow.trimStart)||0),trimEnd=Math.max(0,Number(workflow.trimEnd)||0);
     const trimmed=clean([{start:first+trimStart,end:last-trimEnd}],'include');
@@ -4015,7 +4015,7 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
     const make=(keep,exclude)=>!keep.length?[{mode:'exclude',start:first,end:last}]:
       [...(keep.length===1&&keep[0].start===first&&keep[0].end===last?[]:keep),...exclude];
     const eventKeep=workflow.events?intersect(timeKeep,sliceEventGroups(session,workflow.events).ranges):timeKeep;
-    return [[],artifacts,make(timeKeep,artifacts),make(eventKeep,artifacts)].map(ranges=>({
+    return [[],make(timeKeep,[]),make(timeKeep,artifacts),make(eventKeep,artifacts)].map(ranges=>({
       ranges,...session.previewSlice({ranges,intervals:true})
     }));
   }
@@ -4023,12 +4023,12 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
   // Independent, disposable processing session. The raw arrays are shared
   // read-only; fit, selection, tracking, exports and audit of the live session
   // remain untouched until the user explicitly applies the final selection.
-  async function sliceStagePreview(session,{ranges=[],fitMethod='legacy',method='ols',percentile=25,windowSeconds=120,fitWindow=null}={},fitInBackground) {
+  async function sliceStagePreview(session,{ranges=[],fitMethod='legacy',method='ols',percentile=25,windowSeconds=120,fitWindow=null,filter=undefined,forceRefit=false,localOnly=false}={},fitInBackground) {
     const plan=session.previewSlice({ranges});
     if(plan.samples<6)return {reports:[],local:[],plots:[],error:'Not enough retained samples.'};
     let copy=session;
     let bounds=fitWindow??{start:session.data.TimeStamp_Sec[0],end:null,fitMethod};
-    if(plan.changed||!session.norm||session.log.length){
+    if(forceRefit||plan.changed||!session.norm||session.log.length){
       copy=new Session();
       Object.assign(copy,{raw:session.raw,rawInterval:session.rawInterval,name:session.name,scale:session.scale,channels:session.channels.map(({artifactHits,artifacts,...channel})=>structuredClone(channel))});
       for(const key of ['input','time_unit','channels','photometry_filter','bandpass_filter','event_source','event_warning'])
@@ -4039,12 +4039,43 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
       await copy.prepareFits(bounds,fitInBackground);
       copy.debleach(bounds);
       copy.correct({method});
-      copy.normalize({start:bounds.start,end:null,percentile,defaultFilter:true});
+      copy.normalize({start:bounds.start,end:null,percentile,defaultFilter:filter===undefined||filter?.mode==='default'});
+      if(filter!==undefined&&filter?.mode!=='default')copy.setBandpassFilter(filter??{enabled:false});
     }
+    if(localOnly)return {reports:[],local:sliceQC(copy,{windowSeconds}),plots:[]};
     const reports=qualityData(copy,{...bounds,percentile}).map(c=>({
       id:c.id,label:c.label,score:c.score,suggestions:c.suggestions.map(artifactReviewRange)
     }));
     return {reports,local:sliceQC(copy,{windowSeconds}),plots:plots(copy,{stage:'slice-processed',limit:8000})};
+  }
+
+  // Union low-scoring windows across channels; missing scores are not failures.
+  function lowQCExclusions(reports,threshold) {
+    if(!finite(threshold)||threshold<0||threshold>100)throw Error('QC threshold must be between 0 and 100.');
+    const sorted=reports.flatMap(c=>c.windows.filter(w=>finite(w.value)&&w.value<threshold&&w.end>w.start)
+      .map(({start,end})=>({start,end}))).sort((a,b)=>a.start-b.start);
+    const ranges=[];
+    for(const range of sorted){
+      const last=ranges.at(-1);
+      if(last&&range.start<=last.end)last.end=Math.max(last.end,range.end);
+      else ranges.push(range);
+    }
+    return ranges;
+  }
+
+  async function resolveSliceWorkflow(session,{workflow={},...processing}={},fitInBackground){
+    let plans=sliceWorkflowPlans(session,{...workflow,autoRanges:[]}),autoRanges=[];
+    if(plans[1].samples<6)throw Error('Trim leaves fewer than six samples.');
+    if(workflow.events&&!sliceEventGroups(session,workflow.events).eventCount)throw Error('No matching source events.');
+    if(workflow.autoQC){
+      const {threshold=60,windowSeconds=120}=workflow.autoQC;
+      const preview=await sliceStagePreview(session,{...processing,ranges:plans[1].ranges,windowSeconds,forceRefit:true,localOnly:true},fitInBackground);
+      if(preview.error)throw Error(preview.error);
+      autoRanges=lowQCExclusions(preview.local,threshold);
+      plans=sliceWorkflowPlans(session,{...workflow,autoRanges});
+    }
+    if(plans[3].samples<6)throw Error('Slice rules leave fewer than six samples.');
+    return {ranges:plans[3].ranges,autoRanges};
   }
 
   // QC-only preview on the currently processed data. Selection is temporary:
@@ -4625,6 +4656,8 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
       slice_qc: args => sliceQC(session,args),
       slice_workflow_plans: workflow => sliceWorkflowPlans(session,workflow),
       slice_stage_preview: args => sliceStagePreview(session,args,fitInBackground),
+      slice_low_qc_ranges: ({reports,threshold}) => lowQCExclusions(reports,threshold),
+      resolve_slice_workflow: args => resolveSliceWorkflow(session,args,fitInBackground),
       set_slice: args => session.setSlice(args),
       splice: args => session.splice(args),
       reset: () => session.reset(),
