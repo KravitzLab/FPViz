@@ -18,7 +18,7 @@ test('single recording preview navigates to Tracking only with position data and
     go:async key=>calls.push(key),window:{Plotly:{},scrollTo:(...args)=>scrolled.push(args)},
     call:()=>data,el,plotScale(){},draw:async()=>{},trackingMessage:()=>'',pendingTracking:null});
   vm.runInContext(part(html,'async function openTrackingPreview()','function showStage(k)')+
-    part(html,'async function renderLoadPreviews(','async function renderQualityControl('),ctx);
+    part(html,'async function renderLoadPreviews(','function eventSliceOptions('),ctx);
   await ctx.renderLoadPreviews(photo,tracking);
   assert.equal(button.hidden,true);await button.onclick();assert.deepEqual(calls,[]);
   data=[{videoCoordinates:false},{videoCoordinates:true}];

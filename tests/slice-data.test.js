@@ -63,8 +63,33 @@ test('local suggestion criteria detect a deterioration only within the same cont
   {start:520,end:639.9,value:52,newRun:false},
   {start:640,end:719.9,value:null,newRun:false}
  ]}]});
- vm.runInContext(html.slice(html.indexOf('function isLowQCWindow('),html.indexOf('function toggleSliceQCWindow(')),ctx);
+ vm.runInContext(html.slice(html.indexOf('function isLowQCWindow('),html.indexOf('function sliceSuggestions(')),ctx);
  assert.deepEqual(Array.from(ctx.lowQCWindows(),r=>r.start),[120,520]);
  controls.sliceDropSuggestion.checked=false;
  assert.deepEqual(Array.from(ctx.lowQCWindows(),r=>r.start),[520]);
+});
+
+test('combined processed trace retains original clocks and plot gaps after slicing',()=>{
+ const e=eFixture();process(e);
+ const ranges=e('slice_event_groups',{channels:['Input1','Input4']}).ranges;
+ const plan=e('preview_slice',{ranges,intervals:true});
+ assert.deepEqual(plan.intervals,[{start:40,end:220},{start:620,end:719.9}]);
+ e('set_slice',{ranges});process(e);
+ const [plot]=e('plots',{stage:'slice-processed'});
+ assert.equal(plot.y,'Z-score');assert.equal(plot.series.length,1);
+ const {x,y}=plot.series[0];
+ assert.equal(x[0],40);assert.equal(x.at(-1),719.9);
+ assert(x.some(t=>!Number.isFinite(t)));
+ assert(x.every(t=>!Number.isFinite(t)||t<=220||t>=620));
+ assert(y.some(Number.isFinite));
+ const crop=e('plots',{stage:'slice-processed',lo:630,hi:640})[0].series[0];
+ assert(crop.x.every(t=>t>=630&&t<=640));
+});
+test('local QC overlay does not turn missing scores into zero or connect gaps',()=>{
+ const fs=require('node:fs'),vm=require('node:vm'),html=fs.readFileSync(require.resolve('../index.html'),'utf8');
+ const ctx=vm.createContext({$:()=>({value:'120'}),document:{documentElement:{dataset:{theme:'dark'}}},isLowQCWindow:w=>w.value<60});
+ vm.runInContext(html.slice(html.indexOf('function sliceQCTraces('),html.indexOf('async function drawSliceChart(')),ctx);
+ const [regular,low]=ctx.sliceQCTraces({windows:[{start:0,end:119,value:90,duration:120},{start:120,end:139,value:null,duration:20},{start:600,end:719,value:55,duration:120}]});
+ assert.deepEqual(Array.from(regular.x),[0,119,null]);assert.deepEqual(Array.from(regular.y),[90,90,null]);
+ assert.deepEqual(Array.from(low.x),[600,719,null]);assert.equal(low.yaxis,'y2');assert.equal(low.connectgaps,false);
 });

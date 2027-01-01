@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.45.2
+
+- Simplify Slice Data to one processed trace with local QC and source events on the original clock. Add a draggable keep/exclude timeline, symmetric event windows (default ±1 minute), compact before/after scores and optional precise range/QC settings. Suggestions remain drafts until Apply & rescore.
+
 ## 0.45.1
 
 - Mark the FPViz wordmark as beta software in active development.

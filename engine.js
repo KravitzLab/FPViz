@@ -1462,7 +1462,12 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
 
     previewSlice(args) {
       const { selection, samples, changed } = this.slicePlan(args);
-      return { samples, periods: selection?.length ?? 1, changed };
+      const result={ samples, periods: selection?.length ?? 1, changed };
+      if(args.intervals){
+        const time=this.raw.TimeStamp_Sec;
+        result.intervals=(selection??[[0,time.length]]).map(([a,b])=>({start:time[a],end:time[b-1]}));
+      }
+      return result;
     }
 
     setSlice(args) {
@@ -2901,8 +2906,9 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
   function plots(session, { stage, lo = null, hi = null, limit = 6000, previewBins = 0, summaryOnly = false, tracesOnly = false, regressionOnly = false, selectedTransientOnly = false, processed = false }) {
     if(stage==='tracking-retained'){const position=session.retainedTrackingPosition(limit);return position?[position]:[];}
     const d = stage === 'slice' || stage === 'load' ? session.raw : session.data;
-    const [first, stop] = windowBounds(d.TimeStamp_Sec, lo, hi);
-    const time = d.TimeStamp_Sec.subarray(first, stop);
+    const clock=stage==='slice-processed'?d.TimeStamp_Sec_Original:d.TimeStamp_Sec;
+    const [first, stop] = windowBounds(clock, lo, hi);
+    const time = clock.subarray(first, stop);
     const segments = d.SpliceSegment.subarray(first, stop);
     const fullMask = channel => {
       if (!channel) return undefined;
@@ -2956,6 +2962,11 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
         ], 'Position' + unit));
       }
       return previews;
+    }
+    if (stage === 'slice-processed') {
+      return session.norm ? perChannel(channel => P(titled(channel,'Processed trace'), [
+        T(channel,d[K(channel,filteredColumns(session.bandpass)[1])]??d[K(channel,zColumns[1])],named(channel,'Processed Z'),signalColor(channel))
+      ],'Z-score')) : [];
     }
     if (stage === 'events') {
       return perChannel(channel => session.norm

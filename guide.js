@@ -106,7 +106,7 @@
     start: ['Try a recording in three steps',
       flow(['Raw signal','Corrected','Peaks'],[raw,wave,marked],'Removing slow drift makes the peaks easier to compare.'),
       ['1. Load data','Choose Load sample data to open eight examples, then open a recording to explore it, or drop in your own CSV. Check that the duration looks right.'],
-      ['2. Pre-Processing','Review scores and flags directly on the Pre-Processing cards. When a single recording is loaded on its own, review the amber artifact suggestions or drag across raw traces to mark exclusions. Suggested cuts include an extra four seconds on either side where available. Apply updates the selection without a popup; undo or restore all if needed. Click a step on the shared processing schematic at the top to adjust its options, or Restore defaults to reset all processing settings. Apply changes to all loaded recordings or dismiss with Escape or a click outside. Then open Tracking if available.'],
+      ['2. Pre-Processing','Review scores and flags directly on the Pre-Processing cards. In Slice Data, review amber suggestions and drag across the selection timeline to keep or exclude periods. Suggested cuts include an extra four seconds on either side where available. Apply updates the selection without a popup; undo or restore all if needed. Click a step on the shared processing schematic at the top to adjust its options, or Restore defaults to reset all processing settings. Apply changes to all loaded recordings or dismiss with Escape or a click outside. Then open Tracking if available.'],
       ['3. Peak Detection','Choose 1m and look at the marked peaks. Adjust Minimum prominence, then open Export to save your results.'],
       'A fixed 2 Hz low-pass is used for analysis by default; you can skip the filter controls and event analysis on your first pass.',
       ['load','quality','batch']],
@@ -131,17 +131,16 @@
       ['Why fewer samples?','Some devices update one wavelength at a time. FPViz can pair adjacent rows from these files, so 40 rows per second can give 20 paired readings per second.'],
       'Y scales can differ between recordings. Check the axis numbers before comparing heights.',
       ['slice','batch','peaks']],
-    slice: ['Should I exclude this?',
-      diagram(label(88,15,'Possible peak')+label(282,15,'Check both lines')+
-        line('M13 48h42l6 -24 Q69 49 103 48h62 M210 48h49v-22h32v22h76')+
-        line('M13 79l33 -2 17 3 35 -2 32 2 35 -2 M210 79h49v-20h32v20h76',muted)+
-        '<rect x="251" y="20" width="49" height="68" fill="var(--warn)" opacity=".14"/>',
-        'Signal above, reference below. A jump in both at once is worth checking.'),
-      ['Review a flag','In Slice Data, select a suggested time. Look for a sudden step, a dropout or a disturbance in both traces. Very unusual peaks or dips in the corrected trace also get flagged. A large peak with a quiet reference may be real, so review before cutting.'],
-      ['Skip a bad interval','Check only intervals you want to remove, or drag across each raw trace and choose Apply slice & rescore. Cuts apply to every channel and tracking. Only the Apply button changes the analysis; colored suggestions are not automatically removed.'],
-      ['Keep event windows','Choose all inputs or a particular TTL input and enter seconds before and after each event (default 60 s each). Score around events previews the union of those windows on the current processed trace. Keep event windows creates a draft; Apply slice & rescore refits bleaching and motion correction across retained samples using their original times. Overlapping windows count once.'],
-      ['Review the QC timeline','Local QC uses one-, two- or five-minute windows. Select low-QC intervals as suggested exclusions, then examine the raw signal and reference. Shorter than 60 seconds of continuous data is unscored; a 60–180 s estimate is provisional. The overall score is a duration-weighted average of scorable retained continuous runs.'],
-      'Keep reverses the selection. Only the periods you mark will remain.',
+    slice: ['Choose the relevant data',
+      diagram(label(88,15,'Keep')+label(282,15,'Exclude')+
+        '<rect x="13" y="30" width="167" height="18" fill="var(--accent)" opacity=".65"/><rect x="180" y="30" width="82" height="18" fill="var(--danger)" opacity=".5"/><rect x="262" y="30" width="106" height="18" fill="var(--accent)" opacity=".65"/>'+
+        line('M13 79h42l6 -24 Q69 80 103 79h62 M210 79h49v-22h32v22h76')+
+        '<path d="M13 53H180M262 53H368" stroke="#83aaf0" stroke-width="2" fill="none"/>',
+        'Selection above; processed trace, QC and events below.'),
+      ['Select intervals','Drag the top timeline in Keep or Exclude mode. Green means retained and red means removed. Amber marks suggested QC or artifact intervals; suggestions are never applied automatically. Edit ranges for exact start/end times.'],
+      ['Keep event windows','Choose all inputs or a specific input and a symmetric window (default ±1 minute). Score events previews QC on the current fit. Keep events drafts the union of windows; overlaps count once. Apply & rescore refits the retained data using the original timestamps.'],
+      ['Review local QC','The blue line shows QC in two-minute windows by default; amber indicates low scores or drops. Gray/blank intervals are not scored. Shorter than 60 seconds is unscored and a 60–180 s estimate is provisional. The overall score is duration-weighted across eligible continuous runs.'],
+      ['Inspect and apply','Zoom the processed trace to inspect a QC dip without changing the draft. In multi-channel data choose the displayed channel; slices affect every channel and tracking. Check the reference signal in Pre-Processing before excluding a possible biological transient. Apply & rescore changes the analysis; cancel or undo if needed.'],
       ['quality','plots']],
     processing: ['What changes in the trace?',
       flow(['Raw signal','Drift removed','Corrected'],[raw,wave,'M0 54 l12 -3 8 3 6 -33 Q32 56 57 52 l10 2 7 -3 25 2'],'Example of a fading baseline and a small bump shared with the reference.'),
