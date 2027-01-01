@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.45.18
+- Select Trim data for exact per-recording keep-range drags; select Reject artifacts for manual exclusion drags or use Auto-find and Remove. Selecting a tool does not alter data. The shared trim on/off control preserves endpoints.
+- Re-zero optionally aligns each trace and retained events to its first retained sample in Slice Data without modifying acquisition timestamps, exports, QC, or gaps between retained intervals.
+
 ## 0.45.17
 - Move Quick start into a prominent button at the right of the Load data navigation, and relabel the sample-data button.
 - Move recording names above plots, use shared Full / Slice / Kept column labels, and replace the artifact-drag instruction with a subtle hover tip.

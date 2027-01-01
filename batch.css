@@ -399,3 +399,17 @@ main.batch-mode #loadStatus { margin:6px 0; }
   .slice-score-columns{font-size:9px}
   .slice-recording-title .slice-retention{gap:2px}
 }
+
+/* Tool selection is independent of whether its slicing rule is enabled. */
+#qcExclusions .slice-score-tile.tool-selected{outline:1px solid #8ab4ff;outline-offset:-1px}
+#qcExclusions .slice-score-tile.tool-selected .slice-rule-toggle{color:var(--text)}
+#qcExclusions .slice-score-tile.tool-selected .slice-rule-toggle::after{content:' •';color:#8ab4ff;font-size:10px}
+:root[data-theme=light] #qcExclusions .slice-score-tile.tool-selected{outline-color:#315fc2}
+:root[data-theme=light] #qcExclusions .slice-score-tile.tool-selected .slice-rule-toggle::after{color:#315fc2}
+#qcExclusions .slice-trim-actions,#qcExclusions .slice-artifact-actions{display:flex;align-items:center;gap:5px;justify-content:flex-end}
+#qcExclusions .slice-trim-actions{width:100%;justify-content:space-between}
+#qcExclusions .slice-trim-actions button,#qcExclusions .slice-artifact-actions button{font-size:11px;padding:3px 7px;white-space:nowrap;line-height:1.25}
+#qcExclusions .slice-trim-actions button[aria-pressed=true]{border-color:var(--accent2);color:var(--accent2);background:color-mix(in srgb,var(--accent2) 10%,var(--panel))}
+#qcExclusions #sliceArtifactFound:empty{display:none}
+.slice-compact-drag.keep{background:#38ad8655;border:1px solid #38ad86}
+#sliceWorkspace[data-drag-mode=none] .slice-compact-canvas,#sliceWorkspace[data-drag-mode=none] #sliceTimeline{cursor:pointer}
