@@ -165,9 +165,11 @@ test('batch rule transfer resolves against each target and cannot replace its se
    events:{name:'Events.csv',file:{text:async()=>`TimeStamp,Name,State\n${eventTime},Input1,0\n${eventTime+.1},Input1,1`}}});
  const base={fitMethod:'fast',percentile:25,prominence:2,filter:{mode:'default'}};
  const workflow={trimStart:10,trimEnd:10,autoQC:{threshold:0,windowSeconds:120},events:{before:60,after:60,channels:['Input1']},artifacts:[{start:110,end:120}]};
- const a=await Batch.process({record:record(11,100),options:{...base,pendingSliceWorkflow:workflow}});
- const b=await Batch.process({record:record(12,250),options:{...base,pendingSliceWorkflow:workflow}});
+ const a=await Batch.process({record:record(11,100),includeFullQuality:true,options:{...base,pendingSliceWorkflow:workflow}});
+ const b=await Batch.process({record:record(12,250),includeFullQuality:true,options:{...base,pendingSliceWorkflow:workflow}});
  assert.deepEqual(a.errors,[]);assert.deepEqual(b.errors,[]);
+ assert.ok(Number.isFinite(a.fullQuality.reports[0].score.value));
+ assert.ok(Number.isFinite(b.fullQuality.reports[0].score.value));
  assert.deepEqual(a.info.slice.periods.map(p=>p.start_s),[40,120.1]);
  assert.deepEqual(b.info.slice.periods.map(p=>p.start_s),[190]);
  assert.deepEqual(a.sliceUpdate.workflow,workflow);
@@ -187,4 +189,13 @@ test('batch rule transfer resolves against each target and cannot replace its se
  assert.equal(skipped.sliceUpdate.skipped,true);
  assert.deepEqual(skipped.info.slice.ranges,previous);
  assert.ok(skipped.warnings.some(w=>w.includes('Previous selection retained')));
+});
+
+test('elapsed trim endpoints are relative to each raw start and clamp at the recording end',()=>{
+ const e=eFixture();
+ const plan=e('slice_workflow_plans',{trimStart:0,trimStop:300})[3];
+ assert.equal(plan.samples,3001);
+ assert.deepEqual(plan.intervals,[{start:0,end:300}]);
+ assert.equal(e('slice_workflow_plans',{trimStop:1800})[3].samples,7200);
+ assert.equal(e('slice_workflow_plans',{trimStart:300,trimStop:200})[3].samples,0);
 });

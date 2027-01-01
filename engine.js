@@ -4009,7 +4009,9 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
     const artifacts=clean([...(workflow.artifacts??[]),...(workflow.autoQC?workflow.autoRanges??[]:[])],'exclude');
     const full=[{mode:'include',start:first,end:last}];
     const trimStart=Math.max(0,Number(workflow.trimStart)||0),trimEnd=Math.max(0,Number(workflow.trimEnd)||0);
-    const trimmed=clean([{start:first+trimStart,end:last-trimEnd}],'include');
+    // New workflows use elapsed end time; older saved workflows used minutes removed from the end.
+    const stop=workflow.trimStop==null?last-trimEnd:Math.min(last,first+Math.max(0,Number(workflow.trimStop)||0));
+    const trimmed=clean([{start:first+trimStart,end:stop}],'include');
     const legacy=workflow.legacyKeep?.length?clean(workflow.legacyKeep,'include'):full;
     const timeKeep=intersect(legacy,trimmed);
     const make=(keep,exclude)=>!keep.length?[{mode:'exclude',start:first,end:last}]:

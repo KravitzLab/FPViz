@@ -40,7 +40,7 @@ function batchDefaultOptions(){
 }
 function makeBatchRow(record,index,options){
   return {index,record:{...record,id:++nextRecording},state:'waiting',
-    options:structuredClone(options),data:{},scales:new Map(),card:el('article','batch-card')};
+    options:structuredClone(options),data:{},sliceIncluded:true,scales:new Map(),card:el('article','batch-card')};
 }
 function showBatchNotices(){
   const {warnings,ignored}=batch,notices=$('batchNotices');
@@ -99,7 +99,7 @@ function batchRequest(row, exporting = false) {
   const key = rawPreviewKey(row);
   const reuseRaw = !exporting && !!row.data.raw && key !== null && row.rawPreviewKey === key &&
     row.rawTracking === row.record.tracking?.file && row.rawPhoto === row.record.photo.file;
-  return {record: row.record, options:{...row.options,sliceWindowSeconds:row.sliceWorkflow?.autoQC?.windowSeconds??120}, cache, export: exporting, reuseRaw};
+  return {record: row.record, options:{...row.options,sliceWindowSeconds:row.sliceWorkflow?.autoQC?.windowSeconds??120}, cache, fullQuality:row.data.fullQuality, includeFullQuality:!exporting, export: exporting, reuseRaw};
 }
 
 // Reuse one worker per lane. Browsers without worker support use the same
@@ -108,7 +108,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.45.9');
+      worker = new Worker('batch-worker.js?v=0.45.10');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -144,11 +144,14 @@ async function processLane(owner) {
     while (batch === owner && !owner.paused) {
       const row = owner.rows.find(item => item.state === 'waiting');
       if (!row) break;
+      const job=row.sliceDesired&&row.sliceReady?row.sliceDesired:null;
       row.state = 'running';
       refreshBatchRow(row);
       try {
-        const data = await lane.run(batchRequest(row), preview => {
-          if (batch !== owner) return;
+        const request=batchRequest(row);
+        if(job){request.options.pendingSliceWorkflow=job.workflow;request.validateSlice=false;}
+        const data = await lane.run(request, preview => {
+          if (batch !== owner || job) return;
           Object.assign(row.data, preview);
           if (preview.raw) {
             row.rawPreviewKey = rawPreviewKey(row);
@@ -159,25 +162,50 @@ async function processLane(owner) {
           refreshBatchRow(row);
         });
         if (batch !== owner) return;
-        row.data = {...data, raw: row.data.raw};
-        if(data.sliceUpdate){
-          delete row.options.pendingSliceWorkflow;
-          if(!data.sliceUpdate.skipped){
-            const {workflow,ranges,startStep,endStep}=data.sliceUpdate;
-            row.options={...row.options,ranges,startStep,endStep};
-            row.sliceWorkflow=structuredClone(workflow);
-            row.sliceUndo=null;
+        // Only commit the latest requested revision. Other work can finish
+        // in the background without replacing the visible, validated slice.
+        if(job){
+          if(row.sliceDesired===job){
+            row.sliceDesired=null;
+            if(data.sliceUpdate?.skipped||!data.sliceUpdate||!data.info?.norm){
+              row.sliceError=data.sliceUpdate?.reason??data.errors?.join(' · ')??'Could not process this slice.';
+            }else{
+              const {workflow,ranges,startStep,endStep}=data.sliceUpdate;
+              row.options={...row.options,ranges,startStep,endStep};
+              row.sliceWorkflow=structuredClone(workflow);
+              row.data={...data,raw:data.raw??row.data.raw};
+              row.sliceUndo=null;row.sliceError=null;
+            }
+          }
+        }else{
+          row.data={...data,raw:data.raw??row.data.raw};
+          row.sliceReady=!!data.info?.norm;
+          if(!row.sliceReady)row.sliceDesired=null;
+          if(data.sliceUpdate){
+            delete row.options.pendingSliceWorkflow;
+            if(!data.sliceUpdate.skipped){
+              const {workflow,ranges,startStep,endStep}=data.sliceUpdate;
+              row.options={...row.options,ranges,startStep,endStep};
+              row.sliceWorkflow=structuredClone(workflow);row.sliceUndo=null;
+            }
           }
         }
         fpAnalytics.record('import',row.record.photo,data.info);
         if(data.info?.norm || data.quality?.length)fpAnalytics.record('analysis',row.record.photo,data.info);
       } catch (error) {
-        delete row.options.pendingSliceWorkflow;
-        row.data = {errors: [error.message], warnings: []};
+        if(job){
+          if(row.sliceDesired===job){row.sliceDesired=null;row.sliceError=error.message;}
+        }else{
+          delete row.options.pendingSliceWorkflow;
+          row.sliceDesired=null;row.sliceReady=false;
+          row.data = {errors: [error.message], warnings: []};
+        }
       }
-      row.state = 'done';
+      if(job&&row.sliceDesired&&JSON.stringify(row.sliceDesired.workflow)===JSON.stringify(row.sliceWorkflow??workflowFromRanges(row.options.ranges)))row.sliceDesired=null;
+      row.state = row.sliceDesired&&row.sliceReady?'waiting':'done';
       if (batch !== owner) return;
       refreshBatchRow(row);
+      if(stage==='slice'&&(job&&row===batchSliceTargets()[0])&&!batch.sliceSliderDragging)syncBatchSliceFields();
       updateBatchControls();
       if (!batch.active && stage!=='slice' && ($('batchSort').value !== 'input' || stage === 'quality')) orderBatchRows();
       if(stage==='slice')maybeAutoOpenSlice();
@@ -311,8 +339,8 @@ function updateBatchControls() {
   $('sliceBatchPause').textContent=paused?'Resume':'Pause';
   document.querySelector('main').classList.toggle('batch-mode', !active);
   updateBatchWorkflow();
+  if(stacked){refreshBatchSliceEventOptions();updateBatchSliceScale();updateBatchAutoSliceControls();return;}
   if (!active) return;
-  if(stacked){if(info){refreshBatchSliceEventOptions();updateSliceControls();}updateBatchSliceScale();return;}
   const available = navigable(), pos = available.indexOf(active);
   $('batchCurrent').textContent = $('batchCurrent').title = active.record.path;
   $('batchPosition').textContent = (pos+1) + ' / ' + available.length;
@@ -347,8 +375,8 @@ function detailOptions() {
 }
 function enqueueRecord(row, options) {
   row.options = structuredClone(options);
-  row.data = {cache:row.data.cache, info:row.data.info, raw:row.data.raw};
-  row.state = 'waiting';
+  row.data = {cache:row.data.cache, info:row.data.info, raw:row.data.raw, fullQuality:row.data.fullQuality};
+  row.sliceReady=false;row.state = 'waiting';
 }
 function saveDetail(processingSettings=null,startWorkers=true) {
   if (!batch.active) return;
@@ -410,7 +438,7 @@ function updateBatchSliceScale(){
     return label;
   }));
   for(const row of batch.rows)refreshSliceRecordingRow(row);
-  if(durationChanged&&info&&batch.active)syncWorkflowFields();
+  if(durationChanged&&!batch.sliceSliderDragging)syncBatchSliceFields();
   refreshSliceViewToolbar();
 }
 function renderBatchSliceList(){
@@ -419,9 +447,9 @@ function renderBatchSliceList(){
   list.replaceChildren();list.hidden=false;delete list.dataset.duration;delete list.dataset.view;
   list.style.setProperty('--slice-rows',Math.min(batch.rows.length,10));
   $('qcExclusions').hidden=false;
-  $('sliceInspect').hidden=batch.rows.length>1&&!batch.sliceInspectOpen;
-  $('sliceInspectButton').textContent=$('sliceInspect').hidden?'Inspect selected trace':'Hide detail';
-  if(!batch.active){for(let i=0;i<4;i++){ $('sliceBadge'+i).replaceChildren(el('span','hint','…'));$('sliceRetained'+i).textContent=''; }}
+  $('sliceInspect').hidden=true;
+  $('sliceSelectAllLabel').hidden=false;
+  syncBatchSliceFields();
   for(const row of batch.rows){
     row.sliceCard=el('div','slice-recording');
     list.append(row.sliceCard);
@@ -430,7 +458,7 @@ function renderBatchSliceList(){
   list.append(axis);
   const caption=el('div','slice-overview-caption','Time (h)');
   list.append(caption);
-  updateBatchSliceScale();
+  updateBatchSliceScale();updateBatchAutoSliceControls();
 }
 function slicePreviewClock(info){
   const first=info.raw_first,last=info.raw_last;
@@ -443,13 +471,103 @@ function slicePreviewClock(info){
   if(end<last)excluded.push({mode:'exclude',start:end,end:last});
   return {first,last,intervals,excluded};
 }
-function editSliceRecording(row){
-  if(busy||row===batch.active)return;
-  if(batch.active&&hasSliceDraft()){
-    status('Apply or cancel the current slicing draft before editing another recording.','warn');
-    return;
+function batchSliceTargets(){return batch.rows.filter(row=>row.sliceIncluded!==false);}
+function rowSliceWorkflow(row){return structuredClone(row.sliceDesired?.workflow??row.sliceWorkflow??workflowFromRanges(row.options.ranges));}
+function syncBatchSliceFields(){
+  const row=batchSliceTargets()[0]??batch.rows[0];
+  sliceWorkflow=row?{...emptySliceWorkflow(),...rowSliceWorkflow(row)}:emptySliceWorkflow();
+  syncWorkflowFields();
+}
+function updateBatchAutoSliceControls(){
+  if(!batch||stage!=='slice')return;
+  const targets=batchSliceTargets(),enabled=targets.length>0&&sliceTrimDuration()>0&&!busy;
+  $('qcExclusions').classList.add('auto-batch-slice');
+  $('sliceSelectAllLabel').hidden=false;
+  $('sliceSelectAll').checked=targets.length===batch.rows.length;
+  $('sliceSelectAll').indeterminate=targets.length>0&&targets.length<batch.rows.length;
+  $('sliceDraftStatus').textContent=targets.length===1?'Editing 1 recording':targets.length+' recordings selected';
+  $('sliceCalc').textContent='';
+  $('sliceBadgeContext').hidden=true;$('sliceManualActions').hidden=true;$('sliceEventResult').hidden=true;
+  $('applySlice').hidden=$('applySliceAll').hidden=true;
+  $('undoSlice').hidden=false;$('undoSlice').disabled=busy||!batch.sliceUndoStack?.length;
+  $('undoSlice').textContent='↶ Undo';$('redoSlice').disabled=busy||!batch.sliceRedoStack?.length;
+  for(const id of ['sliceAllData','sliceTrimStart','sliceTrimEnd','sliceTrimLow','sliceTrimHigh','sliceUseVisible','sliceAutoQC','sliceQCThreshold','sliceQCWindow','sliceEventEnabled','sliceEventChannel','sliceEventWindow'])$(id).disabled=!enabled;
+  $('qcNextTracking').disabled=busy||batch.rows.some(row=>row.state!=='done');
+  const rules=targets.map(rowSliceWorkflow);
+  const full=rule=>!rule.trimStart&&!rule.trimEnd&&rule.trimStop==null&&!rule.autoQC&&!rule.events&&!rule.artifacts?.length&&!rule.legacyKeep?.length;
+  $('sliceAllData').checked=rules.length>0&&rules.every(full);
+  $('sliceAllData').indeterminate=rules.some(full)&&!rules.every(full);
+  for(const [id,key] of [['sliceAutoQC','autoQC'],['sliceEventEnabled','events']]){
+    $(id).indeterminate=rules.some(r=>!!r[key])&&rules.some(r=>!r[key]);
   }
-  return inspectRecording(row,'slice');
+  const active=[$('sliceAllData').checked,!!(sliceWorkflow.trimStart||sliceWorkflow.trimEnd||sliceWorkflow.trimStop!=null||sliceWorkflow.legacyKeep?.length),!!(sliceWorkflow.autoQC||sliceWorkflow.artifacts.length),!!sliceWorkflow.events];
+  active.forEach((value,i)=>$('sliceStep'+i).classList.toggle('active',value));
+  refreshSliceViewToolbar();
+}
+function selectSliceTargets(rows){
+  const selected=new Set(rows);
+  for(const row of batch.rows)row.sliceIncluded=selected.has(row);
+  syncBatchSliceFields();updateBatchAutoSliceControls();
+  // Selection changes affect only the small labels, not the canvas data.
+  for(const row of batch.rows){
+    const check=row.sliceCard?.querySelector('.slice-recording-check');
+    if(check)check.checked=row.sliceIncluded;
+    row.sliceCard?.classList.toggle('selected',selected.size===1&&row.sliceIncluded);
+    row.sliceCard?.classList.toggle('slice-unchecked',!row.sliceIncluded);
+    row.sliceCard?.querySelector('.slice-recording-name')?.setAttribute('aria-pressed',String(selected.size===1&&row.sliceIncluded));
+  }
+}
+$('sliceSelectAll').onchange=()=>selectSliceTargets($('sliceSelectAll').checked?batch.rows:[]);
+function editSliceRecording(row){if(!busy)selectSliceTargets([row]);}
+function queueSliceWorkflow(row,workflow){
+  const applied=row.sliceWorkflow??workflowFromRanges(row.options.ranges);
+  if(row.sliceReady&&row.state!=='running'&&JSON.stringify(applied)===JSON.stringify(workflow)){
+    row.sliceDesired=null;row.sliceError=null;row.state='done';return;
+  }
+  row.sliceDesired={workflow:structuredClone(workflow)};
+  row.sliceError=null;
+  if(row.state==='done'){if(!row.sliceReady){row.sliceDesired=null;return;}row.state='waiting';}
+}
+function finishBatchSliceEdit(changes){
+  if(!changes.length){syncBatchSliceFields();updateBatchAutoSliceControls();return;}
+  for(const {row,after} of changes)queueSliceWorkflow(row,after);
+  (batch.sliceUndoStack??=[]).push(changes);
+  if(batch.sliceUndoStack.length>30)batch.sliceUndoStack.shift();
+  batch.sliceRedoStack=[];
+  syncBatchSliceFields();
+  for(const {row} of changes)refreshSliceRecordingRow(row);
+  updateBatchControls();pumpBatch();
+}
+function editBatchSliceWorkflow(edit,kind){
+  const targets=batchSliceTargets();
+  if(!targets.length)return;
+  const before=structuredClone(sliceWorkflow);edit();
+  const fields=kind==='trim'?['trimStart','trimEnd','trimStop','legacyKeep']:
+    kind==='autoQC'||kind==='events'||kind==='artifacts'?[kind]:
+    Object.keys(sliceWorkflow).filter(key=>JSON.stringify(before[key])!==JSON.stringify(sliceWorkflow[key]));
+  // Patch the changed rule only; other rules and individual artifacts
+  // remain per recording even when a common operation is applied.
+  const changes=targets.filter(row=>row.state!=='done'||row.sliceReady).map(row=>{
+    const prior=rowSliceWorkflow(row),after=kind==='reset'?emptySliceWorkflow():{...prior};
+    if(kind!=='reset')for(const key of fields)after[key]=structuredClone(sliceWorkflow[key]);
+    return {row,before:prior,after};
+  }).filter(({before,after})=>JSON.stringify(before)!==JSON.stringify(after));
+  finishBatchSliceEdit(changes);
+}
+function batchSliceHistory(redo){
+  const from=redo?batch.sliceRedoStack:batch.sliceUndoStack;
+  if(!from?.length)return;
+  const changes=from.pop();
+  const to=redo?(batch.sliceUndoStack??=[]):(batch.sliceRedoStack??=[]);
+  to.push(changes);
+  for(const change of changes)queueSliceWorkflow(change.row,redo?change.after:change.before);
+  syncBatchSliceFields();
+  for(const {row} of changes)refreshSliceRecordingRow(row);
+  updateBatchControls();pumpBatch();
+}
+function addBatchSliceArtifact(row,start,end){
+  selectSliceTargets([row]);
+  editBatchSliceWorkflow(()=>{if(!sliceWorkflow.artifacts.some(r=>r.start===start&&r.end===end))sliceWorkflow.artifacts.push({start,end});},'artifacts');
 }
 function refreshBatchSliceEventOptions(activeGroups=[]){
   const picker=$('sliceEventChannel'),names=new Set(activeGroups.map(g=>g.name));
@@ -530,7 +648,7 @@ function attachCompactSliceDrag(canvas,body,row,clock,view){
   function clear(){drag?.mark.remove();drag=null;}
   canvas.onpointerdown=e=>{
     if(busy||e.button!==0||!e.isPrimary)return;
-    if(batch.active!==row&&hasSliceDraft()){status('Apply or cancel the current slicing draft first.','warn');return;}
+
     const mark=el('span','slice-compact-drag');body.append(mark);
     const start=time(e);
     mark.style.left=fraction(start)+'%';mark.style.width='0%';
@@ -545,70 +663,61 @@ function attachCompactSliceDrag(canvas,body,row,clock,view){
     if(drag?.id!==e.pointerId)return;
     const start=drag.start,end=time(e),moved=Math.abs(drag.x-e.clientX)>=4;
     clear();
-    if(batch.active!==row)await editSliceRecording(row);
-    if(batch?.active===row&&moved&&Math.abs(end-start)>0&&!busy)addSliceRange(Math.min(start,end),Math.max(start,end));
+    if(moved&&Math.abs(end-start)>0&&!busy)addBatchSliceArtifact(row,Math.min(start,end),Math.max(start,end));
+    else editSliceRecording(row);
   };
   canvas.onpointercancel=canvas.onlostpointercapture=clear;
 }
 function refreshSliceRecordingRow(row){
   const card=row.sliceCard;
   if(!card?.isConnected||stage!=='slice'||!batch)return;
-  const active=batch.active===row,{data,state}=row,ready=state==='done'&&!!data.info;
+  const {data,state}=row,ready=!!data.info?.norm&&!!data.slicePreview?.plots?.length;
+  const checked=row.sliceIncluded!==false,active=checked&&batchSliceTargets().length===1;
   const view=sliceOverviewView(batchSliceDuration(),batch.sliceWindowSpan??null,batch.sliceWindowStart??0),color=sliceTraceColor(row.index);
   batchCharts.remove(card);
-  card.classList.toggle('selected',active);
+  card.classList.toggle('selected',active);card.classList.toggle('slice-unchecked',!checked);
   card.style.setProperty('--slice-trace-color',color);
-  const title=el('button','slice-recording-title');
-  title.type='button';title.title=row.record.path;title.disabled=!ready;
-  title.setAttribute('aria-label','Select recording: '+row.record.path);
-  title.setAttribute('aria-pressed',String(active));
-  title.onclick=()=>editSliceRecording(row);
-  title.append(el('span','slice-recording-name',recordingName(row.record)));
-  const rowInfo=active&&info?info:data.info;
-  const snapshot=active?sliceSnapshots.get(slicePlanKey(slicePlans[3])):null;
-  const plan=active?slicePlans[3]:null;
-  // While a draft is being computed, do not advertise the prior score as
-  // the new score. Retain the previously applied trace until a result exists.
-  const live=!!(active&&snapshot?.plots?.length&&plan);
-  const hasScore=live?snapshot.reports:data.quality;
-  const scores=(hasScore??[]).map(q=>q.score?.value).filter(Number.isFinite);
-  const percent=rowInfo?Math.round(100*(live?plan.samples:rowInfo.n)/rowInfo.raw_n):null;
-  const label=el('span','slice-recording-meta',ready?'QC '+(scores.length?Math.min(...scores):'—')+' · '+(percent??'—')+'%':state==='running'?'Processing…':state==='waiting'?'Queued':'Unavailable');
-  if(scores.length>1)label.title='Lowest channel QC';
-  const notes=[...(data.errors??[]),...(data.warnings??[])];
-  if(active&&hasSliceDraft()&&!live)notes.push('Selected preview unavailable; showing the previously applied recording.');
+  const title=el('div','slice-recording-title');
+  const head=el('div','slice-recording-head'),check=el('input','slice-recording-check');
+  check.type='checkbox';check.checked=checked;check.setAttribute('aria-label','Include '+row.record.path+' in shared slicing');
+  check.onchange=()=>selectSliceTargets(batch.rows.filter(r=>r===row?check.checked:r.sliceIncluded!==false));
+  const name=el('button','slice-recording-name',recordingName(row.record));
+  name.type='button';name.title=row.record.path;name.disabled=!ready;
+  name.setAttribute('aria-label','Edit only '+row.record.path);name.setAttribute('aria-pressed',String(active));
+  name.onclick=()=>editSliceRecording(row);head.append(check,name);
+  const lowest=quality=>{const values=(quality??[]).map(q=>q.score?.value).filter(Number.isFinite);return values.length?Math.min(...values):null;};
+  const scores=el('div','slice-recording-scores');
+  for(const [label,quality] of [['Full',data.fullQuality?.reports],['Slice',data.quality]]){
+    const value=lowest(quality);
+    const badge=el('span','slice-row-badge',label+' '+(value??'—'));
+    badge.dataset.level=value==null?'unscored':value>=80?'good':value>=60?'fair':'poor';
+    badge.title=label+' recording QC / 100 · lowest channel when multiple channels are present'+(quality?.length>1?'\n'+quality.map(q=>q.id+': '+(q.score?.value??'unscored')).join(' · '):'');
+    scores.append(badge);
+  }
+  const percent=data.info?Math.round(100*data.info.n/data.info.raw_n):null;
+  const pending=!!row.sliceDesired;
+  const label=el('span','slice-recording-meta',pending?'Updating…':ready?(percent??'—')+'% kept':state==='running'?'Processing…':state==='waiting'?'Queued':'Unavailable');
+  const notes=[...(data.errors??[]),...(data.warnings??[]),...(row.sliceError?['Slice not applied: '+row.sliceError+' Previous selection retained.']:[])];
+  if(pending)scores.title='Showing the last completed QC while the new slice is processing.';
   if(notes.length){label.title=notes.join('\n');label.textContent+=' ⚠';}
-  title.append(label);
+  scores.append(label);title.append(head,scores);
   const body=el('div','slice-recording-body');
-  let preview=data.slicePreview;
-  if(live)preview={plots:snapshot.plots,local:snapshot.local,events:data.slicePreview?.events??[],windowSeconds:Number($('sliceQCWindow').value)};
-  if(ready&&preview?.plots?.length&&rowInfo?.raw_last>rowInfo.raw_first){
-    const clock=live?slicePreviewClock({...rowInfo,slice:{periods:plan.intervals.map(r=>({start_s:r.start,end_s:r.end}))}}):slicePreviewClock(data.info);
-    const canvas=el('canvas','slice-compact-canvas');canvas.setAttribute('role','img');
+  if(ready&&data.info.raw_last>data.info.raw_first){
+    const clock=slicePreviewClock(data.info),canvas=el('canvas','slice-compact-canvas');
+    canvas.setAttribute('role','img');
     canvas.setAttribute('aria-label','Processed Z-score, QC and retained events: '+row.record.path);
-    canvas.title='Click to select · drag to exclude an artifact in this recording';
-    const selectedChannels=live?sliceWorkflow.events?.channels:row.sliceWorkflow?.events?.channels;
-    canvas.draw=()=>drawCompactSlice(canvas,preview,clock,view,sliceTraceColor(row.index),active?Number($('sliceQCThreshold').value):row.sliceWorkflow?.autoQC?.threshold??60,selectedChannels);
+    canvas.title='Click to edit only this recording · drag to exclude an artifact';
+    canvas.draw=()=>drawCompactSlice(canvas,data.slicePreview,clock,view,sliceTraceColor(row.index),row.sliceWorkflow?.autoQC?.threshold??60,row.sliceWorkflow?.events?.channels);
     attachCompactSliceDrag(canvas,body,row,clock,view);
     body.append(canvas);chartVisibility.observe(canvas);
-  }else body.append(el('div','slice-compact-empty',ready?(preview?.error??'Processed trace unavailable'):''));
+  }else body.append(el('div','slice-compact-empty',data.slicePreview?.error??''));
   card.replaceChildren(title,body);
 }
-$('sliceInspectButton').onclick=()=>task(async()=>{
-  if(!batch?.active)return;
-  batch.sliceInspectOpen=$('sliceInspect').hidden;
-  $('sliceInspect').hidden=!batch.sliceInspectOpen;
-  $('sliceInspectButton').textContent=batch.sliceInspectOpen?'Hide detail':'Inspect selected trace';
-  if(batch.sliceInspectOpen){await drawSliceChart();$('sliceInspect').scrollIntoView({block:'nearest'});}
-});
+// The batch sidebar never opens a full engine. The first checked
+// recording supplies its control values; every checked file is a target.
 async function maybeAutoOpenSlice(){
-  if(stage!=='slice'||!batch||batch.active||busy||batch.sliceAutoOpened||batch.sliceRuleBatch)return false;
-  // Wait for the first recording in file order, not whichever worker wins.
-  const row=batch.rows.find(r=>r.state!=='done'||r.data.info);
-  if(!row||row.state!=='done')return false;
-  batch.sliceAutoOpened=true;
-  await inspectRecording(row,'slice');
-  return true;
+  if(stage==='slice'&&batch&&!batch.active&&!busy)updateBatchAutoSliceControls();
+  return false;
 }
 $('sliceBatchPause').onclick=()=>$('batchPause').onclick();
 
@@ -679,7 +788,7 @@ async function inspectRecording(row, targetStage=stage) {
 function copySliceRules(source,target){
   return {...emptySliceWorkflow(),
     artifacts:structuredClone(target.artifacts??[]),
-    trimStart:source.trimStart,trimEnd:source.trimEnd,
+    trimStart:source.trimStart,trimEnd:source.trimEnd,...(source.trimStop!==undefined?{trimStop:source.trimStop}:{}),
     autoQC:structuredClone(source.autoQC??null),events:structuredClone(source.events??null)};
 }
 $('applySliceAll').onclick=()=>task(async()=>{
@@ -1365,7 +1474,7 @@ function batchRecordingMeta(row,ready) {
 }
 
 function refreshBatchRow(row) {
-  if(stage==='slice'&&batch){if(batch.active!==row)refreshSliceRecordingRow(row);updateBatchSliceScale();if(batch.active&&info)refreshBatchSliceEventOptions();return;}
+  if(stage==='slice'&&batch){refreshSliceRecordingRow(row);updateBatchSliceScale();refreshBatchSliceEventOptions();return;}
   if (!batch || batch.active) return;
   const {card,record,index,data,state} = row;
   if(openQualityHelp&&card.contains(openQualityHelp.button))hideQualityHelp();
@@ -1422,7 +1531,7 @@ function renderBatch() {
     }
   }
   const hints = {
-    slice:'Open a recording to trim, reject low QC, retain event windows or apply rules to all.',
+    slice:'Check recordings to edit together, or click a trace to edit only that recording.',
     tracking: 'QC exclusions are carried into tracking. Open a recording to calibrate and clean it up.',
     processing: 'Open a recording to adjust preprocessing or set a filter for one or all.',
     peaks: 'Open a recording to adjust peak prominence for one or all.',

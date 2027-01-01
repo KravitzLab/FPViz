@@ -1,5 +1,11 @@
 # FPViz changelog
 
+## 0.45.10
+- Slice Data: check all recordings by default, select an individual trace or subset, and auto-apply each changed rule in background workers. Coalesce repeated edits and keep the last validated trace visible until recomputation succeeds.
+- Compare full and sliced QC per recording, with retained percentage and per-channel details on hover.
+- Trim uses elapsed start/end minutes, with a non-destructive zoom and Use visible window button.
+- Undo and redo shared and individual slicing actions, retaining original acquisition clocks and independently refitting retained data.
+
 ## 0.45.9
 
 - Remove compact selection bars and the completed batch-result banner/legend. Drag directly across a trace to exclude a manual artifact; per-recording notes remain available.

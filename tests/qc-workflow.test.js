@@ -44,10 +44,10 @@ test('Apply never prompts even for already processed and tracked recordings, but
  assert.deepEqual(calls,['preview_slice','set_slice','reprocess']);
  ctx.call=()=>({samples:2});await assert.rejects(ctx.applySlice([]),/at least six/);
 });
-test('manual timeline exclusions remain drafts and preserve earlier rules',()=>{
+test('manual timeline edits preserve earlier rules',()=>{
  const controls={sliceStart:{},sliceEnd:{}};
  const sliceWorkflow={artifacts:[],trimStart:60,events:{before:60,after:60}};
- const ctx=vm.createContext({$:id=>controls[id],info:{raw_first:0,raw_last:1000},sliceWorkflow,editSliceWorkflow:edit=>edit(),applySlice(){assert.fail('Must not apply automatically');}});
+ const ctx=vm.createContext({$:id=>controls[id],info:{raw_first:0,raw_last:1000},sliceWorkflow,editSliceWorkflow:edit=>edit(),applySlice(){assert.fail('Use edit dispatcher');}});
  vm.runInContext(part('function addSliceRange(','function selectSliceRange('),ctx);
  ctx.addSliceRange(300,400);ctx.addSliceRange(300,400);
  assert.equal(sliceWorkflow.artifacts.length,1);
@@ -70,27 +70,21 @@ test('timeline shading uses complement of the actual sample selection',()=>{
  assert.deepEqual(JSON.parse(JSON.stringify(ctx.sliceExcludedIntervals([]))),[{start:0,end:100}]);
 });
 
-test('Slice Data auto-opens the first viable recording in file order, once, after its worker finishes',async()=>{
+test('Slice Data does not open a full engine while using the batch sidebar',async()=>{
  const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
- const first={state:'waiting',data:{}},second={state:'done',data:{info:{}}};
- const calls=[],batch={rows:[first,second],active:null};
- const ctx=vm.createContext({stage:'slice',batch,busy:false,inspectRecording:async(row,stage)=>calls.push([row,stage])});
+ const batch={rows:[{state:'done',data:{info:{}}}],active:null};
+ let updates=0;
+ const ctx=vm.createContext({stage:'slice',batch,busy:false,updateBatchAutoSliceControls:()=>updates++});
  vm.runInContext(js.slice(js.indexOf('async function maybeAutoOpenSlice('),js.indexOf("$('sliceBatchPause').onclick")),ctx);
  assert.equal(await ctx.maybeAutoOpenSlice(),false);
- first.state='done';first.data.info={};
- assert.equal(await ctx.maybeAutoOpenSlice(),true);
- assert.deepEqual(calls,[[first,'slice']]);
- assert.equal(await ctx.maybeAutoOpenSlice(),false);
- batch.sliceAutoOpened=false;first.data={};
- assert.equal(await ctx.maybeAutoOpenSlice(),true);
- assert.deepEqual(calls[1],[second,'slice']);
- assert.ok(html.includes('id="sliceRecordingList"'));
+ assert.equal(updates,1);assert.equal(batch.active,null);
+ assert.ok(html.includes('id="sliceSelectAll"')&&html.includes('id="redoSlice"')&&html.includes('id="sliceUseVisible"'));
 });
 
 test('stacked previews preserve excluded intervals on the original clock',()=>{
  const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
  const ctx=vm.createContext({});
- vm.runInContext(js.slice(js.indexOf('function slicePreviewClock('),js.indexOf('function editSliceRecording(')),ctx);
+ vm.runInContext(js.slice(js.indexOf('function slicePreviewClock('),js.indexOf('function batchSliceTargets(')),ctx);
  const clock=ctx.slicePreviewClock({raw_first:0,raw_last:1000,slice:{periods:[{start_s:100,end_s:200},{start_s:500,end_s:900}]}});
  assert.deepEqual(JSON.parse(JSON.stringify(clock.excluded)),[{mode:'exclude',start:0,end:100},{mode:'exclude',start:200,end:500},{mode:'exclude',start:900,end:1000}]);
  assert.deepEqual(Array.from(clock.intervals,r=>[r.start,r.end]),[[100,200],[500,900]]);
@@ -110,25 +104,31 @@ test('batch Slice Data keeps the sidebar separate from the compact overview and 
  assert.equal(new Set(Array.from({length:10},(_,i)=>ctx.sliceTraceColor(i,true))).size,10);
 });
 
-test('batch Apply to all sends the selected draft and each file’s own exclusions to workers, even if selected preview is invalid',async()=>{
+test('shared automatic edits preserve unchecked files, manual exclusions, and per-file rule history',()=>{
  const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
- const first={options:{ranges:[]},data:{info:{}},state:'done'},second={options:{ranges:[]},data:{info:{}},state:'done',sliceWorkflow:{artifacts:[{start:9,end:10}]}};
- const batch={rows:[first,second],active:first};
- const sliceWorkflow={trimStart:60,trimEnd:0,events:{before:60,after:60,channels:['Input4']},artifacts:[{start:3,end:4}]};
- const queued=[],button={},calls=[];
- const ctx=vm.createContext({batch,sliceWorkflow,structuredClone,$:()=>button,task:fn=>fn(),emptySliceWorkflow:()=>({artifacts:[],legacyKeep:null}),
- workflowFromRanges:()=>({artifacts:[]}),saveDetail:(settings,pump)=>{assert.equal(pump,false);batch.active=null;},
- enqueueRecord:(row,options)=>queued.push([row,options.pendingSliceWorkflow]),batchOverview:async()=>calls.push('overview'),pumpBatch:()=>calls.push('pump'),updateBatchControls:()=>calls.push('update'),
- commitSliceWorkflow:()=>assert.fail('Must not gate batch rules on the highlighted recording’s preview')});
- vm.runInContext(js.slice(js.indexOf('function copySliceRules('),js.indexOf("$('batchBack').onclick")),ctx);
- await button.onclick();
- assert.equal(queued.length,2);
- assert.equal(queued[0][0],first);
- assert.deepEqual(queued[0][1],sliceWorkflow);
- assert.equal(queued[1][0],second);
- assert.deepEqual(JSON.parse(JSON.stringify(queued[1][1].artifacts)),[{start:9,end:10}]);
- assert.deepEqual(JSON.parse(JSON.stringify(queued[1][1].events)),sliceWorkflow.events);
- assert.deepEqual(calls,['overview','pump','update']);
+ const empty=()=>({artifacts:[],trimStart:0,trimEnd:0,trimStop:null,autoQC:null,events:null,legacyKeep:null});
+ const first={options:{ranges:[]},state:'done',sliceReady:true},second={options:{ranges:[]},state:'done',sliceReady:true,sliceWorkflow:{...empty(),artifacts:[{start:9,end:10}]}},third={options:{ranges:[]},state:'done',sliceReady:true,sliceIncluded:false};
+ const batch={rows:[first,second,third],active:null};
+ const ctx=vm.createContext({batch,structuredClone,sliceWorkflow:empty(),emptySliceWorkflow:empty,
+ workflowFromRanges:empty,syncBatchSliceFields(){},updateBatchAutoSliceControls(){},refreshSliceRecordingRow(){},updateBatchControls(){},pumpBatch(){}});
+ vm.runInContext(js.slice(js.indexOf('function batchSliceTargets('),js.indexOf('function syncBatchSliceFields(')),ctx);
+ vm.runInContext(js.slice(js.indexOf('function queueSliceWorkflow('),js.indexOf('function addBatchSliceArtifact(')),ctx);
+ ctx.editBatchSliceWorkflow(()=>{ctx.sliceWorkflow.trimStop=1800;},'trim');
+ assert.equal(first.sliceDesired.workflow.trimStop,1800);
+ assert.equal(second.sliceDesired.workflow.trimStop,1800);
+ assert.deepEqual(second.sliceDesired.workflow.artifacts,[{start:9,end:10}]);
+ assert.equal(third.sliceDesired,undefined);
+ assert.equal(batch.sliceUndoStack.length,1);
+ const old=first.sliceDesired;
+ first.state=second.state='running';
+ ctx.batchSliceHistory(false);
+ assert.notEqual(first.sliceDesired,old);
+ assert.equal(first.sliceDesired.workflow.trimStop,null);
+ assert.equal(batch.sliceRedoStack.length,1);
+ ctx.batchSliceHistory(true);
+ assert.equal(first.sliceDesired.workflow.trimStop,1800);
+ assert.deepEqual(second.sliceDesired.workflow.artifacts,[{start:9,end:10}]);
+ assert.equal(third.sliceDesired,undefined);
 });
 
 test('shared slice viewport clamps to recording duration and uses half-hour ticks in hours',()=>{

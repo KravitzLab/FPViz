@@ -282,3 +282,25 @@ main.batch-mode #loadStatus { margin:6px 0; }
   .slice-recording{height:48px}
   .slice-view-controls{flex-wrap:wrap}
 }
+
+/* Auto-applied batch slicing, with QC comparison on each recording. */
+#qcExclusions.auto-batch-slice .slice-tile-score{display:none}
+#qcExclusions.auto-batch-slice .slice-tile-head{grid-column:1/-1}
+#qcExclusions.auto-batch-slice #qcNextTracking{grid-column:1/-1}
+#sliceUseVisible{font-size:11px;padding:4px 7px;width:100%;background:transparent}
+#sliceSelectAllLabel{display:flex;gap:5px;align-items:center;font-size:12px;white-space:nowrap}
+#sliceSelectAllLabel[hidden]{display:none}
+#sliceSelectAll,.slice-recording-check{accent-color:var(--accent2);margin:0;width:14px;height:14px;flex:none}
+#sliceRecordingList{--slice-label-width:clamp(162px,22%,225px)}
+.slice-recording-head{display:flex;align-items:center;gap:6px;min-width:0}
+.slice-recording-name{border:0;background:none;color:var(--slice-trace-color);padding:0;text-align:left;min-width:0}
+.slice-recording-scores{display:flex;gap:4px;align-items:center;flex-wrap:wrap;min-width:0}
+.slice-row-badge{font-size:10px;font-weight:700;border:1px solid currentColor;border-radius:4px;padding:1px 3px;white-space:nowrap;line-height:1.1}
+.slice-row-badge[data-level=good]{color:var(--accent2)}
+.slice-row-badge[data-level=fair]{color:#cf9b47}
+.slice-row-badge[data-level=poor]{color:#ef766f}
+.slice-row-badge[data-level=unscored]{color:var(--muted)}
+.slice-recording.slice-unchecked .slice-recording-title{opacity:.65}
+.slice-recording-title{gap:2px}
+@media(max-width:760px){#sliceRecordingList{--slice-label-width:145px}.slice-recording-scores{gap:2px}.slice-row-badge{font-size:9px}}
+#singleSliceScores[hidden]{display:none}

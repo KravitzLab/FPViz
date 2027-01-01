@@ -21,7 +21,7 @@
     });
   }
 
-  async function open({record, options, cache, reuseRaw = false}, preview, fitInBackground) {
+  async function open({record, options, cache, reuseRaw = false, validateSlice = true}, preview, fitInBackground) {
     const {photo, tracking, events} = record;
     const errors = [], warnings = [...record.warnings];
     // Each import gives each immutable source File a unique ID. Neither the
@@ -53,8 +53,12 @@
         const resolved=await run('resolve_slice_workflow',{workflow,...processing});
         // Validate the retained data can actually be normalized before
         // replacing an existing selection. Short or constant fragments may fail.
-        const final=await run('slice_stage_preview',{...processing,ranges:resolved.ranges,forceRefit:true,localOnly:true});
-        if(final.error)throw Error(final.error);
+        if(validateSlice){
+          const final=await run('slice_stage_preview',{...processing,ranges:resolved.ranges,forceRefit:true,localOnly:true});
+          if(final.error)throw Error(final.error);
+        }
+        // Auto-apply workers retain the old result on the main page until
+        // the new fit normalizes successfully, so no duplicate refit is needed.
         options={...options,ranges:resolved.ranges,startStep:0,endStep:null};
         sliceUpdate={workflow,ranges:resolved.ranges,startStep:0,endStep:null};
       }catch(error){
@@ -215,7 +219,26 @@
 
   async function process(request, preview, fitInBackground) {
     const data = await open(request, preview, fitInBackground);
-    if (!request.export) return summarize(data, !preview);
+    if (!request.export) {
+      const out=summarize(data,!preview);
+      // Preserve the whole-recording QC across slice changes; recompute when
+      // the processing recipe changes, never substitute a sliced score.
+      if(request.includeFullQuality&&out.info?.norm){
+        const settings={fitMethod:request.options.fitMethod??'legacy',method:request.options.motionMethod??'ols',
+          percentile:request.options.percentile??25,filter:request.options.filter??null};
+        const key=JSON.stringify(settings);
+        if(request.fullQuality?.key===key&&request.options.pendingSliceWorkflow)out.fullQuality=request.fullQuality;
+        else if(!out.info.slice&&((request.options.startStep??0)===0&&request.options.endStep==null||request.options.pendingSliceWorkflow&&!out.sliceUpdate?.skipped))out.fullQuality={key,reports:(out.quality??[]).map(({id,score})=>({id,score}))};
+        else if(request.fullQuality?.key===key)out.fullQuality=request.fullQuality;
+        else {
+          try{
+            const full=await data.run('slice_stage_preview',{...settings,ranges:[],forceRefit:true});
+            if(!full.error)out.fullQuality={key,reports:full.reports.map(({id,score})=>({id,score}))};
+          }catch{/* A failed full fit must remain unscored. */}
+        }
+      }
+      return out;
+    }
     const {run, errors} = data, info = run('info');
     if (errors.length) throw Error(errors.join(' · '));
     const files = {
