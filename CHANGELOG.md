@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.45.15
+- Remove local QC timeline overlays and their computation from Slice Data, retaining full and sliced QC badges. Skip QC calculation in the validation-only fit.
+- Auto-zoom is a default-on switch following shared slice edits and history; leave the viewport unchanged during manual artifact drags.
+- Rule cards are directly clickable, green when active and gray when inactive. Move Events beside the time controls, rename the batch checkbox Apply to all, and remove colored lane-edge bars.
+
 ## 0.45.14
 - Replace automatic low-QC removal with optional high-amplitude artifact detection on full-resolution processed Z (default |Z| ≥ 15, two-second padding, run-aware, one pass). QC is diagnostic only.
 - Reset slice is a button. Use miniature absolute-QC shields and a retained-sample donut for all recordings.

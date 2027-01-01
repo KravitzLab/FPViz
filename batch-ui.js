@@ -99,7 +99,7 @@ function batchRequest(row, exporting = false) {
   const key = rawPreviewKey(row);
   const reuseRaw = !exporting && !!row.data.raw && key !== null && row.rawPreviewKey === key &&
     row.rawTracking === row.record.tracking?.file && row.rawPhoto === row.record.photo.file;
-  return {record: row.record, options:{...row.options,sliceWindowSeconds:120}, cache, fullQuality:row.data.fullQuality, includeFullQuality:!exporting, export: exporting, reuseRaw};
+  return {record: row.record, options:{...row.options}, cache, fullQuality:row.data.fullQuality, includeFullQuality:!exporting, export: exporting, reuseRaw};
 }
 
 // Reuse one worker per lane. Browsers without worker support use the same
@@ -108,7 +108,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.45.14');
+      worker = new Worker('batch-worker.js?v=0.45.15');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -497,7 +497,7 @@ function updateBatchAutoSliceControls(){
   $('applySlice').hidden=$('applySliceAll').hidden=true;
   $('undoSlice').hidden=false;$('undoSlice').disabled=busy||!batch.sliceUndoStack?.length;
   $('undoSlice').textContent='↶ Undo';$('redoSlice').disabled=busy||!batch.sliceRedoStack?.length;
-  for(const id of ['sliceAllData','sliceTrimStart','sliceTrimEnd','sliceTrimLow','sliceTrimHigh','sliceTrimEnabled','sliceAutoZoom','sliceAutoArtifact','sliceArtifactThreshold','sliceEventEnabled','sliceEventChannel','sliceEventWindow'])$(id).disabled=!enabled;
+  for(const id of ['sliceAllData','sliceTrimStart','sliceTrimEnd','sliceTrimLow','sliceTrimHigh','sliceTrimEnabled','sliceAutoArtifact','sliceArtifactThreshold','sliceEventEnabled','sliceEventChannel','sliceEventWindow'])$(id).disabled=!enabled;
   const rules=targets.map(rowSliceWorkflow);
   function controlState(id,check){
     const yes=rules.some(check),all=rules.length>0&&rules.every(check);
@@ -511,12 +511,13 @@ function updateBatchAutoSliceControls(){
     $('sliceStep'+i).classList.toggle('active',all);
     $('sliceStep'+i).classList.toggle('mixed',mixed);
   });
+  for(let i=1;i<=3;i++)reflectSliceRuleCard(i);
+  $('sliceAutoZoom').checked=sliceAutoZoomEnabled;$('sliceAutoZoom').disabled=!batch.rows.length;
   const pending=batch.sliceAutoZoomPending;
-  if(pending&&!busy&&pending.every(row=>row.state==='done'&&!row.sliceDesired)){
+  if(sliceAutoZoomEnabled&&pending&&!busy&&pending.every(row=>row.state==='done'&&!row.sliceDesired)){
     batch.sliceAutoZoomPending=null;
     zoomToRetainedSlice(pending.filter(row=>row.sliceReady&&!row.sliceError).map(row=>row.data.info));
   }
-  $('sliceAutoZoom').textContent=batch.sliceAutoZoomPending?'Auto-zoom…':'Auto-zoom';
   refreshSliceViewToolbar();
 }
 function selectSliceTargets(rows){
@@ -542,9 +543,15 @@ function queueSliceWorkflow(row,workflow){
   row.sliceDesired={workflow:structuredClone(workflow)};
   if(row.state==='done'){if(!row.sliceReady){row.sliceDesired=null;return;}row.state='waiting';}
 }
-function finishBatchSliceEdit(changes){
+// Scope the next automatic viewport to the recordings being edited.
+function requestBatchSliceAutoZoom(rows){
+  if(!sliceAutoZoomEnabled||!rows.length)return;
+  batch.sliceAutoZoomPending=rows.slice();
+}
+function finishBatchSliceEdit(changes,zoomRows=null){
   if(!changes.length){syncBatchSliceFields();updateBatchAutoSliceControls();return;}
   for(const {row,after} of changes)queueSliceWorkflow(row,after);
+  if(zoomRows)requestBatchSliceAutoZoom(zoomRows);
   (batch.sliceUndoStack??=[]).push(changes);
   if(batch.sliceUndoStack.length>30)batch.sliceUndoStack.shift();
   batch.sliceRedoStack=[];
@@ -567,7 +574,7 @@ function editBatchSliceWorkflow(edit,kind){
     if(kind!=='reset')for(const key of fields)after[key]=structuredClone(sliceWorkflow[key]);
     return {row,before:prior,after};
   }).filter(({before,after})=>JSON.stringify(before)!==JSON.stringify(after));
-  finishBatchSliceEdit(changes);
+  finishBatchSliceEdit(changes,kind==='artifacts'?null:targets);
 }
 function batchSliceHistory(redo){
   const from=redo?batch.sliceRedoStack:batch.sliceUndoStack;
@@ -576,6 +583,7 @@ function batchSliceHistory(redo){
   const to=redo?(batch.sliceUndoStack??=[]):(batch.sliceRedoStack??=[]);
   to.push(changes);
   for(const change of changes)queueSliceWorkflow(change.row,redo?change.after:change.before);
+  requestBatchSliceAutoZoom(changes.map(change=>change.row));
   syncBatchSliceFields();
   for(const {row} of changes)refreshSliceRecordingRow(row);
   updateBatchControls();pumpBatch();
@@ -615,7 +623,7 @@ function refreshBatchSliceEventOptions(activeGroups=[]){
   picker.replaceChildren(new Option('All inputs',''),...Array.from(names,name=>new Option(name,name)));
   picker.value=selected;
 }
-function drawCompactSlice(canvas,preview,clock,view,color,threshold=60,eventChannels=null,showEvents=true){
+function drawCompactSlice(canvas,preview,clock,view,color,eventChannels=null,showEvents=true){
   const w=canvas.clientWidth,h=canvas.clientHeight;
   if(w<20||h<8||!(view.span>0))return;
   const ratio=Math.min(2,window.devicePixelRatio||1);
@@ -668,15 +676,6 @@ function drawCompactSlice(canvas,preview,clock,view,color,threshold=60,eventChan
       ctx.stroke();
     }
   });
-  // QC is local to each continuous retained period, not a connected line
-  // across unscored windows or gaps.
-  ctx.globalAlpha=.86;ctx.lineWidth=1.2;
-  for(const report of preview.local??[])for(const {start,end,value} of report.windows??[]){
-    if(!Number.isFinite(value))continue;
-    ctx.strokeStyle=value<threshold?'#e8b45e':(document.documentElement.dataset.theme==='light'?'#315fc2':'#83aaf0');
-    const y=h-2-(h-4)*value/100;
-    ctx.beginPath();ctx.moveTo(X(start),y);ctx.lineTo(X(end),y);ctx.stroke();
-  }
   ctx.restore();
 }
 function attachCompactSliceDrag(canvas,body,row,clock,view){
@@ -763,9 +762,9 @@ function refreshSliceRecordingRow(row){
   }else if(ready&&data.info.raw_last>data.info.raw_first){
     const clock=slicePreviewClock(data.info),canvas=el('canvas','slice-compact-canvas');
     canvas.setAttribute('role','img');
-    canvas.setAttribute('aria-label','Processed Z-score, QC and retained events: '+row.record.path);
+    canvas.setAttribute('aria-label','Processed Z-score and retained events: '+row.record.path);
     canvas.title='Drag to exclude an artifact in this recording only · click to select for shared rules';
-    canvas.draw=()=>drawCompactSlice(canvas,data.slicePreview,clock,view,sliceTraceColor(row.index),50,row.sliceWorkflow?.events?.channels,sliceEventsVisible);
+    canvas.draw=()=>drawCompactSlice(canvas,data.slicePreview,clock,view,sliceTraceColor(row.index),row.sliceWorkflow?.events?.channels,sliceEventsVisible);
     attachCompactSliceDrag(canvas,body,row,clock,view);
     body.append(canvas);chartVisibility.observe(canvas);
     // Immediate local feedback while the replacement fit and QC run.

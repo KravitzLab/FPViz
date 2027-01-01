@@ -255,7 +255,7 @@ main.batch-mode #loadStatus { margin:6px 0; }
 .slice-window-buttons button.active{color:var(--accent2);border-color:var(--accent2);background:var(--panel2)}
 .slice-window-buttons #sliceViewPrev,.slice-window-buttons #sliceViewNext{font-size:17px;line-height:1;padding:2px 8px;min-width:24px}
 .slice-recording{min-width:0;display:grid;grid-template-columns:var(--slice-label-width) minmax(0,1fr);align-items:stretch;gap:7px;height:clamp(32px,calc((100dvh - 245px) / var(--slice-rows,10)),86px);border-bottom:1px solid var(--border)}
-.slice-recording-title{display:flex;flex-direction:column;justify-content:center;min-width:0;min-height:0;gap:0;padding:2px 5px 2px 6px;border:0;border-left:3px solid var(--slice-trace-color);border-radius:0;background:transparent;color:var(--slice-trace-color);text-align:left;line-height:1.25}
+.slice-recording-title{display:flex;flex-direction:column;justify-content:center;min-width:0;min-height:0;gap:0;padding:2px 5px 2px 6px;border:0;border-radius:0;background:transparent;color:var(--slice-trace-color);text-align:left;line-height:1.25}
 .slice-recording-title:hover:not(:disabled),.slice-recording.selected .slice-recording-title{background:var(--panel2)}
 .slice-recording.selected .slice-recording-title{box-shadow:inset 0 0 0 1px var(--slice-trace-color);border-radius:3px}
 .slice-recording-name{font-weight:650;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
@@ -288,7 +288,14 @@ main.batch-mode #loadStatus { margin:6px 0; }
 /* Auto-applied batch slicing, with QC comparison on each recording. */
 #qcExclusions.auto-batch-slice .slice-tile-score{display:none}
 #qcExclusions.auto-batch-slice .slice-tile-head{grid-column:1/-1}
-#sliceAutoZoom{font-size:11px;padding:4px 7px;width:100%;background:transparent}
+#qcExclusions .slice-auto-zoom{display:flex;justify-content:space-between;width:100%;padding:3px 0 0;cursor:pointer}
+#qcExclusions .slice-auto-zoom .slice-switch{flex:0 0 34px}
+#qcExclusions .slice-rule-toggle{border:0;background:transparent;padding:0;text-align:left;color:var(--text);width:100%;font-weight:650;line-height:1.4}
+#qcExclusions .slice-score-tile:not(.active):not(.mixed) .slice-rule-toggle{color:var(--muted)}
+#qcExclusions #sliceStep1:not(.active):not(.mixed) .slice-trim-rail{background:var(--border)}
+#qcExclusions #sliceStep1:not(.active):not(.mixed) .slice-trim-slider input::-webkit-slider-thumb{background:var(--muted)}
+#qcExclusions #sliceStep1:not(.active):not(.mixed) .slice-trim-slider input::-moz-range-thumb{background:var(--muted)}
+.slice-window-buttons #sliceShowEvents{margin-right:8px}
 #sliceSelectAllLabel{display:flex;gap:5px;align-items:center;font-size:12px;white-space:nowrap}
 #sliceSelectAllLabel[hidden]{display:none}
 #sliceSelectAll,.slice-recording-check{accent-color:var(--accent2);margin:0;width:14px;height:14px;flex:none}
@@ -339,7 +346,5 @@ main.batch-mode #loadStatus { margin:6px 0; }
 #qcExclusions .slice-trim-fields{gap:4px 6px;align-items:center;flex-wrap:nowrap}
 #qcExclusions .slice-trim-fields input[type=number]{width:57px}
 .slice-trim-unit{font-size:11px;color:var(--muted)}
-#qcExclusions .slice-switch input:indeterminate+span{border-color:var(--accent2)}
-#qcExclusions .slice-switch input:indeterminate+span::after{background:var(--accent2);transform:translateX(7px)}
 
 @media(max-width:520px){#qcExclusions #sliceStep1{grid-column:1/-1}}

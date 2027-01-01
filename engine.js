@@ -4034,9 +4034,9 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
   // Independent, disposable processing session. The raw arrays are shared
   // read-only; fit, selection, tracking, exports and audit of the live session
   // remain untouched until the user explicitly applies the final selection.
-  async function sliceStagePreview(session,{ranges=[],fitMethod='legacy',method='ols',percentile=25,windowSeconds=120,fitWindow=null,filter=undefined,forceRefit=false,localOnly=false,artifactThreshold=null}={},fitInBackground) {
+  async function sliceStagePreview(session,{ranges=[],fitMethod='legacy',method='ols',percentile=25,fitWindow=null,filter=undefined,forceRefit=false,validateOnly=false,artifactThreshold=null}={},fitInBackground) {
     const plan=session.previewSlice({ranges});
-    if(plan.samples<6)return {reports:[],local:[],plots:[],error:'Not enough retained samples.'};
+    if(plan.samples<6)return {reports:[],plots:[],error:'Not enough retained samples.'};
     let copy=session;
     let bounds=fitWindow??{start:session.data.TimeStamp_Sec[0],end:null,fitMethod};
     if(forceRefit||plan.changed||!session.norm||session.log.length){
@@ -4054,11 +4054,11 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
       if(filter!==undefined&&filter?.mode!=='default')copy.setBandpassFilter(filter??{enabled:false});
     }
     if(artifactThreshold!==null)return {artifactRanges:amplitudeArtifactRanges(copy,artifactThreshold)};
-    if(localOnly)return {reports:[],local:sliceQC(copy,{windowSeconds}),plots:[]};
+    if(validateOnly)return {reports:[],plots:[]};
     const reports=qualityData(copy,{...bounds,percentile}).map(c=>({
       id:c.id,label:c.label,score:c.score,suggestions:c.suggestions.map(artifactReviewRange)
     }));
-    return {reports,local:sliceQC(copy,{windowSeconds}),plots:plots(copy,{stage:'slice-processed',limit:8000})};
+    return {reports,plots:plots(copy,{stage:'slice-processed',limit:8000})};
   }
 
   // Detect excursions in the exact full-resolution displayed processed Z.

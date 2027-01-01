@@ -13,7 +13,7 @@ test('a single plot and top selection timeline are used, with advanced controls 
  const slice=part('<section class="section" id="slice">','<section class="section" id="quality">');
  assert.equal((slice.match(/id="slicePlot"/g)||[]).length,1);
  for(let i=0;i<4;i++)assert.ok(slice.includes('id="sliceStep'+i+'"'));
- for(const [i,label] of ['Reset slice','Trim window','Remove artifacts','Around events'].entries())assert.ok(slice.indexOf(label)>slice.indexOf('id="sliceStep'+i+'"'));
+ for(const [i,label] of ['Reset slice','Trim data','Remove artifacts','Around events'].entries())assert.ok(slice.indexOf(label)>slice.indexOf('id="sliceStep'+i+'"'));
  for(const id of ['sliceAllData','sliceTrimLow','sliceTrimHigh','sliceTrimEnabled','sliceAutoZoom','sliceAutoArtifact','sliceArtifactThreshold','sliceEventEnabled','sliceEventChannel','applySliceAll'])assert.ok(slice.includes('id="'+id+'"'));
  assert.ok(slice.indexOf('id="sliceTimeline"')<slice.indexOf('id="slicePlot"'));
  assert.match(slice,/<details[^>]*id="sliceDetails">/);
@@ -114,7 +114,7 @@ test('shared automatic edits preserve unchecked files, manual exclusions, and pe
  const empty=()=>({artifacts:[],trimStart:0,trimEnd:0,trimStop:null,trimEnabled:null,autoArtifact:null,events:null,legacyKeep:null});
  const first={options:{ranges:[]},state:'done',sliceReady:true},second={options:{ranges:[]},state:'done',sliceReady:true,sliceWorkflow:{...empty(),artifacts:[{start:9,end:10}]}},third={options:{ranges:[]},state:'done',sliceReady:true,sliceIncluded:false};
  const batch={rows:[first,second,third],active:null};
- const ctx=vm.createContext({batch,structuredClone,sliceWorkflow:empty(),emptySliceWorkflow:empty,
+ const ctx=vm.createContext({batch,sliceAutoZoomEnabled:true,structuredClone,sliceWorkflow:empty(),emptySliceWorkflow:empty,
  workflowFromRanges:empty,syncBatchSliceFields(){},updateBatchAutoSliceControls(){},refreshSliceRecordingRow(){},updateBatchControls(){},pumpBatch(){}});
  vm.runInContext(js.slice(js.indexOf('function batchSliceTargets('),js.indexOf('function syncBatchSliceFields(')),ctx);
  vm.runInContext(js.slice(js.indexOf('function queueSliceWorkflow('),js.indexOf('function addBatchSliceArtifact(')),ctx);
@@ -125,6 +125,7 @@ test('shared automatic edits preserve unchecked files, manual exclusions, and pe
  assert.deepEqual(second.sliceDesired.workflow.artifacts,[{start:9,end:10}]);
  assert.equal(third.sliceDesired,undefined);
  assert.equal(batch.sliceUndoStack.length,1);
+ assert.deepEqual(Array.from(batch.sliceAutoZoomPending),[first,second]);
  const old=first.sliceDesired;
  first.state=second.state='running';
  ctx.batchSliceHistory(false);
@@ -178,10 +179,10 @@ test('compact overview draws event markers at retained original times in a zoome
  vm.runInContext(js.slice(js.indexOf('function drawCompactSlice('),js.indexOf('function attachCompactSliceDrag(')),context);
  const preview={plots:[],events:[{name:'Input1',times:[610,660,700,800,910]},{name:'Input2',times:[680]}],local:[]};
  const clock={first:100,last:1100,intervals:[{start:650,end:690},{start:800,end:850}],excluded:[{start:100,end:650},{start:690,end:800},{start:850,end:1100}]};
- context.drawCompactSlice(canvas,preview,clock,{start:500,end:800,span:300},'#abc',60,['Input1']);
+ context.drawCompactSlice(canvas,preview,clock,{start:500,end:800,span:300},'#abc',['Input1']);
  assert.deepEqual(markerRects,[[120,0,1.3,60],[400,0,1.3,60]]);
  markerRects.length=0;
- context.drawCompactSlice(canvas,preview,clock,{start:500,end:800,span:300},'#abc',60,['Input1'],false);
+ context.drawCompactSlice(canvas,preview,clock,{start:500,end:800,span:300},'#abc',['Input1'],false);
  assert.deepEqual(markerRects,[]);
  assert.deepEqual(preview.events[0].times,[610,660,700,800,910]);
  assert.doesNotMatch(js,/el\('div','slice-compact-timeline'\)/);
@@ -253,7 +254,7 @@ test('toggling shared trim retains each target’s independently configured endp
  const first={options:{ranges:[]},state:'done',sliceReady:true,sliceWorkflow:{...empty(),trimStart:300,trimStop:1800,trimEnabled:true}};
  const second={options:{ranges:[]},state:'done',sliceReady:true,sliceWorkflow:{...empty(),trimStart:600,trimStop:1500,trimEnabled:true}};
  const batch={rows:[first,second]};
- const ctx=vm.createContext({batch,structuredClone,sliceWorkflow:structuredClone(first.sliceWorkflow),emptySliceWorkflow:empty,workflowFromRanges:empty,
+ const ctx=vm.createContext({batch,sliceAutoZoomEnabled:true,structuredClone,sliceWorkflow:structuredClone(first.sliceWorkflow),emptySliceWorkflow:empty,workflowFromRanges:empty,
  syncBatchSliceFields(){},updateBatchAutoSliceControls(){},refreshSliceRecordingRow(){},updateBatchControls(){},pumpBatch(){}});
  vm.runInContext(js.slice(js.indexOf('function batchSliceTargets('),js.indexOf('function syncBatchSliceFields(')),ctx);
  vm.runInContext(js.slice(js.indexOf('function queueSliceWorkflow('),js.indexOf('function addBatchSliceArtifact(')),ctx);
@@ -275,7 +276,7 @@ test('dragging to reject an artifact edits only that recording, even while other
  const original={...empty(),trimStart:30,trimEnabled:true,events:{before:60,after:60},autoArtifact:{threshold:15},artifacts:[{start:150,end:160}]};
  second.sliceWorkflow=original;
  const batch={rows:[first,second,third]};let refreshed=[];
- const ctx=vm.createContext({batch,structuredClone,emptySliceWorkflow:empty,workflowFromRanges:empty,syncBatchSliceFields(){},updateBatchAutoSliceControls(){},updateBatchControls(){},pumpBatch(){},refreshSliceRecordingRow:r=>refreshed.push(r)});
+ const ctx=vm.createContext({batch,sliceAutoZoomEnabled:true,structuredClone,emptySliceWorkflow:empty,workflowFromRanges:empty,syncBatchSliceFields(){},updateBatchAutoSliceControls(){},updateBatchControls(){},pumpBatch(){},refreshSliceRecordingRow:r=>refreshed.push(r)});
  vm.runInContext(js.slice(js.indexOf('function batchSliceTargets('),js.indexOf('function syncBatchSliceFields(')),ctx);
  vm.runInContext(js.slice(js.indexOf('function queueSliceWorkflow('),js.indexOf('function refreshBatchSliceEventOptions(')),ctx);
  assert.equal(ctx.addBatchSliceArtifact(second,400,425),true);
@@ -284,6 +285,7 @@ test('dragging to reject an artifact edits only that recording, even while other
  assert.equal(first.sliceDesired,undefined);assert.equal(third.sliceDesired,undefined);
  assert.deepEqual(batch.rows.map(r=>r.sliceIncluded),[true,true,false]);
  assert.deepEqual(refreshed,[second]);assert.equal(batch.sliceUndoStack[0].length,1);
+ assert.equal(batch.sliceAutoZoomPending,undefined); // manual exclusion leaves the viewport alone
  assert.equal(ctx.addBatchSliceArtifact(second,401,424),false);
  assert.equal(ctx.addBatchSliceArtifact(second,1200,1220),false);
  assert.equal(ctx.addBatchSliceArtifact(second,NaN,800),false);
@@ -358,4 +360,27 @@ test('failed slice rows in summary CSV report their exclusion and never their ca
  const result=summaryCSV([{index:0,record:{path:'excluded-file'},options:{percentile:25,prominence:2},sliceError:'No eligible event data in the retained window.',data:{info:{n:12345,duration:999,rate:10,channels:[{label:'Test'}]},quality:[{score:{value:91}}]}}]);
  assert.match(result,/Excluded from analysis: No eligible event data/);
  assert.doesNotMatch(result,/12345|999|\b91\b/);
+});
+
+test('slice rules are pressed title buttons and Auto-zoom is an independent default-on switch',()=>{
+ const slice=part('<section class="section" id="slice">','<section class="section" id="quality">');
+ const css=fs.readFileSync(require.resolve('../batch.css'),'utf8');
+ assert.match(slice,/id="sliceAutoZoom" type="checkbox" role="switch"[^>]*checked/);
+ assert.equal((slice.match(/role="switch"/g)||[]).length,1);
+ for(let i=1;i<=3;i++)assert.match(slice,new RegExp('<button[^>]*id="sliceToggle'+i+'"[^>]*aria-pressed="false"'));
+ assert.match(slice,/id="sliceSelectAll"[^>]*> Apply to all/);
+ assert.ok(slice.indexOf('class="slice-window-buttons"')<slice.indexOf('id="sliceShowEvents"'));
+ assert.doesNotMatch(css,/border-left:3px solid var\(--slice-trace-color\)/);
+ assert.match(css,/\.slice-score-tile:not\(\.active\):not\(\.mixed\) \.slice-rule-toggle/);
+});
+test('batch auto-zoom queues the selected scope only when enabled',()=>{
+ const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
+ const first={},second={},batch={};
+ const ctx=vm.createContext({batch,sliceAutoZoomEnabled:true});
+ vm.runInContext(js.slice(js.indexOf('function requestBatchSliceAutoZoom('),js.indexOf('function finishBatchSliceEdit(')),ctx);
+ ctx.requestBatchSliceAutoZoom([first,second]);
+ assert.deepEqual(Array.from(batch.sliceAutoZoomPending),[first,second]);
+ batch.sliceAutoZoomPending=null;
+ ctx.sliceAutoZoomEnabled=false;ctx.requestBatchSliceAutoZoom([first]);
+ assert.equal(batch.sliceAutoZoomPending,null);
 });

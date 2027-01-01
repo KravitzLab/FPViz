@@ -54,7 +54,7 @@
         // Validate the retained data can actually be normalized before
         // replacing an existing selection. Short or constant fragments may fail.
         if(validateSlice){
-          const final=await run('slice_stage_preview',{...processing,ranges:resolved.ranges,forceRefit:true,localOnly:true});
+          const final=await run('slice_stage_preview',{...processing,ranges:resolved.ranges,forceRefit:true,validateOnly:true});
           if(final.error)throw Error(final.error);
         }
         // Auto-apply workers retain the old result on the main page until
@@ -119,12 +119,12 @@
         }
       }
     }
-    return {run, results, cache: fitCache, errors, warnings, eventSummary, eventResult, fitWindow,sliceUpdate,sliceWindowSeconds:120};
+    return {run, results, cache: fitCache, errors, warnings, eventSummary, eventResult, fitWindow,sliceUpdate};
   }
 
   // Only lightweight plot series and scalar metrics leave a worker. Full
   // raw, fitted, corrected and trial arrays are released between recordings.
-  function summarize({run, results, cache, errors, warnings, eventSummary, fitWindow,sliceUpdate,sliceWindowSeconds=120}, includeRaw = true) {
+  function summarize({run, results, cache, errors, warnings, eventSummary, fitWindow,sliceUpdate}, includeRaw = true) {
     const info = run('info'), plots = stage => run('plots', {stage, limit, previewBins});
     const out = {info, errors, warnings, cache, peaks: results.peaks, peri: results.perievent};
     if(sliceUpdate)out.sliceUpdate=sliceUpdate;
@@ -169,10 +169,8 @@
       // Slice Data lists every recording using bounded, original-clock
       // previews. The interactive editor still opens just one full session.
       try {
-        const local=run('slice_qc',{windowSeconds:sliceWindowSeconds});
         out.slicePreview={plots:run('plots',{stage:'slice-processed',limit,previewBins}),
-          local:local.map(({id,label,windows})=>({id,label,windows:windows.map(({start,end,value})=>({start,end,value}))})),
-          events:run('slice_event_groups').groups,windowSeconds:sliceWindowSeconds};
+          events:run('slice_event_groups').groups};
       }catch(error){out.slicePreview={error:error.message};}
 
       // A bounded, higher-resolution envelope lets the browser pan any

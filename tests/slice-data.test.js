@@ -108,13 +108,15 @@ test('combined processed trace retains original clocks and plot gaps after slici
  const crop=e('plots',{stage:'slice-processed',lo:630,hi:640})[0].series[0];
  assert(crop.x.every(t=>t>=630&&t<=640));
 });
-test('local QC overlay does not turn missing scores into zero or connect gaps',()=>{
- const fs=require('node:fs'),vm=require('node:vm'),html=fs.readFileSync(require.resolve('../index.html'),'utf8');
- const ctx=vm.createContext({$:()=>({value:'120'}),document:{documentElement:{dataset:{theme:'dark'}}},isLowQCWindow:w=>w.value<60});
- vm.runInContext(html.slice(html.indexOf('function sliceQCTraces('),html.indexOf('async function drawSliceChart(')),ctx);
- const [regular,low]=ctx.sliceQCTraces({windows:[{start:0,end:119,value:90,duration:120},{start:120,end:139,value:null,duration:20},{start:600,end:719,value:55,duration:120}]});
- assert.deepEqual(Array.from(regular.x),[0,119,null]);assert.deepEqual(Array.from(regular.y),[90,90,null]);
- assert.deepEqual(Array.from(low.x),[600,719,null]);assert.equal(low.yaxis,'y2');assert.equal(low.connectgaps,false);
+test('slice page does not compute or draw local QC, but keeps overall scores',()=>{
+ const fs=require('node:fs'),html=fs.readFileSync(require.resolve('../index.html'),'utf8');
+ for(const file of ['../batch.js','../batch-ui.js']){
+  const source=fs.readFileSync(require.resolve(file),'utf8');
+  assert.doesNotMatch(source,/run\('slice_qc'|preview\.local|sliceWindowSeconds/);
+ }
+ assert.doesNotMatch(html,/sliceQCTraces|sliceTimelineReports/);
+ assert.match(html,/sliceQCBadge\('Full',full\)/);
+ assert.match(html,/sliceQCBadge\('Slice',sliced\)/);
 });
 
 test('four stages intersect time and event filters, with no restoration of artifacts',()=>{
@@ -136,6 +138,7 @@ test('stage previews refit independently and match the applied QC and clock',asy
  const plans=e('slice_workflow_plans',{artifacts:[{start:230,end:250}],trimStart:30,trimEnd:30,events:{before:60,after:60,channels:['Input1','Input2']}});
  const snap=await e('slice_stage_preview',{ranges:plans[3].ranges,fitMethod:'fast'});
  assert.ok(snap.reports[0].score.value!==null);
+ assert.equal(snap.local,undefined);
  assert.deepEqual(e('info'),original);assert.equal(e('audit'),audit);
  e('set_slice',{ranges:plans[3].ranges});process(e);
  assert.equal(e('quality_data',{fitMethod:'fast'})[0].score.value,snap.reports[0].score.value);
@@ -191,11 +194,11 @@ test('batch rule transfer resolves against each target and cannot replace its se
  // the real gap caused by the manual exclusion, not a concatenated clock.
  const stacked=a.slicePreview;
  assert.ok(stacked.plots.length===1&&!stacked.error);
- assert.equal(stacked.windowSeconds,120);
+ assert.equal(stacked.windowSeconds,undefined);
  const line=stacked.plots[0].series[0];
  assert.equal(line.x[0],40);
  assert.ok(line.x.every(t=>!Number.isFinite(t)||t<=109.9||t>=120.1));
- assert.ok(stacked.local[0].windows.every(w=>w.start>=40&&w.end<=160));
+ assert.equal(stacked.local,undefined);
  assert.deepEqual(stacked.events[0].times,[100]);
 
  const previous=[{mode:'include',start:30,end:150}];
