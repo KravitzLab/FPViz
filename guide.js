@@ -3,8 +3,10 @@
   const byId = id => document.getElementById('guide'+id);
   const dialog = byId(''), page = byId('Page'), nav = byId('Topics');
   const search = byId('Search'), browse = byId('Browse'), back = byId('Back');
-  const labels = {start:'Quick start', ...Object.fromEntries(tabs), batch:'Multiple recordings', slice:'Slice Data',
-    plots:'Reading traces', fixes:'Troubleshooting', spectral:'Frequency filtering', methods:'Can I trust QC?', qcref:'Reference channel', qcreview:'What flags mean'};
+  const labels = {start:'Quick start',load:'Load data',batch:'Multiple recordings',plots:'Reading traces',
+    slice:'Slice Data',quality:'Quality checks (QC)',qcref:'Reference channel',qcreview:'What flags mean',
+    methods:'Can I trust QC?',tracking:'Tracking',processing:'Pre-Processing steps',spectral:'Frequency filtering',
+    peaks:'Peak Detection',events:'Event Detection',perievent:'Perievent Analysis',export:'Export',fixes:'Troubleshooting'};
   const groups = [
     ['Getting started',['start','load','batch','plots']],
     ['Working with signals',['slice','quality','qcref','qcreview','methods','tracking','processing','spectral','peaks']],

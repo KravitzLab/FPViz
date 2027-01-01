@@ -1,5 +1,8 @@
 # FPViz changelog
 
+## 0.45.23
+- Give every beginner help topic an explicit, nonempty navigation label; distinguish Quality checks (QC) and Pre-Processing steps.
+
 ## 0.45.22
 - Slice Data cursor reports real plotted sample time and Z-score, not pointer height; compact envelopes retain exact timestamps of represented data points without storing full recordings.
 - Rename the event rule Retain only event-related data, label the duration Retain, use a single master selection checkbox, and move Re-zero to the trace toolbar. Increase desktop sidebar spacing.
