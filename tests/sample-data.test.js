@@ -71,11 +71,32 @@ test('background scheduling starts at DOM readiness and resumes on eligible visi
  assert.deepEqual(calls,[false,true]);
 });
 
-test('quick start is a navigation action and the load-sample button is explicitly labeled',()=>{
+test('the welcome guide is a large analysis-area action, not a tab, with an accessible animated arrow',()=>{
  const html=require('node:fs').readFileSync(require.resolve('../index.html'),'utf8');
  const nav=html.slice(html.indexOf('<nav class="workflow-tabs"'),html.indexOf('</nav>',html.indexOf('<nav class="workflow-tabs"')));
- assert.match(nav,/id="guideStart"[^>]*>New to FPViz\? Quick start/);
- assert.match(html,/buildTabs\(tabBar,tabs,go,\$\('guideStart'\)\)/);
+ const load=html.slice(html.indexOf('<section class="section active" id="load"'),html.indexOf('<section class="section" id="tracking"'));
+ assert.doesNotMatch(nav,/id="guideStart"/);
+ assert.match(load,/id="welcomeGuide">[\s\S]*?class="welcome-arrow" aria-hidden="true"[\s\S]*?id="guideStart"[^>]*>New to FPViz\?<\/button>/);
+ assert.match(html,/buildTabs\(tabBar,tabs,go,\$\('guideOpen'\)\)/);
  assert.match(html,/id="demoBtn"[^>]*><span>Don't have data yet\?<\/span><strong>Load Sample Data<\/strong>/);
- assert.match(html,/\$\('guideStart'\)\.hidden=stage!=='load';\$\('guideOpen'\)\.hidden=stage==='load'/);
+ assert.match(html,/<body class="fpviz-welcome">/);
+ assert.match(html,/\.fpviz-welcome \.load-preview\{opacity:\.22;pointer-events:none\}/);
+ assert.match(html,/prefers-reduced-motion:reduce\)\{\.welcome-arrow\{animation:none\}/);
+ assert.match(html,/\.fpviz-welcome \.workflow-tabs button:not\(\[data-tab="load"\]\)/);
+});
+test('the welcome state clears on import or another tab and returns on an empty load page',()=>{
+ const fs=require('node:fs'),vm=require('node:vm');
+ const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
+ const elements={welcomeGuide:{},guideOpen:{}},classes=new Set();
+ const ctx=vm.createContext({stage:'load',busy:false,$:id=>elements[id],document:{body:{classList:{toggle(key,on){on?classes.add(key):classes.delete(key);}}}}});
+ vm.runInContext(html.slice(html.indexOf('function updateWelcomeState('),html.indexOf('function updateUploadControls(')),ctx);
+ const expect=(loaded,welcome)=>{ctx.updateWelcomeState(loaded);assert.equal(classes.has('fpviz-welcome'),welcome);assert.equal(elements.welcomeGuide.hidden,!welcome);assert.equal(elements.guideOpen.hidden,welcome);};
+ expect(false,true);ctx.busy=true;expect(false,false);ctx.busy=false;expect(true,false);
+ ctx.stage='slice';expect(false,false);ctx.stage='load';expect(false,true);
+});
+test('feedback header styling is present before first paint and matches the deferred script',()=>{
+ const fs=require('node:fs');
+ const html=fs.readFileSync(require.resolve('../index.html'),'utf8'),feedback=fs.readFileSync(require.resolve('../feedback.js'),'utf8');
+ const rule=feedback.match(/#kl-feedback-open\{[^}]+\}/)[0];
+ assert.ok(html.slice(0,html.indexOf('</head>')).includes(rule));
 });

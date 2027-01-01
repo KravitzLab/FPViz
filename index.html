@@ -28,6 +28,9 @@ html[data-theme="dark"] .app-header { background: var(--bg); }
 .brand-beta { color: var(--muted); font-size: 11px; font-weight: 650; line-height: 1.2; border: 1px solid var(--border); border-radius: 5px; padding: 3px 5px; white-space: nowrap; }
 .header-right { justify-self: end; text-align: right; color: var(--muted); font-size: 13px; }
 .source-row { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 2px 7px; }
+/* Match feedback.js from first paint, before its dialog initializer runs. */
+#kl-feedback-open{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;white-space:nowrap;text-decoration:none}
+#kl-feedback-open:hover,#kl-feedback-open:focus-visible{text-decoration:underline;color:var(--accent,inherit)}
 .repo-link { display: inline-flex; align-items: center; gap: 6px; color: #305e8c; white-space: nowrap; }
 html[data-theme="dark"] .repo-link { color: #b7d4ee; }
 
@@ -126,9 +129,7 @@ html[data-theme="dark"] .repo-link { color: #b7d4ee; }
   line-height: 1.3;
 }
 .workflow-tabs #guideOpen { margin-inline-start:20px; }
-.workflow-tabs #guideStart { margin-inline-start:auto; min-height:34px; padding:6px 14px; font-size:14px; font-weight:700; border-color:var(--accent2); color:var(--accent2); background:color-mix(in srgb,var(--accent2) 10%,var(--bg)); }
-.workflow-tabs #guideStart:hover { background:color-mix(in srgb,var(--accent2) 18%,var(--bg)); text-decoration:none; }
-.workflow-tabs #guideStart[hidden],.workflow-tabs #guideOpen[hidden] { display:none; }
+.workflow-tabs #guideOpen[hidden] { display:none; }
 .workflow-tabs button[data-tab]:not([data-tab="export"])::after {
   content: "";
   position: absolute;
@@ -164,6 +165,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   gap: 10px;
   grid-auto-rows: 1fr;
   align-items: stretch;
+  position:relative;
 }
 
 .upload-zone {
@@ -250,6 +252,31 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 .load-preview { display: flex; flex-direction: column; }
 .load-preview .plot { height: 300px; }
 .load-preview[hidden] { display:none; }
+/* Empty-session welcome: keep loading controls immediately usable and
+   spotlight the guide in the analysis area, without a blocking overlay. */
+.fpviz-welcome .app-header,.fpviz-welcome > footer{opacity:.46}
+.fpviz-welcome .workflow-tabs button:not([data-tab="load"]){opacity:.32}
+.fpviz-welcome .load-preview{opacity:.22;pointer-events:none}
+#welcomeGuide{position:absolute;inset:0 0 12px 255px;z-index:4;display:flex;
+  align-items:center;justify-content:center;gap:clamp(12px,2.5vw,30px);pointer-events:none}
+#welcomeGuide #guideStart{pointer-events:auto;min-height:68px;padding:16px clamp(20px,3.5vw,48px);
+  border:2px solid var(--accent2);border-radius:13px;background:color-mix(in srgb,var(--accent2) 17%,var(--panel));
+  color:var(--accent2);font-size:clamp(22px,2.8vw,32px);font-weight:750;line-height:1.2;white-space:nowrap;
+  box-shadow:0 5px 28px color-mix(in srgb,var(--accent2) 12%,transparent)}
+#welcomeGuide #guideStart:hover,#welcomeGuide #guideStart:focus-visible{background:color-mix(in srgb,var(--accent2) 28%,var(--panel));text-decoration:none}
+#welcomeGuide #guideStart:focus-visible{outline:3px solid #80b5ff;outline-offset:4px}
+.welcome-arrow{display:block;flex:none;width:clamp(45px,6vw,80px);height:auto;color:#64a9ff;animation:welcome-point 1.3s ease-in-out infinite}
+:root[data-theme=light] .welcome-arrow{color:#2869d3}
+@keyframes welcome-point{0%,100%{transform:translateX(-8px);opacity:.7}50%{transform:translateX(4px);opacity:1}}
+@media(prefers-reduced-motion:reduce){.welcome-arrow{animation:none}}
+@media(max-width:850px){
+  .fpviz-welcome .load-grid{grid-auto-rows:auto}
+  #welcomeGuide{position:relative;inset:auto;min-height:105px;margin:0 0 12px;gap:12px}
+  #welcomeGuide #guideStart{min-height:56px;font-size:clamp(19px,5vw,26px);padding:13px 20px}
+  .welcome-arrow{width:44px}
+}
+@media(max-width:340px){#welcomeGuide{gap:6px}#welcomeGuide #guideStart{padding-inline:12px}.welcome-arrow{width:36px}}
+
 .tracking-preview-target { position:relative; }
 .tracking-preview-link {
   position:absolute; inset:0; z-index:3; display:flex; align-items:flex-start; justify-content:flex-end;
@@ -841,9 +868,9 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media(max-width:990px){.slice-score-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.slice-stage-arrow{display:none}.slice-score-tile{padding:6px 8px}}
 @media(max-width:460px){.slice-score-row{gap:5px}.slice-score-tile{padding:5px 7px}.slice-stage-label{font-size:12px}.slice-tile-score{gap:5px}.slice-tile-controls{gap:5px}.slice-tile-controls label{font-size:11px}.slice-actions{margin-left:0}}
 </style>
-<link rel="stylesheet" href="guide.css?v=0.45.19">
-<link rel="stylesheet" href="batch.css?v=0.45.19">
-<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
+<link rel="stylesheet" href="guide.css?v=0.45.20">
+<link rel="stylesheet" href="batch.css?v=0.45.20">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body class="fpviz-welcome">
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
   <div class="brand">
@@ -853,7 +880,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.45.19</span>
+      <span id="appVersion">v0.45.20</span>
       <button type="button" id="kl-feedback-open" aria-haspopup="dialog" aria-controls="kl-feedback-dialog">Submit feedback</button> <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -909,7 +936,6 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   </form>
 </dialog>
 <nav class="workflow-tabs" id="tabs" aria-label="Processing workflow">
-  <button id="guideStart" type="button" aria-haspopup="dialog" aria-controls="guide">New to FPViz? Quick start →</button>
   <button id="guideOpen" type="button" hidden aria-haspopup="dialog" aria-controls="guide" aria-keyshortcuts="?" title="Help for this tab (?)">Help me understand this page</button>
 </nav>
 <div class="layout">
@@ -950,6 +976,10 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
       <div class="sample-data">
         <button id="demoBtn" type="button"><span>Don't have data yet?</span><strong>Load Sample Data</strong></button>
       </div>
+    </div>
+    <div id="welcomeGuide">
+      <svg class="welcome-arrow" aria-hidden="true" viewBox="0 0 80 40" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20h65m-17-15 17 15-17 15"/></svg>
+      <button id="guideStart" type="button" aria-haspopup="dialog" aria-controls="guide">New to FPViz?</button>
     </div>
     <section class="card load-preview" aria-labelledby="photoPreviewTitle">
       <h2 id="photoPreviewTitle">Photometry preview</h2>
@@ -1472,9 +1502,9 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <script src="qc-pca.js?v=0.44.36"></script>
 <script src="numerics.js?v=0.44.0"></script>
 <script src="peak-qc-shared.js?v=0.44.20"></script>
-<script src="engine.js?v=0.45.19"></script>
+<script src="engine.js?v=0.45.20"></script>
 <script src="batch-files.js?v=0.44.37"></script>
-<script src="batch.js?v=0.45.19"></script>
+<script src="batch.js?v=0.45.20"></script>
 <script src="analytics.js?v=0.44.0"></script>
 <script src="sample-data.js?v=0.44.0"></script>
 <script src="tracking-view.js?v=0.44.0"></script>
@@ -1575,7 +1605,7 @@ updateSpectralZoomControls();
 updateUploadControls();
 $('openTrackingPreview').disabled=busy;
 updateTabs(tabBar,stage==='processing'?'quality':stage);
-$('guideStart').hidden=stage!=='load';$('guideOpen').hidden=stage==='load';
+
 $('processingBack').disabled=busy;
 updateTabs(processingNav,processingView);
 for (const [key] of processingViews) $(key).hidden=key!==processingView;
@@ -1769,7 +1799,7 @@ function buildTabs(bar,items,select,before=null) {
   }
 }
 
-buildTabs(tabBar,tabs,go,$('guideStart'));
+buildTabs(tabBar,tabs,go,$('guideOpen'));
 buildTabs(processingNav,processingViews,view=>{
   if (view===processingView) return;
   processingView=view;
@@ -4768,10 +4798,17 @@ const importPaint=()=>new Promise(resolve=>{
   if(document.visibilityState!=='hidden')requestAnimationFrame(()=>setTimeout(()=>{clearTimeout(timer);resolve();},0));
 });
 
+function updateWelcomeState(loaded) {
+  const welcome=stage==='load'&&!loaded&&!busy;
+  document.body.classList.toggle('fpviz-welcome',welcome);
+  $('welcomeGuide').hidden=!welcome;
+  $('guideOpen').hidden=welcome;
+}
 function updateUploadControls() {
   csvInput.disabled=$('csvFolder').disabled=busy;
   $('demoBtn').disabled=busy;
   const loaded=Boolean(batch?.rows.length||info);
+  updateWelcomeState(loaded);
   uploadZone.classList.toggle('has-data',loaded);
   $('importMode').hidden=!loaded;$('importAdd').disabled=busy;
   if(!loaded)$('importAdd').checked=false;
@@ -6222,8 +6259,8 @@ update();
 render();
 </script>
 <script src="qc-report.js?v=0.44.29"></script>
-<script src="batch-ui.js?v=0.45.19"></script>
-<script src="guide.js?v=0.45.19"></script>
+<script src="batch-ui.js?v=0.45.20"></script>
+<script src="guide.js?v=0.45.20"></script>
 <script id="firefox-folder-note-script">
 if (/\bFirefox\/\d+/i.test(navigator.userAgent)) {
   document.querySelectorAll('[data-firefox-folder-note]').forEach(note => { note.hidden = false; });

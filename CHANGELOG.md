@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.45.20
+- Apply the feedback link's final font and styling from the first paint to avoid a header layout shift.
+- Spotlight a large New to FPViz? button in the main analysis preview area before data load, with a blue animated arrow, dimmed inactive content and unchanged upload/sample controls. Respect reduced-motion preferences and restore the normal analysis layout after import.
+
 ## 0.45.19
 - Re-zero establishes a stable clock per recording; shared trim minutes are converted separately to original acquisition coordinates for each checked trace, including subsequent trims, refits and artifact edits.
 - Dragging on any Slice Data trace or selection timeline always removes the dragged interval locally, preserves zoom even with Auto-zoom enabled, and uses a red-minus cursor. Remove tool selection and the hover-tip icon.
