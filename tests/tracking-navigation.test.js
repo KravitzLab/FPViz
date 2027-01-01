@@ -16,7 +16,7 @@ test('single recording preview navigates to Tracking only with position data and
   const ctx=vm.createContext({stage:'load',busy:false,info:{input:{position_columns:[]},channels:[{}]},
     $:id=>id==='openTrackingPreview'?button:element(),
     go:async key=>calls.push(key),window:{Plotly:{},scrollTo:(...args)=>scrolled.push(args)},
-    call:()=>data,el,plotScale(){},draw:async()=>{},trackingMessage:()=>'',pendingTracking:null});
+    call:()=>data,el,plotScale(){},draw:async()=>{},trackingMessage:()=>'',pendingTracking:null,openQualityHelp:null});
   vm.runInContext(part(html,'async function openTrackingPreview()','function showStage(k)')+
     part(html,'async function renderLoadPreviews(','function eventSliceOptions('),ctx);
   await ctx.renderLoadPreviews(photo,tracking);
@@ -30,7 +30,7 @@ test('single recording preview navigates to Tracking only with position data and
 test('batch tracking click targets its own recording and does not trigger the parent card',async()=>{
   const row={record:{path:'example/Fluorescence.csv',photo:{name:'Fluorescence.csv'}},index:0,card:element(),
     state:'done',data:{info:{channels:[],raw_first:0,raw_last:100,rate:30,input:{periods:[]}},raw:[{}, {series:[]}] }};
-  const calls=[],ctx=vm.createContext({stage:'load',batch:{active:null},el,batchCharts:{remove(){}},
+  const calls=[],ctx=vm.createContext({stage:'load',batch:{active:null},el,openQualityHelp:null,batchCharts:{remove(){}},
     formatPeakTime:()=>'',acquisitionNote:()=>'',channelOverview:()=>element(),
     miniChart:()=>element(),inspectRecording:async(...args)=>calls.push(args)});
   vm.runInContext(part(batchSource,'function recordingName(','function renderBatch()'),ctx);

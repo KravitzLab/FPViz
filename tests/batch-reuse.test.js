@@ -30,18 +30,25 @@ test('QC cache is reused only for matching acquisition, cuts, fit and coefficien
   assert.equal(wave.x[60],0);
   assert.ok(wave.y.every(Number.isFinite));
   assert.ok(wave.y[60]>wave.y[0]);
-  // Re-run with a different baseline, filter and peak threshold. A cache hit
-  // must bypass quality_data, with no changes to the new corrected traces.
-  const updated={...options,percentile:50,prominence:3,filter:{enabled:true,low:.1,high:4}};
+  // Re-run with a different baseline and peak threshold. A cache hit
+  // must preserve the cached numerical diagnostic and rebuild the new trace.
+  const updated={...options,percentile:50,prominence:3};
   const fresh=await batch.process({record,options:updated},null,fit);
   const data=await batch.open({record,options:updated,cache:initial.cache},null,fit);
-  const run=data.run;
-  data.run=(action,args)=>{if(action==='quality_data')throw Error('Unexpected QC recalculation');return run(action,args);};
+  assert.ok(data.cache.quality);
+  assert.deepEqual(data.cache.qualityKey,initial.cache.qualityKey);
   const reused=batch.summarize(data);
   assert.deepEqual(withoutCache(reused),withoutCache(fresh));
   reused.quality[0].score.value=-1;
   assert.deepEqual(reused.cache.quality,initial.cache.quality);
   assert.equal(reused.cache.quality[0].score.value,initial.quality[0].score.value);
+  for(const change of [{filter:{enabled:true,low:.1,high:4}},{motionMethod:'lowess'}]){
+    const modified={...updated,...change};
+    const warm=await batch.open({record,options:modified,cache:initial.cache},null,fit);
+    assert.equal(warm.cache.quality,undefined);
+    const cold=await batch.process({record,options:modified},null,fit);
+    assert.deepEqual(batch.summarize(warm).quality,cold.quality);
+  }
   const changed=await batch.open({record,options:{...updated,ranges:[{start:20,end:30,mode:'exclude'}]},cache:initial.cache},null,fit);
   assert.equal(changed.cache?.quality,undefined);
   const other=await batch.open({record:fixture(2),options:updated,cache:initial.cache},null,fit);
@@ -154,4 +161,21 @@ test('raw artifact caches keep two channels separate across recording gaps', asy
   const actual=await batch.process({record,options:update,cache:first.cache},null,fit);
   assert.deepEqual(withoutCache(actual),withoutCache(expected));
   assert.deepEqual(actual.cache.artifacts,first.cache.artifacts);
+});
+
+test('restored QC excludes acquisition metadata and reflects the current event sidecar',async()=>{
+  const generic=fixture(55,2400,10),csv=await generic.photo.file.text();
+  const text=csv.replace('Time,Fluorescence,Isosbestic','TimeStamp,CH1-470,CH1-410').split('\n').map((line,i)=>{
+    if(!i)return line;const [t,...rest]=line.split(',');return [Number(t)*1000,...rest].join(',');
+  }).join('\n');
+  const record={...generic,photo:{name:'Fluorescence.csv',type:'photometry',file:{text:async()=>text}}};
+  const original=await batch.process({record,options},null,fit);
+  assert.ok(original.quality[0].score.review.flags.some(f=>f.key==='missing_events'));
+  assert.ok(!original.cache.quality[0].score.review.flags.some(f=>f.key==='missing_events'));
+  const withEvents={...record,events:{name:'Events.csv',file:{text:async()=>'TimeStamp,Name,State\n'}}};
+  const reopened=await batch.open({record:withEvents,options,cache:original.cache},null,fit);
+  assert.ok(reopened.cache.quality);
+  const after=batch.summarize(reopened);
+  assert.equal(after.quality[0].score.peakRawValue,original.quality[0].score.peakRawValue);
+  assert.ok(!after.quality[0].score.review.flags.some(f=>f.key==='missing_events'));
 });

@@ -25,19 +25,20 @@ test('local noise remains diagnostic; retired adaptive calls do not filter or ch
  call('load',{text:rows.join('\n'),unit:'ms'});
  const before=call('quality_data');assert.ok(before[0].metrics.adaptive_noise_index>0);
  call('fit');call('motion');call('norm');
- const original=call('spectral_data');
+ const original=call('spectral_data'), unfiltered=call('quality_data');
+ assert.equal(unfiltered[0].metrics.adaptive_noise_index,before[0].metrics.adaptive_noise_index);
  for(const options of [{adaptive:true},{adaptive:true,adaptiveCutoff:true},{adaptiveCutoff:true}]){
    const result=call('set_bandpass_filter',options);
    assert.equal(result.enabled,false);assert.equal(result.retired,true);
    assert.equal(call('info').bandpass_filter,null);
-   assert.deepEqual(call('quality_data'),before);
+   assert.deepEqual(call('quality_data'),unfiltered);
    assert.deepEqual(call('spectral_data'),original);
    assert.doesNotMatch(call('export').split('\n')[0],/Adaptive_Corrected/);
  }
  call('peaks',{prominence:2});assert.ok(call('info').peaks);
  call('set_bandpass_filter',{low:null,high:2});assert.equal(call('info').peaks,false);
  assert.equal(call('info').bandpass_filter.high,2);
- assert.deepEqual(call('quality_data'),before);
+ assert.notDeepEqual(call('quality_data')[0].score.factors,unfiltered[0].score.factors);
  call('set_bandpass_filter',{adaptive:true});
  assert.equal(call('info').bandpass_filter,null);
  assert.deepEqual(call('spectral_data'),original);

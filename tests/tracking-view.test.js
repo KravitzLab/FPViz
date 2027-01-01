@@ -40,7 +40,7 @@ test('detail has one trajectory container, a manual comparison and always-visibl
  assert.match(html,/id="tr-trajectory"/);
  assert.doesNotMatch(html,/id="tr-(original|cleaned|preview)"/);
  for(const view of ['original','cleaned','compare'])assert.match(html,new RegExp('data-tr-view="'+view+'"'));
- const section=html.split('id="tracking"')[1].split('id="spectral"')[0];
+ const section=html.split('id="tracking"')[1].split('</section>')[0];
  assert.match(section,/id="tr-speed"/);
  assert.doesNotMatch(section,/<details\b/);
  for(const input of ['calibrate','undo-line','already-cm','calibration-form','line-cm','time','span','play','exclude','undo-area','clear-areas'])assert.match(section,new RegExp('id="tr-'+input+'"'));
@@ -89,7 +89,7 @@ test('drawn calibration line uses immutable camera coordinates and rejects zero 
 });
 test('tracking calibration no longer requires typing coordinate units',()=>{
  const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
- const section=html.split('id="tracking"')[1].split('id="spectral"')[0];
+ const section=html.split('id="tracking"')[1].split('</section>')[0];
  assert.doesNotMatch(section,/id="tr-(?:box|height|distance-hist)"/);
  assert.match(section,/Draw calibration line/);assert.match(section,/Measured length \(cm\)/);
  assert.match(html,/calibration\?'drawline':mode==='area'\?'drawrect':false/);
@@ -144,7 +144,7 @@ test('speed plot pointer mapping honors plot margins, clamps edges and handles a
 });
 test('tracking uses one shared toolbar and matching plot heights',()=>{
  const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
- const tracking=html.split('id="trackingReviewBody"')[1].split('id="spectral"')[0];
+ const tracking=html.split('id="trackingReviewBody"')[1].split('</section>')[0];
  const tools=tracking.split('class="track-toolbar"')[1].split('class="track-tool-status"')[0];
  for(const id of ['tr-calibrate','tr-exclude','tr-apply','tr-reset','tr-download'])assert.ok(tools.includes('id="'+id+'"'));
  assert.match(html,/#tr-trajectory \.plot,#tr-speed \.plot\{height:300px\}/);

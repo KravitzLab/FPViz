@@ -1,54 +1,40 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const {compute,values,eigen}=require('../qc-pca.js');
-const keys=['peak_quality','reference_overlap'];
-function entry(name,x,total=90,stability=0,artifact=0) {
-  return {name,score:{value:total,factors:keys.map((key,i)=>({key,quality:x[i]})),
-    stability:{deduction:stability},artifact:{deduction:artifact}}};
+const {compute,values,logAxis,unlogAxis,medianShape,estimatedQC,plotAxes,decileGrid}=require('../qc-pca.js');
+function entry(name,[peak,overlap],total=90,shape=.5) {
+ return {name,score:{value:total,peakFeatures:{shape},factors:[{key:'peak_quality',value:peak},{key:'reference_overlap',value:overlap}]}};
 }
 const near=(a,b,tol=1e-9)=>assert.ok(Math.abs(a-b)<tol,a+' != '+b);
-const avg=x=>x.reduce((s,v)=>s+v,0)/x.length;
-const covariance=(a,b)=>a.reduce((s,v,i)=>s+(v-avg(a))*(b[i]-avg(b)),0)/(a.length-1);
-test('Jacobi eigensolver returns orthogonal eigenvectors and reconstructs covariance',()=>{
-  const matrix=[[1,.5,.2],[.5,1,.3],[.2,.3,1]],e=eigen(matrix);
-  near(e.reduce((s,x)=>s+x.value,0),3);
-  for(let i=0;i<3;i++)for(let j=0;j<3;j++){
-    near(e[i].vector.reduce((s,x,k)=>s+x*e[j].vector[k],0),+(i===j));
-    near(e.reduce((s,x)=>s+x.value*x.vector[i]*x.vector[j],0),matrix[i][j]);
-  }
+test('QC plot uses measured excess and absolute reference overlap, not bounded points',()=>{
+ const rows=[entry('a',[8,-.2]),entry('b',[20,.2],30),entry('c',[-1,0])];
+ const p=compute(rows);
+ assert.equal(p.error,null);assert.equal(p.n,3);
+ assert.deepEqual(p.points.map(x=>[x.overlap,x.peak,x.score]),[[.2,8,90],[.2,20,30],[0,-1,90]]);
+ assert.deepEqual(values(rows[0].score),[.2,8]);
+ assert.equal(compute([rows[0]]).n,1);
+ assert.equal(compute([rows[0],rows[0]]).n,2);
 });
-test('PCA standardizes factors, drops constants, and returns explained variance and correlation loadings',()=>{
-  const rows=[entry('a',[1,10,0,.8,-.1]),entry('b',[2,10,0,.8,.1]),entry('c',[3,40,0,.8,-.1]),entry('d',[4,30,0,.8,.1])];
-  const p=compute(rows);
-  assert.equal(p.error,undefined);assert.equal(p.n,4);assert.equal(p.dropped.length,0);
-  near(p.variance[0]+p.variance[1],1);
-  const pc1=p.points.map(x=>x.pc1),pc2=p.points.map(x=>x.pc2);
-  near(avg(pc1),0);near(avg(pc2),0);near(covariance(pc1,pc2),0);
-  near(covariance(pc1,pc1),p.variance[0]*2);
-  near(covariance(pc2,pc2),p.variance[1]*2);
-  for(const l of p.loadings){
-    const raw=rows.map(r=>r.score.factors.find(f=>f.key===l.key).quality);
-    near(l.pc1,covariance(raw,pc1)/Math.sqrt(covariance(raw,raw)*covariance(pc1,pc1)));
-    near(l.pc2,covariance(raw,pc2)/Math.sqrt(covariance(raw,raw)*covariance(pc2,pc2)));
-  }
+test('missing or invalid scores are omitted while zero is measured',()=>{
+ const a=entry('zero',[0,0],0);
+ const p=compute([a,{name:'missing',score:null},{...a,score:{...a.score,reason:'flat'}},entry('bad',[NaN,0])]);
+ assert.equal(p.skipped,3);assert.equal(p.points[0].entryIndex,0);
+ assert.ok(compute([]).error);
 });
-test('Peak QC component qualities are used, but total only colors dots',()=>{
-  const rows=Array.from({length:12},(_,i)=>entry('r'+i,[1+i%4,.5+i%3,i*.02,.5+(i%2)*.2,-.01*(i%5)],90,i%5,i%7));
-  const p=compute(rows);
-  assert.equal(p.loadings.length,2);
-  assert.equal(values(rows[1].score)[1],1.5);
-  const q=compute(rows.map(r=>({...r,score:{...r.score,value:12}})));
-  assert.deepEqual(q.loadings,p.loadings);
-  assert.deepEqual(q.points.map(x=>[x.pc1,x.pc2]),p.points.map(x=>[x.pc1,x.pc2]));
+test('log-like axes are reversible including zero and negative excess; contours follow 70/30 formula',()=>{
+ for(const k of [.01,1])for(const x of [-20,-.3,0,.001,.4,50])near(unlogAxis(logAxis(x,k),k),x);
+ const rows=[entry('a',[12,-.05],100,1),entry('b',[3,.45],50,0)];
+ near(medianShape(rows),.5);
+ near(estimatedQC(.05,6,1),100);
+ near(estimatedQC(-.05,6,1),100);
+ near(estimatedQC(.85,0,0),0);
+ near(estimatedQC(.45,3,.5),46.5);
+ const axes=plotAxes(compute(rows).points),g=decileGrid(axes,.5);
+ assert.ok(axes.xTicks.ticktext.includes('0'));
+ assert.equal(g.z.length,g.y.length);
+ for(let i=0;i<g.y.length;i+=15)for(let j=0;j<g.x.length;j+=15){
+  near(g.z[i][j],estimatedQC(Math.max(0,unlogAxis(g.x[j],.01)),unlogAxis(g.y[i],1),.5));
+ }
 });
-test('missing and flat channels are omitted, and low rank does not fabricate PC2',()=>{
-  const rows=[entry('a',[1,2,3,4,5]),entry('b',[2,4,6,8,10]),entry('c',[3,6,9,12,15])];
-  const p=compute([...rows,{name:'missing',score:null},{name:'flat',score:{...rows[0].score,reason:'flat',value:0}}]);
-  assert.equal(p.skipped,2);assert.match(p.error,/one independent direction/);
-  assert.match(compute(rows.slice(0,2)).error,/three scored/);
-  assert.match(compute(Array(3).fill(rows[0])).error,/two varying/);
-});
-
 test('batch preview selects the corresponding channel and never substitutes a long recording envelope',()=>{
   const {batchPreview}=require('../qc-pca.js');
   const series=(y)=>({x:[10,11],y:[y,y]});
@@ -84,7 +70,7 @@ test('source samples connect even across empty display pixels, but gaps and run 
     [[100,0,2,false],[200,1,3,true],[400,3,5,false],[500,4,6,true]]);
 });
 
-test('PCA shares the pooled first-15-minute Z range and ignores later samples',()=>{
+test('QC plot shares the pooled first-15-minute Z range and ignores later samples',()=>{
   const engine=require('../engine.js'),batch=require('../batch.js');
   const {correctedPreview,sharedPreviewRange}=require('../qc-pca.js');
   const time=Float64Array.from({length:1001},(_,i)=>i);
@@ -98,7 +84,7 @@ test('PCA shares the pooled first-15-minute Z range and ignores later samples',(
   assert.notDeepEqual(range,sharedPreviewRange([a]));
 });
 
-test('PCA hover and click update a fixed preview, even after unscored rows were omitted',async()=>{
+test('QC plot hover and click update a fixed preview, even after unscored rows were omitted',async()=>{
   const {open}=require('../qc-pca.js');
   class Node {
     constructor(){this.children=[];this.dataset={};this.listeners={};this.clientWidth=0;this.clientHeight=0;}
@@ -115,24 +101,24 @@ test('PCA hover and click update a fixed preview, even after unscored rows were 
   globalThis.getComputedStyle=()=>({getPropertyValue:()=> '#aaa'});
   globalThis.Plotly={purge:()=>{},newPlot:(chart,traces,layout)=>{plotted=traces;plots.set(chart,{traces,layout});return Promise.resolve();}};
   try {
-    const rows=[entry('first',[1,10,0,.8,.1],60),{name:'omitted',score:null},
-      entry('second',[2,10,0,.8,.1],75),entry('third',[3,40,0,.8,.1],85),entry('fourth',[4,30,0,.8,.1],95)];
+    const rows=[entry('first',[1,.1],60),{name:'omitted',score:null},
+      entry('second',[2,.1],75),entry('third',[3,.4],85),entry('fourth',[4,.3],95)];
     for(const r of rows)if(r.score)r.waveform={x:Array.from({length:121},(_,i)=>(i-60)/20),y:Array(121).fill(r.score.value/10),n:10};
     open(rows,'Test');
     await Promise.resolve();
-    assert.equal(plots.get(node('qcPCAWaveforms')).traces.length,4);
-    assert.ok(plots.get(node('qcPCAPlot')).layout.shapes.length>0);
-    assert.equal(plotted[0].hoverinfo,'none');
-    assert.equal(plotted[0].hovertemplate,undefined);
-    assert.equal(node('qcPCAFilename').textContent,'first');
-    node('qcPCAPlot').listeners.plotly_hover({points:[{curveNumber:0,pointNumber:1}]});
-    assert.equal(node('qcPCAFilename').textContent,'second');
-    node('qcPCAPlot').listeners.plotly_click({points:[{curveNumber:0,pointNumber:3}]});
-    assert.equal(node('qcPCAFilename').textContent,'fourth');
+    assert.equal(plotted[0].type,'contour');
+    assert.equal(plotted[0].contours.size,10);
+    assert.equal(plotted[1].hoverinfo,'none');
+    assert.equal(plotted[1].x.length,4);
+    assert.equal(node('qcPlotFilename').textContent,'first');
+    node('qcPlotPlot').listeners.plotly_hover({points:[{curveNumber:1,pointNumber:1}]});
+    assert.equal(node('qcPlotFilename').textContent,'second');
+    node('qcPlotPlot').listeners.plotly_click({points:[{curveNumber:1,pointNumber:3}]});
+    assert.equal(node('qcPlotFilename').textContent,'fourth');
   } finally { Object.assign(globalThis,old); }
 });
 
-test('batch PCA waits for all recordings, including a paused queue and failed files',()=>{
+test('batch QC plot waits for all recordings, including a paused queue and failed files',()=>{
   const {waitForBatch}=require('../qc-pca.js');
   const nodes=new Map(),node=id=>{
     if(!nodes.has(id))nodes.set(id,{hidden:false,open:false,showModal(){this.open=true;},close(){this.open=false;}});
@@ -144,28 +130,28 @@ test('batch PCA waits for all recordings, including a paused queue and failed fi
     const owner={paused:false,rows:[{state:'done'},{state:'running'},{state:'waiting'}]};
     let opened=0;
     const waiting=waitForBatch(owner,()=>opened++,()=>{owner.paused=false;waiting.update();});
-    assert.equal(node('qcPCAPlot').hidden,true);
-    assert.equal(node('qcPCAWait').hidden,false);
-    assert.match(node('qcPCANote').textContent,/all recordings/);
-    assert.equal(node('qcPCAWaitProgress').value,1);
+    assert.equal(node('qcPlotPlot').hidden,true);
+    assert.equal(node('qcPlotWait').hidden,false);
+    assert.match(node('qcPlotNote').textContent,/all recordings/);
+    assert.equal(node('qcPlotWaitProgress').value,1);
     assert.equal(opened,0);
     owner.rows[1].state='done';owner.paused=true;
     assert.equal(waiting.update(),true);
-    assert.equal(node('qcPCAWaitCount').textContent,'Paused · 2 / 3 recordings processed');
-    assert.equal(node('qcPCAResume').hidden,false);
-    node('qcPCAResume').onclick();
-    assert.equal(node('qcPCAResume').hidden,true);
+    assert.equal(node('qcPlotWaitCount').textContent,'Paused · 2 / 3 recordings processed');
+    assert.equal(node('qcPlotResume').hidden,false);
+    node('qcPlotResume').onclick();
+    assert.equal(node('qcPlotResume').hidden,true);
     assert.equal(opened,0);
     owner.rows[2]={state:'done',data:{errors:['Invalid CSV']}};
     assert.equal(waiting.update(),false);
-    assert.equal(node('qcPCAWait').hidden,true);
+    assert.equal(node('qcPlotWait').hidden,true);
     assert.equal(opened,1);
     assert.equal(waiting.update(),false);
     assert.equal(opened,1);
   } finally {globalThis.document=old;}
 });
 
-test('closing the waiting PCA dialog or replacing a batch cancels its pending plot',()=>{
+test('closing the waiting QC plot dialog or replacing a batch cancels its pending plot',()=>{
   const {waitForBatch}=require('../qc-pca.js');
   const nodes=new Map(),node=id=>{
     if(!nodes.has(id))nodes.set(id,{open:false,showModal(){this.open=true;},close(){this.open=false;}});
@@ -177,7 +163,7 @@ test('closing the waiting PCA dialog or replacing a batch cancels its pending pl
     const owner={rows:[{state:'running'}]};
     let opened=0;
     const first=waitForBatch(owner,()=>opened++,()=>{});
-    node('qcPCADialog').close();
+    node('qcPlotDialog').close();
     owner.rows[0].state='done';
     assert.equal(first.update(),false);
     assert.equal(opened,0);
@@ -186,24 +172,24 @@ test('closing the waiting PCA dialog or replacing a batch cancels its pending pl
     second.cancel();
     owner.rows[0].state='done';
     assert.equal(second.update(),false);
-    assert.equal(node('qcPCADialog').open,false);
+    assert.equal(node('qcPlotDialog').open,false);
     assert.equal(opened,0);
   } finally {globalThis.document=old;}
 });
 
-test('batch PCA waits for a recording outside the search filter and then uses current results',()=>{
+test('batch QC plot waits for a recording outside the search filter and then uses current results',()=>{
   const fs=require('node:fs'),vm=require('node:vm');
   const source=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
-  const start=source.indexOf('function openBatchPCA('),end=source.indexOf("$('batchPCA').onclick",start);
+  const start=source.indexOf('function openBatchQCPlot('),end=source.indexOf("$('batchQCPlot').onclick",start);
   const row=(path,state)=>({record:{path},state,data:{quality:[]}});
   const matching=row('match.csv','done'),hidden=row('hidden.csv','running');
   const owner={rows:[matching,hidden]};
   let pending,opened=null,orderCalls=0;
   const ctx=vm.createContext({batch:owner,batchOrder:()=>{orderCalls++;return [matching];},
-    FPVizQCPCA:{waitForBatch:(batch,ready)=>{assert.equal(batch,owner);pending=ready;return {};},
+    FPVizQCPlot:{waitForBatch:(batch,ready)=>{assert.equal(batch,owner);pending=ready;return {};},
       open:(entries,scope)=>{opened={entries,scope};},batchPreview:()=>null}
   });
-  vm.runInContext(source.slice(start,end)+'\nopenBatchPCA();',ctx);
+  vm.runInContext(source.slice(start,end)+'\nopenBatchQCPlot();',ctx);
   assert.equal(orderCalls,0);assert.equal(opened,null);
   matching.data.quality=[{id:'CH1',score:{value:90}}];
   hidden.state='done';
@@ -214,30 +200,3 @@ test('batch PCA waits for a recording outside the search filter and then uses cu
   assert.equal(opened.scope,'Matching recordings');
 });
 
-test('estimated score contours are fitted in PC coordinates and use only observed decade thresholds',()=>{
-  const {scorePlane,scoreContours}=require('../qc-pca.js');
-  const points=[[-2,-1],[-2,1],[2,-1],[2,1],[0,0]].map(([pc1,pc2])=>({pc1,pc2,score:75+8*pc1+4*pc2}));
-  const fit=scorePlane(points);
-  near(fit.a,8);near(fit.b,4);near(fit.c,75);near(fit.r2,1);
-  const {lines}=scoreContours(points,[-3,3],[-2,2]);
-  assert.deepEqual(lines.map(l=>l.level),[60,70,80,90]);
-  for(const {level,from,to} of lines)for(const p of [from,to]){
-    near(fit.a*p.x+fit.b*p.y+fit.c,level);
-    assert.ok(p.x>=-3&&p.x<=3&&p.y>=-2&&p.y<=2);
-  }
-  assert.equal(scorePlane(points.map(p=>({...p,score:80}))),null);
-});
-
-test('score-bin transients use actual scores and equal channel weights rather than event counts',()=>{
-  const {groupWaveforms}=require('../qc-pca.js');
-  const wave=(amplitude,n)=>({x:Array.from({length:121},(_,i)=>(i-60)/20),y:Array(121).fill(amplitude),n});
-  const entries=[{waveform:wave(2,1000)},{waveform:wave(8,5)},{waveform:wave(4,80)},{waveform:wave(1,12)},{}];
-  const points=[{score:90,entryIndex:0},{score:100,entryIndex:1},{score:89,entryIndex:2},{score:60,entryIndex:3},{score:72,entryIndex:4}];
-  const {groups,missing}=groupWaveforms(points,entries);
-  assert.deepEqual(groups.map(g=>g.label),['90–100','80–89','60–69']);
-  assert.equal(groups[0].channels,2);
-  assert.equal(groups[0].peaks,1005);
-  assert.equal(groups[0].y[60],5);
-  assert.equal(groups[1].y[60],4);
-  assert.equal(missing,1);
-});

@@ -4031,7 +4031,7 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
     if(plan.changed||!session.norm||session.log.length){
       copy=new Session();
       Object.assign(copy,{raw:session.raw,rawInterval:session.rawInterval,name:session.name,scale:session.scale,channels:session.channels.map(({artifactHits,artifacts,...channel})=>structuredClone(channel))});
-      for(const key of ['input','time_unit','channels','photometry_filter','bandpass_filter'])
+      for(const key of ['input','time_unit','channels','photometry_filter','bandpass_filter','event_source','event_warning'])
         if(session.settings[key]!==undefined)copy.settings[key]=structuredClone(session.settings[key]);
       copy.reset();
       copy.setSlice({ranges});
@@ -4472,7 +4472,10 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
       for (let i = 0; i < y.length; i++) z[i] = (y[i] - mean) / sd;
     }
     if(session.bandpass)z=d[session.col(channel,bandpassColumns[1])]??z;
-    else if(!session.norm&&!session.settings.photometry_filter&&1/session.interval>4&&session.samplingJitter()<=.02)z=bandpassSeries(z,d.SpliceSegment,1/session.interval,null,2).values;
+    else{
+      const {low,high}=qcFilter(session);
+      if(low!==null||high!==null)z=bandpassSeries(z,d.SpliceSegment,1/session.interval,low,high).values;
+    }
     return {
       time: d.TimeStamp_Sec_Original.slice(), z: z.slice(), runs: timing.ids,
       ...(session.motionModels ? {method:"lowess"} : {}), percentile: session.norm?.percentile ?? percentile
@@ -4482,6 +4485,14 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
 
   // QC depends on fitting, motion correction and the active filter. Peak
   // thresholds and constant Z normalization do not affect the numerical score.
+  function qcFilter(session) {
+    const filter=session.bandpass ?? session.settings.bandpass_filter;
+    if(filter)return {low:filter.low,high:filter.high};
+    if(!session.norm&&!session.settings.photometry_filter&&1/session.interval>4&&session.samplingJitter()<=.02)
+      return {low:null,high:2};
+    return {low:null,high:null};
+  }
+
   function qualityKey(session, args) {
     const time = session.data.TimeStamp_Sec;
     const fit = session.settings.fit ?? args, norm = session.norm;
@@ -4489,23 +4500,28 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
     const [first, stop] = windowBounds(time, norm?.start, norm?.end);
     const percentile = norm?.percentile ?? (args.percentile === undefined ? 25 : args.percentile);
     return { lo, hi, method: fitMethod(fit.fitMethod), first, stop, percentile,
-      lowess:!!session.motionModels, processed:!!session.norm, filter:JSON.stringify(session.bandpass??session.settings.bandpass_filter??session.settings.photometry_filter??null), includeTrace: !!args.includeTrace };
+      lowess:!!session.motionModels, parameters:JSON.stringify(session.settings.fit?.parameters??null), filter:JSON.stringify(qcFilter(session)), includeTrace: !!args.includeTrace };
   }
 
+  const qcKeyFields=['lo','hi','method','lowess','parameters','filter'];
+  function sameQualityKey(cached,key) {
+    return !!cached&&qcKeyFields.every(k=>cached[k]===key[k]);
+  }
   function hasQuality(cached, key) {
-    return cached && ['lo','hi','method','lowess','processed','filter'].every(k=>cached[k]===key[k]) &&
+    return sameQualityKey(cached,key) &&
       (!key.includeTrace || (cached.includeTrace && cached.first===key.first && cached.stop===key.stop && cached.percentile===key.percentile));
   }
 
   // Batch.open has already checked the immutable recording, cuts, fit window
   // and exact fitted coefficients. Seed diagnostics only: the interactive
   // corrected trace is reconstructed for the current baseline on demand.
-  function restoreQualityReports(session, { reports }) {
-    if (typeof structuredClone !== 'function' || !session.fit || !Array.isArray(reports) ||
+  function restoreQualityReports(session, { reports, key }) {
+    if (typeof structuredClone !== 'function' || !session.fit || !session.norm || !sameQualityKey(key,qualityKey(session,{})) || !Array.isArray(reports) ||
         reports.length !== session.channels.length ||
         !reports.every((r, i) => r?.id === session.channels[i].id &&
           r.metrics && Object.hasOwn(r.metrics,"adaptive_noise_index") && r.score?.protocol === QC_PROTOCOL && Object.hasOwn(r.score,"peakFeatures") && (r.score.value===null||r.score.peakFeatures?.waveforms) && r.score?.artifact && Array.isArray(r.score.losses) && r.plots && Array.isArray(r.windows) && r.windows.every(w=>w.score?.protocol===QC_PROTOCOL) && !r.corrected)) return false;
-    return false; // score depends on the actual current processing
+    session.qualityCache={...qualityKey(session,{}),reports:structuredClone(reports)};
+    return true;
   }
 
   // Acquisition metadata is advisory, not part of the cached numerical QC.
@@ -4524,7 +4540,8 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
     const key = qualityKey(session, args);
     if (!hasQuality(session.qualityCache, key)) {
       // Recompute after any change to the actual processed signal.
-      const reports = computeQuality(session, args, null);
+      const previous=sameQualityKey(session.qualityCache,key)?session.qualityCache.reports:null;
+      const reports = computeQuality(session, args, previous);
       if (typeof structuredClone !== 'function') return reports.map(report => eventReviewFlag(session,report));
       session.qualityCache = { reports, ...key };
     }
@@ -4543,12 +4560,9 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
     if(!motion||!finite(motion.fit.r))return null;
     const d=session.data, rate=1/session.interval;
     const {intercept,slope}=motion.fit;
-    const corrected=d[session.col(channel,'CorrectedFluorescence')] ?? motion.fl.map((v,i)=>v-intercept-slope*motion.uv[i]);
-    const filter=session.bandpass ?? session.settings.bandpass_filter;
+    const corrected=d[session.col(channel,'CorrectedFluorescence')] ?? motion.fl.map((v,i)=>v-(intercept+slope*motion.uv[i]));
+    const filter=qcFilter(session);
     if(filter&&(filter.low!==null||filter.high!==null))return bandpassSeries(corrected,d.SpliceSegment,rate,filter.low,filter.high).values;
-    // Before processing has been run, preview the normal 2 Hz default.
-    if(!session.norm&&!session.settings.photometry_filter&&rate>4&&session.samplingJitter()<=.02)
-      return bandpassSeries(corrected,d.SpliceSegment,rate,null,2).values;
     return corrected;
   }
 
@@ -4633,6 +4647,12 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
       raw_artifact_cache: () => rawArtifactCache(session),
       restore_raw_artifacts: args => restoreRawArtifacts(session, args),
       restore_quality_reports: args => restoreQualityReports(session, args),
+      quality_cache: () => {
+        const cache=session.qualityCache;
+        if(!cache||!sameQualityKey(cache,qualityKey(session,{})))return null;
+        return {key:Object.fromEntries(qcKeyFields.map(k=>[k,cache[k]])),
+          reports:structuredClone(cache.reports.map(({corrected,...report})=>report))};
+      },
       quality_data: args => qualityData(session, args),
       spectral_data: args => spectralData(session,args),
       set_bandpass_filter: args => session.setBandpassFilter(args),

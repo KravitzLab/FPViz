@@ -9,14 +9,14 @@ test('overview uses one 20 Z scale and channel height; flagged score boxes link 
   for(const fn of ['scale','save','restore','beginPath','clip','moveTo','lineTo','closePath','fill','stroke'])ctx[fn]=()=>{};
   canvas.getContext=()=>ctx;
   const scope={Blob,document:{createElement:()=>canvas},recordingName:r=>r.photo.name,formatPeakTime:t=>String(t),
-    FPVizBatch:{reportPlots:d=>d.norm}};
+    FPVizBatch:require('../batch.js')};
   vm.createContext(scope);
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../qc-report.js'),'utf8')+'\nthis.Report=FPVizReport;',scope);
   const row=(index,n,review=false)=>{
     const x=[0,10,20],y=[0,10+index*10,0],series={x,y,limits:{full:[0,y[1]]}};
     const flags=review?[{key:'high_frequency',label:'High-frequency noise',detail:'50% of raw power',value:.5},{key:'sharp_artifact',label:'Possible sharp artifacts',detail:'12 SD',time:10}]:[];
     return {index,record:{path:'data.csv',photo:{name:'data.csv'}},options:{percentile:25},
-      data:{info:{channels:Array.from({length:n},(_,i)=>({label:'CH'+(i+1)})),raw_first:0,raw_last:60,rate:10,duration:60},
+      data:{info:{channels:Array.from({length:n},(_,i)=>({label:'CH'+(i+1)})),raw_first:0,raw_last:60,first:0,last:60,rate:10,duration:60},
         norm:Array.from({length:n},()=>({series:[series]})),quality:Array.from({length:n},(_,i)=>({score:{value:80,review:{flags:i===0?flags:[]}}}))}};
   };
   const rows=Array.from({length:11},(_,i)=>row(i,i===3?2:1,i===2||i===10));

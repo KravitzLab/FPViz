@@ -250,7 +250,7 @@ test('batch summaries retain raw and corrected views around timed review flags',
   const {quality,errors}=await Batch.process({record:{id:'review',path:'review.csv',warnings:[],photo},options});
   assert.deepEqual(errors,[]);
   const q=quality[0];
-  assert.deepEqual(q.score.review.flags.map(f=>f.key),['high_frequency','sharp_artifact']);
+  assert.deepEqual(q.score.review.flags.map(f=>f.key),['high_frequency','sharp_artifact','missing_events']);
   assert.deepEqual(q.reviewViews.map(v=>v.key),['sharp_artifact']);
   for(const v of q.reviewViews){
     const f=q.score.review.flags.find(f=>f.key===v.key);

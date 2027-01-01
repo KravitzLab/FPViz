@@ -14,7 +14,7 @@ function fixture(rate=15,jitter=false) {
 function engine(text=fixture()) {
   const run=createEngine();run('load',{text,unit:'s',name:'fixture.csv'});run('fit',{fitMethod:'fast'});run('motion');return run;
 }
-test('browser standard 2 Hz filter equals the fixed manual filter; QC and original Z unchanged',()=>{
+test('browser standard 2 Hz filter equals the fixed manual filter; QC follows active filtering and original Z is preserved',()=>{
   const a=engine(),b=engine(),qc=a('quality_data',{fitMethod:'fast'});
   a('norm',{defaultFilter:true});b('norm');b('set_bandpass_filter',{low:null,high:2});
   assert.deepEqual(a('info').bandpass_filter,b('info').bandpass_filter);
@@ -23,9 +23,13 @@ test('browser standard 2 Hz filter equals the fixed manual filter; QC and origin
   assert.equal(a('export'),b('export'));
   assert.deepEqual(a('peaks',{prominence:2}),b('peaks',{prominence:2}));
   assert.equal(a('peak_csv'),b('peak_csv'));
-  assert.deepEqual(a('quality_data',{fitMethod:'fast'}),qc);
+  const filtered=a('quality_data',{fitMethod:'fast'});
+  assert.deepEqual(filtered,b('quality_data',{fitMethod:'fast'}));
+  assert.deepEqual(filtered[0].score.factors,qc[0].score.factors);
   a('set_bandpass_filter',{enabled:false});
-  assert.deepEqual(a('quality_data',{fitMethod:'fast'}),qc);
+  const off=a('quality_data',{fitMethod:'fast'});
+  assert.notDeepEqual(off[0].score.factors,filtered[0].score.factors);
+  assert.deepEqual(off[0].score.review,filtered[0].score.review);
   assert.doesNotMatch(a('export').split('\n')[0],/Bandpass|Adaptive_Corrected/);
   a('norm',{percentile:30,defaultFilter:true});
   assert.equal(a('info').bandpass_applied,false);
@@ -33,7 +37,7 @@ test('browser standard 2 Hz filter equals the fixed manual filter; QC and origin
   a('set_bandpass_filter',{low:null,high:4});
   a('norm',{percentile:25,defaultFilter:true});
   assert.equal(a('info').bandpass_filter.high,4);
-  assert.deepEqual(a('quality_data',{fitMethod:'fast'}),qc);
+  assert.notDeepEqual(a('quality_data',{fitMethod:'fast'})[0].score.factors,filtered[0].score.factors);
 });
 test('incompatible clocks use original analysis with explicit default-filter reason',()=>{
   for(const [text,pattern] of [[fixture(4),/Nyquist/],[fixture(15,true),/uneven/]]){
@@ -63,7 +67,10 @@ test('batch preview, detail and export use the same default; explicit off stays 
   const off=await Batch.process({record,options:{...options,filter:null},cache:d.cache});
   assert.equal(off.info.photometry_filter.mode,'off');
   assert.equal(off.info.bandpass_filter,null);
-  assert.deepEqual(off.quality,d.quality);
+  assert.notDeepEqual(off.quality[0].score.factors,d.quality[0].score.factors);
+  const coldOff=await Batch.process({record,options:{...options,filter:null}});
+  assert.deepEqual(off.quality,coldOff.quality);
+  assert.deepEqual(off.quality[0].score.review,d.quality[0].score.review);
   const header=Batch.summaryCSV([{index:0,record,options,data:d}]).split('\r\n')[0];
   assert.match(header,/Local_noise_index/);assert.match(header,/Photometry_filter_mode/);assert.doesNotMatch(header,/Adaptive_cleanup|Adaptive_cutoff/);
 });
@@ -76,11 +83,11 @@ test('batch default fallback generates an explicit warning and exports unfiltere
   assert.equal(d.errors.length,0);
   assert.ok(d.peaks);
 });
-test('single and batch browser entry points select the default and Help explains fixed QC',()=>{
+test('single and batch browser entry points select the default and Help explains processed-signal QC',()=>{
   const html=fs.readFileSync(require.resolve('../index.html'),'utf8'),batchUI=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8'),guide=fs.readFileSync(require.resolve('../guide.js'),'utf8');
   assert.match(html,/call\('norm',\{\s*start:info.first,end:null,percentile:number\('percentile'\),defaultFilter:true/);
-  assert.match(batchUI,/options: \{[^\n]+filter:\{mode:'default'\}/);
-  assert.match(guide,/147 unique real recordings/);
-  assert.match(guide,/fixed integrated-v1 protocol/);
+  assert.match(batchUI,/filter:\{mode:'default'\}/);
+  assert.match(guide,/actual processed signal/);
+  assert.match(guide,/Changing it can change the score/);
   assert.doesNotMatch(html,/id="[^"]*[Aa]daptive[^"]*"/);
 });

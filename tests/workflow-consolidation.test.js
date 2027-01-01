@@ -17,7 +17,7 @@ test('top-level workflow removes Spectral Analysis but retains all filtering con
   assert.doesNotMatch(html,/stage==='spectral'/);
   assert.match(html,/processingView==='filtering'\)return renderSpectral/);
   assert.match(html,/call\('set_bandpass_filter',\{low,high\}\)/);
-  assert.match(guide,/Preprocessing → Frequency filtering/);
+  assert.match(guide,/Click the filter step in the processing schematic/);
   assert.match(guide,/spectral:'Frequency filtering'/);
 });
 test('Noise details lazily plots exactly the unfiltered score spectrum and handles missing data',async()=>{
@@ -46,7 +46,7 @@ test('Noise details lazily plots exactly the unfiltered score spectrum and handl
 });
 test('batch settings still support copying only filters or the full preprocessing settings',()=>{
   const ctx=vm.createContext({stage:'processing',processingView:'filtering'});
-  vm.runInContext(batch.slice(batch.indexOf('const batchSettings ='),batch.indexOf('function setReportDuration(')),ctx);
+  vm.runInContext(batch.slice(batch.indexOf('const batchSettings ='),batch.indexOf('const qcDurations=')),ctx);
   assert.deepEqual(Array.from(ctx.batchSettingsForStage()),['filter','filter']);
   ctx.processingView='norm';
   assert.deepEqual(Array.from(ctx.batchSettingsForStage()),['preprocessing settings','startStep','endStep','fitMethod','motionMethod','percentile','filter']);
@@ -79,7 +79,7 @@ test('batch QC has one compact recording identity and hides duration and rate wi
   const row={record:{path:'Sample 1.zip/Sample 1/Fluorescence.csv',photo:{name:'Fluorescence.csv'}},index:1,data:{info},state:'done'};
   const meta=ctx.batchRecordingMeta(row,true);
   assert.equal(meta.cls,'batch-meta batch-qc-meta');
-  assert.deepEqual(Array.from(meta.children,n=>n.text),['02   ·   Sample 1.zip','Events','Open ›']);
+  assert.deepEqual(Array.from(meta.children,n=>n.text),['02   ·   Sample 1.zip']);
   assert.match(meta.title,/37:14.*15 Hz/);
   assert.equal(meta.children[0].title,row.record.path);
   const distinct=ctx.batchRecordingMeta({...row,record:{path:'Samples.zip/Mouse 2/Fluorescence.csv',photo:{name:'Fluorescence.csv'}}},true);
@@ -92,5 +92,5 @@ test('batch QC has one compact recording identity and hides duration and rate wi
   const load=ctx.batchRecordingMeta(row,true);
   assert.ok(load.children.some(n=>n.tag==='h3'&&n.text==='Sample 1'));
   assert.ok(load.children.some(n=>n.text.includes('15 Hz')));
-  assert.match(html,/6 Z marker is the upward median prominence threshold for full credit/);
+  assert.match(html,/Review flags.*do not deduct points/);
 });

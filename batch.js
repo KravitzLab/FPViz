@@ -71,8 +71,6 @@
       if (fitInBackground) await run('prepare_fits', window);
       results.fit = run('fit', window);
       fitCache = {key, parameters: results.fit.parameters, solvers: results.fit.solvers, artifactSource: record.id};
-      if (reuse && cache.quality && sameParameters(reuse, fitCache.parameters) &&
-          run('restore_quality_reports', {reports: cache.quality})) fitCache.quality = cache.quality;
       run('motion', {method:options.motionMethod});
       results.norm = run('norm', {start: current.first, end: null, percentile: options.percentile,
         defaultFilter: options.filter?.mode==='default'});
@@ -88,6 +86,10 @@
       }
       // Never label an unfiltered analysis as filtered.
       if (valid) {
+        if (reuse && cache.quality && sameParameters(reuse, fitCache.parameters) &&
+            run('restore_quality_reports', {reports:cache.quality,key:cache.qualityKey})) {
+          fitCache.quality=cache.quality;fitCache.qualityKey=cache.qualityKey;
+        }
         try { results.peaks = run('peaks', {prominence: options.prominence}); }
         catch (error) { errors.push('Peaks · ' + error.message); }
         if (options.peri && (eventResult || run('info').movement)) {
@@ -122,7 +124,10 @@
         breaks: windows.map(w => w.newRun)
       }));
       out.quality = typeof structuredClone === 'function' ? structuredClone(quality) : quality;
-      if (cache) cache.quality = reports;
+      if (cache) {
+        const saved=run('quality_cache');
+        if(saved){cache.quality=saved.reports;cache.qualityKey=saved.key;}
+      }
       // Preserve small, time-local review windows before the worker releases
       // the full acquisition. Flag clock is the original recording clock.
       out.quality.forEach((q,k) => {

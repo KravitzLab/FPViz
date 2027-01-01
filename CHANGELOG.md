@@ -1,5 +1,11 @@
 # FPViz changelog
 
+## 0.45.5
+
+- Verify current 70/30 processed-signal QC against the shared scorer, including independent duration-weighted continuous runs and stage/apply parity. Correct outdated numerical, UI and tracking regression tests.
+- Restore safe batch QC diagnostic reuse only for the same recording, cuts, fit coefficients, correction and effective filter. Rebuild the trace for the current baseline; re-evaluate advisory event flags.
+- Correct scored QC waveform and amplitude labels to fluorescence units (AU), keep analysis previews in Z-score, and clarify that filtering/reference correction can change QC. Preserve missing-event review flags in staged slicing previews.
+
 ## 0.45.4
 
 - Fix staged previews after opening a preprocessed recording by copying channel metadata without the runtime artifact cache.

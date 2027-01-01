@@ -119,3 +119,29 @@ test('stage previews refit independently and match the applied QC and clock',asy
  assert.deepEqual(e('plots',{stage:'slice-processed',limit:8000})[0].series[0].x,snap.plots[0].series[0].x);
  assert.ok(snap.plots[0].series[0].x.some(x=>x===null));
 });
+
+
+test('sliced overall QC equals independently scored processed trace runs, not the concatenated clock',()=>{
+ const e=eFixture();e('set_slice',{ranges:[{mode:'include',start:40,end:160},{mode:'include',start:390,end:570},{mode:'include',start:680,end:700}]});process(e);
+ const report=e('quality_data',{includeTrace:true})[0];
+ const {time,z,runs}=report.corrected;
+ const rows=e('export').trim().split(/\r?\n/).map(r=>r.split(','));
+ const h=rows.shift(),ix=h.indexOf('Fluorescence'),ir=Math.max(h.indexOf('UV'),h.indexOf('Isosbestic'));
+ assert(ix>=0&&ir>=0);
+ const y=Float64Array.from(rows,r=>Number(r[ix])),x=Float64Array.from(rows,r=>Number(r[ir]));
+ const points=[0,0];let assessed=0;
+ for(let a=0;a<time.length;){
+  let b=a+1;while(b<time.length&&runs[b]===runs[a])b++;
+  if(time[b-1]-time[a]>=59.5){
+   const q=shared.score({t:time.subarray(a,b),y:y.subarray(a,b),x:x.subarray(a,b),rate:10},{y:z.subarray(a,b),qcGain:1},false,false);
+   assert(Number.isFinite(q.value),q.reason);
+   for(let k=0;k<2;k++)points[k]+=q.components[k].points*(b-a);
+   assessed+=b-a;
+  }
+  a=b;
+ }
+ assert.equal(report.score.scoredRuns,2);assert.equal(report.score.totalRuns,3);
+ assert.ok(Math.abs(report.score.technicalCoverage-assessed/time.length)<1e-9);
+ for(let k=0;k<2;k++)assert.ok(Math.abs(report.score.factors[k].points-points[k]/assessed)<1e-6);
+ assert.equal(report.score.value,Math.round((points[0]+points[1])/assessed));
+});

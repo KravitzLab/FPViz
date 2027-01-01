@@ -120,3 +120,21 @@ test('interactive QC window clamps to the recording and slices the full preview'
   const sparse={info:data.info,norm:[{series:[{x:[0,20,40,null,60,80,100],y:[0,1,2,null,3,4,5]}]}]};
   assert.deepEqual(panTrace(sparse,0,50,30).x,[40,null,60,80]);
 });
+
+
+test('staged slice preserves missing-event review metadata and clearing sidecar does not change score',async()=>{
+ const run=createEngine();
+ const rows=['TimeStamp,CH1-410,CH1-470'];
+ for(let i=0;i<2000;i++){
+  const t=i/10;rows.push([i*100,900+30*Math.exp(-t/100)+Math.cos(t),1000+40*Math.exp(-t/100)+3*Math.cos(t)+7*Math.exp(-((t%4-2)**2))].join(','));
+ }
+ run('load',{text:rows.join('\n'),name:'Fluorescence.csv',unit:'ms'});
+ const options={ranges:[{mode:'include',start:10,end:150}],fitMethod:'fast'};
+ const before=(await run('slice_stage_preview',options)).reports[0].score;
+ assert(Number.isFinite(before.value));
+ assert(before.review.flags.some(f=>f.key==='missing_events'));
+ run('load_events',{text:'TimeStamp,Name,State\n'});
+ const after=(await run('slice_stage_preview',options)).reports[0].score;
+ assert.equal(after.peakRawValue,before.peakRawValue);
+ assert(!after.review.flags.some(f=>f.key==='missing_events'));
+});

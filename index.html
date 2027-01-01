@@ -832,7 +832,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.45.4</span>
+      <span id="appVersion">v0.45.5</span>
       <button type="button" id="kl-feedback-open" aria-haspopup="dialog" aria-controls="kl-feedback-dialog">Submit feedback</button> <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -1424,9 +1424,9 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <script src="qc-pca.js?v=0.44.36"></script>
 <script src="numerics.js?v=0.44.0"></script>
 <script src="peak-qc-shared.js?v=0.44.20"></script>
-<script src="engine.js?v=0.45.4"></script>
+<script src="engine.js?v=0.45.5"></script>
 <script src="batch-files.js?v=0.44.37"></script>
-<script src="batch.js?v=0.44.27"></script>
+<script src="batch.js?v=0.45.5"></script>
 <script src="analytics.js?v=0.44.0"></script>
 <script src="sample-data.js?v=0.44.0"></script>
 <script src="tracking-view.js?v=0.44.0"></script>
@@ -2545,7 +2545,7 @@ async function loadSliceTimeline(){
   if(!info)return;
   syncSlicePlans();
   const bounds=fitWindow(),options={fitMethod:bounds.fitMethod,method:$('motionMethod').value,percentile:number('percentile'),windowSeconds:number('sliceQCWindow')};
-  const context=JSON.stringify([options,info.photometry_filter?.mode,info.bandpass_filter?.low,info.bandpass_filter?.high,info.channels.map(c=>[c.label,c.colors]),
+  const context=JSON.stringify([options,info.photometry_filter?.mode,info.bandpass_filter?.low,info.bandpass_filter?.high,info.event_source,info.event_warning,info.channels.map(c=>[c.label,c.colors]),
     bounds.start!==info.first||bounds.end!==null?[bounds,info.slice?.ranges]:null]);
   if(context!==sliceSnapshotContext){sliceSnapshots.clear();sliceSnapshotContext=context;}
   drawSliceBadges();drawSliceRanges();drawSliceSelectionTimeline();
@@ -3261,7 +3261,7 @@ function qualityFactorLabel(factor,channel) {
     };
     const f=channel.score.peakFeatures,number=v=>Number.isFinite(v)?Number(v.toPrecision(3)).toString():'—';
     const calculation=channel.score.scoredRuns>1?'Duration-weighted component points; the diagnostic mini-plot shows the longest scored run.':key==='peak_quality'&&f
-      ?'This recording: typical peak '+number(f.positive)+' Z, dip '+number(f.negative)+' Z. Fall/rise '+number(f.ratio)+'×. Quiet noise '+number(f.noise)+' Z; the peak–dip difference is '+number(f.excess)+'× the noise.'
+      ?'This recording: typical peak '+number(f.positive)+' AU, dip '+number(f.negative)+' AU. Fall/rise '+number(f.ratio)+'×. Quiet noise '+number(f.noise)+' AU; the peak–dip difference is '+number(f.excess)+'× the noise.'
       :key==='reference_overlap'&&Number.isFinite(value)?'This recording: correlation '+number(value)+'. Values closer to zero are better.':'';
     return qualityLabel('span',qualityDisplayLabel(factor),definitions[key],calculation,weight+' points maximum. '+(Number.isFinite(points)?qualityRoundedPoints(channel.score,factor)+' points earned.':'Unscored.'));
   }
@@ -3312,9 +3312,9 @@ function qualityGuide(channel) {
     refMath.append(el('summary','','Exact calculation'),
       el('p','qc-math-equation','30 × clamp((0.85 − '+number(Math.abs(ref.value))+') / 0.80) ≈ '+number(ref.points)+' points'));
     p.append(el('h4','','Peak quality · '+qualityRoundedPoints(score,peak)+' / 70 points'),
-      el('p','','Peak dominance: typical upward peak '+number(f.positive)+' Z vs downward dip '+number(f.negative)+' Z.'),
+      el('p','','Peak dominance: typical upward peak '+number(f.positive)+' AU vs downward dip '+number(f.negative)+' AU.'),
       el('p','','Peak shape: fall/rise '+number(f.ratio)+'×.'),
-      el('p','','Quiet noise: '+number(f.noise)+' Z. The upward excess is '+number(f.excess)+' times the noise.'),
+      el('p','','Quiet noise: '+number(f.noise)+' AU. The upward excess is '+number(f.excess)+' times the noise.'),
       peakMath,link('quality','How peak quality works'));
     r.append(el('h4','','Reference overlap · '+qualityRoundedPoints(score,ref)+' / 30 points'),
       el('p','','Correlation: '+number(ref.value)+'. The closer to zero, the less the processed signal follows the reference.'),
@@ -3460,7 +3460,7 @@ function qualityMini(factor, channel) {
       svg.setAttribute('viewBox','0 0 260 108');
       const f=score.peakFeatures,w=f?.waveforms;
       if(w){
-        // FPViz's QC input is the processed Z-score (qcGain=1). The local
+        // FPViz scores the corrected, filtered fluorescence in AU. The local
         // excursion floor is subtracted; don't divide the display by quiet noise.
         const P=w.positive,D=w.negative,noise=f.noise;
         const limit=1.5,center=w.time.findIndex(t=>Math.abs(t)<1e-9);
@@ -3523,11 +3523,11 @@ function qualityMini(factor, channel) {
           draw('circle',{cx:x(0),cy:y(P[center]),r:2.5,fill:color});
           draw('circle',{cx:x(0),cy:y(D[center]),r:2.5,fill:'var(--danger)'});
         }
-        draw('text',{x:10,y:(T+B)/2,transform:'rotate(-90 10 '+(T+B)/2+')',fill:'var(--muted)','font-size':9,'text-anchor':'middle'},'Z-score');
+        draw('text',{x:10,y:(T+B)/2,transform:'rotate(-90 10 '+(T+B)/2+')',fill:'var(--muted)','font-size':9,'text-anchor':'middle'},'Fluorescence (AU)');
         txt((L+R)/2,105,'Time (s)','middle');
         txt(x(0)+10,Math.max(T+8,center>=0?y(P[center])+2:T+8),'Fall/rise '+(Number.isFinite(f.ratio)?f.ratio.toFixed(2)+'×':'—'));
-        svg.setAttribute('aria-label','Scored positive and negative median aligned excursions from minus 1.5 to plus 1.5 seconds, in local-baseline-relative processed Z-score units, shaded plus or minus one quiet-pair noise SD. Half-height rise (dashed) and fall (solid) widths illustrate the positive median waveform. Edge arrows indicate durations extending beyond the plot. Median peak '+f.positive+', median dip '+f.negative+', noise '+f.noise+' processed fluorescence units.');
-        figure.title='Median waveforms of the exact top-ranked excursions, aligned at 0 s to each extremum relative to its scored local baseline. Missing ranked events contribute zero, just as in QC. Green = positive; red = negative; amplitudes are local-baseline-relative processed Z-scores. Gray band = one robust quiet-pair noise SD, not a confidence interval. Half-height markers show the rise (dashed) and fall (solid) of the displayed positive median waveform; arrows mean the crossing is outside the view. The scored fall/rise ratio is calculated across individual peaks, so it need not equal the illustrated widths. Positive excess '+f.excess.toFixed(2)+'× noise; scored decay/rise '+(Number.isFinite(f.ratio)?f.ratio.toFixed(2):'unavailable')+'.';
+        svg.setAttribute('aria-label','Scored positive and negative median aligned excursions from minus 1.5 to plus 1.5 seconds, in local-baseline-relative processed fluorescence units (AU), shaded plus or minus one quiet-pair noise SD. Half-height rise (dashed) and fall (solid) widths illustrate the positive median waveform. Edge arrows indicate durations extending beyond the plot. Median peak '+f.positive+', median dip '+f.negative+', noise '+f.noise+' processed fluorescence units.');
+        figure.title='Median waveforms of the exact top-ranked excursions, aligned at 0 s to each extremum relative to its scored local baseline. Missing ranked events contribute zero, just as in QC. Green = positive; red = negative; amplitudes are local-baseline-relative processed fluorescence units (AU). Gray band = one robust quiet-pair noise SD, not a confidence interval. Half-height markers show the rise (dashed) and fall (solid) of the displayed positive median waveform; arrows mean the crossing is outside the view. The scored fall/rise ratio is calculated across individual peaks, so it need not equal the illustrated widths. Positive excess '+f.excess.toFixed(2)+'× noise; scored decay/rise '+(Number.isFinite(f.ratio)?f.ratio.toFixed(2):'unavailable')+'.';
       }else{txt(130,52,'Waveforms unavailable','middle');}
     }else if(factor.key==='raw_spectrum'){
       svg.setAttribute('viewBox','0 0 260 108');
@@ -5732,7 +5732,7 @@ render();
 </script>
 <script src="qc-report.js?v=0.44.29"></script>
 <script src="batch-ui.js?v=0.45.4"></script>
-<script src="guide.js?v=0.45.4"></script>
+<script src="guide.js?v=0.45.5"></script>
 <script id="firefox-folder-note-script">
 if (/\bFirefox\/\d+/i.test(navigator.userAgent)) {
   document.querySelectorAll('[data-firefox-folder-note]').forEach(note => { note.hidden = false; });

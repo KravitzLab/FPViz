@@ -60,7 +60,7 @@ test('LOWESS preserves a line, captures curvature and resists isolated signal sp
   assert.throws(()=>lowess(x.map(()=>0),line),/varying reference/);
   assert.ok(lowess(x.map(v=>Math.sign(v)),line).estimated.every(Number.isFinite));
 });
-test('Switching methods preserves full QC and refreshes the trace, fit line, peaks and exports',()=>{
+test('Switching methods recomputes QC and refreshes the trace, fit line, peaks and exports',()=>{
   const run=start();run('motion');run('norm');
   const qc=()=>run('quality_data',{includeTrace:true})[0], base=qc(), csv=run('export'), audit=run('audit');
   run('peaks',{prominence:2});
@@ -75,13 +75,15 @@ test('Switching methods preserves full QC and refreshes the trace, fit line, pea
   const alt=qc();
   assert.notDeepEqual(alt.corrected.z,base.corrected.z);
   assert.notEqual(run('export'),csv);
-  assert.deepEqual({...alt,corrected:null},{...base,corrected:null});
+  assert.notDeepEqual(alt.score.factors,base.score.factors);
+  assert.deepEqual(alt.score.review,base.score.review);
+  assert.deepEqual(alt.score.historicalScore,base.score.historicalScore);
   const cold=start();cold('motion',{method:'lowess'});cold('norm');
   assert.deepEqual(cold('quality_data',{includeTrace:true})[0],alt);
   run('motion',{method:'ols'});run('norm');
   assert.deepEqual(qc(),base);assert.equal(run('export'),csv);assert.equal(run('audit'),audit);
 });
-test('Dual channel LOWESS matches batch export and shares only method-independent QC',async()=>{
+test('Dual channel LOWESS matches batch export and recomputes processed QC when the correction changes',async()=>{
   const {name,text}=input(1900,false,true);
   const record={id:'test',path:name,warnings:[],photo:{file:new File([text],name),name,type:'photometry'}};
   const options={percentile:25,prominence:3};
@@ -89,7 +91,9 @@ test('Dual channel LOWESS matches batch export and shares only method-independen
   const req={record,options:{...options,motionMethod:'lowess'},cache:original.cache};
   const alt=await batch.process(req);
   assert.deepEqual(alt.errors,[]);
-  assert.deepEqual(alt.quality,original.quality);
+  assert.notDeepEqual(alt.quality.map(q=>q.score.factors),original.quality.map(q=>q.score.factors));
+  const cold=await batch.process({record,options:req.options});
+  assert.deepEqual(alt.quality,cold.quality);
   assert.notDeepEqual(alt.norm,original.norm);
   const {files}=await batch.process({...req,export:true});
   const run=start(1900,false,true);run('motion',{method:'lowess'});run('norm');

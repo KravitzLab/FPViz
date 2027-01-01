@@ -69,7 +69,7 @@ test('batch export identifies the protocol, base, caps, and raw diagnostics',()=
   assert.equal(row.Raw_repeat_or_rail_fraction,'0.02');
 });
 
-test('matched corrected peak and dip distributions preserve the integrated score',()=>{
+test('matched corrected peak and dip distributions preserve legacy diagnostics while current QC uses 70/30 components',()=>{
   const {createEngine}=require('../engine.js');
   const rows=['Time,Fluorescence,Isosbestic'];let seed=197;
   const rng=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296-.5;};
@@ -80,7 +80,9 @@ test('matched corrected peak and dip distributions preserve the integrated score
   }
   const run=createEngine();run('load',{text:rows.join('\n'),unit:'s'});
   const report=run('quality_data')[0],{peaks,dips,display}=report.plots.prominenceDistribution;
-  assert.equal(report.score.value,65);
+  assert.equal(report.score.protocol,'peak-quality-workflow-70-30-v1');
+  assert.equal(report.score.value,Math.round(report.score.factors.reduce((sum,f)=>sum+f.points,0)));
+  assert.equal(report.score.peakFeatures.excess,Math.max(0,(report.score.peakFeatures.positive-report.score.peakFeatures.negative)/Math.max(report.score.peakFeatures.noise,1e-12)));
   assert.equal(peaks.count,56);assert.equal(dips.count,56);
   assert.equal(display.upCounts.reduce((s,v)=>s+v,0)+display.upOutside,peaks.count);
   assert.equal(display.downCounts.reduce((s,v)=>s+v,0)+display.downOutside,dips.count);
@@ -88,6 +90,7 @@ test('matched corrected peak and dip distributions preserve the integrated score
   assert.equal(peaks.count,report.plots.amplitudeCount);
   assert.equal(peaks.median,report.metrics.transient_z);
   assert.ok(Math.abs(peaks.median-dips.median)<.1);
-  assert.equal(report.score.factors.length,4);
+  assert.deepEqual(report.score.factors.map(f=>f.weight),[70,30]);
+  assert.equal(report.score.historicalScore.factors.length,4);
   assert.ok(peaks.max>=peaks.median&&dips.max>=dips.median);
 });
