@@ -221,25 +221,61 @@ main.batch-mode #loadStatus { margin:6px 0; }
 .processing-dialog-actions { display:flex; gap:8px; justify-content:flex-end; margin-top:16px; }
 #adjustError { color:var(--danger); margin:10px 0 0; }
 
-/* Slice Data is an in-place editor within the full recording stack. */
-main.batch-mode #slice.active{display:block}
-.slice-batch-head{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:0 0 6px}
-.slice-batch-head button{font-size:12px;padding:4px 10px}
-#sliceRecordingList{display:grid;gap:10px;min-width:0}
-.slice-recording{min-width:0;border:1px solid var(--border);border-radius:9px;background:var(--panel);padding:10px 12px;scroll-margin-top:90px}
-.slice-recording.editing{border-color:var(--accent)}
-.slice-recording-header{display:flex;align-items:center;gap:10px;margin-bottom:6px;min-width:0}
-.slice-recording-title{font-size:13px;font-weight:650;color:var(--text);text-align:left;min-width:0;overflow-wrap:anywhere;border:0;background:none;padding:0;margin:0;flex:1 1 auto}
-button.slice-recording-title:hover{color:var(--accent2)}
-.slice-recording-edit{font-size:12px;padding:3px 8px;color:var(--accent2);white-space:nowrap}
-.slice-recording .slice-recording-body{min-width:0}
-.slice-recording .slice-recording-preview{display:grid;gap:6px;cursor:pointer}
-.slice-recording .batch-plot canvas{height:116px}
-.slice-recording .slice-preview-timeline{height:10px;position:relative;background:rgba(239,118,111,.45);border-radius:3px;overflow:hidden;margin:2px 30px 0 44px}
-.slice-recording .slice-preview-timeline span{position:absolute;top:0;bottom:0;background:var(--accent);opacity:.8}
-.slice-recording .slice-preview-legend{display:flex;gap:10px;font-size:11px;color:var(--muted);align-items:center;flex-wrap:wrap}
-.slice-recording .slice-preview-legend b{color:var(--accent2)}
-.slice-recording .slice-preview-legend .slice-preview-qc{color:#83aaf0}
-#sliceRecordingList #qcExclusions{border:0;margin:0;padding:2px 0 0;background:transparent}
-#sliceRecordingList #slicePlot .plot{height:clamp(230px,34vh,370px);min-height:230px}
-@media(max-width:550px){.slice-recording{padding:8px}.slice-recording-header{gap:6px}.slice-recording .batch-plot canvas{height:100px}}
+/* Slice Data: shared rules in a compact left sidebar, aligned overview at right. */
+#slice.active,main.batch-mode #slice.active{display:grid;grid-template-columns:minmax(238px,270px) minmax(0,1fr);align-items:start;gap:10px 20px}
+#sliceBatchHead{grid-column:1/-1;display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:0}
+.slice-batch-head button{font-size:12px;padding:3px 9px}
+#qcExclusions{min-width:0;padding:0;border:0;margin:0;background:none}
+#qcExclusions .slice-score-row{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:0 0 6px}
+#qcExclusions .slice-stage-arrow{display:none}
+#qcExclusions .slice-score-tile{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 7px;padding:6px 8px;border-radius:6px}
+#qcExclusions .slice-tile-head{grid-column:1;grid-row:1;gap:4px}
+#qcExclusions .slice-stage-label{font-size:13px}
+#qcExclusions .slice-tile-score{grid-column:2;grid-row:1;display:flex;gap:4px;min-height:30px;justify-content:flex-end}
+#qcExclusions .slice-tile-score .hint{font-size:10px;max-width:52px;line-height:1.1;text-align:right}
+#qcExclusions .slice-badge{min-width:31px}
+#qcExclusions .slice-badge .qc-shield{width:31px;height:31px;flex-basis:31px;font-size:15px;padding-bottom:3px}
+#qcExclusions .slice-badge .qc-beta{font-size:6px}
+#qcExclusions .slice-tile-controls{grid-column:1/-1;min-height:0;gap:3px 6px;justify-content:flex-start}
+#qcExclusions .slice-tile-controls label{font-size:11px}
+#qcExclusions .slice-tile-controls input[type=number]{width:48px}
+#qcExclusions .slice-controls-row{display:flex;flex-direction:column;align-items:stretch;gap:3px;margin-top:4px;min-height:0}
+#qcExclusions .slice-actions{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:0;width:100%}
+#qcExclusions .slice-actions button{font-size:11px;padding:5px 4px;min-width:0}
+#qcExclusions #applySliceAll{order:-1;grid-column:1/-1;font-size:14px;padding:8px;font-weight:750}
+#qcExclusions #sliceBadgeContext,#qcExclusions #sliceDraftStatus,#qcExclusions #sliceCalc,#qcExclusions #sliceEventResult{font-size:11px;line-height:1.3}
+#qcExclusions #sliceEventResult{margin:4px 0}
+#sliceManualActions button{margin-top:5px;width:100%;font-size:11px;padding:4px;background:transparent}
+#sliceWorkspace{min-width:0}
+#sliceRecordingList{display:grid;gap:3px;min-width:0;--slice-label-width:clamp(90px,15%,155px)}
+.slice-overview-head{display:flex;align-items:baseline;justify-content:space-between;gap:5px 12px;flex-wrap:wrap;margin-bottom:2px}
+.slice-overview-head strong{font-size:13px;font-weight:650}
+.slice-overview-head .hint{font-size:11px}
+.slice-recording{min-width:0;display:grid;grid-template-columns:var(--slice-label-width) minmax(0,1fr);align-items:stretch;gap:7px;height:clamp(32px,calc((100dvh - 245px) / var(--slice-rows,10)),86px);border-bottom:1px solid var(--border)}
+.slice-recording-title{display:flex;flex-direction:column;justify-content:center;min-width:0;min-height:0;gap:0;padding:2px 5px 2px 6px;border:0;border-left:3px solid var(--slice-trace-color);border-radius:0;background:transparent;color:var(--slice-trace-color);text-align:left;line-height:1.25}
+.slice-recording-title:hover:not(:disabled),.slice-recording.selected .slice-recording-title{background:var(--panel2)}
+.slice-recording.selected .slice-recording-title{box-shadow:inset 0 0 0 1px var(--slice-trace-color);border-radius:3px}
+.slice-recording-name{font-weight:650;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.slice-recording-meta{font-size:10px;font-weight:500;color:var(--muted);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.slice-recording-body{min-width:0;min-height:0;display:flex;flex-direction:column;padding:1px 0 0}
+.slice-compact-timeline{height:8px;flex:0 0 8px;position:relative;overflow:hidden;background:var(--panel2);border-radius:2px;touch-action:none;cursor:crosshair}
+.slice-compact-timeline span{position:absolute;top:0;bottom:0;pointer-events:none}
+.slice-compact-excluded{left:0;background:#ef766f80}
+.slice-compact-kept{background:#38ad86b8}
+.slice-compact-drag{background:#ef766f;opacity:.85}
+.slice-compact-canvas{display:block;width:100%;height:100%;min-height:0;flex:1 1 0;cursor:pointer}
+.slice-compact-empty{color:var(--muted);font-size:11px;align-self:center;margin:auto}
+.slice-batch-axis{margin-left:calc(var(--slice-label-width) + 7px);display:flex;justify-content:space-between;color:var(--muted);font-size:10px;font-variant-numeric:tabular-nums}
+.slice-overview-caption{margin-left:calc(var(--slice-label-width) + 7px);color:var(--muted);font-size:11px}
+#sliceInspect{min-width:0}
+#sliceRecordingList:not([hidden])+#sliceInspect:not([hidden]){margin-top:15px;border-top:1px solid var(--border);padding-top:5px}
+@media(max-width:760px){
+  #slice.active,main.batch-mode #slice.active{grid-template-columns:minmax(0,1fr);gap:10px}
+  #qcExclusions .slice-score-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+  #qcExclusions .slice-score-tile{grid-template-columns:minmax(0,1fr);gap:3px}
+  #qcExclusions .slice-tile-score{grid-column:1;grid-row:2;justify-content:flex-start}
+  #qcExclusions .slice-tile-score .hint{max-width:none}
+  #qcExclusions .slice-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #sliceRecordingList{--slice-label-width:95px}
+  .slice-recording{height:48px}
+}

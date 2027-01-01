@@ -95,3 +95,38 @@ test('stacked previews preserve excluded intervals on the original clock',()=>{
  assert.deepEqual(JSON.parse(JSON.stringify(clock.excluded)),[{mode:'exclude',start:0,end:100},{mode:'exclude',start:200,end:500},{mode:'exclude',start:900,end:1000}]);
  assert.deepEqual(Array.from(clock.intervals,r=>[r.start,r.end]),[[100,200],[500,900]]);
 });
+
+test('batch Slice Data keeps the sidebar separate from the compact overview and optional detail',()=>{
+ const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8'),css=fs.readFileSync(require.resolve('../batch.css'),'utf8');
+ const slice=part('<section class="section" id="slice">','<section class="section" id="quality">');
+ assert.match(slice,/<aside[^>]+id="qcExclusions"/);
+ assert.ok(slice.indexOf('</aside>')<slice.indexOf('id="sliceRecordingList"'));
+ assert.match(slice,/<section id="sliceInspect">/);
+ assert.doesNotMatch(js,/card\.replaceChildren\(head,\$\('qcExclusions'\)\)/);
+ assert.match(css,/#slice\.active,main\.batch-mode #slice\.active\{display:grid;grid-template-columns:/);
+ const ctx=vm.createContext({document:{documentElement:{dataset:{theme:'dark'}}}});
+ vm.runInContext(js.slice(js.indexOf('const sliceColorsDark='),js.indexOf('function resetSliceRecordingList(')),ctx);
+ assert.equal(new Set(Array.from({length:10},(_,i)=>ctx.sliceTraceColor(i))).size,10);
+ assert.equal(new Set(Array.from({length:10},(_,i)=>ctx.sliceTraceColor(i,true))).size,10);
+});
+
+test('batch Apply to all sends the selected draft and each file’s own exclusions to workers, even if selected preview is invalid',async()=>{
+ const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
+ const first={options:{ranges:[]},data:{info:{}},state:'done'},second={options:{ranges:[]},data:{info:{}},state:'done',sliceWorkflow:{artifacts:[{start:9,end:10}]}};
+ const batch={rows:[first,second],active:first};
+ const sliceWorkflow={trimStart:60,trimEnd:0,events:{before:60,after:60,channels:['Input4']},artifacts:[{start:3,end:4}]};
+ const queued=[],button={},calls=[];
+ const ctx=vm.createContext({batch,sliceWorkflow,structuredClone,$:()=>button,task:fn=>fn(),emptySliceWorkflow:()=>({artifacts:[],legacyKeep:null}),
+ workflowFromRanges:()=>({artifacts:[]}),saveDetail:(settings,pump)=>{assert.equal(pump,false);batch.active=null;},
+ enqueueRecord:(row,options)=>queued.push([row,options.pendingSliceWorkflow]),batchOverview:async()=>calls.push('overview'),pumpBatch:()=>calls.push('pump'),updateBatchControls:()=>calls.push('update'),
+ commitSliceWorkflow:()=>assert.fail('Must not gate batch rules on the highlighted recording’s preview')});
+ vm.runInContext(js.slice(js.indexOf('function copySliceRules('),js.indexOf("$('batchBack').onclick")),ctx);
+ await button.onclick();
+ assert.equal(queued.length,2);
+ assert.equal(queued[0][0],first);
+ assert.deepEqual(queued[0][1],sliceWorkflow);
+ assert.equal(queued[1][0],second);
+ assert.deepEqual(JSON.parse(JSON.stringify(queued[1][1].artifacts)),[{start:9,end:10}]);
+ assert.deepEqual(JSON.parse(JSON.stringify(queued[1][1].events)),sliceWorkflow.events);
+ assert.deepEqual(calls,['overview','pump','update']);
+});

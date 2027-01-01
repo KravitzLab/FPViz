@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.45.8
+
+- Move shared slicing controls into a compact left sidebar and display color-coded, aligned traces with local QC, event markers and manual exclusion bars. Fit up to ten recordings in one desktop viewport without a large selected-recording card. Full detail is optional.
+- Apply common rules independently to every recording, even when the highlighted source lacks a requested event. Preserve recording-specific manual exclusions and keep prior selections for incompatible files.
+
 ## 0.45.7
 
 - Stack all loaded recordings on Slice Data, automatically opening the first in file order. Edit each recording in place with one interactive engine; remaining recordings use lightweight original-clock processed traces, local QC and event previews. Remove the recording pager on this tab and compact the four slicing controls.
