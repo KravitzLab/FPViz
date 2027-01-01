@@ -119,7 +119,7 @@
         }
       }
     }
-    return {run, results, cache: fitCache, errors, warnings, eventSummary, eventResult, fitWindow,sliceUpdate,sliceWindowSeconds:(!sliceUpdate?.skipped?options.pendingSliceWorkflow?.autoQC?.windowSeconds:undefined)??options.sliceWindowSeconds??120};
+    return {run, results, cache: fitCache, errors, warnings, eventSummary, eventResult, fitWindow,sliceUpdate,sliceWindowSeconds:120};
   }
 
   // Only lightweight plot series and scalar metrics leave a worker. Full
@@ -240,6 +240,7 @@
       return out;
     }
     const {run, errors} = data, info = run('info');
+    if(data.sliceUpdate?.skipped)throw Error('Excluded from analysis: '+data.sliceUpdate.reason);
     if (errors.length) throw Error(errors.join(' · '));
     const files = {
       'processed.csv': await run('export', {asBlob: true}),
@@ -271,7 +272,10 @@
     const methods = rows.some(row=>row.options.motionMethod==='lowess');
     if (methods) extra.push('Motion_method');
     const lines = [[...columns, ...extra].join(',')];
-    for (const {index, record, data, options} of rows) {
+    for (const {index, record, data:actual, options, sliceError} of rows) {
+      // Invalid requested slices must not contribute stale scores or data
+      // to the summary. Preserve channel identity and an explicit reason.
+      const data=sliceError?{info:{channels:actual.info?.channels},warnings:['Excluded from analysis: '+sliceError]}:actual;
       const {info, quality, peaks, peri, warnings = [], errors = []} = data;
       for (const [i, channel] of (info?.channels ?? [{}]).entries()) {
         const q = quality?.[i], score = q?.score;

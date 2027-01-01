@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.45.14
+- Replace automatic low-QC removal with optional high-amplitude artifact detection on full-resolution processed Z (default |Z| ≥ 15, two-second padding, run-aware, one pass). QC is diagnostic only.
+- Reset slice is a button. Use miniature absolute-QC shields and a retained-sample donut for all recordings.
+- Around events uses only surviving event onsets; overlaps merge and no excluded time is restored. Failed batch slices are explicitly omitted from current analysis and exports rather than displaying or exporting stale selections. Undo/reset can recover the previous data.
+
 ## 0.45.13
 - Drag across any trace to manually exclude artifacts without changing the shared checkbox selection or any other recording. Display a pending red mask immediately; keep pointer capture during background updates and support Undo/Redo. Single-recording plots also support horizontal artifact selection.
 

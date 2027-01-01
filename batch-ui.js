@@ -99,7 +99,7 @@ function batchRequest(row, exporting = false) {
   const key = rawPreviewKey(row);
   const reuseRaw = !exporting && !!row.data.raw && key !== null && row.rawPreviewKey === key &&
     row.rawTracking === row.record.tracking?.file && row.rawPhoto === row.record.photo.file;
-  return {record: row.record, options:{...row.options,sliceWindowSeconds:row.sliceWorkflow?.autoQC?.windowSeconds??120}, cache, fullQuality:row.data.fullQuality, includeFullQuality:!exporting, export: exporting, reuseRaw};
+  return {record: row.record, options:{...row.options,sliceWindowSeconds:120}, cache, fullQuality:row.data.fullQuality, includeFullQuality:!exporting, export: exporting, reuseRaw};
 }
 
 // Reuse one worker per lane. Browsers without worker support use the same
@@ -108,7 +108,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.45.13');
+      worker = new Worker('batch-worker.js?v=0.45.14');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -168,13 +168,14 @@ async function processLane(owner) {
           if(row.sliceDesired===job){
             row.sliceDesired=null;
             if(data.sliceUpdate?.skipped||!data.sliceUpdate||!data.info?.norm){
-              row.sliceError=data.sliceUpdate?.reason??data.errors?.join(' · ')??'Could not process this slice.';
+              row.sliceError=data.sliceUpdate?.reason||(data.errors??[]).join(' · ')||'Could not process this slice.';
+              row.sliceRejectedWorkflow=structuredClone(job.workflow);
             }else{
               const {workflow,ranges,startStep,endStep}=data.sliceUpdate;
               row.options={...row.options,ranges,startStep,endStep};
               row.sliceWorkflow=structuredClone(workflow);
               row.data={...data,raw:data.raw??row.data.raw};
-              row.sliceUndo=null;row.sliceError=null;
+              row.sliceUndo=null;row.sliceError=null;row.sliceRejectedWorkflow=null;
             }
           }
         }else{
@@ -186,22 +187,24 @@ async function processLane(owner) {
             if(!data.sliceUpdate.skipped){
               const {workflow,ranges,startStep,endStep}=data.sliceUpdate;
               row.options={...row.options,ranges,startStep,endStep};
-              row.sliceWorkflow=structuredClone(workflow);row.sliceUndo=null;
-            }
+              row.sliceWorkflow=structuredClone(workflow);row.sliceUndo=null;row.sliceError=null;row.sliceRejectedWorkflow=null;
+            }else{row.sliceError=data.sliceUpdate.reason??'Could not apply this slice.';row.sliceRejectedWorkflow=structuredClone(request.options.pendingSliceWorkflow);}
           }
         }
         fpAnalytics.record('import',row.record.photo,data.info);
         if(data.info?.norm || data.quality?.length)fpAnalytics.record('analysis',row.record.photo,data.info);
       } catch (error) {
         if(job){
-          if(row.sliceDesired===job){row.sliceDesired=null;row.sliceError=error.message;}
+          if(row.sliceDesired===job){row.sliceDesired=null;row.sliceError=error.message;row.sliceRejectedWorkflow=structuredClone(job.workflow);}
         }else{
           delete row.options.pendingSliceWorkflow;
           row.sliceDesired=null;row.sliceReady=false;
           row.data = {errors: [error.message], warnings: []};
         }
       }
-      if(job&&row.sliceDesired&&JSON.stringify(row.sliceDesired.workflow)===JSON.stringify(row.sliceWorkflow??workflowFromRanges(row.options.ranges)))row.sliceDesired=null;
+      if(job&&row.sliceDesired&&JSON.stringify(row.sliceDesired.workflow)===JSON.stringify(row.sliceWorkflow??workflowFromRanges(row.options.ranges))){
+        row.sliceDesired=null;row.sliceError=null;row.sliceRejectedWorkflow=null;
+      }
       row.state = row.sliceDesired&&row.sliceReady?'waiting':'done';
       if (batch !== owner) return;
       refreshBatchRow(row);
@@ -236,6 +239,7 @@ function batchOrder() {
   if (mode === 'low' || mode === 'high') {
     const sign = mode === 'low' ? 1 : -1;
     const rank = row => {
+      if(row.sliceError)return Infinity;
       const scores = (row.data.quality || []).map(c => c.score.value).filter(Number.isFinite);
       return scores.length ? sign * Math.min(...scores) : Infinity;
     };
@@ -262,7 +266,7 @@ function orderBatchRows() {
 }
 $('batchSort').onchange = orderBatchRows;
 function navigable() {
-  return batch.visible.filter(r => r.state === 'done' && r.data.info);
+  return batch.visible.filter(r => r.state === 'done' && r.data.info && !r.sliceError);
 }
 const batchSettings = {
   load: ['channel names and colors', 'channels'],
@@ -307,7 +311,7 @@ function updateBatchControls() {
   const {rows,active,paused} = batch;
   const finished = rows.filter(r => r.state === 'done');
   const done = finished.length === rows.length;
-  const problems = finished.filter(row => row.data.errors?.length).length;
+  const problems = finished.filter(row => row.data.errors?.length||row.sliceError).length;
   if(done&&batch.sliceRuleBatch){
     const targets=batch.sliceRuleBatch;batch.sliceRuleBatch=null;
     const skipped=targets.filter(row=>row.data.sliceUpdate?.skipped||!row.data.sliceUpdate).length;
@@ -473,7 +477,7 @@ function slicePreviewClock(info){
   return {first,last,intervals,excluded};
 }
 function batchSliceTargets(){return batch.rows.filter(row=>row.sliceIncluded!==false);}
-function rowSliceWorkflow(row){return structuredClone(row.sliceDesired?.workflow??row.sliceWorkflow??workflowFromRanges(row.options.ranges));}
+function rowSliceWorkflow(row){return structuredClone(row.sliceDesired?.workflow??row.sliceRejectedWorkflow??row.sliceWorkflow??workflowFromRanges(row.options.ranges));}
 function syncBatchSliceFields(){
   const row=batchSliceTargets()[0]??batch.rows[0];
   sliceWorkflow=row?{...emptySliceWorkflow(),...rowSliceWorkflow(row)}:emptySliceWorkflow();
@@ -493,15 +497,16 @@ function updateBatchAutoSliceControls(){
   $('applySlice').hidden=$('applySliceAll').hidden=true;
   $('undoSlice').hidden=false;$('undoSlice').disabled=busy||!batch.sliceUndoStack?.length;
   $('undoSlice').textContent='↶ Undo';$('redoSlice').disabled=busy||!batch.sliceRedoStack?.length;
-  for(const id of ['sliceAllData','sliceTrimStart','sliceTrimEnd','sliceTrimLow','sliceTrimHigh','sliceTrimEnabled','sliceAutoZoom','sliceAutoQC','sliceQCThreshold','sliceQCWindow','sliceEventEnabled','sliceEventChannel','sliceEventWindow'])$(id).disabled=!enabled;
+  for(const id of ['sliceAllData','sliceTrimStart','sliceTrimEnd','sliceTrimLow','sliceTrimHigh','sliceTrimEnabled','sliceAutoZoom','sliceAutoArtifact','sliceArtifactThreshold','sliceEventEnabled','sliceEventChannel','sliceEventWindow'])$(id).disabled=!enabled;
   const rules=targets.map(rowSliceWorkflow);
   function controlState(id,check){
     const yes=rules.some(check),all=rules.length>0&&rules.every(check);
     $(id).checked=all;$(id).indeterminate=yes&&!all;
     return {all,mixed:yes&&!all};
   }
-  const states=[controlState('sliceAllData',sliceWorkflowIsFull),controlState('sliceTrimEnabled',sliceTrimActive),
-    controlState('sliceAutoQC',r=>!!r.autoQC),controlState('sliceEventEnabled',r=>!!r.events)];
+  $('sliceAllData').disabled=!enabled||rules.every(sliceWorkflowIsFull)&&!targets.some(row=>row.sliceError);
+  const states=[{all:false,mixed:false},controlState('sliceTrimEnabled',sliceTrimActive),
+    controlState('sliceAutoArtifact',r=>!!r.autoArtifact),controlState('sliceEventEnabled',r=>!!r.events)];
   states.forEach(({all,mixed},i)=>{
     $('sliceStep'+i).classList.toggle('active',all);
     $('sliceStep'+i).classList.toggle('mixed',mixed);
@@ -509,7 +514,7 @@ function updateBatchAutoSliceControls(){
   const pending=batch.sliceAutoZoomPending;
   if(pending&&!busy&&pending.every(row=>row.state==='done'&&!row.sliceDesired)){
     batch.sliceAutoZoomPending=null;
-    zoomToRetainedSlice(pending.filter(row=>row.sliceReady).map(row=>row.data.info));
+    zoomToRetainedSlice(pending.filter(row=>row.sliceReady&&!row.sliceError).map(row=>row.data.info));
   }
   $('sliceAutoZoom').textContent=batch.sliceAutoZoomPending?'Auto-zoom…':'Auto-zoom';
   refreshSliceViewToolbar();
@@ -532,10 +537,9 @@ function editSliceRecording(row){if(!busy)selectSliceTargets([row]);}
 function queueSliceWorkflow(row,workflow){
   const applied=row.sliceWorkflow??workflowFromRanges(row.options.ranges);
   if(row.sliceReady&&row.state!=='running'&&JSON.stringify(applied)===JSON.stringify(workflow)){
-    row.sliceDesired=null;row.sliceError=null;row.state='done';return;
+    row.sliceDesired=null;row.sliceError=null;row.sliceRejectedWorkflow=null;row.state='done';return;
   }
   row.sliceDesired={workflow:structuredClone(workflow)};
-  row.sliceError=null;
   if(row.state==='done'){if(!row.sliceReady){row.sliceDesired=null;return;}row.state='waiting';}
 }
 function finishBatchSliceEdit(changes){
@@ -554,7 +558,7 @@ function editBatchSliceWorkflow(edit,kind){
   const before=structuredClone(sliceWorkflow);edit();
   const fields=kind==='trim'?['trimStart','trimEnd','trimStop','legacyKeep','trimEnabled']:
     kind==='trimEnabled'?['trimEnabled']:
-    kind==='autoQC'||kind==='events'||kind==='artifacts'?[kind]:
+    kind==='autoArtifact'||kind==='events'||kind==='artifacts'?[kind]:
     Object.keys(sliceWorkflow).filter(key=>JSON.stringify(before[key])!==JSON.stringify(sliceWorkflow[key]));
   // Patch the changed rule only; other rules and individual artifacts
   // remain per recording even when a common operation is applied.
@@ -733,29 +737,35 @@ function refreshSliceRecordingRow(row){
   name.setAttribute('aria-label','Edit only '+row.record.path);name.setAttribute('aria-pressed',String(active));
   name.onclick=()=>editSliceRecording(row);head.append(check,name);
   const lowest=quality=>{const values=(quality??[]).map(q=>q.score?.value).filter(Number.isFinite);return values.length?Math.min(...values):null;};
-  const scores=el('div','slice-recording-scores'),change=sliceScoreComparison(lowest(data.fullQuality?.reports),lowest(data.quality));
-  for(const [label,quality] of [['Full',data.fullQuality?.reports],['Slice',data.quality]]){
+  const scores=el('div','slice-recording-scores');
+  const blocked=!!row.sliceError,emptyEvent=blocked&&/no (matching source events|eligible event data)/i.test(row.sliceError);
+  for(const [label,quality] of [['Full',data.fullQuality?.reports],['Slice',blocked?null:data.quality]]){
     const value=lowest(quality);
-    const current=label==='Slice';
-    const badge=el('span','slice-row-badge',label+' '+(value??'—')+(current?change.suffix:''));
-    badge.dataset.level=current?change.level:value==null?'unscored':'full';
-    badge.title=label+' recording QC / 100 · lowest channel when multiple channels are present'+(current?' · '+change.detail:'')+(quality?.length>1?'\n'+quality.map(q=>q.id+': '+(q.score?.value??'unscored')).join(' · '):'');
-    scores.append(badge);
+    const detail=quality?.length>1?'Lowest channel · '+quality.map(q=>q.id+': '+(q.score?.value??'unscored')).join(' · '):'';
+    scores.append(sliceQCBadge(label,value,detail));
   }
-  const percent=data.info?Math.round(100*data.info.n/data.info.raw_n):null;
+  const percent=emptyEvent?0:blocked?null:ready?100*data.info.n/data.info.raw_n:null;
+  scores.append(sliceRetention(percent));
   const pending=!!row.sliceDesired;
-  const label=el('span','slice-recording-meta',pending?'Updating…':ready?(percent??'—')+'% kept':state==='running'?'Processing…':state==='waiting'?'Queued':'Unavailable');
-  const notes=[...(data.errors??[]),...(data.warnings??[]),...(row.sliceError?['Slice not applied: '+row.sliceError+' Previous selection retained.']:[])];
+  const notes=[...(data.errors??[]),...(data.warnings??[]),...(blocked?['Excluded from analysis: '+row.sliceError]:[])];
+  if(pending||!ready||blocked||notes.length){
+    const label=el('span','slice-recording-meta',pending?'Updating…':blocked?'⚠':ready?'⚠':state==='running'?'Processing…':state==='waiting'?'Queued':'Unavailable');
+    if(notes.length)label.title=notes.join('\n');
+    scores.append(label);
+  }
   if(pending)scores.title='Showing the last completed QC while the new slice is processing.';
-  if(notes.length){label.title=notes.join('\n');label.textContent+=' ⚠';}
-  scores.append(label);title.append(head,scores);
+  title.append(head,scores);
   const body=el('div','slice-recording-body');
-  if(ready&&data.info.raw_last>data.info.raw_first){
+  if(blocked){
+    body.classList.add('slice-blocked');
+    const reason=el('span','slice-compact-empty',pending?'Updating…':emptyEvent?'No eligible events — excluded':'Slice not applied — excluded');
+    reason.title=row.sliceError;body.append(reason);
+  }else if(ready&&data.info.raw_last>data.info.raw_first){
     const clock=slicePreviewClock(data.info),canvas=el('canvas','slice-compact-canvas');
     canvas.setAttribute('role','img');
     canvas.setAttribute('aria-label','Processed Z-score, QC and retained events: '+row.record.path);
     canvas.title='Drag to exclude an artifact in this recording only · click to select for shared rules';
-    canvas.draw=()=>drawCompactSlice(canvas,data.slicePreview,clock,view,sliceTraceColor(row.index),row.sliceWorkflow?.autoQC?.threshold??60,row.sliceWorkflow?.events?.channels,sliceEventsVisible);
+    canvas.draw=()=>drawCompactSlice(canvas,data.slicePreview,clock,view,sliceTraceColor(row.index),50,row.sliceWorkflow?.events?.channels,sliceEventsVisible);
     attachCompactSliceDrag(canvas,body,row,clock,view);
     body.append(canvas);chartVisibility.observe(canvas);
     // Immediate local feedback while the replacement fit and QC run.
@@ -779,7 +789,7 @@ $('sliceBatchPause').onclick=()=>$('batchPause').onclick();
 async function inspectRecording(row, targetStage=stage) {
   // Pre-Processing is an overview in batch mode, not a recording detail view.
   if (targetStage === 'quality') return;
-  if (row.state !== 'done' || !row.data.info || busy) return;
+  if (row.state !== 'done' || !row.data.info || row.sliceError || busy) return;
   await task(async () => {
     const previous = batch.active;
     if (!previous) {
@@ -844,7 +854,7 @@ function copySliceRules(source,target){
   return {...emptySliceWorkflow(),
     artifacts:structuredClone(target.artifacts??[]),
     trimStart:source.trimStart,trimEnd:source.trimEnd,...(source.trimStop!==undefined?{trimStop:source.trimStop}:{}),...(source.trimEnabled!==undefined?{trimEnabled:source.trimEnabled}:{}),
-    autoQC:structuredClone(source.autoQC??null),events:structuredClone(source.events??null)};
+    autoArtifact:structuredClone(source.autoArtifact??null),events:structuredClone(source.events??null)};
 }
 $('applySliceAll').onclick=()=>task(async()=>{
   if(!batch?.active||batch.rows.some(row=>row.state!=='done'))return;
@@ -925,7 +935,7 @@ function openBatchQCPlot(currentChannels) {
   }
   const rows=batchOrder(), entries=[];
   for(const row of rows) {
-    const quality=row===batch.active&&currentChannels?currentChannels:row.data.quality??[];
+    const quality=row.sliceError?[]:row===batch.active&&currentChannels?currentChannels:row.data.quality??[];
     if(!quality.length) {
       for(const channel of row.data.info?.channels??[{id:""}])entries.push({name:row.record.path+" · "+(channel.label??channel.id),score:null});
       continue;
@@ -940,8 +950,8 @@ function openBatchQCPlot(currentChannels) {
 }
 $('batchQCPlot').onclick=()=>openBatchQCPlot();
 $("batchReport").onclick = () => task(async () => {
-  const rows = batchOrder();
-  if (!rows.length) return;
+  const rows = batchOrder().filter(row=>!row.sliceError);
+  if (!rows.length) {status('No valid slices to report.','warn');return;}
   const sort = $("batchSort").selectedOptions[0].textContent;
   const pdf = await FPVizReport.build(rows, sort, batch.rows.length, (i,n) => status("Preparing QC report… "+i+" / "+n));
   download("FPViz_QC_report.pdf",pdf,"application/pdf");
@@ -957,6 +967,7 @@ $('batchZIP').onclick = () => task(async () => {
   status('Preparing ZIP… 0 / ' + rows.length);
   try {
     await FPVizFiles.orderedPipeline(rows, lanes, async (row,lane) => {
+      if(row.sliceError)throw Error('Excluded from analysis: '+row.sliceError);
       if (row.data.errors.length) throw Error(row.data.errors.join(' · '));
       return lane.run(batchRequest(row,true));
     }, async (row,result) => {
@@ -1534,6 +1545,12 @@ function refreshBatchRow(row) {
   const {card,record,index,data,state} = row;
   if(openQualityHelp&&card.contains(openQualityHelp.button))hideQualityHelp();
   batchCharts.remove(card);
+  if(row.sliceError){
+    card.classList.remove('is-ready');card.dataset.state=state;card.onclick=null;
+    const meta=el('div','batch-meta');meta.append(el('strong','',recordingName(record)));
+    const message=el('div','batch-error','Excluded from analysis: '+row.sliceError+' Change the slicing rules or Reset slice to restore this recording.');
+    card.replaceChildren(meta,message);return;
+  }
   const ready = state === 'done' && !!data.info;
   const canOpen = ready && stage !== 'quality';
   card.classList.toggle('is-ready',canOpen);

@@ -3980,7 +3980,7 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
   }
 
   // Source TTL onsets are independent of later event definitions and slicing.
-  function sliceEventGroups(session, { before=60, after=60, channels: selected=null }={}) {
+  function sliceEventGroups(session, { before=60, after=60, channels: selected=null, eligibleIntervals=null }={}) {
     if(![before,after].every(v=>finite(v)&&v>=0)||before+after<=0)throw Error('Enter positive event window duration.');
     const time=session.raw.TimeStamp_Sec, first=time[0], last=time.at(-1);
     const groups=[];
@@ -3989,7 +3989,13 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
       groups.push({name,count:times.length,times});
     }
     groups.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
-    const times=[...new Set(groups.filter(g=>selected===null||selected.includes(g.name)).flatMap(g=>g.times))].sort((a,b)=>a-b);
+    const onsets=[...new Set(groups.filter(g=>selected===null||selected.includes(g.name)).flatMap(g=>g.times))].sort((a,b)=>a-b);
+    // Both arrays are sorted. Membership is linear even with many TTLs.
+    let cursor=0;
+    const times=eligibleIntervals===null?onsets:onsets.filter(t=>{
+      while(cursor<eligibleIntervals.length&&eligibleIntervals[cursor].end<t)cursor++;
+      return cursor<eligibleIntervals.length&&eligibleIntervals[cursor].start<=t;
+    });
     const ranges=[];
     for(const t of times){
       const start=Math.max(first,t-before),end=Math.min(last,t+after),lastRange=ranges.at(-1);
@@ -4006,7 +4012,7 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
     const time=session.raw.TimeStamp_Sec, first=time[0], last=time.at(-1);
     const clean=(ranges,mode)=>ranges.map(({start,end})=>({mode,start:Math.max(first,start),end:Math.min(last,end)})).filter(r=>r.end>r.start);
     const intersect=(a,b)=>a.flatMap(x=>b.map(y=>({mode:'include',start:Math.max(x.start,y.start),end:Math.min(x.end,y.end)})).filter(r=>r.end>r.start));
-    const artifacts=clean([...(workflow.artifacts??[]),...(workflow.autoQC?workflow.autoRanges??[]:[])],'exclude');
+    const artifacts=clean([...(workflow.artifacts??[]),...(workflow.autoArtifact?workflow.autoRanges??[]:[])],'exclude');
     const full=[{mode:'include',start:first,end:last}];
     const trimStart=Math.max(0,Number(workflow.trimStart)||0),trimEnd=Math.max(0,Number(workflow.trimEnd)||0);
     // New workflows use elapsed end time; older saved workflows used minutes removed from the end.
@@ -4017,16 +4023,18 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
     const timeKeep=workflow.trimEnabled===false?full:intersect(legacy,trimmed);
     const make=(keep,exclude)=>!keep.length?[{mode:'exclude',start:first,end:last}]:
       [...(keep.length===1&&keep[0].start===first&&keep[0].end===last?[]:keep),...exclude];
-    const eventKeep=workflow.events?intersect(timeKeep,sliceEventGroups(session,workflow.events).ranges):timeKeep;
-    return [[],make(timeKeep,[]),make(timeKeep,artifacts),make(eventKeep,artifacts)].map(ranges=>({
-      ranges,...session.previewSlice({ranges,intervals:true})
-    }));
+    const preview=ranges=>({ranges,...session.previewSlice({ranges,intervals:true})});
+    const all=preview([]),trim=preview(make(timeKeep,[])),cleaned=preview(make(timeKeep,artifacts));
+    // Only onsets surviving the earlier rules are eligible. An onset
+    // outside the trim or removed as an artifact must not retain a window.
+    const eventKeep=workflow.events?intersect(timeKeep,sliceEventGroups(session,{...workflow.events,eligibleIntervals:cleaned.intervals}).ranges):timeKeep;
+    return [all,trim,cleaned,preview(make(eventKeep,artifacts))];
   }
 
   // Independent, disposable processing session. The raw arrays are shared
   // read-only; fit, selection, tracking, exports and audit of the live session
   // remain untouched until the user explicitly applies the final selection.
-  async function sliceStagePreview(session,{ranges=[],fitMethod='legacy',method='ols',percentile=25,windowSeconds=120,fitWindow=null,filter=undefined,forceRefit=false,localOnly=false}={},fitInBackground) {
+  async function sliceStagePreview(session,{ranges=[],fitMethod='legacy',method='ols',percentile=25,windowSeconds=120,fitWindow=null,filter=undefined,forceRefit=false,localOnly=false,artifactThreshold=null}={},fitInBackground) {
     const plan=session.previewSlice({ranges});
     if(plan.samples<6)return {reports:[],local:[],plots:[],error:'Not enough retained samples.'};
     let copy=session;
@@ -4045,6 +4053,7 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
       copy.normalize({start:bounds.start,end:null,percentile,defaultFilter:filter===undefined||filter?.mode==='default'});
       if(filter!==undefined&&filter?.mode!=='default')copy.setBandpassFilter(filter??{enabled:false});
     }
+    if(artifactThreshold!==null)return {artifactRanges:amplitudeArtifactRanges(copy,artifactThreshold)};
     if(localOnly)return {reports:[],local:sliceQC(copy,{windowSeconds}),plots:[]};
     const reports=qualityData(copy,{...bounds,percentile}).map(c=>({
       id:c.id,label:c.label,score:c.score,suggestions:c.suggestions.map(artifactReviewRange)
@@ -4052,16 +4061,30 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
     return {reports,local:sliceQC(copy,{windowSeconds}),plots:plots(copy,{stage:'slice-processed',limit:8000})};
   }
 
-  // Union low-scoring windows across channels; missing scores are not failures.
-  function lowQCExclusions(reports,threshold) {
-    if(!finite(threshold)||threshold<0||threshold>100)throw Error('QC threshold must be between 0 and 100.');
-    const sorted=reports.flatMap(c=>c.windows.filter(w=>finite(w.value)&&w.value<threshold&&w.end>w.start)
-      .map(({start,end})=>({start,end}))).sort((a,b)=>a.start-b.start);
+  // Detect excursions in the exact full-resolution displayed processed Z.
+  // A single non-iterative pass on the trimmed, manually cleaned trace.
+  // Pad two seconds on both sides, without crossing acquisition gaps.
+  function amplitudeArtifactRanges(session,threshold) {
+    if(!finite(threshold)||threshold<=0)throw Error('Artifact threshold must be a positive Z-score.');
+    if(!session.norm)throw Error('Process the trace before detecting artifacts.');
+    const d=session.data,time=d.TimeStamp_Sec_Original,rate=1/session.interval;
+    const ids=qualityTiming(time,d.SpliceSegment,rate).ids;
+    const values=session.channels.map(c=>d[session.col(c,filteredColumns(session.bandpass)[1])]??d[session.col(c,zColumns[1])]);
     const ranges=[];
-    for(const range of sorted){
-      const last=ranges.at(-1);
-      if(last&&range.start<=last.end)last.end=Math.max(last.end,range.end);
-      else ranges.push(range);
+    for(let a=0;a<time.length;){
+      let b=a+1;while(b<time.length&&ids[b]===ids[a])b++;
+      for(let i=a;i<b;i++){
+        if(!values.some(v=>finite(v[i])&&Math.abs(v[i])>=threshold))continue;
+        // A one-frame run has no interior span: exclude just that sample.
+        const half=Math.min(2,session.interval/4);
+        const start=b===a+1?Math.max(session.raw.TimeStamp_Sec[0],time[i]-half):Math.max(time[a],time[i]-2);
+        const end=b===a+1?Math.min(session.raw.TimeStamp_Sec.at(-1),time[i]+half):Math.min(time[b-1],time[i]+2);
+        if(!(end>start))continue;
+        const prev=ranges.at(-1);
+        if(prev&&prev.end>=start)prev.end=Math.max(prev.end,end);
+        else ranges.push({start,end});
+      }
+      a=b;
     }
     return ranges;
   }
@@ -4070,14 +4093,13 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
     let plans=sliceWorkflowPlans(session,{...workflow,autoRanges:[]}),autoRanges=[];
     if(plans[1].samples<6)throw Error('Trim leaves fewer than six samples.');
     if(workflow.events&&!sliceEventGroups(session,workflow.events).eventCount)throw Error('No matching source events.');
-    if(workflow.autoQC){
-      const {threshold=60,windowSeconds=120}=workflow.autoQC;
-      const preview=await sliceStagePreview(session,{...processing,ranges:plans[1].ranges,windowSeconds,forceRefit:true,localOnly:true},fitInBackground);
+    if(workflow.autoArtifact&&plans[2].samples>=6){
+      const preview=await sliceStagePreview(session,{...processing,ranges:plans[2].ranges,forceRefit:true,artifactThreshold:workflow.autoArtifact.threshold??15},fitInBackground);
       if(preview.error)throw Error(preview.error);
-      autoRanges=lowQCExclusions(preview.local,threshold);
+      autoRanges=preview.artifactRanges;
       plans=sliceWorkflowPlans(session,{...workflow,autoRanges});
     }
-    if(plans[3].samples<6)throw Error('Slice rules leave fewer than six samples.');
+    if(plans[3].samples<6)throw Error(workflow.events?'No eligible event data in the retained window.':'Slice rules leave fewer than six samples.');
     return {ranges:plans[3].ranges,autoRanges};
   }
 
@@ -4659,7 +4681,7 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
       slice_qc: args => sliceQC(session,args),
       slice_workflow_plans: workflow => sliceWorkflowPlans(session,workflow),
       slice_stage_preview: args => sliceStagePreview(session,args,fitInBackground),
-      slice_low_qc_ranges: ({reports,threshold}) => lowQCExclusions(reports,threshold),
+      slice_amplitude_artifacts: ({threshold}) => amplitudeArtifactRanges(session,threshold),
       resolve_slice_workflow: args => resolveSliceWorkflow(session,args,fitInBackground),
       set_slice: args => session.setSlice(args),
       splice: args => session.splice(args),

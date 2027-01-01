@@ -13,8 +13,8 @@ test('a single plot and top selection timeline are used, with advanced controls 
  const slice=part('<section class="section" id="slice">','<section class="section" id="quality">');
  assert.equal((slice.match(/id="slicePlot"/g)||[]).length,1);
  for(let i=0;i<4;i++)assert.ok(slice.includes('id="sliceStep'+i+'"'));
- for(const [i,label] of ['Reset slice','Trim window','Remove low QC','Around events'].entries())assert.ok(slice.indexOf(label)>slice.indexOf('id="sliceStep'+i+'"'));
- for(const id of ['sliceAllData','sliceTrimLow','sliceTrimHigh','sliceTrimEnabled','sliceAutoZoom','sliceAutoQC','sliceQCThreshold','sliceEventEnabled','sliceEventChannel','applySliceAll'])assert.ok(slice.includes('id="'+id+'"'));
+ for(const [i,label] of ['Reset slice','Trim window','Remove artifacts','Around events'].entries())assert.ok(slice.indexOf(label)>slice.indexOf('id="sliceStep'+i+'"'));
+ for(const id of ['sliceAllData','sliceTrimLow','sliceTrimHigh','sliceTrimEnabled','sliceAutoZoom','sliceAutoArtifact','sliceArtifactThreshold','sliceEventEnabled','sliceEventChannel','applySliceAll'])assert.ok(slice.includes('id="'+id+'"'));
  assert.ok(slice.indexOf('id="sliceTimeline"')<slice.indexOf('id="slicePlot"'));
  assert.match(slice,/<details[^>]*id="sliceDetails">/);
  assert.doesNotMatch(slice,/qcNextTracking|sliceUseVisible/);
@@ -62,11 +62,11 @@ test('batch copies rules but preserves only target-specific manual exclusions',(
  const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
  const ctx=vm.createContext({structuredClone,emptySliceWorkflow:()=>({artifacts:[],legacyKeep:null})});
  vm.runInContext(js.slice(js.indexOf('function copySliceRules('),js.indexOf("$('applySliceAll').onclick")),ctx);
- const source={artifacts:[{start:12,end:22}],trimStart:60,trimEnd:120,autoQC:{threshold:60,windowSeconds:120},events:{before:60,after:60,channels:null}};
+ const source={artifacts:[{start:12,end:22}],trimStart:60,trimEnd:120,autoArtifact:{threshold:15},events:{before:60,after:60,channels:null}};
  const target={artifacts:[{start:33,end:44}]};
  const copied=JSON.parse(JSON.stringify(ctx.copySliceRules(source,target)));
  assert.deepEqual(copied,{...source,artifacts:target.artifacts,legacyKeep:null});
- ctx.copySliceRules(source,target).autoQC.threshold=30;assert.equal(source.autoQC.threshold,60);
+ ctx.copySliceRules(source,target).autoArtifact.threshold=30;assert.equal(source.autoArtifact.threshold,15);
 });
 test('timeline shading uses complement of the actual sample selection',()=>{
  const ctx=vm.createContext({info:{raw_first:0,raw_last:100}});
@@ -111,7 +111,7 @@ test('batch Slice Data keeps the sidebar separate from the compact overview and 
 
 test('shared automatic edits preserve unchecked files, manual exclusions, and per-file rule history',()=>{
  const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
- const empty=()=>({artifacts:[],trimStart:0,trimEnd:0,trimStop:null,trimEnabled:null,autoQC:null,events:null,legacyKeep:null});
+ const empty=()=>({artifacts:[],trimStart:0,trimEnd:0,trimStop:null,trimEnabled:null,autoArtifact:null,events:null,legacyKeep:null});
  const first={options:{ranges:[]},state:'done',sliceReady:true},second={options:{ranges:[]},state:'done',sliceReady:true,sliceWorkflow:{...empty(),artifacts:[{start:9,end:10}]}},third={options:{ranges:[]},state:'done',sliceReady:true,sliceIncluded:false};
  const batch={rows:[first,second,third],active:null};
  const ctx=vm.createContext({batch,structuredClone,sliceWorkflow:empty(),emptySliceWorkflow:empty,
@@ -194,17 +194,21 @@ test('compact overview draws event markers at retained original times in a zoome
  assert.match(js,/\$\('sliceBatchHead'\)\.hidden=!stacked\|\|done/);
 });
 
-test('slice QC color and arrow encode change, not absolute QC or missing scores',()=>{
+test('both slice QC badges use the same absolute grade bands, with a retained-data donut',()=>{
  const ctx=vm.createContext({});
- vm.runInContext(part('function sliceScoreComparison(', 'function sliceRetainedEventTimes('),ctx);
- const compare=(a,b)=>JSON.parse(JSON.stringify(ctx.sliceScoreComparison(a,b)));
- assert.equal(compare(35,45).level,'improved');
- assert.equal(compare(35,45).suffix,' ↑10');
- assert.equal(compare(99,91).level,'worse');
- assert.equal(compare(99,91).suffix,' ↓8');
- assert.equal(compare(82,82).level,'unchanged');
- assert.equal(compare(null,90).level,'unscored');
- assert.equal(compare(90,null).level,'unscored');
+ vm.runInContext(part('function sliceQualityLevel(', 'function sliceQCBadge('),ctx);
+ const grade=ctx.sliceQualityLevel;
+ assert.equal(grade(100),'Strong');
+ assert.equal(grade(80),'Strong');
+ assert.equal(grade(79),'Review');
+ assert.equal(grade(50),'Review');
+ assert.equal(grade(49),'Poor');
+ assert.equal(grade(0),'Poor');
+ assert.equal(grade(null),'Unscored');
+ assert.match(html,/id="sliceAllData" type="button"/);
+ assert.match(html,/id="sliceArtifactThreshold"[^>]+value="15"/);
+ assert.doesNotMatch(html,/sliceAutoQC|sliceQCThreshold|Remove low QC/);
+ assert.match(html,/sliceRetention\(/);
 });
 
 test('trim snapping uses five-minute grid, exact final endpoint and nearest non-crossing handle',()=>{
@@ -245,7 +249,7 @@ test('trim toggle preserves configured endpoints while disabled, and works with 
 });
 test('toggling shared trim retains each target’s independently configured endpoints',()=>{
  const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
- const empty=()=>({artifacts:[],trimStart:0,trimEnd:0,trimStop:null,trimEnabled:null,autoQC:null,events:null,legacyKeep:null});
+ const empty=()=>({artifacts:[],trimStart:0,trimEnd:0,trimStop:null,trimEnabled:null,autoArtifact:null,events:null,legacyKeep:null});
  const first={options:{ranges:[]},state:'done',sliceReady:true,sliceWorkflow:{...empty(),trimStart:300,trimStop:1800,trimEnabled:true}};
  const second={options:{ranges:[]},state:'done',sliceReady:true,sliceWorkflow:{...empty(),trimStart:600,trimStop:1500,trimEnabled:true}};
  const batch={rows:[first,second]};
@@ -265,10 +269,10 @@ test('toggling shared trim retains each target’s independently configured endp
 
 test('dragging to reject an artifact edits only that recording, even while other files are checked',()=>{
  const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
- const empty=()=>({artifacts:[],trimStart:0,trimEnd:0,trimStop:null,trimEnabled:null,autoQC:null,events:null,legacyKeep:null});
+ const empty=()=>({artifacts:[],trimStart:0,trimEnd:0,trimStop:null,trimEnabled:null,autoArtifact:null,events:null,legacyKeep:null});
  const make=(checked)=>({sliceIncluded:checked,sliceReady:true,state:'done',options:{ranges:[]},data:{info:{raw_first:100,raw_last:1000}}});
  const first=make(true),second=make(true),third=make(false);
- const original={...empty(),trimStart:30,trimEnabled:true,events:{before:60,after:60},autoQC:{threshold:60},artifacts:[{start:150,end:160}]};
+ const original={...empty(),trimStart:30,trimEnabled:true,events:{before:60,after:60},autoArtifact:{threshold:15},artifacts:[{start:150,end:160}]};
  second.sliceWorkflow=original;
  const batch={rows:[first,second,third]};let refreshed=[];
  const ctx=vm.createContext({batch,structuredClone,emptySliceWorkflow:empty,workflowFromRanges:empty,syncBatchSliceFields(){},updateBatchAutoSliceControls(){},updateBatchControls(){},pumpBatch(){},refreshSliceRecordingRow:r=>refreshed.push(r)});
@@ -327,4 +331,31 @@ test('single recording plot supports horizontal artifact selection as well as th
  vm.runInContext(part('function selectSliceRange(', 'function qualityDraftChange('),ctx);
  ctx.selectSliceRange({range:{x:[300,250]}});ctx.selectSliceRange({range:{x:[90,125]}});ctx.selectSliceRange({range:{x:[502,510]}});
  assert.deepEqual(calls,[[250,300],[100,125]]);
+});
+
+test('a rejected event workflow stays visible in controls and can be undone without exporting stale data',()=>{
+ const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
+ const empty=()=>({artifacts:[],trimStart:0,trimEnd:0,trimStop:null,trimEnabled:null,autoArtifact:null,events:null,legacyKeep:null});
+ const previous={...empty(),trimStop:1800,trimEnabled:true};
+ const rejected={...previous,events:{before:60,after:60,channels:null}};
+ const row={options:{ranges:[]},state:'done',sliceReady:true,sliceWorkflow:previous,sliceRejectedWorkflow:rejected,sliceError:'No eligible event data in the retained window.'};
+ const ctx=vm.createContext({structuredClone,workflowFromRanges:empty});
+ vm.runInContext(js.slice(js.indexOf('function rowSliceWorkflow('),js.indexOf('function syncBatchSliceFields(')),ctx);
+ vm.runInContext(js.slice(js.indexOf('function queueSliceWorkflow('),js.indexOf('function finishBatchSliceEdit(')),ctx);
+ assert.deepEqual(ctx.rowSliceWorkflow(row),rejected);
+ // Pending edits preserve the exclusion until actual recomputation succeeds.
+ ctx.queueSliceWorkflow(row,{...rejected,events:{before:300,after:300,channels:null}});
+ assert.ok(row.sliceError);
+ ctx.queueSliceWorkflow(row,previous);
+ assert.equal(row.sliceError,null);assert.equal(row.sliceRejectedWorkflow,null);assert.equal(row.state,'done');
+ assert.match(js,/if\(row\.sliceError\)throw Error\('Excluded from analysis:/);
+ assert.match(js,/batchOrder\(\)\.filter\(row=>!row\.sliceError\)/);
+ assert.match(js,/if\(blocked\)\{\s*body\.classList\.add\('slice-blocked'\)/);
+});
+
+test('failed slice rows in summary CSV report their exclusion and never their cached QC',()=>{
+ const {summaryCSV}=require('../batch.js');
+ const result=summaryCSV([{index:0,record:{path:'excluded-file'},options:{percentile:25,prominence:2},sliceError:'No eligible event data in the retained window.',data:{info:{n:12345,duration:999,rate:10,channels:[{label:'Test'}]},quality:[{score:{value:91}}]}}]);
+ assert.match(result,/Excluded from analysis: No eligible event data/);
+ assert.doesNotMatch(result,/12345|999|\b91\b/);
 });

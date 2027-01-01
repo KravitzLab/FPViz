@@ -53,29 +53,43 @@ test('unscorable fragments cannot silently earn points; partial coverage is expl
  e('set_slice',{ranges:[{mode:'include',start:40,end:60},{mode:'include',start:400,end:420}]});process(e);
  assert.equal(e('quality_data')[0].score.value,null);
 });
-test('automatic QC exclusions use a strict threshold, union channels, and retain unscored windows',()=>{
- const e=eFixture(),reports=[{windows:[
-  {start:0,end:119.9,value:95},{start:120,end:239.9,value:60},
-  {start:400,end:519.9,value:52},{start:520,end:639.9,value:null}
- ]},{windows:[{start:410,end:550,value:59},{start:600,end:719.9,value:70}]}];
- assert.deepEqual(e('slice_low_qc_ranges',{reports,threshold:60}),[{start:400,end:550}]);
- assert.deepEqual(e('slice_low_qc_ranges',{reports,threshold:0}),[]);
- assert.throws(()=>e('slice_low_qc_ranges',{reports,threshold:101}),/threshold/);
+test('amplitude rejection uses full-resolution processed Z and is not a QC-score cutoff',()=>{
+ const e=eFixture();process(e);
+ const threshold=3,ranges=e('slice_amplitude_artifacts',{threshold});
+ assert.ok(ranges.length>0);
+ const line=e('plots',{stage:'slice-processed',limit:100000})[0].series[0];
+ for(let i=0;i<line.x.length;i++){
+   if(Number.isFinite(line.y[i])&&Math.abs(line.y[i])>=threshold)
+      assert.ok(ranges.some(r=>r.start<=line.x[i]&&r.end>=line.x[i]));
+ }
+ assert.deepEqual(e('slice_amplitude_artifacts',{threshold:10000000}),[]);
+ assert.throws(()=>e('slice_amplitude_artifacts',{threshold:0}),/positive/);
+ assert.throws(()=>e('slice_amplitude_artifacts',{threshold:NaN}),/positive/);
 });
 
-test('automatic rejection is derived from refitted trimmed data, not an already sliced trace',async()=>{
+test('automatic rejection derives once from refitted trimmed and manually cleaned data',async()=>{
  const e=eFixture();process(e);
- const workflow={trimStart:30,trimEnd:20,autoQC:{threshold:60,windowSeconds:120},artifacts:[{start:150,end:160}]};
+ const workflow={trimStart:30,trimEnd:20,autoArtifact:{threshold:8},artifacts:[{start:150,end:160}]};
  const plans=e('slice_workflow_plans',workflow);
  const original=e('info'),audit=e('audit');
- const trim=await e('slice_stage_preview',{ranges:plans[1].ranges,fitMethod:'fast',forceRefit:true,localOnly:true,filter:{mode:'default'}});
- const expected=e('slice_low_qc_ranges',{reports:trim.local,threshold:60});
+ const trim=await e('slice_stage_preview',{ranges:plans[2].ranges,fitMethod:'fast',forceRefit:true,artifactThreshold:8,filter:{mode:'default'}});
+ const expected=trim.artifactRanges;
  const resolved=await e('resolve_slice_workflow',{workflow,fitMethod:'fast',filter:{mode:'default'}});
  assert.deepEqual(resolved.autoRanges,expected);
  assert.deepEqual(resolved.ranges,e('slice_workflow_plans',{...workflow,autoRanges:expected})[3].ranges);
  assert.deepEqual(e('info'),original);assert.equal(e('audit'),audit);
  await assert.rejects(e('resolve_slice_workflow',{workflow:{events:{before:60,after:60,channels:['missing']}}}),/No matching/);
  await assert.rejects(e('resolve_slice_workflow',{workflow:{trimStart:99999}}),/fewer than six/);
+});
+
+test('events outside trimmed window or inside artifacts cannot retain data around an excluded onset',async()=>{
+ const e=eFixture();
+ const events={before:60,after:60,channels:['Input1']};
+ assert.equal(e('slice_workflow_plans',{trimStart:170,trimStop:220,events})[3].samples,0);
+ assert.equal(e('slice_workflow_plans',{artifacts:[{start:95,end:105},{start:155,end:165}],events})[3].samples,0);
+ const selected=e('slice_workflow_plans',{trimStart:120,trimStop:250,events})[3];
+ assert.deepEqual(selected.intervals,[{start:120,end:220}]); // 160 s only
+ await assert.rejects(e('resolve_slice_workflow',{workflow:{trimStart:170,trimStop:220,events}}),/No eligible event data/);
 });
 
 test('combined processed trace retains original clocks and plot gaps after slicing',()=>{
@@ -164,7 +178,7 @@ test('batch rule transfer resolves against each target and cannot replace its se
  const record=(id,eventTime)=>({id,warnings:[],photo:{name:'synthetic.csv',type:'processed-photometry',file:{text:async()=>rows.join('\n')}},
    events:{name:'Events.csv',file:{text:async()=>`TimeStamp,Name,State\n${eventTime},Input1,0\n${eventTime+.1},Input1,1`}}});
  const base={fitMethod:'fast',percentile:25,prominence:2,filter:{mode:'default'}};
- const workflow={trimStart:10,trimEnd:10,autoQC:{threshold:0,windowSeconds:120},events:{before:60,after:60,channels:['Input1']},artifacts:[{start:110,end:120}]};
+ const workflow={trimStart:10,trimEnd:10,autoArtifact:{threshold:1000},events:{before:60,after:60,channels:['Input1']},artifacts:[{start:110,end:120}]};
  const a=await Batch.process({record:record(11,100),includeFullQuality:true,options:{...base,pendingSliceWorkflow:workflow}});
  const b=await Batch.process({record:record(12,250),includeFullQuality:true,options:{...base,pendingSliceWorkflow:workflow}});
  assert.deepEqual(a.errors,[]);assert.deepEqual(b.errors,[]);
@@ -189,6 +203,7 @@ test('batch rule transfer resolves against each target and cannot replace its se
  assert.equal(skipped.sliceUpdate.skipped,true);
  assert.deepEqual(skipped.info.slice.ranges,previous);
  assert.ok(skipped.warnings.some(w=>w.includes('Previous selection retained')));
+ await assert.rejects(Batch.process({record:record(14,250),export:true,options:{...base,ranges:previous,pendingSliceWorkflow:{...workflow,events:{...workflow.events,channels:['Input2']}}}}),/Excluded from analysis/);
 });
 
 test('elapsed trim endpoints are relative to each raw start and clamp at the recording end',()=>{
