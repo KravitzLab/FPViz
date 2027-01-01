@@ -262,3 +262,69 @@ test('toggling shared trim retains each target’s independently configured endp
  assert.equal(first.sliceDesired,null); // returning to the applied rule cancels the queued work
  assert.equal(second.sliceDesired,null);
 });
+
+test('dragging to reject an artifact edits only that recording, even while other files are checked',()=>{
+ const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
+ const empty=()=>({artifacts:[],trimStart:0,trimEnd:0,trimStop:null,trimEnabled:null,autoQC:null,events:null,legacyKeep:null});
+ const make=(checked)=>({sliceIncluded:checked,sliceReady:true,state:'done',options:{ranges:[]},data:{info:{raw_first:100,raw_last:1000}}});
+ const first=make(true),second=make(true),third=make(false);
+ const original={...empty(),trimStart:30,trimEnabled:true,events:{before:60,after:60},autoQC:{threshold:60},artifacts:[{start:150,end:160}]};
+ second.sliceWorkflow=original;
+ const batch={rows:[first,second,third]};let refreshed=[];
+ const ctx=vm.createContext({batch,structuredClone,emptySliceWorkflow:empty,workflowFromRanges:empty,syncBatchSliceFields(){},updateBatchAutoSliceControls(){},updateBatchControls(){},pumpBatch(){},refreshSliceRecordingRow:r=>refreshed.push(r)});
+ vm.runInContext(js.slice(js.indexOf('function batchSliceTargets('),js.indexOf('function syncBatchSliceFields(')),ctx);
+ vm.runInContext(js.slice(js.indexOf('function queueSliceWorkflow('),js.indexOf('function refreshBatchSliceEventOptions(')),ctx);
+ assert.equal(ctx.addBatchSliceArtifact(second,400,425),true);
+ assert.deepEqual(second.sliceDesired.workflow,{...original,artifacts:[{start:150,end:160},{start:400,end:425}]});
+ assert.deepEqual(original.artifacts,[{start:150,end:160}]);
+ assert.equal(first.sliceDesired,undefined);assert.equal(third.sliceDesired,undefined);
+ assert.deepEqual(batch.rows.map(r=>r.sliceIncluded),[true,true,false]);
+ assert.deepEqual(refreshed,[second]);assert.equal(batch.sliceUndoStack[0].length,1);
+ assert.equal(ctx.addBatchSliceArtifact(second,401,424),false);
+ assert.equal(ctx.addBatchSliceArtifact(second,1200,1220),false);
+ assert.equal(ctx.addBatchSliceArtifact(second,NaN,800),false);
+ ctx.batchSliceHistory(false);assert.equal(second.state,'done');assert.equal(second.sliceDesired,null);
+ ctx.batchSliceHistory(true);assert.deepEqual(second.sliceDesired.workflow.artifacts,[{start:150,end:160},{start:400,end:425}]);
+ // An unchecked recording can still be edited directly without changing
+ // the shared scope (including during a pending shared update).
+ third.sliceDesired={workflow:{...empty(),trimStop:600,trimEnabled:true}};third.state='running';
+ assert.equal(ctx.addBatchSliceArtifact(third,90,180),true);
+ assert.deepEqual(third.sliceDesired.workflow.artifacts,[{start:100,end:180}]);
+ assert.equal(third.sliceDesired.workflow.trimStop,600);
+ assert.deepEqual(batch.rows.map(r=>r.sliceIncluded),[true,true,false]);
+ assert.equal(first.sliceDesired,undefined);
+});
+
+test('compact drag uses original acquisition time within a zoom, including reverse drags and cancellation',()=>{
+ const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
+ const row={sliceReady:true},batch={rows:[row]},commits=[],clicks=[],refreshes=[],marks=[];
+ const ctx=vm.createContext({batch,busy:false,el:()=>({style:{},remove(){this.removed=true;}}),addBatchSliceArtifact:(...args)=>{commits.push(args);return true;},editSliceRecording:r=>clicks.push(r),refreshSliceRecordingRow:r=>refreshes.push(r)});
+ vm.runInContext(js.slice(js.indexOf('function compactSliceTime('),js.indexOf('function refreshBatchSliceEventOptions(')),ctx);
+ vm.runInContext(js.slice(js.indexOf('function attachCompactSliceDrag('),js.indexOf('function refreshSliceRecordingRow(')),ctx);
+ const canvas={isConnected:true,getBoundingClientRect:()=>({left:50,width:600}),setPointerCapture:id=>assert.equal(id,1)};
+ const body={append:mark=>marks.push(mark)},clock={first:1000,last:1460},view={start:300,end:600,span:300};
+ ctx.attachCompactSliceDrag(canvas,body,row,clock,view);
+ const event=(x,id=1)=>({clientX:x,pointerId:id,isPrimary:true,button:0,preventDefault(){}});
+ canvas.onpointerdown(event(250));assert.equal(row.sliceDragCanvas,canvas);
+ canvas.onpointermove(event(150));assert.ok(Math.abs(parseFloat(marks[0].style.left)-100/6)<1e-8);
+ canvas.onpointerup(event(150));
+ assert.deepEqual(commits,[[row,1350,1400]]);assert.equal(marks[0].removed,true);assert.equal(row.sliceDragCanvas,undefined);
+ canvas.onpointerdown(event(150));row.sliceDragRefresh=true;
+ canvas.onpointercancel(event(200));assert.equal(commits.length,1);assert.deepEqual(refreshes,[row]);assert.equal(clicks.length,0);
+ canvas.onpointerdown(event(200));canvas.onpointerup(event(200));assert.deepEqual(clicks,[row]);
+ canvas.onpointerdown(event(550));canvas.onpointerup(event(200));assert.equal(commits.length,1); // outside actual recording
+ canvas.onpointerdown(event(150));canvas.onpointerup(event(650));
+ assert.deepEqual(commits.at(-1),[row,1350,1460]); // clamp at recording end
+ assert.match(js,/if\(row\.sliceDragCanvas\?\.isConnected\)\{row\.sliceDragRefresh=true;return;\}/);
+});
+
+test('single recording plot supports horizontal artifact selection as well as the timeline',()=>{
+ const chart=part('async function drawSliceChart(', "$('sliceResetZoom').onclick");
+ assert.match(chart,/layout\.dragmode='select';layout\.selectdirection='h'/);
+ assert.match(chart,/chart\.on\('plotly_selected',selectSliceRange\)/);
+ assert.match(chart,/trace\[0\]\.mode='lines\+markers'/);
+ const calls=[],ctx=vm.createContext({stage:'slice',busy:false,info:{raw_first:100,raw_last:500},addSliceRange:(...args)=>calls.push(args)});
+ vm.runInContext(part('function selectSliceRange(', 'function qualityDraftChange('),ctx);
+ ctx.selectSliceRange({range:{x:[300,250]}});ctx.selectSliceRange({range:{x:[90,125]}});ctx.selectSliceRange({range:{x:[502,510]}});
+ assert.deepEqual(calls,[[250,300],[100,125]]);
+});

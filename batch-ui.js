@@ -108,7 +108,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.45.12');
+      worker = new Worker('batch-worker.js?v=0.45.13');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -487,6 +487,7 @@ function updateBatchAutoSliceControls(){
   $('sliceSelectAll').checked=targets.length===batch.rows.length;
   $('sliceSelectAll').indeterminate=targets.length>0&&targets.length<batch.rows.length;
   $('sliceDraftStatus').textContent=targets.length===1?'Editing 1 recording':targets.length+' recordings selected';
+  $('sliceDragHint').hidden=false;
   $('sliceCalc').textContent='';
   $('sliceBadgeContext').hidden=true;$('sliceManualActions').hidden=true;$('sliceEventResult').hidden=true;
   $('applySlice').hidden=$('applySliceAll').hidden=true;
@@ -576,8 +577,29 @@ function batchSliceHistory(redo){
   updateBatchControls();pumpBatch();
 }
 function addBatchSliceArtifact(row,start,end){
-  selectSliceTargets([row]);
-  editBatchSliceWorkflow(()=>{if(!sliceWorkflow.artifacts.some(r=>r.start===start&&r.end===end))sliceWorkflow.artifacts.push({start,end});},'artifacts');
+  // Manual rejection is local to the dragged row, not the sidebar's
+  // shared selection. In particular, keep all checkbox states unchanged.
+  if(!batch?.rows.includes(row)||!row.sliceReady||![start,end].every(Number.isFinite))return false;
+  const {raw_first,raw_last}=row.data.info;
+  start=Math.max(raw_first,start);end=Math.min(raw_last,end);
+  if(!(end>start))return false;
+  const before=rowSliceWorkflow(row);
+  if(before.artifacts?.some(r=>r.start<=start&&r.end>=end))return false;
+  const after={...before,artifacts:[...(before.artifacts??[]),{start,end}]};
+  finishBatchSliceEdit([{row,before,after}]);
+  return true;
+}
+function compactSliceTime(clientX,left,width,clock,view){
+  if(!(width>0))return NaN;
+  return Math.max(clock.first,Math.min(clock.last,clock.first+view.start+(clientX-left)/width*view.span));
+}
+function compactSliceFraction(time,clock,view){
+  return 100*Math.max(0,Math.min(1,(time-clock.first-view.start)/view.span));
+}
+function placeCompactSliceMark(mark,start,end,clock,view){
+  const a=compactSliceFraction(Math.min(start,end),clock,view),b=compactSliceFraction(Math.max(start,end),clock,view);
+  mark.style.left=a+'%';mark.style.width=(b-a)+'%';
+  return b>a;
 }
 function refreshBatchSliceEventOptions(activeGroups=[]){
   const picker=$('sliceEventChannel'),names=new Set(activeGroups.map(g=>g.name));
@@ -655,34 +677,47 @@ function drawCompactSlice(canvas,preview,clock,view,color,threshold=60,eventChan
 }
 function attachCompactSliceDrag(canvas,body,row,clock,view){
   let drag=null;
-  const time=e=>clock.first+Math.min(clock.last-clock.first,Math.max(0,view.start+(e.clientX-canvas.getBoundingClientRect().left)/canvas.clientWidth*view.span));
-  const fraction=t=>100*Math.max(0,Math.min(1,(t-clock.first-view.start)/view.span));
-  function clear(){drag?.mark.remove();drag=null;}
+  const time=e=>{
+    const rect=canvas.getBoundingClientRect();
+    return compactSliceTime(e.clientX,rect.left,rect.width,clock,view);
+  };
+  function finish(e,commit){
+    if(drag?.id!==e.pointerId)return;
+    const {start,x,mark}=drag;drag=null;mark.remove();
+    const needsRefresh=row.sliceDragRefresh;
+    delete row.sliceDragCanvas;delete row.sliceDragRefresh;
+    const moved=Math.abs(x-e.clientX)>=4,end=time(e);
+    if(commit&&!busy&&row.sliceReady&&batch?.rows.includes(row)&&canvas.isConnected){
+      if(moved){
+        if(addBatchSliceArtifact(row,Math.min(start,end),Math.max(start,end)))return;
+      }else editSliceRecording(row);
+    }
+    if(needsRefresh)refreshSliceRecordingRow(row);
+  }
   canvas.onpointerdown=e=>{
-    if(busy||e.button!==0||!e.isPrimary)return;
-
+    if(busy||!row.sliceReady||e.button!==0||!e.isPrimary||drag)return;
+    const rect=canvas.getBoundingClientRect();
+    const original=clock.first+view.start+(e.clientX-rect.left)/rect.width*view.span;
+    if(!Number.isFinite(original)||original<clock.first||original>clock.last)return;
     const mark=el('span','slice-compact-drag');body.append(mark);
     const start=time(e);
-    mark.style.left=fraction(start)+'%';mark.style.width='0%';
-    drag={id:e.pointerId,x:e.clientX,start,mark};canvas.setPointerCapture(e.pointerId);e.preventDefault();
+    placeCompactSliceMark(mark,start,start,clock,view);
+    drag={id:e.pointerId,x:e.clientX,start,mark};
+    row.sliceDragCanvas=canvas;canvas.setPointerCapture(e.pointerId);e.preventDefault();
   };
   canvas.onpointermove=e=>{
     if(drag?.id!==e.pointerId)return;
-    const a=Math.min(drag.start,time(e)),b=Math.max(drag.start,time(e));
-    drag.mark.style.left=fraction(a)+'%';drag.mark.style.width=(fraction(b)-fraction(a))+'%';
+    placeCompactSliceMark(drag.mark,drag.start,time(e),clock,view);
   };
-  canvas.onpointerup=async e=>{
-    if(drag?.id!==e.pointerId)return;
-    const start=drag.start,end=time(e),moved=Math.abs(drag.x-e.clientX)>=4;
-    clear();
-    if(moved&&Math.abs(end-start)>0&&!busy)addBatchSliceArtifact(row,Math.min(start,end),Math.max(start,end));
-    else editSliceRecording(row);
-  };
-  canvas.onpointercancel=canvas.onlostpointercapture=clear;
+  canvas.onpointerup=e=>finish(e,true);
+  canvas.onpointercancel=canvas.onlostpointercapture=e=>finish(e,false);
 }
 function refreshSliceRecordingRow(row){
   const card=row.sliceCard;
   if(!card?.isConnected||stage!=='slice'||!batch)return;
+  // A background worker must not replace the pointer-captured canvas
+  // while a manual drag is in progress. Refresh after release instead.
+  if(row.sliceDragCanvas?.isConnected){row.sliceDragRefresh=true;return;}
   const {data,state}=row,ready=!!data.info?.norm&&!!data.slicePreview?.plots?.length;
   const checked=row.sliceIncluded!==false,active=checked&&batchSliceTargets().length===1;
   const view=sliceOverviewView(batchSliceDuration(),batch.sliceWindowSpan??null,batch.sliceWindowStart??0),color=sliceTraceColor(row.index);
@@ -719,10 +754,17 @@ function refreshSliceRecordingRow(row){
     const clock=slicePreviewClock(data.info),canvas=el('canvas','slice-compact-canvas');
     canvas.setAttribute('role','img');
     canvas.setAttribute('aria-label','Processed Z-score, QC and retained events: '+row.record.path);
-    canvas.title='Click to edit only this recording · drag to exclude an artifact';
+    canvas.title='Drag to exclude an artifact in this recording only · click to select for shared rules';
     canvas.draw=()=>drawCompactSlice(canvas,data.slicePreview,clock,view,sliceTraceColor(row.index),row.sliceWorkflow?.autoQC?.threshold??60,row.sliceWorkflow?.events?.channels,sliceEventsVisible);
     attachCompactSliceDrag(canvas,body,row,clock,view);
     body.append(canvas);chartVisibility.observe(canvas);
+    // Immediate local feedback while the replacement fit and QC run.
+    const applied=row.sliceWorkflow??workflowFromRanges(row.options.ranges);
+    for(const range of row.sliceDesired?.workflow.artifacts??[]){
+      if(applied.artifacts?.some(r=>r.start<=range.start&&r.end>=range.end))continue;
+      const mark=el('span','slice-compact-drag slice-compact-pending');
+      if(placeCompactSliceMark(mark,range.start,range.end,clock,view))body.append(mark);
+    }
   }else body.append(el('div','slice-compact-empty',data.slicePreview?.error??''));
   card.replaceChildren(title,body);
 }

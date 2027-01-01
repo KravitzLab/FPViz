@@ -1,5 +1,8 @@
 # FPViz changelog
 
+## 0.45.13
+- Drag across any trace to manually exclude artifacts without changing the shared checkbox selection or any other recording. Display a pending red mask immediately; keep pointer capture during background updates and support Undo/Redo. Single-recording plots also support horizontal artifact selection.
+
 ## 0.45.12
 - Make both trim handles snap to five-minute increments, allow nearest-handle track clicks, and retain the exact acquisition endpoint.
 - Add Auto-zoom to the retained original-clock bounds after processing; replace Use visible window.
