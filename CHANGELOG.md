@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.45.19
+- Re-zero establishes a stable clock per recording; shared trim minutes are converted separately to original acquisition coordinates for each checked trace, including subsequent trims, refits and artifact edits.
+- Dragging on any Slice Data trace or selection timeline always removes the dragged interval locally, preserves zoom even with Auto-zoom enabled, and uses a red-minus cursor. Remove tool selection and the hover-tip icon.
+
 ## 0.45.18
 - Select Trim data for exact per-recording keep-range drags; select Reject artifacts for manual exclusion drags or use Auto-find and Remove. Selecting a tool does not alter data. The shared trim on/off control preserves endpoints.
 - Re-zero optionally aligns each trace and retained events to its first retained sample in Slice Data without modifying acquisition timestamps, exports, QC, or gaps between retained intervals.

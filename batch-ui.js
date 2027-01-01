@@ -55,6 +55,7 @@ function showBatchNotices(){
 async function startBatch(recordings,warnings,ignored,firstOptions=null,shared=null){
   const defaults={...batchDefaultOptions(),...(shared??{})};
   closeBatch();
+  resetSliceClock();
   call=newEngine();
   const rows=recordings.map((record,index)=>makeBatchRow(record,index,index===0&&firstOptions?firstOptions:defaults));
   batch={rows,paused:false,workers:0,active:null,view:'norm',scroll:0,warnings:[...warnings],ignored};
@@ -108,7 +109,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.45.18');
+      worker = new Worker('batch-worker.js?v=0.45.19');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -422,7 +423,7 @@ function resetSliceRecordingList(){
   $('sliceInspectButton').textContent='Inspect selected trace';
 }
 function batchSliceDuration(){
-  return Math.max(1,...batch.rows.map(r=>Math.max(0,(r.data.info?.raw_last??0)-sliceDisplayOrigin(r.data.info,sliceRezero))));
+  return Math.max(1,...batch.rows.map(r=>Math.max(0,(r.data.info?.raw_last??0)-sliceClockOrigin(r.data.info,r))));
 }
 function updateBatchSliceScale(){
   const list=$('sliceRecordingList');
@@ -441,7 +442,7 @@ function updateBatchSliceScale(){
     if(tick.fraction>.999)label.classList.add('last');
     return label;
   }));
-  const caption=$('sliceBatchAxisCaption');if(caption)caption.textContent=(sliceRezero?'Time since retained start (':'Time (')+sliceAxisUnit(view).label+')';
+  const caption=$('sliceBatchAxisCaption');if(caption)caption.textContent=(sliceRezero?'Re-zeroed time (':'Time (')+sliceAxisUnit(view).label+')';
   for(const row of batch.rows)refreshSliceRecordingRow(row);
   if(durationChanged&&!batch.sliceSliderDragging)syncBatchSliceFields();
   refreshSliceViewToolbar();
@@ -468,7 +469,7 @@ function renderBatchSliceList(){
   list.append(caption);
   updateBatchSliceScale();updateBatchAutoSliceControls();
 }
-function slicePreviewClock(info,rezero=false){
+function slicePreviewClock(info,rezero=false,origin=rezero?sliceDisplayOrigin(info,true):info.raw_first){
   const first=info.raw_first,last=info.raw_last;
   const intervals=info.slice?.periods?.map(({start_s,end_s})=>({start:start_s,end:end_s}))??[{start:first,end:last}];
   const excluded=[];let end=first;
@@ -477,7 +478,7 @@ function slicePreviewClock(info,rezero=false){
     end=interval.end;
   }
   if(end<last)excluded.push({mode:'exclude',start:end,end:last});
-  return {first,last,origin:rezero?sliceDisplayOrigin(info,true):first,intervals,excluded};
+  return {first,last,origin,intervals,excluded};
 }
 function batchSliceTargets(){return batch.rows.filter(row=>row.sliceIncluded!==false);}
 function rowSliceWorkflow(row){return structuredClone(row.sliceDesired?.workflow??row.sliceRejectedWorkflow??row.sliceWorkflow??workflowFromRanges(row.options.ranges));}
@@ -495,7 +496,6 @@ function updateBatchAutoSliceControls(){
   $('sliceSelectNone').disabled=busy||!targets.length;
   $('sliceDraftStatus').textContent='';
   if(batch.sliceArtifactSearch&&!batchArtifactSearchIsCurrent(batch.sliceArtifactSearch))clearBatchArtifactSearch();
-  $('sliceDragHint').hidden=false;
   $('sliceCalc').textContent='';
   $('sliceBadgeContext').hidden=true;$('sliceManualActions').hidden=true;$('sliceEventResult').hidden=true;
   $('applySlice').hidden=$('applySliceAll').hidden=true;
@@ -605,6 +605,7 @@ function finishBatchSliceEdit(changes,zoomRows=null){
   if(!changes.length){syncBatchSliceFields();updateBatchAutoSliceControls();return;}
   for(const {row,after} of changes)queueSliceWorkflow(row,after);
   if(zoomRows)requestBatchSliceAutoZoom(zoomRows);
+  else {batch.sliceAutoZoomPending=null;changes.noAutoZoom=true;}
   (batch.sliceUndoStack??=[]).push(changes);
   if(batch.sliceUndoStack.length>30)batch.sliceUndoStack.shift();
   batch.sliceRedoStack=[];
@@ -612,10 +613,10 @@ function finishBatchSliceEdit(changes,zoomRows=null){
   for(const {row} of changes)refreshSliceRecordingRow(row);
   updateBatchControls();pumpBatch();
 }
-function editBatchSliceWorkflow(edit,kind){
+function editBatchSliceWorkflow(edit,kind,trimBounds=null){
   const targets=batchSliceTargets();
   if(!targets.length)return;
-  const before=structuredClone(sliceWorkflow);edit();
+  const before=structuredClone(sliceWorkflow),trimDuration=trimBounds?sliceTrimDuration():null;edit();
   const fields=kind==='trim'?['trimStart','trimEnd','trimStop','legacyKeep','trimEnabled']:
     kind==='trimEnabled'?['trimEnabled']:
     kind==='autoArtifact'||kind==='events'||kind==='artifacts'?[kind]:
@@ -624,9 +625,16 @@ function editBatchSliceWorkflow(edit,kind){
   // remain per recording even when a common operation is applied.
   const changes=targets.filter(row=>row.state!=='done'||row.sliceReady).map(row=>{
     const prior=rowSliceWorkflow(row),after=kind==='reset'?emptySliceWorkflow():{...prior};
+    if(kind==='trim'&&trimBounds){
+      const record=row.data?.info;
+      return {row,before:prior,after:trimWorkflowForClock(prior,record,sliceClockOrigin(record,row),...trimBounds,trimDuration)};
+    }
     if(kind!=='reset')for(const key of fields)after[key]=structuredClone(sliceWorkflow[key]);
     return {row,before:prior,after};
   }).filter(({before,after})=>JSON.stringify(before)!==JSON.stringify(after));
+  if(kind==='reset'&&sliceRezero)for(const {row} of changes){
+    if(row.data?.info)sliceZeroOrigins.set(row,row.data.info.raw_first);
+  }
   finishBatchSliceEdit(changes,kind==='artifacts'?null:targets);
 }
 function batchSliceHistory(redo){
@@ -637,7 +645,8 @@ function batchSliceHistory(redo){
   const to=redo?(batch.sliceUndoStack??=[]):(batch.sliceRedoStack??=[]);
   to.push(changes);
   for(const change of changes)queueSliceWorkflow(change.row,redo?change.after:change.before);
-  requestBatchSliceAutoZoom(changes.map(change=>change.row));
+  if(changes.noAutoZoom)batch.sliceAutoZoomPending=null;
+  else requestBatchSliceAutoZoom(changes.map(change=>change.row));
   syncBatchSliceFields();
   for(const {row} of changes)refreshSliceRecordingRow(row);
   updateBatchControls();pumpBatch();
@@ -653,13 +662,6 @@ function addBatchSliceArtifact(row,start,end){
   if(before.artifacts?.some(r=>r.start<=start&&r.end>=end))return false;
   const after={...before,artifacts:[...(before.artifacts??[]),{start,end}]};
   finishBatchSliceEdit([{row,before,after}]);
-  return true;
-}
-function trimBatchSliceRange(row,start,end){
-  if(!batch?.rows.includes(row)||!row.sliceReady)return false;
-  const before=rowSliceWorkflow(row),after=trimWorkflowForRange(before,row.data.info,start,end);
-  if(!after||JSON.stringify(before)===JSON.stringify(after))return false;
-  finishBatchSliceEdit([{row,before,after}],[row]);
   return true;
 }
 function compactSliceTime(clientX,left,width,clock,view){
@@ -748,14 +750,13 @@ function attachCompactSliceDrag(canvas,body,row,clock,view){
   };
   function finish(e,commit){
     if(drag?.id!==e.pointerId)return;
-    const {start,x,mark,mode}=drag;drag=null;mark.remove();
+    const {start,x,mark}=drag;drag=null;mark.remove();
     const needsRefresh=row.sliceDragRefresh;
     delete row.sliceDragCanvas;delete row.sliceDragRefresh;
     const moved=Math.abs(x-e.clientX)>=4,end=time(e);
     if(commit&&!busy&&row.sliceReady&&batch?.rows.includes(row)&&canvas.isConnected){
       if(moved){
-        const edit=mode==='trim'?trimBatchSliceRange:mode==='artifacts'?addBatchSliceArtifact:null;
-        if(edit&&edit(row,Math.min(start,end),Math.max(start,end)))return;
+        if(addBatchSliceArtifact(row,Math.min(start,end),Math.max(start,end)))return;
       }else editSliceRecording(row);
     }
     if(needsRefresh)refreshSliceRecordingRow(row);
@@ -765,11 +766,10 @@ function attachCompactSliceDrag(canvas,body,row,clock,view){
     const rect=canvas.getBoundingClientRect();
     const original=(clock.origin??clock.first)+view.start+(e.clientX-rect.left)/rect.width*view.span;
     if(!Number.isFinite(original)||original<clock.first||original>clock.last)return;
-    const mode=sliceDragMode,mark=el('span','slice-compact-drag'+(mode==='trim'?' keep':''));
-    if(mode!=='none')body.append(mark);
+    const mark=el('span','slice-compact-drag');body.append(mark);
     const start=time(e);
     placeCompactSliceMark(mark,start,start,clock,view);
-    drag={id:e.pointerId,x:e.clientX,start,mark,mode};
+    drag={id:e.pointerId,x:e.clientX,start,mark};
     row.sliceDragCanvas=canvas;canvas.setPointerCapture(e.pointerId);e.preventDefault();
   };
   canvas.onpointermove=e=>{
@@ -824,10 +824,10 @@ function refreshSliceRecordingRow(row){
     const reason=el('span','slice-compact-empty',pending?'Updating…':emptyEvent?'No eligible events — excluded':'Slice not applied — excluded');
     reason.title=row.sliceError;body.append(reason);
   }else if(ready&&data.info.raw_last>data.info.raw_first){
-    const clock=slicePreviewClock(data.info,sliceRezero),canvas=el('canvas','slice-compact-canvas');
+    const clock=slicePreviewClock(data.info,sliceRezero,sliceClockOrigin(data.info,row)),canvas=el('canvas','slice-compact-canvas');
     canvas.setAttribute('role','img');
     canvas.setAttribute('aria-label','Processed Z-score and retained events: '+row.record.path);
-    canvas.title=sliceDragTip(sliceDragMode)+' Click a trace to select only that recording.';
+    canvas.setAttribute('aria-description','Drag to remove data from this recording only. Click to select this recording.');
     canvas.draw=()=>drawCompactSlice(canvas,data.slicePreview,clock,view,sliceTraceColor(row.index),row.sliceWorkflow?.events?.channels,sliceEventsVisible);
     attachCompactSliceDrag(canvas,body,row,clock,view);
     body.append(canvas);chartVisibility.observe(canvas);

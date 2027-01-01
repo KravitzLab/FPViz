@@ -285,7 +285,7 @@ test('dragging to reject an artifact edits only that recording, even while other
  assert.equal(first.sliceDesired,undefined);assert.equal(third.sliceDesired,undefined);
  assert.deepEqual(batch.rows.map(r=>r.sliceIncluded),[true,true,false]);
  assert.deepEqual(refreshed,[second]);assert.equal(batch.sliceUndoStack[0].length,1);
- assert.equal(batch.sliceAutoZoomPending,undefined); // manual exclusion leaves the viewport alone
+ assert.equal(batch.sliceAutoZoomPending,null); // manual exclusion leaves the viewport alone
  assert.equal(ctx.addBatchSliceArtifact(second,401,424),false);
  assert.equal(ctx.addBatchSliceArtifact(second,1200,1220),false);
  assert.equal(ctx.addBatchSliceArtifact(second,NaN,800),false);
@@ -326,10 +326,10 @@ test('compact drag uses original acquisition time within a zoom, including rever
 
 test('single recording plot supports horizontal artifact selection as well as the timeline',()=>{
  const chart=part('async function drawSliceChart(', "$('sliceResetZoom').onclick");
- assert.match(chart,/layout\.dragmode=sliceDragMode==='none'\?false:'select';layout\.selectdirection='h'/);
+ assert.match(chart,/layout\.dragmode='select';layout\.selectdirection='h'/);
  assert.match(chart,/chart\.on\('plotly_selected',selectSliceRange\)/);
  assert.match(chart,/trace\[0\]\.mode='lines\+markers'/);
- const calls=[],ctx=vm.createContext({stage:'slice',busy:false,info:{raw_first:100,raw_last:500},sliceDragMode:'artifacts',commitSingleSliceDrag:(a,b,mode)=>{assert.equal(mode,'artifacts');calls.push([a,b]);}});
+ const calls=[],ctx=vm.createContext({stage:'slice',busy:false,info:{raw_first:100,raw_last:500},sliceDragMode:'artifacts',commitSingleSliceDrag:(a,b)=>{calls.push([a,b]);}});
  vm.runInContext(part('function selectSliceRange(', 'function qualityDraftChange('),ctx);
  ctx.selectSliceRange({range:{x:[300,250]}});ctx.selectSliceRange({range:{x:[90,125]}});ctx.selectSliceRange({range:{x:[502,510]}});
  assert.deepEqual(calls,[[250,300],[100,125]]);
@@ -362,13 +362,14 @@ test('failed slice rows in summary CSV report their exclusion and never their ca
  assert.doesNotMatch(result,/12345|999|\b91\b/);
 });
 
-test('slice rules are pressed title buttons and Auto-zoom is an independent default-on switch',()=>{
+test('slicing controls are independent of the always-on direct removal cursor and Auto-zoom defaults on',()=>{
  const slice=part('<section class="section" id="slice">','<section class="section" id="quality">');
  const css=fs.readFileSync(require.resolve('../batch.css'),'utf8');
  assert.match(slice,/id="sliceAutoZoom" type="checkbox" role="switch"[^>]*checked/);
  assert.equal((slice.match(/role="switch"/g)||[]).length,1);
- assert.match(slice,/id="sliceToggle1"[^>]*aria-pressed="true"/);
- for(const i of [2,3])assert.match(slice,new RegExp('<button[^>]*id="sliceToggle'+i+'"[^>]*aria-pressed="false"'));
+ assert.match(slice,/<span id="sliceToggle1"[^>]*>Trim data/);
+ assert.match(slice,/<span id="sliceToggle2"[^>]*>Reject artifacts/);
+ assert.match(slice,/<button[^>]*id="sliceToggle3"[^>]*aria-pressed="false"/);
  assert.match(slice,/id="sliceSelectAll"[^>]*>Select all/);
  assert.match(slice,/id="sliceSelectNone"[^>]*>None/);
  assert.match(slice,/id="sliceToggle2"[^>]*>Reject artifacts/);
@@ -376,7 +377,7 @@ test('slice rules are pressed title buttons and Auto-zoom is an independent defa
  assert.match(slice,/id="sliceRezero"[^>]*aria-pressed="false"[^>]*>Re-zero/);
  assert.match(slice,/id="sliceRemoveArtifacts"[^>]*disabled[^>]*>Remove/);
  assert.match(slice,/<details class="slice-event-settings">/);
- assert.ok(slice.indexOf('id="sliceDragHint"')>slice.indexOf('id="sliceWorkspace"'));
+ assert.doesNotMatch(slice,/id="sliceDragHint"/);
  assert.ok(slice.indexOf('id="sliceAutoZoom"')<slice.indexOf('id="sliceTrimSlider"'));
  assert.match(css,/grid-row:1\/3;grid-column:1/);
  assert.ok(slice.indexOf('class="slice-window-buttons"')<slice.indexOf('id="sliceShowEvents"'));
@@ -423,25 +424,45 @@ test('compact stacked lanes use shared QC headings, label-free accessible badges
  assert.equal(full.attrs['aria-label'],'Full QC 99/100 · Strong');
  assert.equal(slice.attrs['aria-label'],'Slice QC 59/100 · Review');
  assert.equal(ctx.sliceQCBadge('Full',99).children.length,2);
- assert.match(html,/id="sliceDragHint"[^>]*title="Trim: drag across the time window to keep in this recording only\."[^>]*>ⓘ/);
+ assert.doesNotMatch(html,/id="sliceDragHint"/);
+ assert.match(fs.readFileSync(require.resolve('../batch.css'),'utf8'),/slice-compact-canvas,#sliceTimeline,#slicePlot \.nsewdrag[^\n]+cursor:url\("data:image\/svg\+xml,/);
 });
 
-test('direct trim drag uses exact acquisition-clock bounds and changes only the dragged row, preserving artifact and event rules',()=>{
+test('a shared 0–60 minute trim after re-zero translates each selected file on its own stable clock',()=>{
  const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
- const orig={artifacts:[{start:320,end:360}],trimStart:0,trimEnd:0,trimStop:null,trimEnabled:null,legacyKeep:null,events:{before:60,after:60},autoArtifact:{threshold:15}};
- const row={sliceReady:true,sliceIncluded:false,data:{info:{raw_first:100,raw_last:1100}},sliceWorkflow:orig};
- const other={sliceReady:true,sliceIncluded:true,sliceWorkflow:structuredClone(orig)};
- const calls=[],ctx=vm.createContext({batch:{rows:[row,other]},rowSliceWorkflow:r=>structuredClone(r.sliceWorkflow),finishBatchSliceEdit:(changes,zoom)=>calls.push({changes,zoom})});
- vm.runInContext(part('function trimWorkflowForRange(', 'function commitSingleSliceDrag('),ctx);
- vm.runInContext(js.slice(js.indexOf('function trimBatchSliceRange('),js.indexOf('function compactSliceTime(')),ctx);
- assert.equal(ctx.trimBatchSliceRange(row,721.5,224.25),true);
- const {changes,zoom}=calls[0];
- assert.equal(changes.length,1);assert.equal(changes[0].row,row);assert.equal(zoom[0],row);
- assert.deepEqual(JSON.parse(JSON.stringify(changes[0].after)),{...orig,trimStart:124.25,trimEnd:0,trimStop:621.5,trimEnabled:true});
- assert.equal(row.sliceIncluded,false);assert.equal(other.sliceIncluded,true);assert.deepEqual(row.sliceWorkflow,orig);assert.deepEqual(other.sliceWorkflow,orig);
- assert.equal(ctx.trimBatchSliceRange(row,1250,1300),false);
- assert.equal(ctx.trimBatchSliceRange(row,NaN,300),false);
- assert.equal(ctx.trimWorkflowForRange(orig,row.data.info,99,1200).trimStop,null);
+ const empty=()=>({artifacts:[],trimStart:0,trimEnd:0,trimStop:null,trimEnabled:null,autoArtifact:null,events:null,legacyKeep:null});
+ const make=(first,last,zero,checked=true)=>({sliceReady:true,state:'done',sliceIncluded:checked,options:{ranges:[]},
+  data:{info:{raw_first:first,raw_last:last,slice:{periods:[{start_s:zero,end_s:last}]} }},
+  sliceWorkflow:{...empty(),trimEnabled:true,trimStart:zero-first,artifacts:[{start:zero+200,end:zero+215}]}});
+ const a=make(100,8000,1900),b=make(500,9000,1100),short=make(1000,3700,1300),unchecked=make(0,8000,300,false);
+ const batch={rows:[a,b,short,unchecked],active:null};
+ const ctx=vm.createContext({batch,sliceRezero:true,sliceZeroOrigins:new Map(),sliceAutoZoomEnabled:true,structuredClone,sliceWorkflow:structuredClone(a.sliceWorkflow),emptySliceWorkflow:empty,workflowFromRanges:empty,
+  syncBatchSliceFields(){},updateBatchAutoSliceControls(){},refreshSliceRecordingRow(){},updateBatchControls(){},pumpBatch(){}});
+ vm.runInContext(part('function sliceTrimRecords(', 'function syncWorkflowFields('),ctx);
+ vm.runInContext(part('function trimWorkflowForClock(', 'function commitSingleSliceDrag('),ctx);
+ vm.runInContext(part('function sliceDisplayOrigin(', 'function sliceViewState('),ctx);
+ vm.runInContext(js.slice(js.indexOf('function batchSliceTargets('),js.indexOf('function syncBatchSliceFields(')),ctx);
+ vm.runInContext(js.slice(js.indexOf('function queueSliceWorkflow('),js.indexOf('function compactSliceTime(')),ctx);
+ assert.equal(ctx.sliceTrimDuration(),7900);
+ ctx.editBatchSliceWorkflow(()=>{},'trim',[0,3600]);
+ for(const [row,offset] of [[a,1800],[b,600],[short,300]]){
+  const w=row.sliceDesired.workflow;
+  assert.equal(w.trimStart,offset);assert.equal(w.trimStop,offset+3600);
+  assert.deepEqual(w.artifacts,row.sliceWorkflow.artifacts);
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.trimFieldsForClock(w,row.data.info,ctx.sliceClockOrigin(row.data.info,row),7900))),{start:0,end:3600});
+ }
+ assert.equal(unchecked.sliceDesired,undefined);
+ // A worker replaces info after new front exclusions, but re-zero stays fixed.
+ a.data.info={...a.data.info,slice:{periods:[{start_s:2200,end_s:5500}]}};
+ assert.equal(ctx.sliceClockOrigin(a.data.info,a),1900);
+ assert.equal(ctx.sliceTrimDuration(),7900);
+ assert.equal(ctx.addBatchSliceArtifact(a,1900,2200),true);
+ assert.equal(batch.sliceAutoZoomPending,null);
+ assert.equal(a.sliceDesired.workflow.trimStart,1800);
+ assert.equal(a.sliceDesired.workflow.trimStop,5400);
+ ctx.batchSliceHistory(false);assert.equal(batch.sliceAutoZoomPending,null);
+ ctx.batchSliceHistory(true);assert.equal(batch.sliceAutoZoomPending,null);
+ ctx.resetSliceClock();assert.equal(ctx.sliceClockOrigin(a.data.info,a),100);
 });
 
 test('re-zeroing sets independent display origins while original event matching and drag timestamps remain intact',()=>{
@@ -466,19 +487,21 @@ test('re-zeroing sets independent display origins while original event matching 
  assert.equal(JSON.stringify([a,b]),original); // display transform must never mutate acquisition data
 });
 
-test('pointer drag selects trim vs rejection at pointer-down and no drag edits in event mode',()=>{
+test('pointer drag always removes data regardless of the sidebar operation, and click still selects one trace',()=>{
  const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
  const row={sliceReady:true},batch={rows:[row]},calls=[],marks=[],clicks=[];
- const ctx=vm.createContext({batch,busy:false,sliceDragMode:'trim',
-  el:(tag,cls)=>({cls,style:{},remove(){}}),trimBatchSliceRange:(...args)=>{calls.push(['trim',...args]);return true;},addBatchSliceArtifact:(...args)=>{calls.push(['artifact',...args]);return true;},editSliceRecording:r=>clicks.push(r),refreshSliceRecordingRow(){}});
+ const ctx=vm.createContext({batch,busy:false,
+  el:(tag,cls)=>({cls,style:{},remove(){}}),addBatchSliceArtifact:(...args)=>{calls.push(args);return true;},editSliceRecording:r=>clicks.push(r),refreshSliceRecordingRow(){}});
  vm.runInContext(js.slice(js.indexOf('function compactSliceTime('),js.indexOf('function refreshBatchSliceEventOptions(')),ctx);
  vm.runInContext(js.slice(js.indexOf('function attachCompactSliceDrag('),js.indexOf('function refreshSliceRecordingRow(')),ctx);
  const canvas={isConnected:true,getBoundingClientRect:()=>({left:0,width:500}),setPointerCapture(){}},body={append:m=>marks.push(m)};
  ctx.attachCompactSliceDrag(canvas,body,row,{first:0,last:1000,origin:300},{start:0,end:500,span:500});
  const event=x=>({clientX:x,pointerId:1,isPrimary:true,button:0,preventDefault(){}});
- canvas.onpointerdown(event(50));assert.match(marks[0].cls,/keep/);
- ctx.sliceDragMode='artifacts';canvas.onpointerup(event(200));assert.deepEqual(calls[0],['trim',row,350,500]);
- canvas.onpointerdown(event(200));canvas.onpointerup(event(50));assert.deepEqual(calls[1],['artifact',row,350,500]);
- ctx.sliceDragMode='none';canvas.onpointerdown(event(50));canvas.onpointerup(event(200));assert.equal(calls.length,2);
+ for(const mode of ['trim','artifacts','events']){
+  ctx.sliceDragMode=mode; // there must be no dependency on the prior tool mode
+  canvas.onpointerdown(event(50));assert.equal(marks.at(-1).cls,'slice-compact-drag');
+  canvas.onpointerup(event(200));assert.deepEqual(calls.at(-1),[row,350,500]);
+ }
+ assert.equal(calls.length,3);
  canvas.onpointerdown(event(50));canvas.onpointerup(event(50));assert.deepEqual(clicks,[row]);
 });
