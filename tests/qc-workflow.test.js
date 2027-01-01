@@ -7,16 +7,19 @@ test('Slice Data follows Load, contains artifact selection and precedes Pre-Proc
  assert.deepEqual(tabs.slice(0,3).map(x=>x[0]),['load','slice','quality']);
  assert.match(html,/<section[^>]+id="slice"/);
  const quality=part('<section class="section" id="slice">','<section class="section" id="events">');
- for(const id of ['slicePlot','sliceRanges','applySlice','sliceAllData','applySliceAll','qualityPanels','qcNextTracking'])assert.ok(quality.includes('id="'+id+'"'));
+ for(const id of ['slicePlot','sliceRanges','applySlice','sliceAllData','applySliceAll','qualityPanels','sliceShowEvents','undoSlice','redoSlice'])assert.ok(quality.includes('id="'+id+'"'));
 });
 test('a single plot and top selection timeline are used, with advanced controls collapsed',()=>{
  const slice=part('<section class="section" id="slice">','<section class="section" id="quality">');
  assert.equal((slice.match(/id="slicePlot"/g)||[]).length,1);
  for(let i=0;i<4;i++)assert.ok(slice.includes('id="sliceStep'+i+'"'));
- for(const [i,label] of ['All data','Trim window','Remove low QC','Around events'].entries())assert.ok(slice.indexOf(label)>slice.indexOf('id="sliceStep'+i+'"'));
+ for(const [i,label] of ['Reset slice','Trim window','Remove low QC','Around events'].entries())assert.ok(slice.indexOf(label)>slice.indexOf('id="sliceStep'+i+'"'));
  for(const id of ['sliceAllData','sliceTrimLow','sliceTrimHigh','sliceAutoQC','sliceQCThreshold','sliceEventEnabled','sliceEventChannel','applySliceAll'])assert.ok(slice.includes('id="'+id+'"'));
  assert.ok(slice.indexOf('id="sliceTimeline"')<slice.indexOf('id="slicePlot"'));
  assert.match(slice,/<details[^>]*id="sliceDetails">/);
+ assert.doesNotMatch(slice,/qcNextTracking/);
+ assert.ok(slice.indexOf('id="undoSlice"')<slice.indexOf('id="sliceStep1"'));
+ assert.ok(slice.indexOf('id="redoSlice"')<slice.indexOf('id="sliceStep1"'));
  assert.match(slice,/<option value="60" selected>±1 min<\/option>/);
  assert.doesNotMatch(slice,/qcArtifactReviews|sliceEventDetails/);
 });
@@ -131,16 +134,22 @@ test('shared automatic edits preserve unchecked files, manual exclusions, and pe
  assert.equal(third.sliceDesired,undefined);
 });
 
-test('shared slice viewport clamps to recording duration and uses half-hour ticks in hours',()=>{
+test('shared slice viewport clamps to duration and uses seconds, minutes or hours at the appropriate zoom',()=>{
  const ctx=vm.createContext({});
  vm.runInContext(part('function sliceOverviewView(', 'function sliceViewState('),ctx);
  const json=x=>JSON.parse(JSON.stringify(x));
  assert.deepEqual(json(ctx.sliceOverviewView(6300,null,4200)),{start:0,end:6300,span:6300});
  assert.deepEqual(json(ctx.sliceOverviewView(6300,1800,5400)),{start:4500,end:6300,span:1800});
  assert.deepEqual(json(ctx.sliceOverviewView(180,300,300)),{start:0,end:180,span:180});
- assert.deepEqual(Array.from(ctx.sliceHourTicks(ctx.sliceOverviewView(6300)),t=>t.label),['0','0.5','1','1.5']);
- assert.deepEqual(Array.from(ctx.sliceHourTicks(ctx.sliceOverviewView(6300,3600,1800)),t=>t.label),['0.5','1','1.5']);
- assert.equal(ctx.sliceHourTicks(ctx.sliceOverviewView(6300,300,600)).length,6);
+ assert.deepEqual(Array.from(ctx.sliceTimeTicks(ctx.sliceOverviewView(6300)),t=>t.label),['0','0.5','1','1.5']);
+ assert.deepEqual(Array.from(ctx.sliceTimeTicks(ctx.sliceOverviewView(6300,3600,1800)),t=>t.label),['0.5','1','1.5']);
+ assert.deepEqual(Array.from(ctx.sliceTimeTicks(ctx.sliceOverviewView(6300,300,600)),t=>t.label),['10','11','12','13','14','15']);
+ assert.deepEqual(Array.from(ctx.sliceTimeTicks(ctx.sliceOverviewView(6300,1800,0)),t=>t.label),['0','5','10','15','20','25','30']);
+ assert.deepEqual(Array.from(ctx.sliceTimeTicks(ctx.sliceOverviewView(6300,15,90)),t=>t.label),['90','95','100','105']);
+ assert.equal(ctx.sliceAxisUnit({span:59}).label,'s');
+ assert.equal(ctx.sliceAxisUnit({span:300}).label,'m');
+ assert.equal(ctx.sliceAxisUnit({span:3600}).label,'h');
+ assert.ok(ctx.sliceTimeTicks(ctx.sliceOverviewView(3600*24)).length<=8);
 });
 
 test('slice event overlays contain only events in retained intervals, selected inputs and the visible original-time range',()=>{
@@ -158,7 +167,7 @@ test('compact overview draws event markers at retained original times in a zoome
  const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8'),css=fs.readFileSync(require.resolve('../batch.css'),'utf8');
  const markerRects=[],ctx2d={
   scale(){},save(){},restore(){},beginPath(){},stroke(){},fill(){},clip(){},moveTo(){},lineTo(){},fillRect(){},
-  rect(x,y,w,h){if(this.fillStyle==='#f4a340')markerRects.push([x,y,w,h]);}
+  rect(x,y,w,h){if(this.fillStyle==='#ff9229')markerRects.push([x+w/2,y,w,h]);}
  };
  const canvas={clientWidth:600,clientHeight:60,getContext:()=>ctx2d};
  const context=vm.createContext({window:{devicePixelRatio:1},document:{documentElement:{dataset:{theme:'dark'}}},getComputedStyle:()=>({getPropertyValue:()=> '#444'}), FPVizEngine:{traceRange:()=>[-5,15]}});
@@ -167,7 +176,11 @@ test('compact overview draws event markers at retained original times in a zoome
  const preview={plots:[],events:[{name:'Input1',times:[610,660,700,800,910]},{name:'Input2',times:[680]}],local:[]};
  const clock={first:100,last:1100,intervals:[{start:650,end:690},{start:800,end:850}],excluded:[{start:100,end:650},{start:690,end:800},{start:850,end:1100}]};
  context.drawCompactSlice(canvas,preview,clock,{start:500,end:800,span:300},'#abc',60,['Input1']);
- assert.deepEqual(markerRects,[[120,0,1,60],[400,0,1,60]]);
+ assert.deepEqual(markerRects,[[120,0,1.3,60],[400,0,1.3,60]]);
+ markerRects.length=0;
+ context.drawCompactSlice(canvas,preview,clock,{start:500,end:800,span:300},'#abc',60,['Input1'],false);
+ assert.deepEqual(markerRects,[]);
+ assert.deepEqual(preview.events[0].times,[610,660,700,800,910]);
  assert.doesNotMatch(js,/el\('div','slice-compact-timeline'\)/);
  assert.doesNotMatch(css,/\.slice-compact-timeline\{/);
  assert.match(html,/data-slice-span="300"/);
@@ -176,4 +189,17 @@ test('compact overview draws event markers at retained original times in a zoome
  assert.match(html,/data-slice-span="3600"/);
  assert.match(html,/data-slice-span="all"/);
  assert.match(js,/\$\('sliceBatchHead'\)\.hidden=!stacked\|\|done/);
+});
+
+test('slice QC color and arrow encode change, not absolute QC or missing scores',()=>{
+ const ctx=vm.createContext({});
+ vm.runInContext(part('function sliceScoreComparison(', 'function sliceRetainedEventTimes('),ctx);
+ const compare=(a,b)=>JSON.parse(JSON.stringify(ctx.sliceScoreComparison(a,b)));
+ assert.equal(compare(35,45).level,'improved');
+ assert.equal(compare(35,45).suffix,' ↑10');
+ assert.equal(compare(99,91).level,'worse');
+ assert.equal(compare(99,91).suffix,' ↓8');
+ assert.equal(compare(82,82).level,'unchanged');
+ assert.equal(compare(null,90).level,'unscored');
+ assert.equal(compare(90,null).level,'unscored');
 });

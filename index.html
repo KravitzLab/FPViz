@@ -839,7 +839,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media(max-width:460px){.slice-score-row{gap:5px}.slice-score-tile{padding:5px 7px}.slice-stage-label{font-size:12px}.slice-tile-score{gap:5px}.slice-tile-controls{gap:5px}.slice-tile-controls label{font-size:11px}.slice-actions{margin-left:0}}
 </style>
 <link rel="stylesheet" href="guide.css?v=0.44.20">
-<link rel="stylesheet" href="batch.css?v=0.45.10">
+<link rel="stylesheet" href="batch.css?v=0.45.11">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -850,7 +850,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.45.10</span>
+      <span id="appVersion">v0.45.11</span>
       <button type="button" id="kl-feedback-open" aria-haspopup="dialog" aria-controls="kl-feedback-dialog">Submit feedback</button> <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -1148,7 +1148,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <aside class="slice-card" id="qcExclusions" aria-label="Slicing controls">
     <div class="slice-score-row" id="sliceScores" aria-label="Cumulative slicing steps">
       <div id="sliceStep0" class="slice-score-tile">
-        <div class="slice-tile-head"><span class="slice-stage-label">All data</span><label class="slice-switch" title="Restore all data"><input type="checkbox" role="switch" id="sliceAllData" aria-label="Restore all data"><span aria-hidden="true"></span></label></div>
+        <div class="slice-tile-head slice-reset-head"><span class="slice-stage-label">Reset slice</span><label class="slice-switch slice-reset-switch" title="Restore all data for selected recordings"><input type="checkbox" role="switch" id="sliceAllData" aria-label="Reset slice"><span aria-hidden="true"></span></label><div class="slice-history"><button id="undoSlice" type="button" title="Undo last slicing change">↶ Undo</button><button id="redoSlice" type="button" title="Redo last undone slicing change">↷ Redo</button></div></div>
         <div class="slice-tile-score"><span id="sliceBadge0" class="slice-badge">…</span><span id="sliceRetained0" class="hint"></span></div>
         
       </div>
@@ -1176,10 +1176,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     <div class="slice-controls-row">
       <span id="sliceDraftStatus" class="hint" role="status"></span><span id="sliceCalc" class="hint" role="status"></span>
       <div class="slice-actions">
-        <button id="undoSlice" type="button" title="Undo last slicing change">↶ Undo</button><button id="redoSlice" type="button" title="Redo last undone slicing change">↷ Redo</button>
         <button id="applySlice" class="primary" type="button">Apply slice</button>
         <button id="applySliceAll" class="primary" type="button" hidden title="Apply these slicing rules to every recording; keep each recording's manual exclusions">Apply to all</button>
-        <button id="qcNextTracking" type="button">Pre-Processing ›</button>
       </div>
     </div>
     <div id="sliceEventResult" class="hint" role="status" hidden></div>
@@ -1189,6 +1187,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     <div id="sliceViewControls" class="slice-view-controls" hidden>
       <label id="sliceSelectAllLabel" hidden><input id="sliceSelectAll" type="checkbox" checked> All recordings</label><strong id="sliceRecordingCount" hidden></strong><div id="singleSliceScores" class="slice-recording-scores" hidden></div>
       <div id="sliceBatchHead" class="slice-batch-head" hidden><span id="sliceBatchProgress" class="hint" role="status"></span><button id="sliceBatchPause" type="button" hidden>Pause</button></div>
+      <button id="sliceShowEvents" type="button" aria-pressed="true" title="Show or hide retained event markers (display only)">Events</button>
       <div class="slice-window-buttons" role="group" aria-label="Shared trace time window">
         <button id="sliceViewPrev" type="button" aria-label="Previous time window" title="Previous time window">‹</button>
         <button data-slice-span="300" type="button">5m</button>
@@ -1470,9 +1469,9 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <script src="qc-pca.js?v=0.44.36"></script>
 <script src="numerics.js?v=0.44.0"></script>
 <script src="peak-qc-shared.js?v=0.44.20"></script>
-<script src="engine.js?v=0.45.10"></script>
+<script src="engine.js?v=0.45.11"></script>
 <script src="batch-files.js?v=0.44.37"></script>
-<script src="batch.js?v=0.45.10"></script>
+<script src="batch.js?v=0.45.11"></script>
 <script src="analytics.js?v=0.44.0"></script>
 <script src="sample-data.js?v=0.44.0"></script>
 <script src="tracking-view.js?v=0.44.0"></script>
@@ -1505,6 +1504,7 @@ const emptySliceWorkflow=()=>({artifacts:[],trimStart:0,trimEnd:0,trimStop:null,
 let sliceWorkflow=emptySliceWorkflow(),appliedSliceWorkflow=emptySliceWorkflow(),sliceAutoRanges=[],sliceRuleError=null,slicePlans=[],sliceSnapshots=new Map(),sliceSnapshotContext='';
 
 let sliceViewRange=null,sliceWindowSpan=null,sliceWindowStart=0,sliceChartRequest=0,qualityUndo=null;
+let sliceEventsVisible=true;
 let stage='load',info=null,busy=false,results={},renderToken=0,pendingTracking=null;
 let analyticsPhoto=null,singleRecord=null,singleAppliedEvents=null;
 function recordAnalysis() { fpAnalytics.record('analysis',batch?.active?.record.photo ?? analyticsPhoto,info); }
@@ -1882,7 +1882,6 @@ function updateSliceControls(){
   $('sliceBadgeContext').hidden=!multiple;
   $('sliceManualActions').hidden=!multiple;
   $('sliceInspectButton').disabled=busy||!info;
-  $('qcNextTracking').disabled=busy||!info||dirty;
   $('undoSlice').hidden=false;$('undoSlice').disabled=busy||(!dirty&&!singleSliceUndo.length);
   $('undoSlice').textContent='↶ Undo';$('redoSlice').disabled=busy||!singleSliceRedo.length;
   $('sliceUseVisible').disabled=busy||!info;
@@ -1984,7 +1983,6 @@ $('redoSlice').onclick=()=>batch&&stage==='slice'&&!batch.active?batchSliceHisto
 $('addSliceRange').onclick=()=>{try{addSliceRange(number('sliceStart'),number('sliceEnd'));}catch(error){status(error.message,'error');}};
 $('applySlice').onclick=()=>task(commitSliceWorkflow);
 $('sliceAllData').onchange=()=>{if($('sliceAllData').checked)editSliceWorkflow(()=>{sliceWorkflow=emptySliceWorkflow();},'reset');else $('sliceAllData').checked=sliceIsAllData();};
-$('qcNextTracking').onclick=()=>go('quality');
 $('goSlice').onclick=()=>go('slice');
 
 function plotSeries(data,renderType='scatter'){return data.series.map(s=>({x:s.x,y:s.y,name:s.name,type:renderType,mode:s.kind==='markers'?'markers':'lines',line:{color:s.color,width:s.width??1.4,dash:s.dash,simplify:false},opacity:s.opacity??1,marker:{color:s.pointColors??s.color,size:s.pointSizes??s.markerSize??(s.peaks?5:3),opacity:s.pointOpacity??s.markerOpacity??(s.peaks ? .72 : .45)},showlegend:s.showlegend,connectgaps:false,hovertemplate:'%{x:.3f}, %{y:.4g}<extra>%{fullData.name}</extra>'}))}
@@ -2480,15 +2478,32 @@ function sliceOverviewView(duration,span=null,start=0){
   const lo=span===null?0:Math.max(0,Math.min(total-width,Number(start)||0));
   return {start:lo,end:lo+width,span:width};
 }
-function sliceHourTicks(view){
+function sliceAxisUnit(view){
+  return view.span>=3600?{label:'h',seconds:3600}:view.span>=60?{label:'m',seconds:60}:{label:'s',seconds:1};
+}
+function sliceTimeTicks(view){
   if(!(view.span>0))return [];
-  // Half-hour marks on the full/hour views. At short zooms, use finer
-  // intervals while retaining the same elapsed-hours unit.
-  const step=view.span>=1800?1800:view.span>=900?300:view.span>=60?60:view.span>=10?10:1;
-  const ticks=[];
-  for(let t=Math.ceil((view.start-1e-6)/step)*step;t<=view.end+1e-6;t+=step)
-    if(t>=view.start-1e-6)ticks.push({seconds:t,label:String(Number((t/3600).toFixed(step<10?4:step<60?3:2))),fraction:(t-view.start)/view.span});
+  const {seconds}=sliceAxisUnit(view);
+  // Use readable elapsed-time ticks and cap the number for long sessions.
+  // Full/hour views retain the familiar half-hour grid when space permits.
+  const target=view.span/6;
+  const steps=[.001,.002,.005,.01,.02,.05,.1,.2,.5,1,2,5,10,15,30,60,120,180,300,600,900,1800,3600,7200,10800,21600,43200,86400];
+  const step=seconds===3600&&view.span<=14400?1800:target<steps[0]?10**Math.floor(Math.log10(target)):steps.find(n=>n>=target)??86400*Math.ceil(target/86400);
+  const precision=Math.min(12,Math.max(0,Math.ceil(-Math.log10(step/seconds))+1));
+  const ticks=[],offset=Math.ceil((view.start-step*1e-8)/step)*step;
+  for(let i=0;i<16;i++){
+    const t=offset+i*step;
+    if(t>view.end+step*1e-8)break;
+    if(t>=view.start-step*1e-8)ticks.push({seconds:t,label:String(Number((t/seconds).toFixed(precision))),fraction:Math.max(0,Math.min(1,(t-view.start)/view.span))});
+  }
   return ticks;
+}
+function sliceScoreComparison(full,sliced){
+  if(!Number.isFinite(sliced)||!Number.isFinite(full))return {level:'unscored',suffix:'',detail:'QC comparison unavailable'};
+  const delta=sliced-full;
+  return delta>0?{level:'improved',suffix:' ↑'+delta,detail:'Improved by '+delta+' QC points'}:
+    delta<0?{level:'worse',suffix:' ↓'+(-delta),detail:'Decreased by '+(-delta)+' QC points'}:
+    {level:'unchanged',suffix:'',detail:'Unchanged from full-recording QC'};
 }
 function sliceRetainedEventTimes(groups,intervals,channels=null,range=[-Infinity,Infinity]){
   const kept=t=>{
@@ -2520,6 +2535,9 @@ function refreshSliceViewToolbar(){
     button.classList.toggle('active',selected);
     button.disabled=busy||!(duration>0);
   }
+  const events=$('sliceShowEvents');
+  events.setAttribute('aria-pressed',String(sliceEventsVisible));
+  events.disabled=!(duration>0);
   $('sliceViewPrev').disabled=busy||view.start<=1e-6;
   $('sliceViewNext').disabled=busy||view.end>=duration-1e-6;
 }
@@ -2541,6 +2559,17 @@ for(const button of $('sliceViewControls').querySelectorAll('[data-slice-span]')
   button.onclick=()=>changeSliceOverview(button.dataset.sliceSpan==='all'?null:Number(button.dataset.sliceSpan));
 $('sliceViewPrev').onclick=()=>changeSliceOverview(sliceViewState().requested,-1);
 $('sliceViewNext').onclick=()=>changeSliceOverview(sliceViewState().requested,1);
+$('sliceShowEvents').onclick=()=>{
+  sliceEventsVisible=!sliceEventsVisible;
+  refreshSliceViewToolbar();
+  if(batch){
+    for(const canvas of $('sliceRecordingList').querySelectorAll('.slice-compact-canvas'))canvas.draw?.();
+  }else{
+    const chart=$('slicePlot').querySelector('.plot');
+    const i=chart?.data?.findIndex(t=>t.meta==='slice-source-events')??-1;
+    if(i>=0&&window.Plotly)Plotly.restyle(chart,{visible:sliceEventsVisible},[i]).catch(()=>{});
+  }
+};
 function sliceSelectionIntervals(){
   return slicePlans[3]?.intervals??[];
 }
@@ -2646,9 +2675,10 @@ async function drawSliceChart(){
   if(!data){holder.replaceChildren(el('div','empty',snapshot?.error??'Calculating preview…'));return;}
   let chart=holder.querySelector('.plot');
   if(!chart){chart=el('div','plot');holder.append(chart);}
-  const layout=themeLayout('Elapsed time (h)','Z-score');
+  const view={start:range[0]-info.raw_first,end:range[1]-info.raw_first,span:range[1]-range[0]};
+  const layout=themeLayout('Elapsed time ('+sliceAxisUnit(view).label+')','Z-score');
   layout.margin={l:54,r:54,t:34,b:42};
-  const ticks=sliceHourTicks({start:range[0]-info.raw_first,end:range[1]-info.raw_first,span:range[1]-range[0]});
+  const ticks=sliceTimeTicks(view);
   layout.xaxis={...layout.xaxis,range,autorange:false,tickmode:'array',tickvals:ticks.map(t=>info.raw_first+t.seconds),ticktext:ticks.map(t=>t.label)};
   const qcColor=document.documentElement.dataset.theme==='light'?'#416cb6':'#83aaf0';
   layout.yaxis2={overlaying:'y',side:'right',title:{text:'QC',font:{color:qcColor}},range:[0,100],fixedrange:true,dtick:25,showgrid:false,tickfont:{color:qcColor},zeroline:false};
@@ -2658,9 +2688,9 @@ async function drawSliceChart(){
   layout.showlegend=true;layout.dragmode='zoom';
   const {groups}=call('slice_event_groups');
   const selected=sliceWorkflow.events?$('sliceEventChannel').value:'';
-  const times=sliceRetainedEventTimes(groups,sliceSelectionIntervals(),selected?[selected]:null,range);
+  const times=sliceRetainedEventTimes(groups,sliceSelectionIntervals(),selected?[selected]:null);
   const x=[],y=[];for(const t of times){x.push(t,t,null);y.push(0,1,null);}
-  const events={x,y,type:'scatter',mode:'lines',name:selected||'Events',yaxis:'y3',line:{color:'#f4a340',width:1},opacity:.32,hovertemplate:'Event · %{x:.2f} s<extra></extra>'};
+  const events={x,y,type:'scatter',mode:'lines',name:selected||'Events',yaxis:'y3',line:{color:'#ff9229',width:1.3},opacity:.78,meta:'slice-source-events',visible:sliceEventsVisible,showlegend:false,hovertemplate:'Event · %{x:.2f} s<extra></extra>'};
   const trace=plotSeries(data);
   trace[0].name='Processed Z';trace[0].line.width=1.25;
   const limits=FPVizEngine.traceRange(data.series.map(s=>({limits:s.limits})),'auto');
@@ -2671,7 +2701,7 @@ async function drawSliceChart(){
     {displaylogo:false,responsive:true,displayModeBar:false,doubleClick:'reset'});
   previewDraws.set(chart,pending);await pending;
   if(!chart.isConnected||request!==sliceChartRequest)return;
-  // Keep elapsed-hour labels readable when the optional detail plot is
+  // Keep elapsed-time labels readable when the optional detail plot is
   // manually zoomed between the preset windows. Tick-only relayouts do
   // not trigger another update.
   if(!chart.sliceHourAxisBound){
@@ -2680,8 +2710,8 @@ async function drawSliceChart(){
       if(!('xaxis.range[0]' in change)&&!('xaxis.range' in change)&&!change['xaxis.autorange'])return;
       const first=info?.raw_first,visible=chart.layout?.xaxis?.range;
       if(!Number.isFinite(first)||!visible?.every(Number.isFinite)||visible[1]<=visible[0])return;
-      const labels=sliceHourTicks({start:visible[0]-first,end:visible[1]-first,span:visible[1]-visible[0]});
-      Plotly.relayout(chart,{'xaxis.tickvals':labels.map(t=>first+t.seconds),'xaxis.ticktext':labels.map(t=>t.label)}).catch(()=>{});
+      const view={start:visible[0]-first,end:visible[1]-first,span:visible[1]-visible[0]},labels=sliceTimeTicks(view);
+      Plotly.relayout(chart,{'xaxis.tickvals':labels.map(t=>first+t.seconds),'xaxis.ticktext':labels.map(t=>t.label),'xaxis.title.text':'Elapsed time ('+sliceAxisUnit(view).label+')'}).catch(()=>{});
     });
   }
 }
@@ -2690,10 +2720,15 @@ function slicePlanKey(plan){return plan?JSON.stringify(plan.intervals):'';}
 function drawSliceBadges(){
   const channel=Number($('sliceDisplayChannel').value)||0;
   const comparison=$('singleSliceScores');comparison.replaceChildren();
-  for(const [name,plan] of [['Full',slicePlans[0]],['Slice',slicePlans[3]]]){
-    const score=sliceSnapshots.get(slicePlanKey(plan))?.reports?.[channel]?.score?.value;
-    const badge=el('span','slice-row-badge',name+' '+(score??'—'));
-    badge.dataset.level=score==null?'unscored':score>=80?'good':score>=60?'fair':'poor';comparison.append(badge);
+  const full=sliceSnapshots.get(slicePlanKey(slicePlans[0]))?.reports?.[channel]?.score?.value;
+  const sliced=sliceSnapshots.get(slicePlanKey(slicePlans[3]))?.reports?.[channel]?.score?.value;
+  const change=sliceScoreComparison(full,sliced);
+  for(const [name,score] of [['Full',full],['Slice',sliced]]){
+    const current=name==='Slice';
+    const badge=el('span','slice-row-badge',name+' '+(score??'—')+(current?change.suffix:''));
+    badge.dataset.level=current?change.level:Number.isFinite(score)?'full':'unscored';
+    badge.title=current?change.detail:'Full-recording QC / 100';
+    comparison.append(badge);
   }
   const active=[sliceIsAllData(),!!(sliceWorkflow.trimStart||sliceWorkflow.trimEnd||sliceWorkflow.trimStop!=null||sliceWorkflow.legacyKeep?.length),!!(sliceWorkflow.autoQC||sliceWorkflow.artifacts.length),!!sliceWorkflow.events];
   for(let i=0;i<4;i++){
@@ -5941,8 +5976,8 @@ update();
 render();
 </script>
 <script src="qc-report.js?v=0.44.29"></script>
-<script src="batch-ui.js?v=0.45.10"></script>
-<script src="guide.js?v=0.45.10"></script>
+<script src="batch-ui.js?v=0.45.11"></script>
+<script src="guide.js?v=0.45.11"></script>
 <script id="firefox-folder-note-script">
 if (/\bFirefox\/\d+/i.test(navigator.userAgent)) {
   document.querySelectorAll('[data-firefox-folder-note]').forEach(note => { note.hidden = false; });

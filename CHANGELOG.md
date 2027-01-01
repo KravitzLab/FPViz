@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.45.11
+- Slice Data: enlarge QC badges and color the sliced score by its change relative to full QC, with a signed point-change arrow.
+- Adapt time ticks to seconds, minutes or hours at the visible zoom; brighten all retained event markers and add a display-only Events toggle.
+- Compact Reset slice, Undo and Redo into the top sidebar row and remove the redundant Pre-Processing button.
+
 ## 0.45.10
 - Slice Data: check all recordings by default, select an individual trace or subset, and auto-apply each changed rule in background workers. Coalesce repeated edits and keep the last validated trace visible until recomputation succeeds.
 - Compare full and sliced QC per recording, with retained percentage and per-channel details on hover.
