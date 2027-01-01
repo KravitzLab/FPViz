@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.45.4
+
+- Fix staged previews after opening a preprocessed recording by copying channel metadata without the runtime artifact cache.
+
 ## 0.45.3
 
 - Replace Slice Data controls with four selectable, cumulative QC badges: all data, remove artifacts, time limits, and around events. Show independently refitted QC and retained fraction for each stage; keep one plot and timeline. Intersect event windows with the prior time and artifact filters, and commit only on Apply slice.

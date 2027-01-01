@@ -107,6 +107,8 @@ test('four stages intersect time and event filters, with no restoration of artif
 });
 test('stage previews refit independently and match the applied QC and clock',async()=>{
  const e=eFixture();process(e);
+ // Populate the live session's raw-artifact caches (including WeakMaps).
+ e('quality_data',{fitMethod:'fast'});e('raw_artifact_cache');
  const original=e('info'),audit=e('audit');
  const plans=e('slice_workflow_plans',{artifacts:[{start:230,end:250}],trimStart:30,trimEnd:30,events:{before:60,after:60,channels:['Input1','Input2']}});
  const snap=await e('slice_stage_preview',{ranges:plans[3].ranges,fitMethod:'fast'});

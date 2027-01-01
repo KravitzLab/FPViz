@@ -4030,7 +4030,7 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
     let bounds=fitWindow??{start:session.data.TimeStamp_Sec[0],end:null,fitMethod};
     if(plan.changed||!session.norm||session.log.length){
       copy=new Session();
-      Object.assign(copy,{raw:session.raw,rawInterval:session.rawInterval,name:session.name,scale:session.scale,channels:structuredClone(session.channels)});
+      Object.assign(copy,{raw:session.raw,rawInterval:session.rawInterval,name:session.name,scale:session.scale,channels:session.channels.map(({artifactHits,artifacts,...channel})=>structuredClone(channel))});
       for(const key of ['input','time_unit','channels','photometry_filter','bandpass_filter'])
         if(session.settings[key]!==undefined)copy.settings[key]=structuredClone(session.settings[key]);
       copy.reset();
