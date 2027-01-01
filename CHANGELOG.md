@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.45.27
+- Move the history buttons before Show events, the clock switches to the right, and cursor coordinates below the traces. Narrow the slicing sidebar.
+- Include in analysis checkboxes now control downstream views, batch operations, and exports; excluded traces and QC badges are dimmed. Filename editing focus is independent of analysis inclusion.
+
 ## 0.45.26
 - Make the Trim data card the toggle, with a green fill for active trimming; add Trim to view to retain the exact shared viewport.
 - When Auto-zoom is enabled, manual removal and its history refit only when the committed global retained bounds change, including unchecked recordings.

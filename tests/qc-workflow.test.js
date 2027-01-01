@@ -20,8 +20,8 @@ test('a single plot and top selection timeline are used, with advanced controls 
  assert.doesNotMatch(slice,/qcNextTracking|sliceUseVisible/);
  assert.match(slice,/id="sliceTrimStart"[^>]+step="5"/);
  assert.match(slice,/id="sliceTrimEnd"[^>]+step="5"/);
- assert.ok(slice.indexOf('id="undoSlice"')<slice.indexOf('id="sliceStep1"'));
- assert.ok(slice.indexOf('id="redoSlice"')<slice.indexOf('id="sliceStep1"'));
+ assert.ok(slice.indexOf('id="sliceAllData"')<slice.indexOf('id="undoSlice"'));
+ assert.ok(slice.indexOf('id="undoSlice"')<slice.indexOf('id="redoSlice"')&&slice.indexOf('id="redoSlice"')<slice.indexOf('id="sliceShowEvents"'));
  assert.match(slice,/<option value="60" selected>±1 min<\/option>/);
  assert.doesNotMatch(slice,/qcArtifactReviews|sliceEventDetails/);
 });
@@ -353,7 +353,7 @@ test('a rejected event workflow stays visible in controls and can be undone with
  ctx.queueSliceWorkflow(row,previous);
  assert.equal(row.sliceError,null);assert.equal(row.sliceRejectedWorkflow,null);assert.equal(row.state,'done');
  assert.match(js,/if\(row\.sliceError\)throw Error\('Excluded from analysis:/);
- assert.match(js,/batchOrder\(\)\.filter\(row=>!row\.sliceError\)/);
+ assert.match(js,/batchOrder\(\)\.filter\(row=>row\.sliceIncluded!==false&&!row\.sliceError\)/);
  assert.match(js,/if\(blocked\)\{\s*body\.classList\.add\('slice-blocked'\)/);
 });
 
@@ -374,7 +374,7 @@ test('slicing controls are independent of the always-on direct removal cursor an
  assert.doesNotMatch(slice,/id="sliceTrimRule"/);
  assert.doesNotMatch(slice,/id="sliceToggle2"/);
  assert.match(slice,/<button[^>]*id="sliceToggle3"[^>]*aria-pressed="false"/);
- assert.match(slice,/id="sliceSelectAll" type="checkbox"[^>]*aria-label="Select all recordings"/);
+ assert.match(slice,/id="sliceSelectAll" type="checkbox"[^>]*aria-label="Include all recordings in analysis"/);
  assert.doesNotMatch(slice,/id="sliceSelectNone"/);
  assert.match(slice,/<label>Retain <select id="sliceEventWindow"/);
  assert.ok(slice.indexOf('id="sliceRezero"')>slice.indexOf('id="sliceViewControls"'));
@@ -387,7 +387,9 @@ test('slicing controls are independent of the always-on direct removal cursor an
  assert.doesNotMatch(slice,/id="sliceDragHint"/);
  assert.ok(slice.indexOf('id="sliceAutoZoom"')>slice.indexOf('id="sliceRezero"'));
  assert.match(slice,/<div class="slice-clock-controls">[\s\S]*?id="sliceRezero"[\s\S]*?id="sliceAutoZoom"/);
- assert.ok(slice.indexOf('id="sliceCursor"')>slice.indexOf('id="sliceViewNext"'));
+ assert.ok(slice.indexOf('id="sliceRezero"')>slice.indexOf('id="sliceViewNext"'));
+ assert.ok(slice.indexOf('id="sliceCursor"')>slice.indexOf('id="slicePlot"'));
+ assert.match(slice,/<button id="sliceShowEvents"[^>]*>Show events<\/button>/);
  assert.match(css,/grid-row:1\/3;grid-column:1/);
  assert.ok(slice.indexOf('class="slice-window-buttons"')<slice.indexOf('id="sliceShowEvents"'));
  assert.doesNotMatch(css,/border-left:3px solid var\(--slice-trace-color\)/);
@@ -630,4 +632,33 @@ test('manual cuts only auto-zoom on a committed change of shared extent, includi
  ctx.flushBatchSliceAutoZoom();assert.deepEqual(JSON.parse(JSON.stringify(zooms.at(-1))),{start:0,end:5000});
  ctx.sliceAutoZoomEnabled=false;ctx.requestBatchSliceAutoZoom([long],true);set(long,[[100,2900]]);
  ctx.flushBatchSliceAutoZoom();assert.equal(zooms.length,2);
+});
+
+test('analysis inclusion is independent of filename focus and applies to every downstream stage',()=>{
+ const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
+ const first={sliceIncluded:true},second={sliceIncluded:true},third={sliceIncluded:false};
+ const batch={rows:[first,second,third]};const nodes={sliceSelectAll:{},sliceEditScope:{}};
+ const ctx=vm.createContext({batch,stage:'slice',busy:false,structuredClone,$:id=>nodes[id],syncBatchSliceFields(){},updateBatchAutoSliceControls(){}});
+ vm.runInContext(js.slice(js.indexOf('function batchSliceTargets('),js.indexOf('function rowSliceWorkflow('))+js.slice(js.indexOf('function refreshSliceSelectionAppearance('),js.indexOf('function queueSliceWorkflow(')),ctx);
+ const members=value=>Array.from(value);
+ assert.deepEqual(members(ctx.batchSliceTargets()),[first,second]);
+ ctx.editSliceRecording(third);
+ assert.deepEqual(members(ctx.batchSliceTargets()),[third]);
+ assert.deepEqual(members(ctx.batchIncludedRows()),[first,second]);
+ ctx.editSliceRecording(third);
+ assert.deepEqual(members(ctx.batchSliceTargets()),[first,second]);
+ for(const stage of ['load','slice','quality','tracking','processing','peaks','events','perievent','export']){
+   ctx.stage=stage;
+   assert.deepEqual(members(ctx.batchStageRows()),['load','slice'].includes(stage)?batch.rows:[first,second]);
+   assert.equal(ctx.batchRowVisible(third),['load','slice'].includes(stage));
+ }
+ ctx.editSliceRecording(first);ctx.selectSliceTargets([]);
+ assert.equal(batch.sliceEditRow,null);
+ assert.deepEqual(members(ctx.batchIncludedRows()),[]);
+ assert.deepEqual(members(ctx.batchStageRows()),[]);
+ ctx.selectSliceTargets(batch.rows);
+ assert.deepEqual(members(ctx.batchStageRows()),batch.rows);
+ assert.match(js,/FPVizBatch.summaryCSV\(batchIncludedRows\(\)\)/);
+ assert.match(js,/const rows = batchIncludedRows\(\);\s*if\(!rows.length\)return;/);
+ assert.match(js,/batchStageRows\(\)\.slice\(\)/);
 });

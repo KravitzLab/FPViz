@@ -33,7 +33,7 @@ test('batch tracking click targets its own recording and does not trigger the pa
   const calls=[],ctx=vm.createContext({stage:'load',batch:{active:null},el,openQualityHelp:null,batchCharts:{remove(){}},
     formatPeakTime:()=>'',acquisitionNote:()=>'',channelOverview:()=>element(),
     miniChart:()=>element(),inspectRecording:async(...args)=>calls.push(args)});
-  vm.runInContext(part(batchSource,'function recordingName(','function renderBatch()'),ctx);
+  vm.runInContext(part(batchSource,'function batchRowVisible(','function rowSliceWorkflow(')+part(batchSource,'function recordingName(','function renderBatch()'),ctx);
   ctx.refreshBatchRow(row);
   const preview=row.card.children[1].children[0].children[1], button=preview.children[0];
   assert.equal(button.tag,'button');assert.match(button['aria-label'],/Open tracking: example/);

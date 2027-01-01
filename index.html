@@ -869,7 +869,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media(max-width:460px){.slice-score-row{gap:5px}.slice-score-tile{padding:5px 7px}.slice-stage-label{font-size:12px}.slice-tile-score{gap:5px}.slice-tile-controls{gap:5px}.slice-tile-controls label{font-size:11px}.slice-actions{margin-left:0}}
 </style>
 <link rel="stylesheet" href="guide.css?v=0.45.22">
-<link rel="stylesheet" href="batch.css?v=0.45.26">
+<link rel="stylesheet" href="batch.css?v=0.45.27">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body class="fpviz-welcome">
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -880,7 +880,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.45.26</span>
+      <span id="appVersion">v0.45.27</span>
       <button type="button" id="kl-feedback-open" aria-haspopup="dialog" aria-controls="kl-feedback-dialog">Submit feedback</button> <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -1179,9 +1179,10 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 </section>
 <section class="section" id="slice">
   <aside class="slice-card" id="qcExclusions" aria-label="Slicing controls">
+    <button id="sliceEditScope" type="button" hidden title="Return to shared editing for included recordings">Edit all included</button>
     <div class="slice-score-row" id="sliceScores" aria-label="Cumulative slicing steps">
-      <div id="sliceStep0" class="slice-score-tile">
-        <div class="slice-tile-head slice-reset-head"><button id="sliceAllData" type="button" title="Restore all data for selected recordings">Reset slicing</button><div class="slice-history"><button id="undoSlice" type="button" title="Undo last slicing change">↶ Undo</button><button id="redoSlice" type="button" title="Redo last undone slicing change">↷ Redo</button></div></div>
+      <div id="sliceStep0" class="slice-score-tile" hidden>
+
         <div class="slice-tile-score"><span id="sliceBadge0" class="slice-badge">…</span><span id="sliceRetained0" class="hint"></span></div>
         
       </div>
@@ -1212,10 +1213,11 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   </aside>
   <div id="sliceWorkspace">
     <div id="sliceViewControls" class="slice-view-controls" hidden>
-      <label id="sliceSelectAllLabel" hidden title="Select or deselect all recordings for shared slicing"><input id="sliceSelectAll" type="checkbox" aria-label="Select all recordings" checked><span>All</span></label><strong id="sliceRecordingCount" hidden></strong><div id="singleSliceScores" class="slice-recording-scores" hidden></div>
-      <div class="slice-clock-controls"><label class="slice-auto-zoom" title="Keep each trace’s first retained sample at time zero, including after later front cuts. Trim uses this clock; original timestamps and exports remain unchanged. Turn off to restore the original clock."><span>Re-zero</span><span class="slice-switch"><input id="sliceRezero" type="checkbox" role="switch" aria-label="Re-zero"><span aria-hidden="true"></span></span></label><label class="slice-auto-zoom" title="Automatically fit the retained time range after slicing"><span>Auto-zoom</span><span class="slice-switch"><input id="sliceAutoZoom" type="checkbox" role="switch" aria-label="Auto-zoom" checked><span aria-hidden="true"></span></span></label></div>
+      <label id="sliceSelectAllLabel" hidden title="Include or exclude all recordings from further analysis and exports"><input id="sliceSelectAll" type="checkbox" aria-label="Include all recordings in analysis" checked><span>Include in analysis</span></label><strong id="sliceRecordingCount" hidden></strong><div id="singleSliceScores" class="slice-recording-scores" hidden></div>
+
       <div class="slice-window-buttons" role="group" aria-label="Shared trace time window">
-        <button id="sliceShowEvents" type="button" aria-pressed="true" title="Show or hide retained event markers (display only)">Events</button>
+        <div class="slice-history"><button id="sliceAllData" type="button" title="Restore all data for the editing scope">Reset slicing</button><button id="undoSlice" type="button" title="Undo last slicing change">↶ Undo</button><button id="redoSlice" type="button" title="Redo last undone slicing change">↷ Redo</button></div>
+        <button id="sliceShowEvents" type="button" aria-pressed="true" title="Show or hide retained event markers (display only)">Show events</button>
         <button id="sliceViewPrev" type="button" aria-label="Previous time window" title="Previous time window">‹</button>
         <button data-slice-span="300" type="button">5m</button>
         <button data-slice-span="900" type="button">15m</button>
@@ -1223,11 +1225,12 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
         <button data-slice-span="3600" type="button">1hr</button>
         <button data-slice-span="all" type="button" aria-pressed="true">All</button>
         <button id="sliceViewNext" type="button" aria-label="Next time window" title="Next time window">›</button>
-        <output id="sliceCursor" aria-label="Trace coordinates, elapsed time and Z-score" title="Nearest plotted photometry sample (time, Z-score)">(—, —)</output>
+
       </div>
+      <div class="slice-clock-controls"><label class="slice-auto-zoom" title="Keep each trace’s first retained sample at time zero, including after later front cuts. Trim uses this clock; original timestamps and exports remain unchanged. Turn off to restore the original clock."><span>Re-zero</span><span class="slice-switch"><input id="sliceRezero" type="checkbox" role="switch" aria-label="Re-zero"><span aria-hidden="true"></span></span></label><label class="slice-auto-zoom" title="Automatically fit the retained time range after slicing"><span>Auto-zoom</span><span class="slice-switch"><input id="sliceAutoZoom" type="checkbox" role="switch" aria-label="Auto-zoom" checked><span aria-hidden="true"></span></span></label></div>
     </div>
     <div id="sliceRecordingList" hidden></div>
-    <div id="sliceBatchHead" class="slice-batch-head" hidden><span id="sliceBatchProgress" class="hint" role="status"></span><button id="sliceBatchPause" type="button" hidden>Pause</button></div>
+
     <section id="sliceInspect">
     <div class="slice-timeline-head">
       <span id="sliceHint" class="hint" hidden>Drag to exclude artifacts in this recording</span>
@@ -1253,6 +1256,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
       <ul id="sliceRanges" class="slice-ranges" aria-label="Manual exclusions" hidden></ul>
     </details>
     </section>
+    <div class="slice-cursor-footer"><output id="sliceCursor" aria-label="Trace coordinates, elapsed time and Z-score" title="Nearest plotted photometry sample (time, Z-score)">(—, —)</output></div>
+    <div id="sliceBatchHead" class="slice-batch-head" hidden><span id="sliceBatchProgress" class="hint" role="status"></span><button id="sliceBatchPause" type="button" hidden>Pause</button></div>
   </div>
 </section>
 <section class="section" id="quality">
@@ -1743,7 +1748,7 @@ async function task(fn,msg){if(busy)return;busy=true;update();try{await fn();if(
 async function go(k){
   if(busy)return;
   // Switching to batch Pre-Processing always returns to the overview.
-  if(['quality','slice'].includes(k) && batch?.active){
+  if(batch?.active&&(['quality','slice'].includes(k)||(k!=='load'&&batch.active.sliceIncluded===false))){
     await task(async()=>{
       showStage(k);
       await batchOverview();
@@ -1905,7 +1910,7 @@ function hasSliceDraft(){
 function updateSliceControls(){
   if(batch&&stage==='slice'&&!batch.active){updateBatchAutoSliceControls();return;}
   $('qcExclusions').classList.remove('auto-batch-slice');
-  $('sliceSelectAllLabel').hidden=true;
+  $('sliceSelectAllLabel').hidden=true;$('sliceEditScope').hidden=true;
   const final=info?slicePlans[3]:null,dirty=hasSliceDraft();
   const invalid=!final||final.samples<6||!!sliceSnapshots.get(slicePlanKey(final))?.error||!!sliceRuleError;
   for(const id of ['sliceStart','sliceEnd','addSliceRange','sliceClearArtifacts','sliceTrimStart','sliceTrimEnd','sliceTrimLow','sliceTrimHigh','sliceTrimEnabled','sliceTrimToView','sliceAllData','sliceDisplayChannel'])$(id).disabled=busy||!info;
@@ -3735,7 +3740,7 @@ function openProcessingDialog(row=null,step='all'){
   const {state,original:opt}=edit;
   processingEdit={...edit,step};
   $('processingDialogTitle').textContent=({fit:'Bleaching fit',motion:'Reference correction',norm:'Z-score',filter:'Frequency filter'})[step]??'Processing settings';
-  $('processingDialogName').textContent=batch?.rows.length>1?'All '+batch.rows.length+' recordings':row?recordingName(row.record):info.name;
+  $('processingDialogName').textContent=batch?(batchIncludedRows().length===1?'1 included recording':'All '+batchIncludedRows().length+' included recordings'):row?recordingName(row.record):info.name;
   const steps=Math.max(1,Math.ceil((state.last-state.first)/300));
   for(const [id,start] of [['adjustFitStart',true],['adjustFitEnd',false]]){
     const select=$(id);select.replaceChildren();
@@ -3796,8 +3801,9 @@ function applyProcessingSettings(edit,opt){
     validateProcessingChoice(edit.state,opt,edit.row?.data.spectra?.[0]?.jitter);
     const changed=JSON.stringify(opt)!==JSON.stringify(edit.original);
     if(batch){
-      if(batch.rows.some(row=>row.state!=='done'))throw Error('Wait for all recordings to finish processing, then apply.');
-      const targets=batch.rows.filter(row=>row.data.info||row===batch.active);
+      const included=batchIncludedRows();
+      if(included.some(row=>row.state!=='done'))throw Error('Wait for included recordings to finish processing, then apply.');
+      const targets=included.filter(row=>!row.sliceError&&(row.data.info||row===batch.active));
       // Validate the entire batch first; never silently leave a trace using
       // different settings because its duration or sampling rate differs.
       for(const row of targets){
@@ -6323,8 +6329,8 @@ update();
 render();
 </script>
 <script src="qc-report.js?v=0.44.29"></script>
-<script src="batch-ui.js?v=0.45.26"></script>
-<script src="guide.js?v=0.45.26"></script>
+<script src="batch-ui.js?v=0.45.27"></script>
+<script src="guide.js?v=0.45.27"></script>
 <script id="firefox-folder-note-script">
 if (/\bFirefox\/\d+/i.test(navigator.userAgent)) {
   document.querySelectorAll('[data-firefox-folder-note]').forEach(note => { note.hidden = false; });

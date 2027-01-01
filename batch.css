@@ -438,12 +438,39 @@ main.batch-mode #loadStatus { margin:6px 0; }
 .slice-clock-controls{display:flex;align-items:center;gap:7px;flex:none}
 
 /* Muted blue distinguishes available history actions from disabled ones. */
-#qcExclusions :is(#sliceAllData,#undoSlice,#redoSlice):enabled{
+#sliceViewControls :is(#sliceAllData,#undoSlice,#redoSlice):enabled{
   background:color-mix(in srgb,#78a9e1 48%,var(--panel));
   border-color:color-mix(in srgb,#78a9e1 82%,var(--border));
   color:var(--text);
 }
-#qcExclusions :is(#sliceAllData,#undoSlice,#redoSlice):enabled:hover{
+#sliceViewControls :is(#sliceAllData,#undoSlice,#redoSlice):enabled:hover{
   background:color-mix(in srgb,#78a9e1 61%,var(--panel));
   border-color:#78a9e1;
+}
+
+/* Inclusion is a downstream analysis decision, separate from individual editing. */
+#qcExclusions #sliceStep0[hidden],#sliceEditScope[hidden]{display:none!important}
+#sliceEditScope{width:100%;margin:0 0 6px;font-size:11px;white-space:nowrap;color:var(--accent2)}
+.slice-recording.slice-unchecked .slice-recording-scores,
+.slice-recording.slice-unchecked .slice-recording-trace{filter:grayscale(1);opacity:.43}
+.slice-recording.slice-unchecked .slice-recording-head{opacity:1}
+#sliceViewControls .slice-window-buttons{justify-content:flex-start;flex:1 1 auto;margin-left:0;gap:4px}
+#sliceViewControls .slice-history{margin-left:0;gap:3px}
+#sliceViewControls .slice-history button{font-size:11px;padding:5px 6px}
+#sliceViewControls .slice-clock-controls{margin-left:auto}
+#sliceViewControls #sliceShowEvents{margin-right:3px}
+.slice-cursor-footer{display:flex;justify-content:flex-end;align-items:center;min-height:16px}
+@media(min-width:761px){
+  #slice.active,main.batch-mode #slice.active{grid-template-columns:minmax(185px,210px) minmax(0,1fr);gap:10px 12px}
+  #qcExclusions .slice-trim-fields{gap:3px}
+  #qcExclusions .slice-trim-fields label{font-size:11px;gap:2px}
+  #qcExclusions .slice-trim-fields input[type=number]{width:47px;padding:3px 2px}
+  #qcExclusions .slice-score-tile{padding:9px 7px}
+  #sliceViewControls .slice-clock-controls{gap:6px}
+  #sliceViewControls .slice-window-buttons button{padding-inline:6px}
+}
+@media(max-width:760px){
+  #sliceViewControls .slice-window-buttons{flex-basis:100%}
+  #sliceViewControls .slice-clock-controls{margin-left:auto}
+  #sliceSelectAllLabel{width:auto}
 }

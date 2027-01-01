@@ -183,10 +183,11 @@ test('batch QC plot waits for a recording outside the search filter and then use
   const start=source.indexOf('function openBatchQCPlot('),end=source.indexOf("$('batchQCPlot').onclick",start);
   const row=(path,state)=>({record:{path},state,data:{quality:[]}});
   const matching=row('match.csv','done'),hidden=row('hidden.csv','running');
-  const owner={rows:[matching,hidden]};
+  const excluded={...row('excluded.csv','running'),sliceIncluded:false};
+  const owner={rows:[matching,hidden,excluded]};
   let pending,opened=null,orderCalls=0;
-  const ctx=vm.createContext({batch:owner,batchOrder:()=>{orderCalls++;return [matching];},
-    FPVizQCPlot:{waitForBatch:(batch,ready)=>{assert.equal(batch,owner);pending=ready;return {};},
+  const ctx=vm.createContext({batch:owner,batchIncludedRows:()=>owner.rows.filter(r=>r.sliceIncluded!==false),batchOrder:()=>{orderCalls++;return [matching];},
+    FPVizQCPlot:{waitForBatch:(batch,ready)=>{assert.deepEqual(batch.rows,[matching,hidden]);pending=ready;return {};},
       open:(entries,scope)=>{opened={entries,scope};},batchPreview:()=>null}
   });
   vm.runInContext(source.slice(start,end)+'\nopenBatchQCPlot();',ctx);
@@ -197,6 +198,6 @@ test('batch QC plot waits for a recording outside the search filter and then use
   assert.equal(orderCalls,1);
   assert.equal(opened.entries.length,1);
   assert.equal(opened.entries[0].score.value,90);
-  assert.equal(opened.scope,'Matching recordings');
+  assert.equal(opened.scope,'Included recordings');
 });
 
