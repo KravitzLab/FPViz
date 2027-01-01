@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.45.17
+- Move Quick start into a prominent button at the right of the Load data navigation, and relabel the sample-data button.
+- Move recording names above plots, use shared Full / Slice / Kept column labels, and replace the artifact-drag instruction with a subtle hover tip.
+
 ## 0.45.16
 - Compact Trim data with the default-on Auto-zoom switch in its heading; rename Reset slicing and Remove data between events, and collapse event options into Settings (all events, ±1 minute).
 - Find artifacts is a read-only, full-resolution candidate search. Preview amber spans, then explicitly Remove; Restore disables the rule. Threshold, scope and workflow changes invalidate stale previews.

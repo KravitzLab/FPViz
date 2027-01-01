@@ -108,7 +108,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.45.16');
+      worker = new Worker('batch-worker.js?v=0.45.17');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -455,6 +455,9 @@ function renderBatchSliceList(){
   $('sliceInspect').hidden=true;
   $('sliceSelectAllLabel').hidden=false;
   syncBatchSliceFields();
+  const columns=el('div','slice-score-columns');
+  for(const label of ['Full','Slice','Kept'])columns.append(el('span','',label));
+  list.append(columns);
   for(const row of batch.rows){
     row.sliceCard=el('div','slice-recording');
     list.append(row.sliceCard);
@@ -792,7 +795,7 @@ function refreshSliceRecordingRow(row){
   for(const [label,quality] of [['Full',data.fullQuality?.reports],['Slice',blocked?null:data.quality]]){
     const value=lowest(quality);
     const detail=quality?.length>1?'Lowest channel · '+quality.map(q=>q.id+': '+(q.score?.value??'unscored')).join(' · '):'';
-    scores.append(sliceQCBadge(label,value,detail));
+    scores.append(sliceQCBadge(label,value,detail,false));
   }
   const percent=emptyEvent?0:blocked?null:ready?100*data.info.n/data.info.raw_n:null;
   scores.append(sliceRetention(percent));
@@ -804,7 +807,7 @@ function refreshSliceRecordingRow(row){
     scores.append(label);
   }
   if(pending)scores.title='Showing the last completed QC while the new slice is processing.';
-  title.append(check,head,scores);
+  title.append(check,scores);
   const body=el('div','slice-recording-body');
   if(blocked){
     body.classList.add('slice-blocked');
@@ -830,7 +833,9 @@ function refreshSliceRecordingRow(row){
       if(placeCompactSliceMark(mark,range.start,range.end,clock,view))body.append(mark);
     }
   }else body.append(el('div','slice-compact-empty',data.slicePreview?.error??''));
-  card.replaceChildren(title,body);
+  const trace=el('div','slice-recording-trace');
+  trace.append(head,body);
+  card.replaceChildren(title,trace);
 }
 // The batch sidebar never opens a full engine. The first checked
 // recording supplies its control values; every checked file is a target.

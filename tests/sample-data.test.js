@@ -70,3 +70,12 @@ test('background scheduling starts at DOM readiness and resumes on eligible visi
  document.visibilityState='visible';events.visibilitychange();assert.equal(jobs.length,1);await jobs.shift()();
  assert.deepEqual(calls,[false,true]);
 });
+
+test('quick start is a navigation action and the load-sample button is explicitly labeled',()=>{
+ const html=require('node:fs').readFileSync(require.resolve('../index.html'),'utf8');
+ const nav=html.slice(html.indexOf('<nav class="workflow-tabs"'),html.indexOf('</nav>',html.indexOf('<nav class="workflow-tabs"')));
+ assert.match(nav,/id="guideStart"[^>]*>New to FPViz\? Quick start/);
+ assert.match(html,/buildTabs\(tabBar,tabs,go,\$\('guideStart'\)\)/);
+ assert.match(html,/id="demoBtn"[^>]*><span>Don't have data yet\?<\/span><strong>Load Sample Data<\/strong>/);
+ assert.match(html,/\$\('guideStart'\)\.hidden=stage!=='load';\$\('guideOpen'\)\.hidden=stage==='load'/);
+});

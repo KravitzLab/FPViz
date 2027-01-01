@@ -405,3 +405,20 @@ test('read-only artifact previews are invalid if selection, processing, or rules
  row.sliceWorkflow.trimStart=300;assert.equal(ctx.batchArtifactSearchIsCurrent(search),false);row.sliceWorkflow.trimStart=0;
  row.data={};assert.equal(ctx.batchArtifactSearchIsCurrent(search),false);
 });
+
+test('compact stacked lanes use shared QC headings, label-free accessible badges, and names over the plots',()=>{
+ const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
+ const render=js.slice(js.indexOf('function renderBatchSliceList('),js.indexOf('function slicePreviewClock('));
+ assert.match(render,/\['Full','Slice','Kept'\]/);
+ const row=js.slice(js.indexOf('function refreshSliceRecordingRow('),js.indexOf('async function maybeAutoOpenSlice('));
+ assert.match(row,/sliceQCBadge\(label,value,detail,false\)/);
+ assert.match(row,/trace\.append\(head,body\);\s*card\.replaceChildren\(title,trace\)/);
+ const ctx=vm.createContext({el(tag,cls,txt){return {cls,txt,dataset:{},children:[],attrs:{},append(...nodes){this.children.push(...nodes)},setAttribute(k,v){this.attrs[k]=v;}};}});
+ vm.runInContext(html.slice(html.indexOf('function sliceQualityLevel('),html.indexOf('function sliceRetention(')),ctx);
+ const full=ctx.sliceQCBadge('Full',99,'',false),slice=ctx.sliceQCBadge('Slice',59,'',false);
+ assert.equal(full.children.length,1);
+ assert.equal(full.attrs['aria-label'],'Full QC 99/100 · Strong');
+ assert.equal(slice.attrs['aria-label'],'Slice QC 59/100 · Review');
+ assert.equal(ctx.sliceQCBadge('Full',99).children.length,2);
+ assert.match(html,/id="sliceDragHint"[^>]*title="Drag across a trace to exclude artifacts in that recording only\."[^>]*>ⓘ/);
+});
