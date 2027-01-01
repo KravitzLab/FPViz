@@ -12,6 +12,8 @@ test('Slice Data follows Load, contains artifact selection and precedes Pre-Proc
 test('a single plot and top selection timeline are used, with advanced controls collapsed',()=>{
  const slice=part('<section class="section" id="slice">','<section class="section" id="quality">');
  assert.equal((slice.match(/id="slicePlot"/g)||[]).length,1);
+ for(let i=0;i<4;i++)assert.ok(slice.includes('id="sliceStep'+i+'"'));
+ assert.match(html,/sliceStepLabels=\['All data','Remove artifacts','Time limits','Around events'\]/);
  assert.ok(slice.indexOf('id="sliceTimeline"')<slice.indexOf('id="slicePlot"'));
  assert.match(slice,/<details[^>]*id="sliceDetails">/);
  assert.match(slice,/<option value="60" selected>±1 min<\/option>/);
@@ -36,18 +38,19 @@ test('Apply never prompts even for already processed and tracked recordings, but
  const calls=[],ctx=vm.createContext({info:{fit:true,tracked:true,slice:{}},stage:'slice',qualityUndo:null,sliceEventReports:null,
  call:(op,args)=>{calls.push(op);return op==='preview_slice'?{samples:8,changed:true}:true;},
  confirm:()=>assert.fail('No confirmation after explicit Apply'),refreshInfo:async()=>{},resetSliceFields(){},setInitialTimes(){},resetTrackingInputs(){},render:async()=>{},processRecordingInner:async()=>calls.push('reprocess'),status(){}});
- vm.runInContext(part('async function applySlice(','$(\'sliceInclude\').onchange'),ctx);
+ vm.runInContext(part('async function applySlice(','async function commitSliceWorkflow('),ctx);
  await ctx.applySlice([{mode:'exclude',start:1,end:2}]);
  assert.deepEqual(calls,['preview_slice','set_slice','reprocess']);
  ctx.call=()=>({samples:2});await assert.rejects(ctx.applySlice([]),/at least six/);
 });
 test('selection suggestions remain drafts and preserve existing intervals',()=>{
- const controls={sliceSuggest:{},sliceExclude:{}};
- const ctx=vm.createContext({$:id=>controls[id],sliceRanges:[{mode:'include',start:1,end:10}],sliceSuggestions:()=>[{start:3,end:4},{start:3,end:4}],clearSliceEventScore(){},drawSliceRanges(){},redrawSliceSelections(){},applySlice(){assert.fail('Must not apply automatically');}});
+ const controls={sliceSuggest:{}};
+ const sliceWorkflow={artifacts:[],trimStart:60,events:{before:60,after:60}};
+ const ctx=vm.createContext({$:id=>controls[id],sliceWorkflow,sliceSuggestions:()=>[{start:3,end:4},{start:3,end:4}],editSliceWorkflow:edit=>edit(),applySlice(){assert.fail('Must not apply automatically');}});
  vm.runInContext(part("$('sliceSuggest').onclick=",'function spectralWindow('),ctx);
  controls.sliceSuggest.onclick();
- assert.equal(ctx.sliceRanges.length,2);
- assert.equal(ctx.sliceRanges[0].mode,'include');assert.equal(ctx.sliceRanges[1].mode,'exclude');
+ assert.equal(sliceWorkflow.artifacts.length,1);
+ assert.equal(sliceWorkflow.trimStart,60);assert.equal(sliceWorkflow.events.before,60);
 });
 test('timeline shading uses complement of the actual sample selection',()=>{
  const ctx=vm.createContext({info:{raw_first:0,raw_last:100}});

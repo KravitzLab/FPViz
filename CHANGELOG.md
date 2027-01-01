@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.45.3
+
+- Replace Slice Data controls with four selectable, cumulative QC badges: all data, remove artifacts, time limits, and around events. Show independently refitted QC and retained fraction for each stage; keep one plot and timeline. Intersect event windows with the prior time and artifact filters, and commit only on Apply slice.
+
 ## 0.45.2
 
 - Simplify Slice Data to one processed trace with local QC and source events on the original clock. Add a draggable keep/exclude timeline, symmetric event windows (default ±1 minute), compact before/after scores and optional precise range/QC settings. Suggestions remain drafts until Apply & rescore.

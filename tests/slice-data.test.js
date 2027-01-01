@@ -93,3 +93,27 @@ test('local QC overlay does not turn missing scores into zero or connect gaps',(
  assert.deepEqual(Array.from(regular.x),[0,119,null]);assert.deepEqual(Array.from(regular.y),[90,90,null]);
  assert.deepEqual(Array.from(low.x),[600,719,null]);assert.equal(low.yaxis,'y2');assert.equal(low.connectgaps,false);
 });
+
+test('four stages intersect time and event filters, with no restoration of artifacts',()=>{
+ const e=eFixture(),workflow={artifacts:[{start:100,end:110},{start:370,end:390}],trimStart:120,trimEnd:200,events:{before:60,after:60,channels:null}};
+ const [all,clean,trim,event]=e('slice_workflow_plans',workflow);
+ assert.equal(all.samples,7200);
+ assert.ok(all.samples>clean.samples&&clean.samples>trim.samples&&trim.samples>event.samples);
+ assert.deepEqual(event.intervals.map(r=>[r.start,r.end]),[[120,220],[340,369.9],[390.1,460]]);
+ assert.equal(e('slice_workflow_plans',{trimStart:99999})[3].samples,0);
+ assert.equal(e('slice_workflow_plans',{events:{before:60,after:60,channels:['missing']}})[3].samples,0);
+ const noEvents=e('slice_workflow_plans',{artifacts:workflow.artifacts,trimStart:120,trimEnd:200});
+ assert.equal(noEvents[2].samples,noEvents[3].samples);
+});
+test('stage previews refit independently and match the applied QC and clock',async()=>{
+ const e=eFixture();process(e);
+ const original=e('info'),audit=e('audit');
+ const plans=e('slice_workflow_plans',{artifacts:[{start:230,end:250}],trimStart:30,trimEnd:30,events:{before:60,after:60,channels:['Input1','Input2']}});
+ const snap=await e('slice_stage_preview',{ranges:plans[3].ranges,fitMethod:'fast'});
+ assert.ok(snap.reports[0].score.value!==null);
+ assert.deepEqual(e('info'),original);assert.equal(e('audit'),audit);
+ e('set_slice',{ranges:plans[3].ranges});process(e);
+ assert.equal(e('quality_data',{fitMethod:'fast'})[0].score.value,snap.reports[0].score.value);
+ assert.deepEqual(e('plots',{stage:'slice-processed',limit:8000})[0].series[0].x,snap.plots[0].series[0].x);
+ assert.ok(snap.plots[0].series[0].x.some(x=>x===null));
+});

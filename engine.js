@@ -4000,6 +4000,53 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
     return {groups,ranges,eventCount:times.length};
   }
 
+  // Each stage restricts the preceding selection. Never union time and event
+  // includes: doing so would restore data that an earlier stage removed.
+  function sliceWorkflowPlans(session, workflow={}) {
+    const time=session.raw.TimeStamp_Sec, first=time[0], last=time.at(-1);
+    const clean=(ranges,mode)=>ranges.map(({start,end})=>({mode,start:Math.max(first,start),end:Math.min(last,end)})).filter(r=>r.end>r.start);
+    const intersect=(a,b)=>a.flatMap(x=>b.map(y=>({mode:'include',start:Math.max(x.start,y.start),end:Math.min(x.end,y.end)})).filter(r=>r.end>r.start));
+    const artifacts=clean(workflow.artifacts??[],'exclude');
+    const full=[{mode:'include',start:first,end:last}];
+    const trimStart=Math.max(0,Number(workflow.trimStart)||0),trimEnd=Math.max(0,Number(workflow.trimEnd)||0);
+    const trimmed=clean([{start:first+trimStart,end:last-trimEnd}],'include');
+    const legacy=workflow.legacyKeep?.length?clean(workflow.legacyKeep,'include'):full;
+    const timeKeep=intersect(legacy,trimmed);
+    const make=(keep,exclude)=>!keep.length?[{mode:'exclude',start:first,end:last}]:
+      [...(keep.length===1&&keep[0].start===first&&keep[0].end===last?[]:keep),...exclude];
+    const eventKeep=workflow.events?intersect(timeKeep,sliceEventGroups(session,workflow.events).ranges):timeKeep;
+    return [[],artifacts,make(timeKeep,artifacts),make(eventKeep,artifacts)].map(ranges=>({
+      ranges,...session.previewSlice({ranges,intervals:true})
+    }));
+  }
+
+  // Independent, disposable processing session. The raw arrays are shared
+  // read-only; fit, selection, tracking, exports and audit of the live session
+  // remain untouched until the user explicitly applies the final selection.
+  async function sliceStagePreview(session,{ranges=[],fitMethod='legacy',method='ols',percentile=25,windowSeconds=120,fitWindow=null}={},fitInBackground) {
+    const plan=session.previewSlice({ranges});
+    if(plan.samples<6)return {reports:[],local:[],plots:[],error:'Not enough retained samples.'};
+    let copy=session;
+    let bounds=fitWindow??{start:session.data.TimeStamp_Sec[0],end:null,fitMethod};
+    if(plan.changed||!session.norm||session.log.length){
+      copy=new Session();
+      Object.assign(copy,{raw:session.raw,rawInterval:session.rawInterval,name:session.name,scale:session.scale,channels:structuredClone(session.channels)});
+      for(const key of ['input','time_unit','channels','photometry_filter','bandpass_filter'])
+        if(session.settings[key]!==undefined)copy.settings[key]=structuredClone(session.settings[key]);
+      copy.reset();
+      copy.setSlice({ranges});
+      bounds={start:copy.data.TimeStamp_Sec[0],end:null,fitMethod};
+      await copy.prepareFits(bounds,fitInBackground);
+      copy.debleach(bounds);
+      copy.correct({method});
+      copy.normalize({start:bounds.start,end:null,percentile,defaultFilter:true});
+    }
+    const reports=qualityData(copy,{...bounds,percentile}).map(c=>({
+      id:c.id,label:c.label,score:c.score,suggestions:c.suggestions.map(artifactReviewRange)
+    }));
+    return {reports,local:sliceQC(copy,{windowSeconds}),plots:plots(copy,{stage:'slice-processed',limit:8000})};
+  }
+
   // QC-only preview on the currently processed data. Selection is temporary:
   // raw clocks, fit, audit trail and analysis state are never changed.
   function sliceQC(session,{ranges=null,windowSeconds=120}={}) {
@@ -4562,6 +4609,8 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
       preview_slice: args => session.previewSlice(args),
       slice_event_groups: args => sliceEventGroups(session,args),
       slice_qc: args => sliceQC(session,args),
+      slice_workflow_plans: workflow => sliceWorkflowPlans(session,workflow),
+      slice_stage_preview: args => sliceStagePreview(session,args,fitInBackground),
       set_slice: args => session.setSlice(args),
       splice: args => session.splice(args),
       reset: () => session.reset(),

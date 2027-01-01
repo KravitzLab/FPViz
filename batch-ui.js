@@ -328,6 +328,7 @@ function saveDetail(processingSettings=null) {
   if (!batch.active) return;
   const row = batch.active, options = {...detailOptions(),...(processingSettings??{})};
   row.sliceUndo=qualityUndo;
+  row.sliceWorkflow=structuredClone(appliedSliceWorkflow);
   if (JSON.stringify(options) !== batch.initial || row.attachmentsChanged) {
     enqueueRecord(row, options);
     row.attachmentsChanged = false;
