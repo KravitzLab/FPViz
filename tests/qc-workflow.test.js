@@ -750,3 +750,12 @@ test('the trace scroll pane alone contains the recording cards and the shared ax
  assert.doesNotMatch(html,/FPViz · Research preview/);
  assert.match(html,/\.workflow-tabs #guideOpen \{ margin-inline-start:auto; \}/);
 });
+
+test('the batch slice toolbar uses short labels and keeps all control groups on one desktop row',()=>{
+ const css=fs.readFileSync(require.resolve('../batch.css'),'utf8');
+ assert.match(html,/id="sliceSelectAll"[^>]*><span>Include<\/span>/);
+ assert.match(html,/id="sliceSortLabel"[^>]*>Sort <select/);
+ assert.match(css,/#sliceSelectAllLabel\{width:auto;[^}]*gap:5px/);
+ assert.match(css,/main\.batch-mode #sliceViewControls\{flex-wrap:nowrap;[^}]*overflow-x:auto/);
+ assert.match(css,/main\.batch-mode #sliceViewControls \.slice-window-buttons\{flex:1 0 auto;flex-wrap:nowrap/);
+});

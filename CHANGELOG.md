@@ -1,5 +1,8 @@
 # FPViz changelog
 
+## 0.45.32
+- Compact Slice Data toolbar into a single desktop row, shortening Include and Sort labels without changing their functions.
+
 ## 0.45.31
 - Add display-only sort options for Slice Data (load order, filename, Full/Slice QC, retained percentage and inclusion).
 - Scroll only the stacked trace lanes when they exceed the available height; keep sidebar, toolbar, column headers and aligned shared time axis stationary. Remove the site-wide research preview footer.

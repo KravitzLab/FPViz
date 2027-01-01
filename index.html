@@ -843,7 +843,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media(max-width:460px){.slice-score-row{gap:5px}.slice-score-tile{padding:5px 7px}.slice-stage-label{font-size:12px}.slice-tile-score{gap:5px}.slice-tile-controls{gap:5px}.slice-tile-controls label{font-size:11px}.slice-actions{margin-left:0}}
 </style>
 <link rel="stylesheet" href="guide.css?v=0.45.22">
-<link rel="stylesheet" href="batch.css?v=0.45.31">
+<link rel="stylesheet" href="batch.css?v=0.45.32">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -854,7 +854,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.45.31</span>
+      <span id="appVersion">v0.45.32</span>
       <button type="button" id="kl-feedback-open" aria-haspopup="dialog" aria-controls="kl-feedback-dialog">Submit feedback</button> <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -1183,7 +1183,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   </aside>
   <div id="sliceWorkspace">
     <div id="sliceViewControls" class="slice-view-controls" hidden>
-      <label id="sliceSelectAllLabel" hidden title="Include or exclude all recordings from further analysis and exports"><input id="sliceSelectAll" type="checkbox" aria-label="Include all recordings in analysis" checked><span>Include in analysis</span></label><strong id="sliceRecordingCount" hidden></strong><div id="singleSliceScores" class="slice-recording-scores" hidden></div>
+      <label id="sliceSelectAllLabel" hidden title="Include or exclude all recordings from further analysis and exports"><input id="sliceSelectAll" type="checkbox" aria-label="Include all recordings in analysis" checked><span>Include</span></label><strong id="sliceRecordingCount" hidden></strong><div id="singleSliceScores" class="slice-recording-scores" hidden></div>
 
       <div class="slice-window-buttons" role="group" aria-label="Shared trace time window">
         <div class="slice-history"><button id="sliceAllData" type="button" title="Restore all data for the editing scope">Reset slicing</button><button id="undoSlice" type="button" title="Undo last slicing change">↶ Undo</button><button id="redoSlice" type="button" title="Redo last undone slicing change">↷ Redo</button></div>
@@ -1197,7 +1197,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
         <button id="sliceViewNext" type="button" aria-label="Next time window" title="Next time window">›</button>
 
       </div>
-      <div class="slice-clock-controls"><label id="sliceSortLabel" class="slice-sort-control" hidden>Sort by <select id="sliceSort" aria-label="Sort displayed recordings" title="Change display order without changing analysis inclusion"><option value="input">Load order</option><option value="name">Filename</option><option value="full-desc">Full QC ↓</option><option value="full-asc">Full QC ↑</option><option value="slice-desc">Slice QC ↓</option><option value="slice-asc">Slice QC ↑</option><option value="kept-desc">Kept ↓</option><option value="kept-asc">Kept ↑</option><option value="included">Included first</option></select></label><label class="slice-auto-zoom" title="Keep each trace’s first retained sample at time zero, including after later front cuts. Trim uses this clock; original timestamps and exports remain unchanged. Turn off to restore the original clock."><span>Auto-zero</span><span class="slice-switch"><input id="sliceRezero" type="checkbox" role="switch" aria-label="Auto-zero" checked><span aria-hidden="true"></span></span></label><label class="slice-auto-zoom" title="Automatically fit the retained time range of included recordings"><span>Auto-zoom</span><span class="slice-switch"><input id="sliceAutoZoom" type="checkbox" role="switch" aria-label="Auto-zoom" checked><span aria-hidden="true"></span></span></label></div>
+      <div class="slice-clock-controls"><label id="sliceSortLabel" class="slice-sort-control" hidden>Sort <select id="sliceSort" aria-label="Sort displayed recordings" title="Change display order without changing analysis inclusion"><option value="input">Load order</option><option value="name">Filename</option><option value="full-desc">Full QC ↓</option><option value="full-asc">Full QC ↑</option><option value="slice-desc">Slice QC ↓</option><option value="slice-asc">Slice QC ↑</option><option value="kept-desc">Kept ↓</option><option value="kept-asc">Kept ↑</option><option value="included">Included first</option></select></label><label class="slice-auto-zoom" title="Keep each trace’s first retained sample at time zero, including after later front cuts. Trim uses this clock; original timestamps and exports remain unchanged. Turn off to restore the original clock."><span>Auto-zero</span><span class="slice-switch"><input id="sliceRezero" type="checkbox" role="switch" aria-label="Auto-zero" checked><span aria-hidden="true"></span></span></label><label class="slice-auto-zoom" title="Automatically fit the retained time range of included recordings"><span>Auto-zoom</span><span class="slice-switch"><input id="sliceAutoZoom" type="checkbox" role="switch" aria-label="Auto-zoom" checked><span aria-hidden="true"></span></span></label></div>
     </div>
     <div id="sliceRecordingList" hidden></div>
 
@@ -6311,7 +6311,7 @@ render();
 </script>
 <script src="qc-report.js?v=0.44.29"></script>
 <script src="batch-ui.js?v=0.45.31"></script>
-<script src="guide.js?v=0.45.31"></script>
+<script src="guide.js?v=0.45.32"></script>
 <script id="firefox-folder-note-script">
 if (/\bFirefox\/\d+/i.test(navigator.userAgent)) {
   document.querySelectorAll('[data-firefox-folder-note]').forEach(note => { note.hidden = false; });
