@@ -276,16 +276,18 @@ test('dragging to reject an artifact edits only that recording, even while other
  const original={...empty(),trimStart:30,trimEnabled:true,events:{before:60,after:60},autoArtifact:{threshold:15},artifacts:[{start:150,end:160}]};
  second.sliceWorkflow=original;
  const batch={rows:[first,second,third]};let refreshed=[];
- const ctx=vm.createContext({batch,sliceAutoZoomEnabled:true,structuredClone,emptySliceWorkflow:empty,workflowFromRanges:empty,syncBatchSliceFields(){},updateBatchAutoSliceControls(){},updateBatchControls(){},pumpBatch(){},refreshSliceRecordingRow:r=>refreshed.push(r)});
+ const ctx=vm.createContext({batch,sliceRezero:false,sliceAutoZoomEnabled:true,structuredClone,emptySliceWorkflow:empty,workflowFromRanges:empty,syncBatchSliceFields(){},updateBatchAutoSliceControls(){},updateBatchControls(){},pumpBatch(){},refreshSliceRecordingRow:r=>refreshed.push(r)});
  vm.runInContext(js.slice(js.indexOf('function batchSliceTargets('),js.indexOf('function syncBatchSliceFields(')),ctx);
  vm.runInContext(js.slice(js.indexOf('function queueSliceWorkflow('),js.indexOf('function refreshBatchSliceEventOptions(')),ctx);
+ vm.runInContext(part('function sliceDisplayOrigin(', 'function sliceViewState(')+part('function sliceRetainedExtent(', 'function zoomToRetainedSlice('),ctx);
  assert.equal(ctx.addBatchSliceArtifact(second,400,425),true);
  assert.deepEqual(second.sliceDesired.workflow,{...original,artifacts:[{start:150,end:160},{start:400,end:425}]});
  assert.deepEqual(original.artifacts,[{start:150,end:160}]);
  assert.equal(first.sliceDesired,undefined);assert.equal(third.sliceDesired,undefined);
  assert.deepEqual(batch.rows.map(r=>r.sliceIncluded),[true,true,false]);
  assert.deepEqual(refreshed,[second]);assert.equal(batch.sliceUndoStack[0].length,1);
- assert.equal(batch.sliceAutoZoomPending,null); // manual exclusion leaves the viewport alone
+ assert.deepEqual(JSON.parse(JSON.stringify(batch.sliceAutoZoomPending.extentBefore)),{start:0,end:900}); // conditional zoom waits for actual bounds
+ assert.equal(batch.sliceUndoStack[0].extentAutoZoom,true);
  assert.equal(ctx.addBatchSliceArtifact(second,401,424),false);
  assert.equal(ctx.addBatchSliceArtifact(second,1200,1220),false);
  assert.equal(ctx.addBatchSliceArtifact(second,NaN,800),false);
@@ -367,7 +369,9 @@ test('slicing controls are independent of the always-on direct removal cursor an
  const css=fs.readFileSync(require.resolve('../batch.css'),'utf8');
  assert.match(slice,/id="sliceAutoZoom" type="checkbox" role="switch"[^>]*checked/);
  assert.equal((slice.match(/role="switch"/g)||[]).length,2);
- assert.match(slice,/<span id="sliceToggle1"[^>]*>Trim data/);
+ assert.match(slice,/<button[^>]*id="sliceToggle1"[^>]*aria-pressed="false"[^>]*>Trim data/);
+ assert.match(slice,/<button id="sliceTrimToView"[^>]*>Trim to view/);
+ assert.doesNotMatch(slice,/id="sliceTrimRule"/);
  assert.doesNotMatch(slice,/id="sliceToggle2"/);
  assert.match(slice,/<button[^>]*id="sliceToggle3"[^>]*aria-pressed="false"/);
  assert.match(slice,/id="sliceSelectAll" type="checkbox"[^>]*aria-label="Select all recordings"/);
@@ -466,11 +470,11 @@ test('a shared 0–60 minute trim after re-zero translates each selected file on
  assert.equal(b.sliceDesired.workflow.trimStart,600);
  assert.equal(b.sliceDesired.workflow.trimStop,4200);
  assert.equal(ctx.addBatchSliceArtifact(a,2200,2500),true);
- assert.equal(batch.sliceAutoZoomPending,null);
+ assert.ok(batch.sliceAutoZoomPending);assert.equal(batch.sliceAutoZoomPending.extentBefore,undefined);
  assert.equal(a.sliceDesired.workflow.trimStart,2100);
  assert.equal(a.sliceDesired.workflow.trimStop,5700);
- ctx.batchSliceHistory(false);assert.equal(batch.sliceAutoZoomPending,null);
- ctx.batchSliceHistory(true);assert.equal(batch.sliceAutoZoomPending,null);
+ ctx.batchSliceHistory(false);assert.ok(batch.sliceAutoZoomPending);
+ ctx.batchSliceHistory(true);assert.ok(batch.sliceAutoZoomPending);
  // Undo restores the earlier applied origin. Reset restores raw time.
  a.data.info={...a.data.info,slice:{periods:[{start_s:1900,end_s:5500}]}};
  assert.equal(ctx.sliceClockOrigin(a.data.info),1900);
@@ -591,4 +595,39 @@ test('slice switch and cursor reflect the displayed clock and trace, and transie
  assert.equal(nodes.sliceCursor.textContent,'(5.0 m, 2.1 Z)');assert.equal(nodes.sliceCursor.style.color,'#8ab4ff');
  ctx.updateSliceCursor(301,2.14,{span:400},'#f4bc70');assert.equal(nodes.sliceCursor.style.color,'#f4bc70');
  ctx.updateSliceCursor();assert.equal(nodes.sliceCursor.textContent,'(—, —)');assert.equal(nodes.sliceCursor.style.color,'');
+});
+
+test('Trim to view applies exact elapsed bounds without snapping, using existing shared or single workflow',()=>{
+ const controls={sliceTrimToView:{disabled:false}},calls=[];
+ const batch={active:null};
+ const ctx=vm.createContext({batch,busy:false,$:id=>controls[id],sliceViewState:()=>({view:{start:317.25,end:917.25,span:600}}),editBatchSliceWorkflow:(...args)=>calls.push([args[1],Array.from(args[2])]),setTrim:(...args)=>calls.push(args),editSliceWorkflow:fn=>fn()});
+ vm.runInContext(part('function commitTrimBounds(', "for(const [id,which] of [['sliceTrimStart'"),ctx);
+ controls.sliceTrimToView.onclick();
+ assert.deepEqual(calls,[['trim',[317.25,917.25]]]);
+ ctx.batch=null;controls.sliceTrimToView.onclick();
+ assert.deepEqual(calls[1],[317.25,917.25]);
+ controls.sliceTrimToView.disabled=true;controls.sliceTrimToView.onclick();assert.equal(calls.length,2);
+ assert.match(html,/\$\('sliceStep1'\)\.onclick=event=>\{[\s\S]*?closest\('button,input,label,select,textarea,details,\.slice-trim-slider'\)/);
+});
+test('manual cuts only auto-zoom on a committed change of shared extent, including unchecked traces and undo',()=>{
+ const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
+ const make=(duration,checked=true)=>({state:'done',sliceReady:true,sliceIncluded:checked,data:{info:{raw_first:100,raw_last:100+duration}}});
+ const long=make(5000),short=make(4000,false),batch={rows:[long,short]},zooms=[];
+ const ctx=vm.createContext({batch,busy:false,sliceAutoZoomEnabled:true,sliceRezero:false,zoomToRetainedSlice:rows=>zooms.push(ctx.sliceRetainedExtent(rows,ctx.sliceRezero,ctx.sliceClockOrigin))});
+ vm.runInContext(part('function sliceDisplayOrigin(', 'function sliceViewState(')+part('function sliceRetainedExtent(', 'function zoomToRetainedSlice('),ctx);
+ vm.runInContext(js.slice(js.indexOf('function batchSliceExtentRecords('),js.indexOf('function finishBatchSliceEdit(')),ctx);
+ const set=(row,intervals)=>row.data.info.slice={periods:intervals.map(([start_s,end_s])=>({start_s,end_s}))};
+ ctx.requestBatchSliceAutoZoom([long],true);long.state='running';
+ ctx.flushBatchSliceAutoZoom();assert.equal(zooms.length,0);assert.ok(batch.sliceAutoZoomPending);
+ set(long,[[100,500],[700,5100]]);long.state='done';
+ ctx.flushBatchSliceAutoZoom();assert.equal(zooms.length,0);assert.equal(batch.sliceAutoZoomPending,null);
+ ctx.requestBatchSliceAutoZoom([short],true);set(short,[[100,3000]]);
+ ctx.flushBatchSliceAutoZoom();assert.equal(zooms.length,0); // shorter trace endpoint
+ set(short,[[100,4100]]);
+ ctx.requestBatchSliceAutoZoom([long],true);set(long,[[100,3900]]);
+ ctx.flushBatchSliceAutoZoom();assert.deepEqual(JSON.parse(JSON.stringify(zooms.at(-1))),{start:0,end:4000}); // unchecked trace sets max
+ ctx.requestBatchSliceAutoZoom([long],true);set(long,[[100,5100]]);
+ ctx.flushBatchSliceAutoZoom();assert.deepEqual(JSON.parse(JSON.stringify(zooms.at(-1))),{start:0,end:5000});
+ ctx.sliceAutoZoomEnabled=false;ctx.requestBatchSliceAutoZoom([long],true);set(long,[[100,2900]]);
+ ctx.flushBatchSliceAutoZoom();assert.equal(zooms.length,2);
 });

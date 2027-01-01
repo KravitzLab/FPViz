@@ -501,7 +501,7 @@ function updateBatchAutoSliceControls(){
   $('applySlice').hidden=$('applySliceAll').hidden=true;
   $('undoSlice').hidden=false;$('undoSlice').disabled=busy||!batch.sliceUndoStack?.length;
   $('undoSlice').textContent='↶ Undo';$('redoSlice').disabled=busy||!batch.sliceRedoStack?.length;
-  for(const id of ['sliceAllData','sliceTrimStart','sliceTrimEnd','sliceTrimLow','sliceTrimHigh','sliceTrimEnabled','sliceEventEnabled','sliceEventChannel','sliceEventWindow'])$(id).disabled=!enabled;
+  for(const id of ['sliceAllData','sliceTrimStart','sliceTrimEnd','sliceTrimLow','sliceTrimHigh','sliceTrimEnabled','sliceTrimToView','sliceEventEnabled','sliceEventChannel','sliceEventWindow'])$(id).disabled=!enabled;
   const rules=targets.map(rowSliceWorkflow);
   function controlState(id,check){
     const yes=rules.some(check),all=rules.length>0&&rules.every(check);
@@ -516,11 +516,7 @@ function updateBatchAutoSliceControls(){
   });
   for(const i of [1,3])reflectSliceRuleCard(i);
   $('sliceAutoZoom').checked=sliceAutoZoomEnabled;$('sliceAutoZoom').disabled=!batch.rows.length;
-  const pending=batch.sliceAutoZoomPending;
-  if(sliceAutoZoomEnabled&&pending&&!busy&&pending.every(row=>row.state==='done'&&!row.sliceDesired)){
-    batch.sliceAutoZoomPending=null;
-    zoomToRetainedSlice(batch.rows.filter(row=>row.sliceReady&&!row.sliceError).map(row=>row.data.info));
-  }
+  flushBatchSliceAutoZoom();
   refreshSliceViewToolbar();
 }
 function selectSliceTargets(rows){
@@ -546,16 +542,31 @@ function queueSliceWorkflow(row,workflow){
   row.sliceDesired={workflow:structuredClone(workflow)};
   if(row.state==='done'){if(!row.sliceReady){row.sliceDesired=null;return;}row.state='waiting';}
 }
-// Wait for every recording, including unchecked rows, before fitting the shared viewport.
-function requestBatchSliceAutoZoom(rows){
+// Compare committed sample bounds, including unchecked recordings. A drag
+// removing an interior artifact keeps the viewport; a changed outer edge
+// refits it only once all affected workers have completed.
+function batchSliceExtentRecords(){
+  return batch.rows.filter(row=>row.sliceReady&&!row.sliceError).map(row=>row.data?.info).filter(Boolean);
+}
+function flushBatchSliceAutoZoom(){
+  const pending=batch.sliceAutoZoomPending;
+  if(!sliceAutoZoomEnabled||!pending||busy||!pending.every(row=>row.state==='done'&&!row.sliceDesired))return;
+  batch.sliceAutoZoomPending=null;
+  const records=batchSliceExtentRecords();
+  if(pending.extentBefore===undefined||sliceExtentChanged(pending.extentBefore,sliceRetainedExtent(records,sliceRezero,sliceClockOrigin)))zoomToRetainedSlice(records);
+}
+function requestBatchSliceAutoZoom(rows,extentOnly=false){
   if(!sliceAutoZoomEnabled||!rows.length)return;
-  batch.sliceAutoZoomPending=batch.rows.slice();
+  if(extentOnly&&batch.sliceAutoZoomPending)return; // preserve earlier request/baseline
+  const pending=batch.rows.slice();
+  if(extentOnly)pending.extentBefore=sliceRetainedExtent(batchSliceExtentRecords(),sliceRezero,sliceClockOrigin);
+  batch.sliceAutoZoomPending=pending;
 }
 function finishBatchSliceEdit(changes,zoomRows=null){
   if(!changes.length){syncBatchSliceFields();updateBatchAutoSliceControls();return;}
   for(const {row,after} of changes)queueSliceWorkflow(row,after);
   if(zoomRows)requestBatchSliceAutoZoom(zoomRows);
-  else {batch.sliceAutoZoomPending=null;changes.noAutoZoom=true;}
+  else {changes.extentAutoZoom=true;requestBatchSliceAutoZoom(changes.map(change=>change.row),true);}
   (batch.sliceUndoStack??=[]).push(changes);
   if(batch.sliceUndoStack.length>30)batch.sliceUndoStack.shift();
   batch.sliceRedoStack=[];
@@ -591,8 +602,7 @@ function batchSliceHistory(redo){
   const to=redo?(batch.sliceUndoStack??=[]):(batch.sliceRedoStack??=[]);
   to.push(changes);
   for(const change of changes)queueSliceWorkflow(change.row,redo?change.after:change.before);
-  if(changes.noAutoZoom)batch.sliceAutoZoomPending=null;
-  else requestBatchSliceAutoZoom(changes.map(change=>change.row));
+  requestBatchSliceAutoZoom(changes.map(change=>change.row),!!changes.extentAutoZoom);
   syncBatchSliceFields();
   for(const {row} of changes)refreshSliceRecordingRow(row);
   updateBatchControls();pumpBatch();

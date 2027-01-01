@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.45.26
+- Make the Trim data card the toggle, with a green fill for active trimming; add Trim to view to retain the exact shared viewport.
+- When Auto-zoom is enabled, manual removal and its history refit only when the committed global retained bounds change, including unchecked recordings.
+- Narrow the desktop sidebar by 76 CSS pixels, compact Re-zero and Auto-zoom switches, and lighten available slicing history buttons.
+
 ## 0.45.25
 - Make Re-zero a matching on/off switch, initially off.
 - Keep batch progress below the traces and reserve a fixed width for the cursor readout, avoiding toolbar and trace jumps during drag exclusions and refitting.
