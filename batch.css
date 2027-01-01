@@ -452,7 +452,7 @@ main.batch-mode #loadStatus { margin:6px 0; }
 #qcExclusions #sliceStep0[hidden],#sliceEditScope[hidden]{display:none!important}
 #sliceEditScope{width:100%;margin:0 0 6px;font-size:11px;white-space:nowrap;color:var(--accent2)}
 .slice-recording.slice-unchecked .slice-recording-scores,
-.slice-recording.slice-unchecked .slice-recording-trace{filter:grayscale(1);opacity:.43}
+.slice-recording.slice-unchecked .slice-recording-trace{filter:grayscale(1) brightness(1.18);opacity:.68}
 .slice-recording.slice-unchecked .slice-recording-head{opacity:1}
 #sliceViewControls .slice-window-buttons{justify-content:flex-start;flex:1 1 auto;margin-left:0;gap:4px}
 #sliceViewControls .slice-history{margin-left:0;gap:3px}

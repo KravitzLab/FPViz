@@ -1,5 +1,8 @@
 # FPViz changelog
 
+## 0.45.28
+- Auto-zoom fits only included recordings, including when checkboxes change; excluded edits do not move the viewport. Brighten gray excluded traces and QC badges.
+
 ## 0.45.27
 - Move the history buttons before Show events, the clock switches to the right, and cursor coordinates below the traces. Narrow the slicing sidebar.
 - Include in analysis checkboxes now control downstream views, batch operations, and exports; excluded traces and QC badges are dimmed. Filename editing focus is independent of analysis inclusion.

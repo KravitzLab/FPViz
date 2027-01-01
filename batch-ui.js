@@ -541,9 +541,15 @@ function refreshSliceSelectionAppearance(){
   }
 }
 function selectSliceTargets(rows){
-  const selected=new Set(rows);
+  const selected=new Set(rows),changed=batch.rows.some(row=>(row.sliceIncluded!==false)!==selected.has(row));
   for(const row of batch.rows)row.sliceIncluded=selected.has(row);
   batch.sliceEditRow=null;
+  // Changing inclusion refits the included recordings only. With none
+  // included, keep the current viewport and cancel any pending refit.
+  if(changed){
+    batch.sliceAutoZoomPending=null;
+    requestBatchSliceAutoZoom(batchIncludedRows());
+  }
   syncBatchSliceFields();updateBatchAutoSliceControls();refreshSliceSelectionAppearance();
 }
 $('sliceSelectAll').onchange=()=>selectSliceTargets($('sliceSelectAll').checked?batch.rows:[]);
@@ -561,23 +567,23 @@ function queueSliceWorkflow(row,workflow){
   row.sliceDesired={workflow:structuredClone(workflow)};
   if(row.state==='done'){if(!row.sliceReady){row.sliceDesired=null;return;}row.state='waiting';}
 }
-// Compare committed sample bounds, including unchecked recordings. A drag
+// Compare committed sample bounds of included recordings only. A drag
 // removing an interior artifact keeps the viewport; a changed outer edge
 // refits it only once all affected workers have completed.
 function batchSliceExtentRecords(){
-  return batch.rows.filter(row=>row.sliceReady&&!row.sliceError).map(row=>row.data?.info).filter(Boolean);
+  return batchIncludedRows().filter(row=>row.sliceReady&&!row.sliceError).map(row=>row.data?.info).filter(Boolean);
 }
 function flushBatchSliceAutoZoom(){
   const pending=batch.sliceAutoZoomPending;
   if(!sliceAutoZoomEnabled||!pending||busy||!pending.every(row=>row.state==='done'&&!row.sliceDesired))return;
   batch.sliceAutoZoomPending=null;
   const records=batchSliceExtentRecords();
-  if(pending.extentBefore===undefined||sliceExtentChanged(pending.extentBefore,sliceRetainedExtent(records,sliceRezero,sliceClockOrigin)))zoomToRetainedSlice(records);
+  if(records.length&&(pending.extentBefore===undefined||sliceExtentChanged(pending.extentBefore,sliceRetainedExtent(records,sliceRezero,sliceClockOrigin))))zoomToRetainedSlice(records);
 }
 function requestBatchSliceAutoZoom(rows,extentOnly=false){
-  if(!sliceAutoZoomEnabled||!rows.length)return;
+  if(!sliceAutoZoomEnabled||!rows.some(row=>row.sliceIncluded!==false))return;
   if(extentOnly&&batch.sliceAutoZoomPending)return; // preserve earlier request/baseline
-  const pending=batch.rows.slice();
+  const pending=batchIncludedRows();
   if(extentOnly)pending.extentBefore=sliceRetainedExtent(batchSliceExtentRecords(),sliceRezero,sliceClockOrigin);
   batch.sliceAutoZoomPending=pending;
 }

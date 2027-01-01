@@ -125,7 +125,7 @@ test('shared automatic edits preserve unchecked files, manual exclusions, and pe
  assert.deepEqual(second.sliceDesired.workflow.artifacts,[{start:9,end:10}]);
  assert.equal(third.sliceDesired,undefined);
  assert.equal(batch.sliceUndoStack.length,1);
- assert.deepEqual(Array.from(batch.sliceAutoZoomPending),[first,second,third]);
+ assert.deepEqual(Array.from(batch.sliceAutoZoomPending),[first,second]);
  const old=first.sliceDesired;
  first.state=second.state='running';
  ctx.batchSliceHistory(false);
@@ -395,14 +395,15 @@ test('slicing controls are independent of the always-on direct removal cursor an
  assert.doesNotMatch(css,/border-left:3px solid var\(--slice-trace-color\)/);
  assert.match(css,/\.slice-score-tile:not\(\.active\):not\(\.mixed\) \.slice-rule-toggle/);
 });
-test('batch auto-zoom queues all recordings, including unchecked, only when enabled',()=>{
+test('batch auto-zoom queues only included recordings, only when enabled',()=>{
  const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
  const first={},second={},third={sliceIncluded:false},batch={rows:[first,second,third]};
  const ctx=vm.createContext({batch,sliceAutoZoomEnabled:true});
- vm.runInContext(js.slice(js.indexOf('function requestBatchSliceAutoZoom('),js.indexOf('function finishBatchSliceEdit(')),ctx);
+ vm.runInContext(js.slice(js.indexOf('function batchIncludedRows('),js.indexOf('function rowSliceWorkflow('))+js.slice(js.indexOf('function requestBatchSliceAutoZoom('),js.indexOf('function finishBatchSliceEdit(')),ctx);
  ctx.requestBatchSliceAutoZoom([first,second]);
- assert.deepEqual(Array.from(batch.sliceAutoZoomPending),[first,second,third]);
+ assert.deepEqual(Array.from(batch.sliceAutoZoomPending),[first,second]);
  batch.sliceAutoZoomPending=null;
+ ctx.requestBatchSliceAutoZoom([third]);assert.equal(batch.sliceAutoZoomPending,null);
  ctx.sliceAutoZoomEnabled=false;ctx.requestBatchSliceAutoZoom([first]);
  assert.equal(batch.sliceAutoZoomPending,null);
 });
@@ -611,13 +612,13 @@ test('Trim to view applies exact elapsed bounds without snapping, using existing
  controls.sliceTrimToView.disabled=true;controls.sliceTrimToView.onclick();assert.equal(calls.length,2);
  assert.match(html,/\$\('sliceStep1'\)\.onclick=event=>\{[\s\S]*?closest\('button,input,label,select,textarea,details,\.slice-trim-slider'\)/);
 });
-test('manual cuts only auto-zoom on a committed change of shared extent, including unchecked traces and undo',()=>{
+test('manual cuts only auto-zoom on a committed change of included extent and ignore unchecked traces',()=>{
  const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
  const make=(duration,checked=true)=>({state:'done',sliceReady:true,sliceIncluded:checked,data:{info:{raw_first:100,raw_last:100+duration}}});
  const long=make(5000),short=make(4000,false),batch={rows:[long,short]},zooms=[];
  const ctx=vm.createContext({batch,busy:false,sliceAutoZoomEnabled:true,sliceRezero:false,zoomToRetainedSlice:rows=>zooms.push(ctx.sliceRetainedExtent(rows,ctx.sliceRezero,ctx.sliceClockOrigin))});
  vm.runInContext(part('function sliceDisplayOrigin(', 'function sliceViewState(')+part('function sliceRetainedExtent(', 'function zoomToRetainedSlice('),ctx);
- vm.runInContext(js.slice(js.indexOf('function batchSliceExtentRecords('),js.indexOf('function finishBatchSliceEdit(')),ctx);
+ vm.runInContext(js.slice(js.indexOf('function batchIncludedRows('),js.indexOf('function rowSliceWorkflow('))+js.slice(js.indexOf('function batchSliceExtentRecords('),js.indexOf('function finishBatchSliceEdit(')),ctx);
  const set=(row,intervals)=>row.data.info.slice={periods:intervals.map(([start_s,end_s])=>({start_s,end_s}))};
  ctx.requestBatchSliceAutoZoom([long],true);long.state='running';
  ctx.flushBatchSliceAutoZoom();assert.equal(zooms.length,0);assert.ok(batch.sliceAutoZoomPending);
@@ -627,7 +628,7 @@ test('manual cuts only auto-zoom on a committed change of shared extent, includi
  ctx.flushBatchSliceAutoZoom();assert.equal(zooms.length,0); // shorter trace endpoint
  set(short,[[100,4100]]);
  ctx.requestBatchSliceAutoZoom([long],true);set(long,[[100,3900]]);
- ctx.flushBatchSliceAutoZoom();assert.deepEqual(JSON.parse(JSON.stringify(zooms.at(-1))),{start:0,end:4000}); // unchecked trace sets max
+ ctx.flushBatchSliceAutoZoom();assert.deepEqual(JSON.parse(JSON.stringify(zooms.at(-1))),{start:0,end:3800}); // unchecked trace does not set max
  ctx.requestBatchSliceAutoZoom([long],true);set(long,[[100,5100]]);
  ctx.flushBatchSliceAutoZoom();assert.deepEqual(JSON.parse(JSON.stringify(zooms.at(-1))),{start:0,end:5000});
  ctx.sliceAutoZoomEnabled=false;ctx.requestBatchSliceAutoZoom([long],true);set(long,[[100,2900]]);
@@ -638,7 +639,7 @@ test('analysis inclusion is independent of filename focus and applies to every d
  const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
  const first={sliceIncluded:true},second={sliceIncluded:true},third={sliceIncluded:false};
  const batch={rows:[first,second,third]};const nodes={sliceSelectAll:{},sliceEditScope:{}};
- const ctx=vm.createContext({batch,stage:'slice',busy:false,structuredClone,$:id=>nodes[id],syncBatchSliceFields(){},updateBatchAutoSliceControls(){}});
+ const ctx=vm.createContext({batch,stage:'slice',busy:false,structuredClone,sliceAutoZoomEnabled:false,$:id=>nodes[id],requestBatchSliceAutoZoom(){},syncBatchSliceFields(){},updateBatchAutoSliceControls(){}});
  vm.runInContext(js.slice(js.indexOf('function batchSliceTargets('),js.indexOf('function rowSliceWorkflow('))+js.slice(js.indexOf('function refreshSliceSelectionAppearance('),js.indexOf('function queueSliceWorkflow(')),ctx);
  const members=value=>Array.from(value);
  assert.deepEqual(members(ctx.batchSliceTargets()),[first,second]);
@@ -661,4 +662,21 @@ test('analysis inclusion is independent of filename focus and applies to every d
  assert.match(js,/FPVizBatch.summaryCSV\(batchIncludedRows\(\)\)/);
  assert.match(js,/const rows = batchIncludedRows\(\);\s*if\(!rows.length\)return;/);
  assert.match(js,/batchStageRows\(\)\.slice\(\)/);
+});
+
+test('changing inclusion refits to current included bounds without waiting on excluded workers',()=>{
+ const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
+ const make=duration=>({sliceIncluded:true,sliceReady:true,state:'done',data:{info:{raw_first:0,raw_last:duration}}});
+ const long=make(6000),short=make(1200),batch={rows:[long,short]},zooms=[],nodes={sliceSelectAll:{},sliceEditScope:{}};
+ const ctx=vm.createContext({batch,busy:false,sliceAutoZoomEnabled:true,sliceRezero:false,$:id=>nodes[id],
+   syncBatchSliceFields(){},updateBatchAutoSliceControls:()=>ctx.flushBatchSliceAutoZoom(),
+   zoomToRetainedSlice:infos=>zooms.push(ctx.sliceRetainedExtent(infos,ctx.sliceRezero,ctx.sliceClockOrigin).end)});
+ vm.runInContext(part('function sliceDisplayOrigin(', 'function sliceViewState(')+part('function sliceRetainedExtent(', 'function zoomToRetainedSlice('),ctx);
+ vm.runInContext(js.slice(js.indexOf('function batchSliceTargets('),js.indexOf('function rowSliceWorkflow('))+js.slice(js.indexOf('function refreshSliceSelectionAppearance('),js.indexOf('function queueSliceWorkflow('))+js.slice(js.indexOf('function batchSliceExtentRecords('),js.indexOf('function finishBatchSliceEdit(')),ctx);
+ long.state='running';long.sliceDesired={};
+ ctx.selectSliceTargets([short]);assert.deepEqual(zooms,[1200]);assert.equal(batch.sliceAutoZoomPending,null);
+ ctx.selectSliceTargets([]);assert.deepEqual(zooms,[1200]);assert.equal(batch.sliceAutoZoomPending,null);
+ ctx.selectSliceTargets([long,short]);assert.deepEqual(zooms,[1200]);assert.ok(batch.sliceAutoZoomPending);
+ long.state='done';long.sliceDesired=null;ctx.flushBatchSliceAutoZoom();assert.deepEqual(zooms,[1200,6000]);
+ ctx.sliceAutoZoomEnabled=false;ctx.selectSliceTargets([short]);assert.deepEqual(zooms,[1200,6000]);
 });
