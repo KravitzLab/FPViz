@@ -13,7 +13,7 @@ test('a single plot and top selection timeline are used, with advanced controls 
  const slice=part('<section class="section" id="slice">','<section class="section" id="quality">');
  assert.equal((slice.match(/id="slicePlot"/g)||[]).length,1);
  for(let i=0;i<4;i++)assert.ok(slice.includes('id="sliceStep'+i+'"'));
- for(const [i,label] of ['Reset slice','Trim data','Remove artifacts','Around events'].entries())assert.ok(slice.indexOf(label)>slice.indexOf('id="sliceStep'+i+'"'));
+ for(const [i,label] of ['Reset slicing','Trim data','Find artifacts','Remove data between events'].entries())assert.ok(slice.indexOf(label)>slice.indexOf('id="sliceStep'+i+'"'));
  for(const id of ['sliceAllData','sliceTrimLow','sliceTrimHigh','sliceTrimEnabled','sliceAutoZoom','sliceAutoArtifact','sliceArtifactThreshold','sliceEventEnabled','sliceEventChannel','applySliceAll'])assert.ok(slice.includes('id="'+id+'"'));
  assert.ok(slice.indexOf('id="sliceTimeline"')<slice.indexOf('id="slicePlot"'));
  assert.match(slice,/<details[^>]*id="sliceDetails">/);
@@ -367,8 +367,15 @@ test('slice rules are pressed title buttons and Auto-zoom is an independent defa
  const css=fs.readFileSync(require.resolve('../batch.css'),'utf8');
  assert.match(slice,/id="sliceAutoZoom" type="checkbox" role="switch"[^>]*checked/);
  assert.equal((slice.match(/role="switch"/g)||[]).length,1);
- for(let i=1;i<=3;i++)assert.match(slice,new RegExp('<button[^>]*id="sliceToggle'+i+'"[^>]*aria-pressed="false"'));
- assert.match(slice,/id="sliceSelectAll"[^>]*> Apply to all/);
+ for(const i of [1,3])assert.match(slice,new RegExp('<button[^>]*id="sliceToggle'+i+'"[^>]*aria-pressed="false"'));
+ assert.match(slice,/id="sliceSelectAll"[^>]*>Select all/);
+ assert.match(slice,/id="sliceSelectNone"[^>]*>None/);
+ assert.match(slice,/id="sliceToggle2"[^>]*>Find artifacts/);
+ assert.match(slice,/id="sliceRemoveArtifacts"[^>]*disabled[^>]*>Remove/);
+ assert.match(slice,/<details class="slice-event-settings">/);
+ assert.ok(slice.indexOf('id="sliceDragHint"')>slice.indexOf('id="sliceWorkspace"'));
+ assert.ok(slice.indexOf('id="sliceAutoZoom"')<slice.indexOf('id="sliceTrimSlider"'));
+ assert.match(css,/grid-row:1\/3;grid-column:1/);
  assert.ok(slice.indexOf('class="slice-window-buttons"')<slice.indexOf('id="sliceShowEvents"'));
  assert.doesNotMatch(css,/border-left:3px solid var\(--slice-trace-color\)/);
  assert.match(css,/\.slice-score-tile:not\(\.active\):not\(\.mixed\) \.slice-rule-toggle/);
@@ -383,4 +390,18 @@ test('batch auto-zoom queues the selected scope only when enabled',()=>{
  batch.sliceAutoZoomPending=null;
  ctx.sliceAutoZoomEnabled=false;ctx.requestBatchSliceAutoZoom([first]);
  assert.equal(batch.sliceAutoZoomPending,null);
+});
+
+test('read-only artifact previews are invalid if selection, processing, or rules change',()=>{
+ const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
+ const row={state:'done',sliceReady:true,data:{},sliceWorkflow:{trimStart:0}};
+ const other={state:'done',sliceReady:true,data:{},sliceWorkflow:{trimStart:0},sliceIncluded:false};
+ const batch={rows:[row,other]},search={rows:[{row,data:row.data,workflow:{trimStart:0}}]};
+ const ctx=vm.createContext({batch,structuredClone});
+ vm.runInContext(js.slice(js.indexOf('function batchSliceTargets('),js.indexOf('function syncBatchSliceFields(')),ctx);
+ vm.runInContext(js.slice(js.indexOf('function batchArtifactSearchIsCurrent('),js.indexOf('function clearBatchArtifactSearch(')),ctx);
+ assert.equal(ctx.batchArtifactSearchIsCurrent(search),true);
+ other.sliceIncluded=true;assert.equal(ctx.batchArtifactSearchIsCurrent(search),false);other.sliceIncluded=false;
+ row.sliceWorkflow.trimStart=300;assert.equal(ctx.batchArtifactSearchIsCurrent(search),false);row.sliceWorkflow.trimStart=0;
+ row.data={};assert.equal(ctx.batchArtifactSearchIsCurrent(search),false);
 });

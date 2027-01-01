@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.45.16
+- Compact Trim data with the default-on Auto-zoom switch in its heading; rename Reset slicing and Remove data between events, and collapse event options into Settings (all events, ±1 minute).
+- Find artifacts is a read-only, full-resolution candidate search. Preview amber spans, then explicitly Remove; Restore disables the rule. Threshold, scope and workflow changes invalidate stale previews.
+- Align recording checkboxes in a separate column; add Select all / None and move the manual drag hint to the trace toolbar.
+
 ## 0.45.15
 - Remove local QC timeline overlays and their computation from Slice Data, retaining full and sliced QC badges. Skip QC calculation in the validation-only fit.
 - Auto-zoom is a default-on switch following shared slice edits and history; leave the viewport unchanged during manual artifact drags.

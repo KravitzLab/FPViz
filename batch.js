@@ -216,6 +216,13 @@
   }
 
   async function process(request, preview, fitInBackground) {
+    if(request.artifactSearch){
+      const {record,options,artifactSearch}=request,{photo}=record;
+      const run=root.FPVizEngine.createEngine({fitInBackground});
+      run('load',{name:photo.name,text:await photo.file.text(),unit:photo.type==='processed-photometry'?'s':'ms'});
+      if(options.channels)run('set_channels',{channels:options.channels});
+      return {artifactRanges:await run('find_slice_artifacts',{...artifactSearch,fitMethod:options.fitMethod??'legacy',method:options.motionMethod??'ols',percentile:options.percentile??25,filter:options.filter??null})};
+    }
     const data = await open(request, preview, fitInBackground);
     if (!request.export) {
       const out=summarize(data,!preview);

@@ -4089,14 +4089,20 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
     return ranges;
   }
 
+  async function findSliceArtifacts(session,{workflow={},threshold=15,...processing}={},fitInBackground){
+    const plans=sliceWorkflowPlans(session,{...workflow,events:null,autoRanges:[]});
+    if(plans[2].samples<6)throw Error('Not enough data to find artifacts.');
+    const preview=await sliceStagePreview(session,{...processing,ranges:plans[2].ranges,forceRefit:true,artifactThreshold:threshold},fitInBackground);
+    if(preview.error)throw Error(preview.error);
+    return preview.artifactRanges;
+  }
+
   async function resolveSliceWorkflow(session,{workflow={},...processing}={},fitInBackground){
     let plans=sliceWorkflowPlans(session,{...workflow,autoRanges:[]}),autoRanges=[];
     if(plans[1].samples<6)throw Error('Trim leaves fewer than six samples.');
     if(workflow.events&&!sliceEventGroups(session,workflow.events).eventCount)throw Error('No matching source events.');
     if(workflow.autoArtifact&&plans[2].samples>=6){
-      const preview=await sliceStagePreview(session,{...processing,ranges:plans[2].ranges,forceRefit:true,artifactThreshold:workflow.autoArtifact.threshold??15},fitInBackground);
-      if(preview.error)throw Error(preview.error);
-      autoRanges=preview.artifactRanges;
+      autoRanges=await findSliceArtifacts(session,{...processing,workflow,threshold:workflow.autoArtifact.threshold??15},fitInBackground);
       plans=sliceWorkflowPlans(session,{...workflow,autoRanges});
     }
     if(plans[3].samples<6)throw Error(workflow.events?'No eligible event data in the retained window.':'Slice rules leave fewer than six samples.');
@@ -4681,6 +4687,7 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
       slice_qc: args => sliceQC(session,args),
       slice_workflow_plans: workflow => sliceWorkflowPlans(session,workflow),
       slice_stage_preview: args => sliceStagePreview(session,args,fitInBackground),
+      find_slice_artifacts: args => findSliceArtifacts(session,args,fitInBackground),
       slice_amplitude_artifacts: ({threshold}) => amplitudeArtifactRanges(session,threshold),
       resolve_slice_workflow: args => resolveSliceWorkflow(session,args,fitInBackground),
       set_slice: args => session.setSlice(args),

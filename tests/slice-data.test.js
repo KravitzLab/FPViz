@@ -74,6 +74,9 @@ test('automatic rejection derives once from refitted trimmed and manually cleane
  const original=e('info'),audit=e('audit');
  const trim=await e('slice_stage_preview',{ranges:plans[2].ranges,fitMethod:'fast',forceRefit:true,artifactThreshold:8,filter:{mode:'default'}});
  const expected=trim.artifactRanges;
+ const found=await e('find_slice_artifacts',{workflow:{...workflow,events:{before:60,after:60,channels:['missing']}},threshold:8,fitMethod:'fast',filter:{mode:'default'}});
+ assert.deepEqual(found,expected);
+ assert.deepEqual(e('info'),original);assert.equal(e('audit'),audit);
  const resolved=await e('resolve_slice_workflow',{workflow,fitMethod:'fast',filter:{mode:'default'}});
  assert.deepEqual(resolved.autoRanges,expected);
  assert.deepEqual(resolved.ranges,e('slice_workflow_plans',{...workflow,autoRanges:expected})[3].ranges);
@@ -182,6 +185,8 @@ test('batch rule transfer resolves against each target and cannot replace its se
    events:{name:'Events.csv',file:{text:async()=>`TimeStamp,Name,State\n${eventTime},Input1,0\n${eventTime+.1},Input1,1`}}});
  const base={fitMethod:'fast',percentile:25,prominence:2,filter:{mode:'default'}};
  const workflow={trimStart:10,trimEnd:10,autoArtifact:{threshold:1000},events:{before:60,after:60,channels:['Input1']},artifacts:[{start:110,end:120}]};
+ const found=await Batch.process({record:record(11,100),options:base,artifactSearch:{workflow,threshold:1000}});
+ assert.deepEqual(found,{artifactRanges:[]});
  const a=await Batch.process({record:record(11,100),includeFullQuality:true,options:{...base,pendingSliceWorkflow:workflow}});
  const b=await Batch.process({record:record(12,250),includeFullQuality:true,options:{...base,pendingSliceWorkflow:workflow}});
  assert.deepEqual(a.errors,[]);assert.deepEqual(b.errors,[]);

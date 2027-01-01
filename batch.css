@@ -288,17 +288,18 @@ main.batch-mode #loadStatus { margin:6px 0; }
 /* Auto-applied batch slicing, with QC comparison on each recording. */
 #qcExclusions.auto-batch-slice .slice-tile-score{display:none}
 #qcExclusions.auto-batch-slice .slice-tile-head{grid-column:1/-1}
-#qcExclusions .slice-auto-zoom{display:flex;justify-content:space-between;width:100%;padding:3px 0 0;cursor:pointer}
+#qcExclusions .slice-auto-zoom{display:flex;align-items:center;gap:5px;flex:none;width:auto;margin:0;padding:0;font-size:11px;cursor:pointer;white-space:nowrap}
 #qcExclusions .slice-auto-zoom .slice-switch{flex:0 0 34px}
-#qcExclusions .slice-rule-toggle{border:0;background:transparent;padding:0;text-align:left;color:var(--text);width:100%;font-weight:650;line-height:1.4}
+#qcExclusions .slice-rule-toggle{border:0;background:transparent;padding:0;text-align:left;color:var(--text);flex:1;min-width:0;font-weight:650;line-height:1.4}
 #qcExclusions .slice-score-tile:not(.active):not(.mixed) .slice-rule-toggle{color:var(--muted)}
 #qcExclusions #sliceStep1:not(.active):not(.mixed) .slice-trim-rail{background:var(--border)}
 #qcExclusions #sliceStep1:not(.active):not(.mixed) .slice-trim-slider input::-webkit-slider-thumb{background:var(--muted)}
 #qcExclusions #sliceStep1:not(.active):not(.mixed) .slice-trim-slider input::-moz-range-thumb{background:var(--muted)}
 .slice-window-buttons #sliceShowEvents{margin-right:8px}
-#sliceSelectAllLabel{display:flex;gap:5px;align-items:center;font-size:12px;white-space:nowrap}
+#sliceSelectAllLabel{display:flex;gap:4px;align-items:center;white-space:nowrap;flex:none}
 #sliceSelectAllLabel[hidden]{display:none}
-#sliceSelectAll,.slice-recording-check{accent-color:var(--accent2);margin:0;width:14px;height:14px;flex:none}
+#sliceSelectAllLabel button{font-size:11px;padding:4px 7px;line-height:1.3}
+.slice-recording-check{accent-color:var(--accent2);margin:0;width:16px;height:16px;flex:none;cursor:pointer}
 #sliceRecordingList{--slice-label-width:clamp(195px,24%,250px)}
 .slice-recording-head{display:flex;align-items:center;gap:6px;min-width:0}
 .slice-recording-name{border:0;background:none;color:var(--slice-trace-color);padding:0;text-align:left;min-width:0}
@@ -319,8 +320,33 @@ main.batch-mode #loadStatus { margin:6px 0; }
 .slice-blocked{background:#ef766f17;border:1px solid #ef766f44;border-radius:3px;justify-content:center}
 .slice-blocked .slice-compact-empty{color:var(--danger);font-weight:600}
 .slice-recording.slice-unchecked .slice-recording-title{opacity:.65}
-.slice-recording-title{gap:2px}
-@media(max-width:760px){#sliceRecordingList{--slice-label-width:165px}.slice-recording-scores{gap:2px}.slice-mini-shield{width:25px;height:24px;font-size:11px}.slice-retention{margin-left:0;gap:2px;font-size:10px}.slice-retention-ring{width:15px;height:15px}.slice-retention-ring::after{inset:3px}.slice-row-label{font-size:9px}.slice-recording{height:56px}}
+.slice-recording-title{display:grid;grid-template-columns:22px minmax(0,1fr);grid-template-rows:auto auto;align-content:center;column-gap:8px;row-gap:3px;padding:4px 7px 4px 3px}
+.slice-recording-title>.slice-recording-check{grid-row:1/3;grid-column:1;align-self:center;justify-self:center}
+.slice-recording-title>.slice-recording-head,.slice-recording-title>.slice-recording-scores{grid-column:2}
+.slice-recording.slice-unchecked .slice-recording-title{opacity:1}
+.slice-recording.slice-unchecked .slice-recording-head,.slice-recording.slice-unchecked .slice-recording-scores{opacity:.65}
+.slice-recording-name{font-size:12px}
+#sliceRecordingList{--slice-label-width:clamp(225px,24%,260px)}
+#sliceViewControls #sliceDragHint{margin-left:2px;min-width:0;flex:1;font-size:11px;line-height:1.3}
+#qcExclusions #sliceStep1 .slice-tile-head,#qcExclusions #sliceStep2 .slice-tile-head,#qcExclusions #sliceStep3 .slice-tile-head{grid-column:1/-1}
+#qcExclusions .slice-score-tile .slice-tile-score{grid-row:2;grid-column:1/-1;justify-content:flex-start}
+#qcExclusions #sliceRemoveArtifacts{font-size:11px;padding:3px 8px;white-space:nowrap;color:var(--text)}
+#qcExclusions #sliceRemoveArtifacts:not(:disabled){border-color:var(--accent2)}
+#qcExclusions #sliceToggle2:not(:disabled){color:var(--text)}
+#qcExclusions #sliceArtifactFound{font-size:11px;color:var(--warn);min-width:0;overflow-wrap:anywhere}
+#qcExclusions .slice-event-settings{grid-column:1/-1;min-width:0}
+.slice-event-settings summary{display:flex;align-items:center;justify-content:space-between;gap:4px;cursor:pointer;list-style:none;color:var(--muted);font-size:11px;padding:3px 0}
+.slice-event-settings summary::-webkit-details-marker{display:none}
+.slice-event-settings summary .slice-settings-label{margin-left:auto;border:1px solid var(--border);border-radius:4px;padding:2px 5px;white-space:nowrap}
+.slice-event-settings summary .slice-settings-label::after{content:' ▾'}
+.slice-event-settings[open] summary .slice-settings-label::after{content:' ▴'}
+.slice-event-settings[open] .slice-tile-controls{padding-top:3px}
+.slice-artifact-proposal{position:absolute;top:0;bottom:0;background:#e8b45e22;border-left:1px solid #e8b45e;border-right:1px solid #e8b45e;pointer-events:none}
+#qcExclusions.auto-batch-slice .slice-controls-row{display:none}
+@media(max-width:1000px){#sliceViewControls #sliceDragHint{flex-basis:100%;order:4}.slice-view-controls{flex-wrap:wrap}}
+@media(max-width:760px){.slice-recording-title{grid-template-columns:18px minmax(0,1fr);column-gap:4px;padding-inline:2px}.slice-recording-check{width:14px;height:14px}.slice-recording-name{font-size:11px}}
+
+@media(max-width:760px){#sliceRecordingList{--slice-label-width:185px}.slice-recording-scores{gap:2px}.slice-mini-shield{width:25px;height:24px;font-size:11px}.slice-retention{margin-left:0;gap:2px;font-size:10px}.slice-retention-ring{width:15px;height:15px}.slice-retention-ring::after{inset:3px}.slice-row-label{font-size:9px}.slice-recording{height:56px}}
 #singleSliceScores[hidden]{display:none}
 
 /* A single compact reset/history row and an independent event-display toggle. */

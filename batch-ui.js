@@ -108,7 +108,7 @@ function batchLane() {
   let worker;
   if (window.Worker && location.protocol !== 'file:') {
     try {
-      worker = new Worker('batch-worker.js?v=0.45.15');
+      worker = new Worker('batch-worker.js?v=0.45.16');
       batchWorkers.add(worker);
     } catch { /* use the local engine */ }
   }
@@ -488,9 +488,10 @@ function updateBatchAutoSliceControls(){
   const targets=batchSliceTargets(),enabled=targets.length>0&&sliceTrimDuration()>0&&!busy;
   $('qcExclusions').classList.add('auto-batch-slice');
   $('sliceSelectAllLabel').hidden=false;
-  $('sliceSelectAll').checked=targets.length===batch.rows.length;
-  $('sliceSelectAll').indeterminate=targets.length>0&&targets.length<batch.rows.length;
-  $('sliceDraftStatus').textContent=targets.length===1?'Editing 1 recording':targets.length+' recordings selected';
+  $('sliceSelectAll').disabled=busy||targets.length===batch.rows.length;
+  $('sliceSelectNone').disabled=busy||!targets.length;
+  $('sliceDraftStatus').textContent='';
+  if(batch.sliceArtifactSearch&&!batchArtifactSearchIsCurrent(batch.sliceArtifactSearch))clearBatchArtifactSearch();
   $('sliceDragHint').hidden=false;
   $('sliceCalc').textContent='';
   $('sliceBadgeContext').hidden=true;$('sliceManualActions').hidden=true;$('sliceEventResult').hidden=true;
@@ -504,7 +505,7 @@ function updateBatchAutoSliceControls(){
     $(id).checked=all;$(id).indeterminate=yes&&!all;
     return {all,mixed:yes&&!all};
   }
-  $('sliceAllData').disabled=!enabled||rules.every(sliceWorkflowIsFull)&&!targets.some(row=>row.sliceError);
+  $('sliceAllData').disabled=!enabled||rules.every(sliceWorkflowIsFull)&&!targets.some(row=>row.sliceError)&&!batch.sliceArtifactSearch;
   const states=[{all:false,mixed:false},controlState('sliceTrimEnabled',sliceTrimActive),
     controlState('sliceAutoArtifact',r=>!!r.autoArtifact),controlState('sliceEventEnabled',r=>!!r.events)];
   states.forEach(({all,mixed},i)=>{
@@ -522,6 +523,7 @@ function updateBatchAutoSliceControls(){
 }
 function selectSliceTargets(rows){
   const selected=new Set(rows);
+  if(batch.sliceArtifactSearch&&(batchSliceTargets().some(row=>!selected.has(row))||rows.some(row=>row.sliceIncluded===false)))clearBatchArtifactSearch();
   for(const row of batch.rows)row.sliceIncluded=selected.has(row);
   syncBatchSliceFields();updateBatchAutoSliceControls();
   // Selection changes affect only the small labels, not the canvas data.
@@ -533,8 +535,55 @@ function selectSliceTargets(rows){
     row.sliceCard?.querySelector('.slice-recording-name')?.setAttribute('aria-pressed',String(selected.size===1&&row.sliceIncluded));
   }
 }
-$('sliceSelectAll').onchange=()=>selectSliceTargets($('sliceSelectAll').checked?batch.rows:[]);
+$('sliceSelectAll').onclick=()=>selectSliceTargets(batch.rows);
+$('sliceSelectNone').onclick=()=>selectSliceTargets([]);
 function editSliceRecording(row){if(!busy)selectSliceTargets([row]);}
+// Candidate finding is read-only. Scope and source data identities must
+// still match when the jobs finish; stale searches cannot affect selection.
+function batchArtifactSearchIsCurrent(search){
+  if(!search||!batch)return false;
+  const targets=batchSliceTargets();
+  return search.rows.length===targets.length&&search.rows.every(({row,data,workflow})=>
+    targets.includes(row)&&row.state==='done'&&!row.sliceDesired&&row.data===data&&
+    JSON.stringify(rowSliceWorkflow(row))===JSON.stringify(workflow));
+}
+function clearBatchArtifactSearch(){
+  if(!batch?.sliceArtifactSearch)return;
+  const search=batch.sliceArtifactSearch;batch.sliceArtifactSearch=null;
+  for(const {row} of search.rows)refreshSliceRecordingRow(row);
+}
+async function findBatchSliceArtifacts(){
+  const owner=batch,targets=batchSliceTargets();
+  if(!targets.length||targets.some(row=>!row.sliceReady||row.state!=='done'||row.sliceDesired)||busy)return;
+  clearBatchArtifactSearch();
+  const {threshold}=autoArtifactOptions();
+  const search={threshold,rows:targets.map(row=>({row,data:row.data,workflow:rowSliceWorkflow(row)})),results:new Map(),count:0,finding:true};
+  owner.sliceArtifactSearch=search;
+  updateBatchAutoSliceControls();
+  let next=0;
+  const current=()=>batch===owner&&owner.sliceArtifactSearch===search&&batchArtifactSearchIsCurrent(search);
+  async function findLane(){
+    const lane=batchLane();
+    try{
+      while(current()&&next<search.rows.length){
+        const {row,workflow}=search.rows[next++];
+        try{
+          const result=await lane.run({...batchRequest(row),artifactSearch:{workflow,threshold}},()=>{});
+          if(!current())return;
+          const ranges=result.artifactRanges;
+          search.results.set(row,ranges);search.count+=ranges.length;
+          refreshSliceRecordingRow(row);
+        }catch(error){
+          if(current())search.error='Could not find artifacts in '+recordingName(row.record)+': '+(error.message||String(error));
+        }
+      }
+    }finally{lane.close();}
+  }
+  await Promise.all(Array.from({length:Math.min(2,targets.length)},findLane));
+  if(!current())return;
+  search.finding=false;
+  updateBatchAutoSliceControls();
+}
 function queueSliceWorkflow(row,workflow){
   const applied=row.sliceWorkflow??workflowFromRanges(row.options.ranges);
   if(row.sliceReady&&row.state!=='running'&&JSON.stringify(applied)===JSON.stringify(workflow)){
@@ -549,6 +598,7 @@ function requestBatchSliceAutoZoom(rows){
   batch.sliceAutoZoomPending=rows.slice();
 }
 function finishBatchSliceEdit(changes,zoomRows=null){
+  if(batch.sliceArtifactSearch)clearBatchArtifactSearch();
   if(!changes.length){syncBatchSliceFields();updateBatchAutoSliceControls();return;}
   for(const {row,after} of changes)queueSliceWorkflow(row,after);
   if(zoomRows)requestBatchSliceAutoZoom(zoomRows);
@@ -579,6 +629,7 @@ function editBatchSliceWorkflow(edit,kind){
 function batchSliceHistory(redo){
   const from=redo?batch.sliceRedoStack:batch.sliceUndoStack;
   if(!from?.length)return;
+  if(batch.sliceArtifactSearch)clearBatchArtifactSearch();
   const changes=from.pop();
   const to=redo?(batch.sliceUndoStack??=[]):(batch.sliceRedoStack??=[]);
   to.push(changes);
@@ -620,8 +671,8 @@ function refreshBatchSliceEventOptions(activeGroups=[]){
   if(selected)names.add(selected);
   const options=['',...names];
   if(Array.from(picker.options,o=>o.value).join('|')===options.join('|'))return;
-  picker.replaceChildren(new Option('All inputs',''),...Array.from(names,name=>new Option(name,name)));
-  picker.value=selected;
+  picker.replaceChildren(new Option('All events',''),...Array.from(names,name=>new Option(name,name)));
+  picker.value=selected;updateSliceEventSettingsSummary();
 }
 function drawCompactSlice(canvas,preview,clock,view,color,eventChannels=null,showEvents=true){
   const w=canvas.clientWidth,h=canvas.clientHeight;
@@ -734,7 +785,7 @@ function refreshSliceRecordingRow(row){
   const name=el('button','slice-recording-name',recordingName(row.record));
   name.type='button';name.title=row.record.path;name.disabled=!ready;
   name.setAttribute('aria-label','Edit only '+row.record.path);name.setAttribute('aria-pressed',String(active));
-  name.onclick=()=>editSliceRecording(row);head.append(check,name);
+  name.onclick=()=>editSliceRecording(row);head.append(name);
   const lowest=quality=>{const values=(quality??[]).map(q=>q.score?.value).filter(Number.isFinite);return values.length?Math.min(...values):null;};
   const scores=el('div','slice-recording-scores');
   const blocked=!!row.sliceError,emptyEvent=blocked&&/no (matching source events|eligible event data)/i.test(row.sliceError);
@@ -753,7 +804,7 @@ function refreshSliceRecordingRow(row){
     scores.append(label);
   }
   if(pending)scores.title='Showing the last completed QC while the new slice is processing.';
-  title.append(head,scores);
+  title.append(check,head,scores);
   const body=el('div','slice-recording-body');
   if(blocked){
     body.classList.add('slice-blocked');
@@ -767,6 +818,10 @@ function refreshSliceRecordingRow(row){
     canvas.draw=()=>drawCompactSlice(canvas,data.slicePreview,clock,view,sliceTraceColor(row.index),row.sliceWorkflow?.events?.channels,sliceEventsVisible);
     attachCompactSliceDrag(canvas,body,row,clock,view);
     body.append(canvas);chartVisibility.observe(canvas);
+    for(const range of batch.sliceArtifactSearch?.results.get(row)??[]){
+      const mark=el('span','slice-artifact-proposal');
+      if(placeCompactSliceMark(mark,range.start,range.end,clock,view))body.append(mark);
+    }
     // Immediate local feedback while the replacement fit and QC run.
     const applied=row.sliceWorkflow??workflowFromRanges(row.options.ranges);
     for(const range of row.sliceDesired?.workflow.artifacts??[]){

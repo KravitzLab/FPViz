@@ -839,7 +839,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media(max-width:460px){.slice-score-row{gap:5px}.slice-score-tile{padding:5px 7px}.slice-stage-label{font-size:12px}.slice-tile-score{gap:5px}.slice-tile-controls{gap:5px}.slice-tile-controls label{font-size:11px}.slice-actions{margin-left:0}}
 </style>
 <link rel="stylesheet" href="guide.css?v=0.44.20">
-<link rel="stylesheet" href="batch.css?v=0.45.15">
+<link rel="stylesheet" href="batch.css?v=0.45.16">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -850,7 +850,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.45.15</span>
+      <span id="appVersion">v0.45.16</span>
       <button type="button" id="kl-feedback-open" aria-haspopup="dialog" aria-controls="kl-feedback-dialog">Submit feedback</button> <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -1148,33 +1148,33 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <aside class="slice-card" id="qcExclusions" aria-label="Slicing controls">
     <div class="slice-score-row" id="sliceScores" aria-label="Cumulative slicing steps">
       <div id="sliceStep0" class="slice-score-tile">
-        <div class="slice-tile-head slice-reset-head"><button id="sliceAllData" type="button" title="Restore all data for selected recordings">Reset slice</button><div class="slice-history"><button id="undoSlice" type="button" title="Undo last slicing change">↶ Undo</button><button id="redoSlice" type="button" title="Redo last undone slicing change">↷ Redo</button></div></div>
+        <div class="slice-tile-head slice-reset-head"><button id="sliceAllData" type="button" title="Restore all data for selected recordings">Reset slicing</button><div class="slice-history"><button id="undoSlice" type="button" title="Undo last slicing change">↶ Undo</button><button id="redoSlice" type="button" title="Redo last undone slicing change">↷ Redo</button></div></div>
         <div class="slice-tile-score"><span id="sliceBadge0" class="slice-badge">…</span><span id="sliceRetained0" class="hint"></span></div>
         
       </div>
       <span class="slice-stage-arrow" aria-hidden="true">→</span>
       <div id="sliceStep1" class="slice-score-tile">
-        <div class="slice-tile-head"><button type="button" id="sliceToggle1" class="slice-stage-label slice-rule-toggle" aria-pressed="false" title="Toggle the retained time window">Trim data</button><input type="checkbox" id="sliceTrimEnabled" hidden></div>
+        <div class="slice-tile-head"><button type="button" id="sliceToggle1" class="slice-stage-label slice-rule-toggle" aria-pressed="false" title="Toggle the retained time window">Trim data</button><input type="checkbox" id="sliceTrimEnabled" hidden><label class="slice-auto-zoom" title="Automatically fit the retained time range after slicing"><span>Auto-zoom</span><span class="slice-switch"><input id="sliceAutoZoom" type="checkbox" role="switch" aria-label="Auto-zoom" checked><span aria-hidden="true"></span></span></label></div>
         <div class="slice-tile-score"><span id="sliceBadge1" class="slice-badge">…</span><span id="sliceRetained1" class="hint"></span></div>
         <div class="slice-tile-controls"><div class="slice-trim-slider" id="sliceTrimSlider"><div class="slice-trim-rail"></div><input id="sliceTrimLow" type="range" min="0" max="1" step="any" value="0" aria-label="Trim start"><input id="sliceTrimHigh" type="range" min="0" max="1" step="any" value="1" aria-label="Trim end"></div>
-        <div class="slice-trim-fields"><label>Start <input id="sliceTrimStart" type="number" min="0" step="5" value="0" aria-label="Retained start in minutes"></label><label>End <input id="sliceTrimEnd" type="number" min="0" step="5" value="0" aria-label="Retained end in minutes"></label><span class="slice-trim-unit">min</span></div><label class="slice-auto-zoom" title="Automatically fit the retained time range after slicing"><span>Auto-zoom</span><span class="slice-switch"><input id="sliceAutoZoom" type="checkbox" role="switch" aria-label="Auto-zoom" checked><span aria-hidden="true"></span></span></label></div>
+        <div class="slice-trim-fields"><label>Start <input id="sliceTrimStart" type="number" min="0" step="5" value="0" aria-label="Retained start in minutes"></label><label>End <input id="sliceTrimEnd" type="number" min="0" step="5" value="0" aria-label="Retained end in minutes"></label><span class="slice-trim-unit">min</span></div></div>
       </div>
       <span class="slice-stage-arrow" aria-hidden="true">→</span>
       <div id="sliceStep2" class="slice-score-tile">
-        <div class="slice-tile-head"><button type="button" id="sliceToggle2" class="slice-stage-label slice-rule-toggle" aria-pressed="false" title="Reject high-amplitude excursions in the processed trace">Remove artifacts</button><input type="checkbox" id="sliceAutoArtifact" hidden></div>
+        <div class="slice-tile-head"><button type="button" id="sliceToggle2" class="slice-stage-label slice-rule-toggle" title="Find candidate high-amplitude artifacts without changing the slice">Find artifacts</button><input type="checkbox" id="sliceAutoArtifact" hidden><button id="sliceRemoveArtifacts" type="button" disabled title="Remove the candidate periods from the selected recordings">Remove</button></div>
         <div class="slice-tile-score"><span id="sliceBadge2" class="slice-badge">…</span><span id="sliceRetained2" class="hint"></span></div>
-        <div class="slice-tile-controls"><label title="Exclude positive or negative processed Z-score excursions at or above this threshold, with two seconds of padding on each side">|Z| ≥ <input id="sliceArtifactThreshold" type="number" min="1" max="1000" step="1" value="15" aria-label="Artifact amplitude threshold in absolute Z-score"></label></div>
+        <div class="slice-tile-controls"><label title="Exclude positive or negative processed Z-score excursions at or above this threshold, with two seconds of padding on each side">|Z| ≥ <input id="sliceArtifactThreshold" type="number" min="1" max="1000" step="1" value="15" aria-label="Artifact amplitude threshold in absolute Z-score"></label><span id="sliceArtifactFound" class="hint" role="status"></span></div>
       </div>
       <span class="slice-stage-arrow" aria-hidden="true">→</span>
       <div id="sliceStep3" class="slice-score-tile">
-        <div class="slice-tile-head"><button type="button" id="sliceToggle3" class="slice-stage-label slice-rule-toggle" aria-pressed="false" title="Keep only around events">Around events</button><input type="checkbox" id="sliceEventEnabled" hidden></div>
+        <div class="slice-tile-head"><button type="button" id="sliceToggle3" class="slice-stage-label slice-rule-toggle" aria-pressed="false" title="Keep only around events">Remove data between events</button><input type="checkbox" id="sliceEventEnabled" hidden></div>
         <div class="slice-tile-score"><span id="sliceBadge3" class="slice-badge">…</span><span id="sliceRetained3" class="hint"></span></div>
-        <div class="slice-tile-controls"><label>Events <select id="sliceEventChannel" aria-label="Events to keep"><option value="">All inputs</option></select></label><label>Window <select id="sliceEventWindow" aria-label="Time on either side of events"><option value="30">±30 s</option><option value="60" selected>±1 min</option><option value="120">±2 min</option><option value="300">±5 min</option></select></label></div>
+        <details class="slice-event-settings"><summary title="Change event slicing settings"><span id="sliceEventSettingsSummary">All events · ±1 min</span><span class="slice-settings-label">Settings</span></summary><div class="slice-tile-controls"><label>Events <select id="sliceEventChannel" aria-label="Events to keep"><option value="">All events</option></select></label><label>Window <select id="sliceEventWindow" aria-label="Time on either side of events"><option value="30">±30 s</option><option value="60" selected>±1 min</option><option value="120">±2 min</option><option value="300">±5 min</option></select></label></div></details>
       </div>
     </div>
     <div id="sliceBadgeContext" class="hint" hidden>Badges preview the highlighted recording.</div>
     <div class="slice-controls-row">
-      <span id="sliceDraftStatus" class="hint" role="status"></span><span id="sliceDragHint" class="hint" hidden>Drag across any trace to exclude an artifact in that recording only.</span><span id="sliceCalc" class="hint" role="status"></span>
+      <span id="sliceDraftStatus" class="hint" role="status"></span><span id="sliceCalc" class="hint" role="status"></span>
       <div class="slice-actions">
         <button id="applySlice" class="primary" type="button">Apply slice</button>
         <button id="applySliceAll" class="primary" type="button" hidden title="Apply these slicing rules to every recording; keep each recording's manual exclusions">Apply to all</button>
@@ -1185,7 +1185,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   </aside>
   <div id="sliceWorkspace">
     <div id="sliceViewControls" class="slice-view-controls" hidden>
-      <label id="sliceSelectAllLabel" hidden><input id="sliceSelectAll" type="checkbox" checked> Apply to all</label><strong id="sliceRecordingCount" hidden></strong><div id="singleSliceScores" class="slice-recording-scores" hidden></div>
+      <div id="sliceSelectAllLabel" role="group" aria-label="Select recordings" hidden><button id="sliceSelectAll" type="button">Select all</button><button id="sliceSelectNone" type="button">None</button></div><span id="sliceDragHint" class="hint" hidden>Drag across a trace to exclude artifacts in that recording.</span><strong id="sliceRecordingCount" hidden></strong><div id="singleSliceScores" class="slice-recording-scores" hidden></div>
       <div id="sliceBatchHead" class="slice-batch-head" hidden><span id="sliceBatchProgress" class="hint" role="status"></span><button id="sliceBatchPause" type="button" hidden>Pause</button></div>
       <div class="slice-window-buttons" role="group" aria-label="Shared trace time window">
         <button id="sliceShowEvents" type="button" aria-pressed="true" title="Show or hide retained event markers (display only)">Events</button>
@@ -1469,9 +1469,9 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <script src="qc-pca.js?v=0.44.36"></script>
 <script src="numerics.js?v=0.44.0"></script>
 <script src="peak-qc-shared.js?v=0.44.20"></script>
-<script src="engine.js?v=0.45.15"></script>
+<script src="engine.js?v=0.45.16"></script>
 <script src="batch-files.js?v=0.44.37"></script>
-<script src="batch.js?v=0.45.15"></script>
+<script src="batch.js?v=0.45.16"></script>
 <script src="analytics.js?v=0.44.0"></script>
 <script src="sample-data.js?v=0.44.0"></script>
 <script src="tracking-view.js?v=0.44.0"></script>
@@ -1504,7 +1504,7 @@ const emptySliceWorkflow=()=>({artifacts:[],trimStart:0,trimEnd:0,trimStop:null,
 let sliceWorkflow=emptySliceWorkflow(),appliedSliceWorkflow=emptySliceWorkflow(),sliceAutoRanges=[],sliceRuleError=null,slicePlans=[],sliceSnapshots=new Map(),sliceSnapshotContext='';
 
 let sliceViewRange=null,sliceWindowSpan=null,sliceWindowStart=0,sliceChartRequest=0,qualityUndo=null;
-let sliceEventsVisible=true,sliceAutoZoomEnabled=true;
+let sliceEventsVisible=true,sliceAutoZoomEnabled=true,singleArtifactPreview=null;
 let stage='load',info=null,busy=false,results={},renderToken=0,pendingTracking=null;
 let analyticsPhoto=null,singleRecord=null,singleAppliedEvents=null;
 function recordAnalysis() { fpAnalytics.record('analysis',batch?.active?.record.photo ?? analyticsPhoto,info); }
@@ -1813,9 +1813,9 @@ function resetSliceFields(newRecording=false) {
     singleSliceUndo=[];singleSliceRedo=[];
     appliedSliceWorkflow={...emptySliceWorkflow(),...structuredClone(batch?.active?.sliceWorkflow??workflowFromRanges(info.slice?.ranges))};
     sliceWorkflow=structuredClone(appliedSliceWorkflow);sliceAutoRanges=[];sliceRuleError=null;sliceSnapshots.clear();
-    $('sliceArtifactThreshold').value='15';sliceSnapshotContext='';
+    $('sliceArtifactThreshold').value='15';singleArtifactPreview=null;sliceSnapshotContext='';
     sliceViewRange=null;sliceWindowSpan=null;sliceWindowStart=0;slicePlans=[];
-    $('sliceEventChannel').replaceChildren(new Option('All inputs',''));$('sliceEventWindow').value='60';$('sliceDisplayChannel').replaceChildren();
+    $('sliceEventChannel').replaceChildren(new Option('All events',''));$('sliceEventWindow').value='60';$('sliceDisplayChannel').replaceChildren();
   }
   $('sliceStart').value=info.raw_first;$('sliceEnd').value=info.raw_last;
   syncWorkflowFields();
@@ -1850,14 +1850,12 @@ function syncWorkflowFields(){
   $('sliceTrimEnabled').checked=sliceTrimActive(sliceWorkflow);$('sliceTrimEnabled').indeterminate=false;
   $('sliceAllData').disabled=busy||sliceIsAllData();$('sliceAutoArtifact').indeterminate=false;$('sliceEventEnabled').indeterminate=false;
   $('sliceAutoArtifact').checked=!!sliceWorkflow.autoArtifact;
-  if(sliceWorkflow.autoArtifact){
-    $('sliceArtifactThreshold').value=sliceWorkflow.autoArtifact.threshold;
-  }
   $('sliceEventEnabled').checked=!!sliceWorkflow.events;
   if(sliceWorkflow.events){
     $('sliceEventWindow').value=String(sliceWorkflow.events.before??60);
     $('sliceEventChannel').value=sliceWorkflow.events.channels?.[0]??'';
   }
+  updateSliceEventSettingsSummary();
 }
 function syncSlicePlans(){
   if(!info)return;
@@ -1871,13 +1869,13 @@ function hasSliceDraft(){
 function updateSliceControls(){
   if(batch&&stage==='slice'&&!batch.active){updateBatchAutoSliceControls();return;}
   $('qcExclusions').classList.remove('auto-batch-slice');
-  $('sliceDragHint').hidden=true;
+  $('sliceDragHint').hidden=!info;
   $('sliceSelectAllLabel').hidden=true;
   const final=info?slicePlans[3]:null,dirty=hasSliceDraft();
   const invalid=!final||final.samples<6||!!sliceSnapshots.get(slicePlanKey(final))?.error||!!sliceRuleError;
   for(const id of ['sliceStart','sliceEnd','addSliceRange','sliceClearArtifacts','sliceTrimStart','sliceTrimEnd','sliceTrimLow','sliceTrimHigh','sliceTrimEnabled','sliceAllData','sliceAutoArtifact','sliceArtifactThreshold','sliceDisplayChannel'])$(id).disabled=busy||!info;
   $('sliceClearArtifacts').disabled=busy||!info||!sliceWorkflow.artifacts.length;
-  $('sliceAllData').disabled=busy||!info||sliceIsAllData();
+  $('sliceAllData').disabled=busy||!info||sliceIsAllData()&&!singleArtifactPreview;
   $('applySlice').disabled=busy||!dirty||invalid;
   const multiple=!!batch&&batch.rows.length>1;
   $('applySlice').textContent=multiple?'Apply to selected':'Apply slice';
@@ -1966,6 +1964,7 @@ async function applySlice(ranges, qualityChange=null, nextStage=null) {
 }
 
 async function commitSliceWorkflow(autoZoom=true){
+  singleArtifactPreview=null;
   syncSlicePlans();
   await loadSliceTimeline();
   const final=slicePlans[3],snapshot=sliceSnapshots.get(slicePlanKey(final));
@@ -2639,9 +2638,11 @@ function sliceExcludedIntervals(kept){
   return output;
 }
 function sliceChartShapes(){
-  return sliceExcludedIntervals(sliceSelectionIntervals()).map(({start,end})=>({
+  const excluded=sliceExcludedIntervals(sliceSelectionIntervals()).map(({start,end})=>({
     type:'rect',xref:'x',yref:'paper',x0:start,x1:end,y0:0,y1:1,fillcolor:'rgba(239,118,111,.14)',line:{width:0},layer:'below'
   }));
+  const proposed=(singleArtifactPreview?.ranges??[]).map(({start,end})=>({type:'rect',xref:'x',yref:'paper',x0:start,x1:end,y0:0,y1:1,fillcolor:'rgba(232,180,94,.22)',line:{color:'#e8b45e',width:1},layer:'below'}));
+  return [...excluded,...proposed];
 }
 function setTimelineSpan(span,start,end){
   const width=info.raw_last-info.raw_first;
@@ -2778,7 +2779,7 @@ async function loadSliceTimeline(){
   const bounds=fitWindow(),options={fitMethod:bounds.fitMethod,method:$('motionMethod').value,percentile:number('percentile'),filter:filterChoice(info)};
   const context=JSON.stringify([options,info.event_source,info.event_warning,info.channels.map(c=>[c.label,c.colors]),
     bounds.start!==info.first||bounds.end!==null?[bounds,info.slice?.ranges]:null]);
-  if(context!==sliceSnapshotContext){sliceSnapshots.clear();sliceSnapshotContext=context;}
+  if(context!==sliceSnapshotContext){sliceSnapshots.clear();singleArtifactPreview=null;sliceSnapshotContext=context;}
   // Score the trim, then compute one non-iterative exclusion pass. Cache
   // normal stage previews separately from a forced full-window trim refit.
   const getPreview=async(plan,forceRefit=false)=>{
@@ -2822,7 +2823,7 @@ async function renderSliceDashboard(channels){
   const channel=$('sliceDisplayChannel').value;
   const {groups}=call('slice_event_groups');
   if(batch&&typeof refreshBatchSliceEventOptions==='function')refreshBatchSliceEventOptions(groups);
-  else $('sliceEventChannel').replaceChildren(new Option('All inputs',''),...groups.map(g=>new Option(g.name+' ('+g.count+')',g.name)));
+  else $('sliceEventChannel').replaceChildren(new Option('All events',''),...groups.map(g=>new Option(g.name+' ('+g.count+')',g.name)));
   $('sliceDisplayChannel').replaceChildren(...channels.map((c,i)=>new Option(c.label,String(i))));
   if(channel&&Number(channel)<channels.length)$('sliceDisplayChannel').value=channel;
   $('sliceChannelPicker').hidden=channels.length<2;
@@ -2833,7 +2834,7 @@ function editSliceWorkflow(edit,kind){
   return task(async()=>{
     const prior=structuredClone(appliedSliceWorkflow);
     edit();syncWorkflowFields();
-    if(JSON.stringify(prior)===JSON.stringify(sliceWorkflow))return;
+    if(JSON.stringify(prior)===JSON.stringify(sliceWorkflow)){if(singleArtifactPreview){singleArtifactPreview=null;await drawSliceChart();}return;}
     try{
       await commitSliceWorkflow(kind!=='artifacts');
       singleSliceUndo.push(prior);singleSliceRedo=[];
@@ -2947,11 +2948,12 @@ $('sliceTrimEnabled').onchange=()=>editSliceWorkflow(()=>{sliceWorkflow.trimEnab
 const sliceRuleIds=['','sliceTrimEnabled','sliceAutoArtifact','sliceEventEnabled'];
 function reflectSliceRuleCard(step){
   const control=$(sliceRuleIds[step]),button=$('sliceToggle'+step);
+  if(step===2){updateSliceArtifactFinder();return;}
   button.disabled=control.disabled;
   button.setAttribute('aria-pressed',control.indeterminate?'mixed':String(control.checked));
 }
 for(const [step,id] of sliceRuleIds.entries()){
-  if(!id)continue;
+  if(!id||step===2)continue;
   const toggle=()=>{
     const control=$(id);
     if(control.disabled)return;
@@ -2961,7 +2963,7 @@ for(const [step,id] of sliceRuleIds.entries()){
   };
   $('sliceToggle'+step).onclick=toggle;
   $('sliceStep'+step).onclick=event=>{
-    if(event.target.closest('button,input,label,select,textarea,.slice-trim-slider'))return;
+    if(event.target.closest('button,input,label,select,textarea,details,.slice-trim-slider'))return;
     toggle();
   };
 }
@@ -2971,11 +2973,58 @@ function autoArtifactOptions(){
   $('sliceArtifactThreshold').value=threshold;
   return {threshold};
 }
-$('sliceAutoArtifact').onchange=()=>editSliceWorkflow(()=>{sliceWorkflow.autoArtifact=$('sliceAutoArtifact').checked?autoArtifactOptions():null;},'autoArtifact');
+function updateSliceEventSettingsSummary(){
+  const picker=$('sliceEventChannel'),window=$('sliceEventWindow');
+  $('sliceEventSettingsSummary').textContent=(picker.value||'All events')+' · '+(window.options[window.selectedIndex]?.textContent??'±1 min');
+}
+function updateSliceArtifactFinder(){
+  const inBatch=!!batch&&!batch.active,search=inBatch?batch.sliceArtifactSearch:singleArtifactPreview;
+  const ready=inBatch?batchSliceTargets().length>0&&batchSliceTargets().every(row=>row.sliceReady&&row.state==='done'&&!row.sliceDesired):!!info?.norm;
+  const control=$('sliceAutoArtifact'),active=control.checked||control.indeterminate;
+  const finding=!!search?.finding,count=search?.count??0,complete=!!search&&!finding&&!search.error;
+  const find=$('sliceToggle2'),remove=$('sliceRemoveArtifacts'),found=$('sliceArtifactFound');
+  find.disabled=busy||!ready||finding;
+  find.textContent=finding?'Finding…':'Find artifacts';
+  const apply=complete&&count>0;
+  remove.textContent=apply||!active?'Remove':'Restore';
+  remove.disabled=busy||!ready||finding||(!apply&&!active);
+  remove.title=apply?'Remove the highlighted candidate periods':active?'Restore automatically removed artifact periods':'Find candidate artifacts first';
+  found.textContent=finding?'Searching…':search?.error??(complete?(count?count+' found (amber)':'None found'):'');
+  found.title=search?.error??'Candidate periods before event slicing';
+}
+async function findSingleSliceArtifacts(){
+  if(!info?.norm||busy)return;
+  const rule=autoArtifactOptions();
+  return task(async()=>{
+    singleArtifactPreview={finding:true};updateSliceArtifactFinder();
+    const bounds=fitWindow();
+    try{
+      const ranges=await call('find_slice_artifacts',{workflow:sliceWorkflow,threshold:rule.threshold,fitMethod:bounds.fitMethod,method:$('motionMethod').value,percentile:number('percentile'),filter:filterChoice(info)});
+      singleArtifactPreview={ranges,count:ranges.length,threshold:rule.threshold};
+    }catch(error){singleArtifactPreview={error:error.message||String(error)};}
+    await drawSliceChart();
+  });
+}
+$('sliceToggle2').onclick=()=>batch&&!batch.active?findBatchSliceArtifacts():findSingleSliceArtifacts();
+$('sliceStep2').onclick=event=>{if(!event.target.closest('button,input,label,select,textarea')&&!$('sliceToggle2').disabled)$('sliceToggle2').click();};
+$('sliceRemoveArtifacts').onclick=()=>{
+  if($('sliceRemoveArtifacts').disabled)return;
+  const preview=batch&&!batch.active?batch.sliceArtifactSearch:singleArtifactPreview;
+  const apply=preview&&!preview.finding&&!preview.error&&preview.count>0;
+  const rule=apply?{threshold:preview.threshold}:null;
+  editSliceWorkflow(()=>{sliceWorkflow.autoArtifact=rule;},'autoArtifact');
+};
 $('sliceEventEnabled').onchange=()=>editSliceWorkflow(()=>{sliceWorkflow.events=$('sliceEventEnabled').checked?eventSliceOptions():null;},'events');
-$('sliceEventWindow').onchange=$('sliceEventChannel').onchange=()=>{if($('sliceEventEnabled').checked)editSliceWorkflow(()=>{sliceWorkflow.events=eventSliceOptions();},'events');};
+$('sliceEventWindow').onchange=$('sliceEventChannel').onchange=()=>{
+  updateSliceEventSettingsSummary();
+  if($('sliceEventEnabled').checked)editSliceWorkflow(()=>{sliceWorkflow.events=eventSliceOptions();},'events');
+};
 $('sliceDisplayChannel').onchange=()=>task(async()=>{drawSliceBadges();await drawSliceChart();});
-$('sliceArtifactThreshold').onchange=()=>{const rule=autoArtifactOptions();if($('sliceAutoArtifact').checked)editSliceWorkflow(()=>{sliceWorkflow.autoArtifact=rule;},'autoArtifact');};
+$('sliceArtifactThreshold').onchange=()=>{
+  autoArtifactOptions();
+  if(batch&&!batch.active){clearBatchArtifactSearch();updateBatchAutoSliceControls();}
+  else {singleArtifactPreview=null;updateSliceArtifactFinder();if(info?.norm&&!busy)task(drawSliceChart);}
+};
 function spectralWindow() {
   const span=Math.min(spectralSpan??Infinity,info.last-info.first);
   const start=Math.max(info.first,Math.min(info.last-span,spectralStart??info.first));
@@ -6110,8 +6159,8 @@ update();
 render();
 </script>
 <script src="qc-report.js?v=0.44.29"></script>
-<script src="batch-ui.js?v=0.45.15"></script>
-<script src="guide.js?v=0.45.15"></script>
+<script src="batch-ui.js?v=0.45.16"></script>
+<script src="guide.js?v=0.45.16"></script>
 <script id="firefox-folder-note-script">
 if (/\bFirefox\/\d+/i.test(navigator.userAgent)) {
   document.querySelectorAll('[data-firefox-folder-note]').forEach(note => { note.hidden = false; });
