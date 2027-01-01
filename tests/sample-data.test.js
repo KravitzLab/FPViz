@@ -71,28 +71,27 @@ test('background scheduling starts at DOM readiness and resumes on eligible visi
  assert.deepEqual(calls,[false,true]);
 });
 
-test('the welcome guide is a large analysis-area action, not a tab, with an accessible animated arrow',()=>{
+test('the welcome guide shares the visible page help button in the workflow bar, without dimming or an overlay',()=>{
  const html=require('node:fs').readFileSync(require.resolve('../index.html'),'utf8');
  const nav=html.slice(html.indexOf('<nav class="workflow-tabs"'),html.indexOf('</nav>',html.indexOf('<nav class="workflow-tabs"')));
- const load=html.slice(html.indexOf('<section class="section active" id="load"'),html.indexOf('<section class="section" id="tracking"'));
- assert.doesNotMatch(nav,/id="guideStart"/);
- assert.match(load,/id="welcomeGuide">[\s\S]*?class="welcome-arrow" aria-hidden="true"[\s\S]*?id="guideStart"[^>]*>New to FPViz\?<\/button>/);
+ assert.match(nav,/id="guideOpen" type="button" data-welcome="true"[^>]*>New to FPViz\? Click here<\/button>/);
+ assert.doesNotMatch(html,/welcomeGuide|welcome-arrow|fpviz-welcome|id="guideStart"/);
  assert.match(html,/buildTabs\(tabBar,tabs,go,\$\('guideOpen'\)\)/);
  assert.match(html,/id="demoBtn"[^>]*><span>Don't have data yet\?<\/span><strong>Load Sample Data<\/strong>/);
- assert.match(html,/<body class="fpviz-welcome">/);
- assert.match(html,/\.fpviz-welcome \.load-preview\{opacity:\.22;pointer-events:none\}/);
- assert.match(html,/prefers-reduced-motion:reduce\)\{\.welcome-arrow\{animation:none\}/);
- assert.match(html,/\.fpviz-welcome \.workflow-tabs button:not\(\[data-tab="load"\]\)/);
 });
-test('the welcome state clears on import or another tab and returns on an empty load page',()=>{
+test('the one help button switches labels and topics when data load or the user changes tabs',()=>{
  const fs=require('node:fs'),vm=require('node:vm');
- const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
- const elements={welcomeGuide:{},guideOpen:{}},classes=new Set();
- const ctx=vm.createContext({stage:'load',busy:false,$:id=>elements[id],document:{body:{classList:{toggle(key,on){on?classes.add(key):classes.delete(key);}}}}});
+ const html=fs.readFileSync(require.resolve('../index.html'),'utf8'),guide=fs.readFileSync(require.resolve('../guide.js'),'utf8');
+ const button={dataset:{}},ctx=vm.createContext({stage:'load',busy:false,processingView:'norm',$:()=>button,byId:()=>button});
  vm.runInContext(html.slice(html.indexOf('function updateWelcomeState('),html.indexOf('function updateUploadControls(')),ctx);
- const expect=(loaded,welcome)=>{ctx.updateWelcomeState(loaded);assert.equal(classes.has('fpviz-welcome'),welcome);assert.equal(elements.welcomeGuide.hidden,!welcome);assert.equal(elements.guideOpen.hidden,welcome);};
- expect(false,true);ctx.busy=true;expect(false,false);ctx.busy=false;expect(true,false);
- ctx.stage='slice';expect(false,false);ctx.stage='load';expect(false,true);
+ vm.runInContext(guide.slice(guide.indexOf('function currentPageTopic('),guide.indexOf("  byId('Open').onclick")),ctx);
+ const expect=(loaded,welcome,topic)=>{ctx.updateWelcomeState(loaded);assert.equal(button.dataset.welcome,String(welcome));assert.equal(button.textContent,welcome?'New to FPViz? Click here':'Help me understand this page');assert.equal(ctx.currentPageTopic(),topic);};
+ expect(false,true,'start');ctx.busy=true;expect(false,true,'start');ctx.busy=false;expect(true,false,'load');
+ ctx.stage='slice';expect(true,false,'slice');
+ ctx.stage='processing';ctx.processingView='filtering';expect(true,false,'spectral');
+ ctx.stage='load';expect(false,true,'start');
+ assert.match(guide,/byId\('Open'\).onclick = \(\) => open\(currentPageTopic\(\)\)/);
+ assert.match(guide,/event.preventDefault\(\);\s*open\(currentPageTopic\(\)\)/);
 });
 test('feedback header styling is present before first paint and matches the deferred script',()=>{
  const fs=require('node:fs');

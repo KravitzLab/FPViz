@@ -386,8 +386,11 @@
     show(topics[id]?id:'quality',false);
   }
   window.FPVizGuide={open};
-  byId('Open').onclick = () => open(stage==='processing'&&processingView==='filtering'?'spectral':stage);
-  byId('Start').onclick = () => open('start');
+  function currentPageTopic(){
+    if(byId('Open').dataset.welcome==='true')return 'start';
+    return stage==='processing'&&processingView==='filtering'?'spectral':stage;
+  }
+  byId('Open').onclick = () => open(currentPageTopic());
   byId('Close').onclick = () => dialog.close();
   browse.onclick = () => expand(browse.getAttribute('aria-expanded') !== 'true');
   back.onclick = () => show(history.pop(),false);
@@ -405,7 +408,7 @@
         document.querySelector('dialog[open]') || event.target.isContentEditable ||
         event.target.closest('input,textarea,select')) return;
     event.preventDefault();
-    open(stage==='processing'&&processingView==='filtering'?'spectral':stage);
+    open(currentPageTopic());
   });
 })();
 

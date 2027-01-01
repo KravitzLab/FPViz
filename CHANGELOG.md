@@ -1,5 +1,8 @@
 # FPViz changelog
 
+## 0.45.30
+- Replace the welcome overlay and dimming with a single tab-bar help button. It opens Quick start before data are loaded and changes to page-specific help after loading.
+
 ## 0.45.29
 - Rename Re-zero to Auto-zero and enable it for newly loaded recordings by default. Use Filter non-event data for event-window slicing.
 - Simplify the trim range inputs, add left/right arrow-key panning, and replace unchecked recording QC badges with an Excluded label and slightly darker gray traces.
