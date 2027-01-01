@@ -381,7 +381,9 @@ test('slicing controls are independent of the always-on direct removal cursor an
  assert.doesNotMatch(slice,/class="slice-event-settings"/);
  assert.match(slice,/id="sliceCursor"/);
  assert.doesNotMatch(slice,/id="sliceDragHint"/);
- assert.ok(slice.indexOf('id="sliceAutoZoom"')<slice.indexOf('id="sliceTrimSlider"'));
+ assert.ok(slice.indexOf('id="sliceAutoZoom"')>slice.indexOf('id="sliceRezero"'));
+ assert.match(slice,/<div class="slice-clock-controls">[\s\S]*?id="sliceRezero"[\s\S]*?id="sliceAutoZoom"/);
+ assert.ok(slice.indexOf('id="sliceCursor"')>slice.indexOf('id="sliceViewNext"'));
  assert.match(css,/grid-row:1\/3;grid-column:1/);
  assert.ok(slice.indexOf('class="slice-window-buttons"')<slice.indexOf('id="sliceShowEvents"'));
  assert.doesNotMatch(css,/border-left:3px solid var\(--slice-trace-color\)/);
@@ -424,7 +426,7 @@ test('compact stacked lanes use shared QC headings, label-free accessible badges
  assert.match(fs.readFileSync(require.resolve('../batch.css'),'utf8'),/slice-compact-canvas,#sliceTimeline,#slicePlot \.nsewdrag[^\n]+cursor:url\("data:image\/svg\+xml,/);
 });
 
-test('a shared 0–60 minute trim after re-zero translates each selected file on its own stable clock',()=>{
+test('a shared 0–60 minute trim after re-zero translates each selected file on its own current clock',()=>{
  const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8');
  const empty=()=>({artifacts:[],trimStart:0,trimEnd:0,trimStop:null,trimEnabled:null,autoArtifact:null,events:null,legacyKeep:null});
  const make=(first,last,zero,checked=true)=>({sliceReady:true,state:'done',sliceIncluded:checked,options:{ranges:[]},
@@ -432,7 +434,7 @@ test('a shared 0–60 minute trim after re-zero translates each selected file on
   sliceWorkflow:{...empty(),trimEnabled:true,trimStart:zero-first,artifacts:[{start:zero+200,end:zero+215}]}});
  const a=make(100,8000,1900),b=make(500,9000,1100),short=make(1000,3700,1300),unchecked=make(0,8000,300,false);
  const batch={rows:[a,b,short,unchecked],active:null};
- const ctx=vm.createContext({batch,sliceRezero:true,sliceZeroOrigins:new Map(),sliceAutoZoomEnabled:true,structuredClone,sliceWorkflow:structuredClone(a.sliceWorkflow),emptySliceWorkflow:empty,workflowFromRanges:empty,
+ const ctx=vm.createContext({batch,sliceRezero:true,sliceAutoZoomEnabled:true,structuredClone,sliceWorkflow:structuredClone(a.sliceWorkflow),emptySliceWorkflow:empty,workflowFromRanges:empty,
   syncBatchSliceFields(){},updateBatchAutoSliceControls(){},refreshSliceRecordingRow(){},updateBatchControls(){},pumpBatch(){}});
  vm.runInContext(part('function sliceTrimRecords(', 'function syncWorkflowFields('),ctx);
  vm.runInContext(part('function trimWorkflowForClock(', 'function commitSingleSliceDrag('),ctx);
@@ -448,16 +450,33 @@ test('a shared 0–60 minute trim after re-zero translates each selected file on
   assert.deepEqual(JSON.parse(JSON.stringify(ctx.trimFieldsForClock(w,row.data.info,ctx.sliceClockOrigin(row.data.info,row),7900))),{start:0,end:3600});
  }
  assert.equal(unchecked.sliceDesired,undefined);
- // A worker replaces info after new front exclusions, but re-zero stays fixed.
+ // Pending edits must not move the displayed clock. Only an applied
+ // result can advance it, and each row updates independently.
+ assert.equal(ctx.sliceClockOrigin(a.data.info),1900);
+ a.sliceWorkflow=a.sliceDesired.workflow;a.sliceDesired=null;
  a.data.info={...a.data.info,slice:{periods:[{start_s:2200,end_s:5500}]}};
- assert.equal(ctx.sliceClockOrigin(a.data.info,a),1900);
+ assert.equal(ctx.sliceClockOrigin(a.data.info),2200);
+ assert.equal(ctx.sliceClockOrigin(b.data.info),1100);
+ assert.equal(ctx.sliceClockOrigin(unchecked.data.info),300);
  assert.equal(ctx.sliceTrimDuration(),7900);
- assert.equal(ctx.addBatchSliceArtifact(a,1900,2200),true);
+ assert.deepEqual(JSON.parse(JSON.stringify(ctx.trimFieldsForClock(a.sliceWorkflow,a.data.info,2200,7900))),{start:0,end:3300});
+ ctx.editBatchSliceWorkflow(()=>{},'trim',[0,3600]);
+ assert.equal(a.sliceDesired.workflow.trimStart,2100);
+ assert.equal(a.sliceDesired.workflow.trimStop,5700);
+ assert.equal(b.sliceDesired.workflow.trimStart,600);
+ assert.equal(b.sliceDesired.workflow.trimStop,4200);
+ assert.equal(ctx.addBatchSliceArtifact(a,2200,2500),true);
  assert.equal(batch.sliceAutoZoomPending,null);
- assert.equal(a.sliceDesired.workflow.trimStart,1800);
- assert.equal(a.sliceDesired.workflow.trimStop,5400);
+ assert.equal(a.sliceDesired.workflow.trimStart,2100);
+ assert.equal(a.sliceDesired.workflow.trimStop,5700);
  ctx.batchSliceHistory(false);assert.equal(batch.sliceAutoZoomPending,null);
  ctx.batchSliceHistory(true);assert.equal(batch.sliceAutoZoomPending,null);
+ // Undo restores the earlier applied origin. Reset restores raw time.
+ a.data.info={...a.data.info,slice:{periods:[{start_s:1900,end_s:5500}]}};
+ assert.equal(ctx.sliceClockOrigin(a.data.info),1900);
+ a.data.info={...a.data.info,slice:null};
+ assert.equal(ctx.sliceClockOrigin(a.data.info),100);
+ assert.equal(ctx.sliceRezero,true);
  ctx.resetSliceClock();assert.equal(ctx.sliceClockOrigin(a.data.info,a),100);
 });
 

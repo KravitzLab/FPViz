@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.45.24
+- Give available Reset slicing, Undo and Redo buttons a muted blue fill while leaving disabled actions gray.
+- Group Auto-zoom with Re-zero above the traces, and move the live coordinate readout after the time navigation arrows.
+- While Re-zero is enabled, each successfully applied slice automatically moves its origin to the first retained sample. Translate new trims on the visible clock before applying; never rebase pending or failed edits. Undo, redo and reset follow the restored first sample.
+
 ## 0.45.23
 - Give every beginner help topic an explicit, nonempty navigation label; distinguish Quality checks (QC) and Pre-Processing steps.
 

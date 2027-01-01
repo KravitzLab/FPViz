@@ -287,8 +287,8 @@ main.batch-mode #loadStatus { margin:6px 0; }
 /* Auto-applied batch slicing, with QC comparison on each recording. */
 #qcExclusions.auto-batch-slice .slice-tile-score{display:none}
 #qcExclusions.auto-batch-slice .slice-tile-head{grid-column:1/-1}
-#qcExclusions .slice-auto-zoom{display:flex;align-items:center;gap:5px;flex:none;width:auto;margin:0;padding:0;font-size:11px;cursor:pointer;white-space:nowrap}
-#qcExclusions .slice-auto-zoom .slice-switch{flex:0 0 34px}
+#sliceViewControls .slice-auto-zoom{display:flex;align-items:center;gap:5px;flex:none;width:auto;margin:0;padding:0;font-size:11px;cursor:pointer;white-space:nowrap}
+#sliceViewControls .slice-auto-zoom .slice-switch{flex:0 0 34px}
 #qcExclusions .slice-rule-toggle{border:0;background:transparent;padding:0;text-align:left;color:var(--text);flex:1;min-width:0;font-weight:650;line-height:1.4}
 #qcExclusions .slice-score-tile:not(.active):not(.mixed) .slice-rule-toggle{color:var(--muted)}
 #qcExclusions #sliceStep1:not(.active):not(.mixed) .slice-trim-rail{background:var(--border)}
@@ -392,13 +392,13 @@ main.batch-mode #loadStatus { margin:6px 0; }
 /* One direct-removal cursor for every Slice Data control state. */
 .slice-compact-canvas,#sliceTimeline,#slicePlot .nsewdrag,#slicePlot .selectdrag{cursor:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2232%22%20height%3D%2232%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cpath%20d%3D%22M13%203v8m0%204v8M3%2013h8m4%200h8%22%20stroke%3D%22%23111%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M13%203v8m0%204v8M3%2013h8m4%200h8%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%2223%22%20cy%3D%2223%22%20r%3D%227%22%20fill%3D%22%23df5350%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M19.5%2023h7%22%20stroke%3D%22%23fff%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E") 13 13,crosshair !important}
 
-/* Readout stays beside Events; always-visible event window options. */
-#sliceCursor{display:inline-block;min-width:126px;text-align:right;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;margin-right:4px}
+/* Readout sits at the right edge of the navigation controls. */
+#sliceCursor{display:inline-block;min-width:126px;text-align:right;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;margin-left:5px}
 #qcExclusions .slice-event-controls{display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
 #qcExclusions .slice-event-controls label{display:grid;grid-template-columns:49px minmax(0,1fr);align-items:center;gap:6px;margin:0}
 #qcExclusions .slice-event-controls select{width:100%;font-size:11px;padding:4px 6px}
 #slicePlot .nsewdrag{touch-action:pan-y}
-@media(max-width:760px){#sliceCursor{min-width:104px;font-size:10px;margin-right:1px}}
+@media(max-width:760px){#sliceCursor{min-width:104px;font-size:10px;margin-left:2px}}
 
 /* Airier slicing controls, a single master checkbox, and the clock at the trace origin. */
 @media(min-width:761px){
@@ -409,7 +409,7 @@ main.batch-mode #loadStatus { margin:6px 0; }
   #qcExclusions .slice-tile-controls{gap:8px 10px}
   #qcExclusions .slice-tile-controls label{font-size:13px}
   #qcExclusions .slice-trim-fields input[type=number]{width:65px;padding:5px 6px}
-  #qcExclusions .slice-auto-zoom{font-size:12px}
+  #sliceViewControls .slice-auto-zoom{font-size:12px}
   #qcExclusions .slice-event-controls{gap:8px}
   #qcExclusions .slice-event-controls label{grid-template-columns:56px minmax(0,1fr)}
   #qcExclusions .slice-event-controls select{font-size:13px;padding:7px 8px}
@@ -430,4 +430,18 @@ main.batch-mode #loadStatus { margin:6px 0; }
   #sliceSelectAllLabel{width:var(--slice-label-width)}
   #sliceViewControls .slice-window-buttons{flex-basis:100%}
   #qcExclusions .slice-score-tile{padding:9px;gap:6px}
+}
+
+/* Clock and viewport settings stay together, even when the toolbar wraps. */
+.slice-clock-controls{display:flex;align-items:center;gap:9px;flex:none}
+
+/* Muted blue distinguishes available history actions from disabled ones. */
+#qcExclusions :is(#sliceAllData,#undoSlice,#redoSlice):enabled{
+  background:color-mix(in srgb,#638fc3 27%,var(--panel));
+  border-color:color-mix(in srgb,#638fc3 66%,var(--border));
+  color:var(--text);
+}
+#qcExclusions :is(#sliceAllData,#undoSlice,#redoSlice):enabled:hover{
+  background:color-mix(in srgb,#638fc3 42%,var(--panel));
+  border-color:#638fc3;
 }
