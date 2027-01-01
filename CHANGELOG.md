@@ -1,5 +1,8 @@
 # FPViz changelog
 
+## 0.45.36
+- Illustrate all processing steps in the settings popups, remove the redundant workflow help button, simplify the FPX link, and enable Save settings only for a customized processing recipe.
+
 ## 0.45.35
 - Save and load portable JSON processing recipes on Load data; preserve recording-specific fit windows and slicing. Add a link to the companion FPX workflow explorer.
 - Remove the selectable legacy bleaching solver and show an illustrated explanation of bleaching correction instead. Keep the existing numerical fallback for ill-conditioned fits.

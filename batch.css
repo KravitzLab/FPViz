@@ -571,12 +571,8 @@ button.slice-row-badge:focus-visible{outline:1px solid var(--accent2);outline-of
 #load .load-workflow-heading h2{margin:0}
 .processing-preset-actions{display:flex;gap:6px;flex-wrap:wrap}
 .processing-preset-actions button{font-size:12px;padding:6px 10px}
-#load .fpx-intro{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;border-top:1px solid var(--border);margin-top:16px;padding-top:15px}
-.fpx-intro>div{flex:1 1 280px}
-.fpx-intro strong{font-size:14px}
-#load .fpx-intro p{margin:4px 0 0;line-height:1.55}
-.fpx-link{color:var(--accent2);font-weight:650;white-space:nowrap;text-decoration:none;border:1px solid var(--accent);border-radius:6px;padding:8px 12px;background:color-mix(in srgb,var(--accent) 8%,transparent)}
-.fpx-link:hover{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+#load .fpx-link{display:block;width:fit-content;max-width:100%;margin-top:14px;color:var(--accent2);font-weight:650;text-decoration:none;border:1px solid var(--accent);border-radius:6px;padding:8px 12px;background:color-mix(in srgb,var(--accent) 8%,transparent);font-size:12px;line-height:1.4}
+#load .fpx-link:hover{background:color-mix(in srgb,var(--accent) 16%,transparent)}
 .bleaching-help{width:min(555px,calc(100vw - 28px))}
 .bleaching-help .splithead button{font-size:12px;padding:5px 10px}
 .bleaching-figure{margin:16px 0 0}
@@ -588,3 +584,11 @@ button.slice-row-badge:focus-visible{outline:1px solid var(--accent2);outline-of
 .bleach-zero{stroke-dasharray:3 4}
 .bleach-signal{stroke:var(--accent2);stroke-width:1.5;fill:none;stroke-linejoin:round}
 .bleach-fit{stroke:var(--warn);stroke-width:2;fill:none;stroke-dasharray:5 3}
+
+/* The processing popups share a compact, readable before/after schematic. */
+#processingDialog{width:min(555px,calc(100vw - 28px))}
+#processingDialog .processing-illustration{margin:0 0 16px}
+#processingDialog .processing-illustration>p{margin:0 0 9px;line-height:1.5}
+.processing-reference{stroke:var(--tracking);stroke-width:1.6;fill:none;stroke-dasharray:4 3}
+.processing-baseline-dot{fill:var(--warn)}
+.processing-baseline-band{fill:var(--warn);opacity:.18}

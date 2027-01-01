@@ -29,14 +29,20 @@ test('loading a recipe before data updates the real import defaults, and saving 
   const messages=[],downloads=[],c=context({stage:'load',info:null,busy:false,batch:null,loadProcessingOptions:{fitMethod:'fast',motionMethod:'ols',percentile:25,filter:{mode:'default'}},
     processingDialog:{open:false},openQualityHelp:null,$:id=>nodes[id],
     processingSchematic:(s,options)=>options,status:(...args)=>messages.push(args),download:(...args)=>downloads.push(args)});
+  c.updateLoadWorkflow();
+  assert.equal(nodes.saveProcessingSettings.disabled,true);assert.equal(nodes.loadProcessingSettings.disabled,false);
+  c.saveProcessingPreset();assert.equal(downloads.length,0);
   const json=c.serializeProcessingSettings({fitMethod:'fast',motionMethod:'lowess',percentile:40,filter:null});
   await c.loadProcessingPreset({size:json.length,text:async()=>json});
   assert.equal(c.loadProcessingOptions.motionMethod,'lowess');assert.equal(c.loadProcessingOptions.percentile,40);assert.equal(c.loadProcessingOptions.filter,null);
-  assert.equal(nodes.loadProcessingWorkflow.flow.percentile,40);
+  assert.equal(nodes.loadProcessingWorkflow.flow.percentile,40);assert.equal(nodes.saveProcessingSettings.disabled,false);
   c.saveProcessingPreset();assert.equal(downloads[0][0],'FPViz-processing-settings.json');
   assert.equal(c.parseProcessingSettings(downloads[0][1]).percentile,40);
   await c.loadProcessingPreset({size:7,text:async()=>'{oops'});
   assert.equal(messages.at(-1)[1],'error');assert.equal(c.loadProcessingOptions.percentile,40);
+  c.applyProcessingSettings(c.processingContext(),c.defaultProcessingOptions());
+  assert.equal(nodes.saveProcessingSettings.disabled,true);
+  c.saveProcessingPreset();assert.equal(downloads.length,1);
 });
 test('loading a recipe into a batch validates all included recordings first and preserves fit bounds, manual slices, and excluded rows',()=>{
   const rows=[0,1,2].map(i=>({state:'done',record:{path:i+'.csv'},data:{info:{first:0,last:3600,rate:i===1?4:10,duration:3600},spectra:[{jitter:.001}]},options:{startStep:i,endStep:8,fitMethod:'fast',motionMethod:'ols',percentile:25,filter:{mode:'default'},ranges:[{start:60,end:120}]},sliceIncluded:i!==2}));
@@ -71,4 +77,22 @@ test('single load preview requests filtered data and the actual QC report, never
   ctx.renderSingleLoadPreview();
   assert.equal(holder.hidden,false);assert.equal(calls[0][0],'plots');assert.equal(calls[0][1].stage,'norm');assert.equal(calls[0][1].processed,true);
   assert.equal(children[0].row.data.norm,plots);assert.equal(children[0].row.data.quality[0].score.value,90);assert.equal(children[0].stage,'load');
+});
+
+test('only portable changes activate Save settings; explicit custom 2 Hz still differs from the adaptive-safe default',()=>{
+  const c=context(),d=c.defaultProcessingOptions();
+  assert.equal(c.hasCustomProcessingSettings(d),false);
+  assert.equal(c.hasCustomProcessingSettings({...d,startStep:1,endStep:5}),false);
+  for(const change of [{motionMethod:'lowess'},{percentile:35},{filter:null},{filter:{low:null,high:2}}])assert.equal(c.hasCustomProcessingSettings({...d,...change}),true);
+});
+test('each configurable processing step has an accessible illustration and its setting; summary question mark is gone',()=>{
+  const dialog=part('<dialog id="processingDialog"','<section class="section" id="processing">');
+  for(const step of ['motion','norm','filter']){
+    const pattern=new RegExp('<figure class="bleaching-figure processing-illustration" data-processing-step="'+step+'" hidden>[\\s\\S]*?<svg role="img"[\\s\\S]*?<figcaption[\\s\\S]*?</figure>');
+    assert.match(dialog,pattern);
+    assert.match(dialog,new RegExp('<label data-processing-step="'+step+'"'));
+  }
+  assert.doesNotMatch(part('function processingSchematic(','let processingEdit='),/qualityTooltip|qc-help|How FPViz processes the recording/);
+  assert.match(part('<section class="card load-processing"','<div id="loadPreviews">'),/class="fpx-link"[^>]*>Explore FPX: See how processing affects your data/);
+  assert.doesNotMatch(part('<section class="card load-processing"','<div id="loadPreviews">'),/fpx-intro/);
 });
