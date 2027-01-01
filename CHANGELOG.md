@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.45.9
+
+- Remove compact selection bars and the completed batch-result banner/legend. Drag directly across a trace to exclude a manual artifact; per-recording notes remain available.
+- Share 5m, 15m, 30m, 1hr and All time windows across the batch with paging arrows. Label elapsed time in hours with half-hour ticks on longer views. Display only events retained by the current slice and selected event inputs, without changing the underlying source events.
+
 ## 0.45.8
 
 - Move shared slicing controls into a compact left sidebar and display color-coded, aligned traces with local QC, event markers and manual exclusion bars. Fit up to ten recordings in one desktop viewport without a large selected-recording card. Full detail is optional.

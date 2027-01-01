@@ -223,7 +223,7 @@ main.batch-mode #loadStatus { margin:6px 0; }
 
 /* Slice Data: shared rules in a compact left sidebar, aligned overview at right. */
 #slice.active,main.batch-mode #slice.active{display:grid;grid-template-columns:minmax(238px,270px) minmax(0,1fr);align-items:start;gap:10px 20px}
-#sliceBatchHead{grid-column:1/-1;display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:0}
+#sliceBatchHead{display:flex;align-items:center;gap:6px;margin:0;min-width:0}
 .slice-batch-head button{font-size:12px;padding:3px 9px}
 #qcExclusions{min-width:0;padding:0;border:0;margin:0;background:none}
 #qcExclusions .slice-score-row{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:0 0 6px}
@@ -248,25 +248,27 @@ main.batch-mode #loadStatus { margin:6px 0; }
 #sliceManualActions button{margin-top:5px;width:100%;font-size:11px;padding:4px;background:transparent}
 #sliceWorkspace{min-width:0}
 #sliceRecordingList{display:grid;gap:3px;min-width:0;--slice-label-width:clamp(90px,15%,155px)}
-.slice-overview-head{display:flex;align-items:baseline;justify-content:space-between;gap:5px 12px;flex-wrap:wrap;margin-bottom:2px}
-.slice-overview-head strong{font-size:13px;font-weight:650}
-.slice-overview-head .hint{font-size:11px}
+.slice-view-controls{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;min-width:0;margin-bottom:5px}
+.slice-view-controls strong{font-size:13px;font-weight:650;white-space:nowrap}
+.slice-window-buttons{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-left:auto}
+.slice-window-buttons button{font-size:12px;line-height:1.2;padding:4px 9px;min-width:31px;white-space:nowrap}
+.slice-window-buttons button.active{color:var(--accent2);border-color:var(--accent2);background:var(--panel2)}
+.slice-window-buttons #sliceViewPrev,.slice-window-buttons #sliceViewNext{font-size:17px;line-height:1;padding:2px 8px;min-width:24px}
 .slice-recording{min-width:0;display:grid;grid-template-columns:var(--slice-label-width) minmax(0,1fr);align-items:stretch;gap:7px;height:clamp(32px,calc((100dvh - 245px) / var(--slice-rows,10)),86px);border-bottom:1px solid var(--border)}
 .slice-recording-title{display:flex;flex-direction:column;justify-content:center;min-width:0;min-height:0;gap:0;padding:2px 5px 2px 6px;border:0;border-left:3px solid var(--slice-trace-color);border-radius:0;background:transparent;color:var(--slice-trace-color);text-align:left;line-height:1.25}
 .slice-recording-title:hover:not(:disabled),.slice-recording.selected .slice-recording-title{background:var(--panel2)}
 .slice-recording.selected .slice-recording-title{box-shadow:inset 0 0 0 1px var(--slice-trace-color);border-radius:3px}
 .slice-recording-name{font-weight:650;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .slice-recording-meta{font-size:10px;font-weight:500;color:var(--muted);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.slice-recording-body{min-width:0;min-height:0;display:flex;flex-direction:column;padding:1px 0 0}
-.slice-compact-timeline{height:8px;flex:0 0 8px;position:relative;overflow:hidden;background:var(--panel2);border-radius:2px;touch-action:none;cursor:crosshair}
-.slice-compact-timeline span{position:absolute;top:0;bottom:0;pointer-events:none}
-.slice-compact-excluded{left:0;background:#ef766f80}
-.slice-compact-kept{background:#38ad86b8}
-.slice-compact-drag{background:#ef766f;opacity:.85}
-.slice-compact-canvas{display:block;width:100%;height:100%;min-height:0;flex:1 1 0;cursor:pointer}
+.slice-recording-body{position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;padding:1px 0 0}
+.slice-compact-drag{position:absolute;top:0;bottom:0;pointer-events:none;background:#ef766f55;border:1px solid #ef766faa}
+.slice-compact-canvas{display:block;width:100%;height:100%;min-height:0;flex:1 1 0;cursor:crosshair;touch-action:pan-y}
 .slice-compact-empty{color:var(--muted);font-size:11px;align-self:center;margin:auto}
-.slice-batch-axis{margin-left:calc(var(--slice-label-width) + 7px);display:flex;justify-content:space-between;color:var(--muted);font-size:10px;font-variant-numeric:tabular-nums}
-.slice-overview-caption{margin-left:calc(var(--slice-label-width) + 7px);color:var(--muted);font-size:11px}
+.slice-batch-axis{margin-left:calc(var(--slice-label-width) + 7px);position:relative;height:15px;color:var(--muted);font-size:10px;font-variant-numeric:tabular-nums}
+.slice-batch-axis span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
+.slice-batch-axis span.first{transform:none}
+.slice-batch-axis span.last{transform:translateX(-100%)}
+.slice-overview-caption{margin-left:calc(var(--slice-label-width) + 7px);text-align:center;color:var(--muted);font-size:11px}
 #sliceInspect{min-width:0}
 #sliceRecordingList:not([hidden])+#sliceInspect:not([hidden]){margin-top:15px;border-top:1px solid var(--border);padding-top:5px}
 @media(max-width:760px){
@@ -278,4 +280,5 @@ main.batch-mode #loadStatus { margin:6px 0; }
   #qcExclusions .slice-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
   #sliceRecordingList{--slice-label-width:95px}
   .slice-recording{height:48px}
+  .slice-view-controls{flex-wrap:wrap}
 }

@@ -130,3 +130,50 @@ test('batch Apply to all sends the selected draft and each file’s own exclusio
  assert.deepEqual(JSON.parse(JSON.stringify(queued[1][1].events)),sliceWorkflow.events);
  assert.deepEqual(calls,['overview','pump','update']);
 });
+
+test('shared slice viewport clamps to recording duration and uses half-hour ticks in hours',()=>{
+ const ctx=vm.createContext({});
+ vm.runInContext(part('function sliceOverviewView(', 'function sliceViewState('),ctx);
+ const json=x=>JSON.parse(JSON.stringify(x));
+ assert.deepEqual(json(ctx.sliceOverviewView(6300,null,4200)),{start:0,end:6300,span:6300});
+ assert.deepEqual(json(ctx.sliceOverviewView(6300,1800,5400)),{start:4500,end:6300,span:1800});
+ assert.deepEqual(json(ctx.sliceOverviewView(180,300,300)),{start:0,end:180,span:180});
+ assert.deepEqual(Array.from(ctx.sliceHourTicks(ctx.sliceOverviewView(6300)),t=>t.label),['0','0.5','1','1.5']);
+ assert.deepEqual(Array.from(ctx.sliceHourTicks(ctx.sliceOverviewView(6300,3600,1800)),t=>t.label),['0.5','1','1.5']);
+ assert.equal(ctx.sliceHourTicks(ctx.sliceOverviewView(6300,300,600)).length,6);
+});
+
+test('slice event overlays contain only events in retained intervals, selected inputs and the visible original-time range',()=>{
+ const ctx=vm.createContext({});
+ vm.runInContext(part('function sliceOverviewView(', 'function sliceViewState('),ctx);
+ const events=[{name:'Input1',times:[99,100,150,200,201,300,350,400,401]},{name:'Input2',times:[160,350,500]}];
+ const intervals=[{start:100,end:200},{start:350,end:400}];
+ assert.deepEqual(Array.from(ctx.sliceRetainedEventTimes(events,intervals)),[100,150,160,200,350,400]);
+ assert.deepEqual(Array.from(ctx.sliceRetainedEventTimes(events,intervals,['Input1'],[120,375])),[150,200,350]);
+ assert.deepEqual(Array.from(ctx.sliceRetainedEventTimes(events,[],null)),[]);
+ assert.deepEqual(events[0].times,[99,100,150,200,201,300,350,400,401]);
+});
+
+test('compact overview draws event markers at retained original times in a zoomed window and omits selection bars',()=>{
+ const js=fs.readFileSync(require.resolve('../batch-ui.js'),'utf8'),css=fs.readFileSync(require.resolve('../batch.css'),'utf8');
+ const markerRects=[],ctx2d={
+  scale(){},save(){},restore(){},beginPath(){},stroke(){},fill(){},clip(){},moveTo(){},lineTo(){},fillRect(){},
+  rect(x,y,w,h){if(this.fillStyle==='#f4a340')markerRects.push([x,y,w,h]);}
+ };
+ const canvas={clientWidth:600,clientHeight:60,getContext:()=>ctx2d};
+ const context=vm.createContext({window:{devicePixelRatio:1},document:{documentElement:{dataset:{theme:'dark'}}},getComputedStyle:()=>({getPropertyValue:()=> '#444'}), FPVizEngine:{traceRange:()=>[-5,15]}});
+ vm.runInContext(part('function sliceOverviewView(', 'function sliceViewState('),context);
+ vm.runInContext(js.slice(js.indexOf('function drawCompactSlice('),js.indexOf('function attachCompactSliceDrag(')),context);
+ const preview={plots:[],events:[{name:'Input1',times:[610,660,700,800,910]},{name:'Input2',times:[680]}],local:[]};
+ const clock={first:100,last:1100,intervals:[{start:650,end:690},{start:800,end:850}],excluded:[{start:100,end:650},{start:690,end:800},{start:850,end:1100}]};
+ context.drawCompactSlice(canvas,preview,clock,{start:500,end:800,span:300},'#abc',60,['Input1']);
+ assert.deepEqual(markerRects,[[120,0,1,60],[400,0,1,60]]);
+ assert.doesNotMatch(js,/el\('div','slice-compact-timeline'\)/);
+ assert.doesNotMatch(css,/\.slice-compact-timeline\{/);
+ assert.match(html,/data-slice-span="300"/);
+ assert.match(html,/data-slice-span="900"/);
+ assert.match(html,/data-slice-span="1800"/);
+ assert.match(html,/data-slice-span="3600"/);
+ assert.match(html,/data-slice-span="all"/);
+ assert.match(js,/\$\('sliceBatchHead'\)\.hidden=!stacked\|\|done/);
+});
