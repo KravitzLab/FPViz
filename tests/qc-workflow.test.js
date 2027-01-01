@@ -757,5 +757,10 @@ test('the batch slice toolbar uses short labels and keeps all control groups on 
  assert.match(html,/id="sliceSortLabel"[^>]*>Sort <select/);
  assert.match(css,/#sliceSelectAllLabel\{width:auto;[^}]*gap:5px/);
  assert.match(css,/main\.batch-mode #sliceViewControls\{flex-wrap:nowrap;[^}]*overflow-x:auto/);
- assert.match(css,/main\.batch-mode #sliceViewControls \.slice-window-buttons\{flex:1 0 auto;flex-wrap:nowrap/);
+ assert.match(css,/main\.batch-mode #sliceViewControls \.slice-window-buttons\{flex:0 0 auto;flex-wrap:nowrap;[^}]*margin-left:auto;justify-content:flex-end/);
+ assert.match(css,/#sliceSelectAllLabel\{width:auto;padding:0 2px 0 calc\(2px \+ \(var\(--slice-check-col\) - 16px\)\/2\)/);
+ assert.match(css,/main\.batch-mode #sliceViewControls \.slice-clock-controls\{[^}]*margin-left:0/);
+ assert.match(css,/main\.batch-mode #sliceViewControls \.slice-history\{[^}]*margin-right:6px/);
+ const options=html.match(/<select id="sliceSort"[^>]*>(.*?)<\/select>/)[1];
+ assert.deepEqual([...options.matchAll(/value="([^"]+)"/g)].map(x=>x[1]),['input','name','full-desc','slice-desc','kept-desc']);
 });

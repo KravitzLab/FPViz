@@ -1,5 +1,8 @@
 # FPViz changelog
 
+## 0.45.33
+- Align the master Include checkbox with recording checkboxes, right-align the other toolbar controls, and add separation between Redo and Show events. Simplify sorting to load order, filename, Full QC, Slice QC and Kept (highest first).
+
 ## 0.45.32
 - Compact Slice Data toolbar into a single desktop row, shortening Include and Sort labels without changing their functions.
 

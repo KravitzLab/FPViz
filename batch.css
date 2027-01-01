@@ -423,7 +423,7 @@ main.batch-mode #loadStatus { margin:6px 0; }
 }
 #sliceWorkspace{--slice-check-col:22px;--slice-qc-col:35px;--slice-kept-col:52px;--slice-score-gap:4px;--slice-label-width:calc(var(--slice-check-col) + 2 * var(--slice-qc-col) + var(--slice-kept-col) + 3 * var(--slice-score-gap) + 5px)}
 #sliceViewControls{justify-content:flex-start;gap:5px 7px;flex-wrap:wrap}
-#sliceSelectAllLabel{width:auto;padding:0 2px;gap:5px;cursor:pointer;font-size:12px;color:var(--muted)}
+#sliceSelectAllLabel{width:auto;padding:0 2px 0 calc(2px + (var(--slice-check-col) - 16px)/2);gap:5px;margin:0;cursor:pointer;font-size:12px;color:var(--muted)}
 #sliceSelectAll{width:16px;height:16px;margin:0;accent-color:var(--accent2);cursor:pointer}
 #sliceViewControls .slice-window-buttons{flex:1;justify-content:flex-end}
 #sliceBatchHead{font-size:11px}
@@ -474,7 +474,8 @@ main.batch-mode #loadStatus { margin:6px 0; }
 @media(max-width:760px){
   #sliceViewControls .slice-window-buttons{flex-basis:100%}
   #sliceViewControls .slice-clock-controls{margin-left:auto}
-  #sliceSelectAllLabel{width:auto}
+  #sliceSelectAllLabel{padding-inline-start:calc(2px + (var(--slice-check-col) - 14px)/2)}
+  #sliceSelectAll{width:14px;height:14px}
 }
 
 /* A compact, editable range without redundant endpoint labels or spinners. */
@@ -505,13 +506,13 @@ main.batch-mode #slice.active #sliceWorkspace{height:100%;min-height:0;display:f
   main.batch-mode #slice.active #qcExclusions{max-height:38dvh}
 }
 
-/* Keep the batch toolbar compact and on a single desktop row. The master
-   checkbox need not reserve the width of the QC badge columns below it. */
+/* Align the inclusion checkbox to the row checkbox column. Keep the
+   action and clock groups together against the right edge of the toolbar. */
 @media(min-width:761px){
-  main.batch-mode #sliceViewControls{flex-wrap:nowrap;gap:5px;overflow-x:auto;scrollbar-width:thin}
-  main.batch-mode #sliceViewControls .slice-window-buttons{flex:1 0 auto;flex-wrap:nowrap;gap:3px}
-  main.batch-mode #sliceViewControls .slice-clock-controls{gap:5px}
-  main.batch-mode #sliceViewControls .slice-history{gap:2px}
+  main.batch-mode #sliceViewControls{flex-wrap:nowrap;gap:7px;overflow-x:auto;scrollbar-width:thin}
+  main.batch-mode #sliceViewControls .slice-window-buttons{flex:0 0 auto;flex-wrap:nowrap;gap:3px;margin-left:auto;justify-content:flex-end}
+  main.batch-mode #sliceViewControls .slice-clock-controls{gap:5px;margin-left:0}
+  main.batch-mode #sliceViewControls .slice-history{gap:2px;margin-right:6px}
   main.batch-mode #sliceViewControls .slice-history button{padding-inline:5px}
   main.batch-mode #sliceViewControls #sliceShowEvents{margin-right:0}
   main.batch-mode #sliceSort{width:96px;max-width:96px}
