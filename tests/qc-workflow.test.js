@@ -2,11 +2,11 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
 const part=(start,end)=>html.slice(html.indexOf(start),html.indexOf(end,html.indexOf(start)));
-test('QC follows Load, contains artifact selection and precedes Tracking',()=>{
+test('Slice Data follows Load, contains artifact selection and precedes Pre-Processing',()=>{
  const tabs=JSON.parse(html.match(/const tabs=(\[[^;]+\]);/)[1].replaceAll("'",'"'));
- assert.deepEqual(tabs.slice(0,3).map(x=>x[0]),['load','quality','tracking']);
- assert.doesNotMatch(html,/<section[^>]+id="slice"/);
- const quality=part('<section class="section" id="quality">','<section class="section" id="events">');
+ assert.deepEqual(tabs.slice(0,3).map(x=>x[0]),['load','slice','quality']);
+ assert.match(html,/<section[^>]+id="slice"/);
+ const quality=part('<section class="section" id="slice">','<section class="section" id="events">');
  for(const id of ['slicePlot','sliceRanges','applySlice','resetSlice','qualityPanels','qcNextTracking'])assert.ok(quality.includes('id="'+id+'"'));
 });
 test('suggestions are unchecked by default and share the editable selection across channels',()=>{
@@ -23,12 +23,12 @@ test('suggestions are unchecked by default and share the editable selection acro
  assert.equal(review.selected(range,channels[0]),false);assert.equal(review.selected(range,channels[1]),true);
  assert.equal(changes,3);
 });
-test('moving from QC to Tracking applies only the explicit draft before changing stage',async()=>{
+test('moving from Slice Data to Tracking does not silently apply a draft',async()=>{
  const draft=[{mode:'exclude',start:3,end:5}],calls=[];
- const ctx=vm.createContext({stage:'quality',busy:false,sliceRanges:draft,hasSliceDraft:()=>true,qualityDraftChange:()=>({count:1}),
- task:async(fn)=>fn(),applySlice:async(...args)=>calls.push(args),showStage:()=>assert.fail('Must apply draft first')});
+ const ctx=vm.createContext({stage:'slice',busy:false,sliceRanges:draft,hasSliceDraft:()=>true,qualityDraftChange:()=>({count:1}),
+ task:async(fn)=>fn(),applySlice:async(...args)=>calls.push(args),showStage:k=>calls.push(k),batch:null,info:null,render:async()=>{}});
  vm.runInContext(part('async function go(k)','async function openTrackingPreview()'),ctx);
- await ctx.go('tracking');assert.equal(calls.length,1);assert.equal(calls[0][0],draft);assert.equal(calls[0][2],'tracking');
+ await ctx.go('tracking');assert.equal(calls.length,1);assert.equal(calls[0],'tracking');
 });
 
 test('suggested exclusion margins extend four seconds per side without changing detector bounds',()=>{
@@ -39,12 +39,12 @@ test('suggested exclusion margins extend four seconds per side without changing 
  assert.deepEqual(artifactReviewRange({...raw,viewStart:9,viewEnd:13}),{...raw,viewStart:9,viewEnd:13,start:9,end:13});
 });
 test('Apply never prompts even for already processed and tracked recordings, but validates retained samples',async()=>{
- const calls=[],ctx=vm.createContext({info:{fit:true,tracked:true,slice:{}},stage:'quality',qualityUndo:null,
+ const calls=[],ctx=vm.createContext({info:{fit:true,tracked:true,slice:{}},stage:'slice',qualityUndo:null,sliceEventReports:null,
  call:(op,args)=>{calls.push(op);return op==='preview_slice'?{samples:8,changed:true}:true;},
- confirm:()=>assert.fail('No confirmation after explicit Apply'),refreshInfo:async()=>{},resetSliceFields(){},setInitialTimes(){},resetTrackingInputs(){},render:async()=>{},status(){}});
+ confirm:()=>assert.fail('No confirmation after explicit Apply'),refreshInfo:async()=>{},resetSliceFields(){},setInitialTimes(){},resetTrackingInputs(){},render:async()=>{},processRecordingInner:async()=>calls.push('reprocess'),status(){}});
  vm.runInContext(part('async function applySlice(','$(\'sliceInclude\').onchange'),ctx);
  await ctx.applySlice([{mode:'exclude',start:1,end:2}]);
- assert.deepEqual(calls,['preview_slice','set_slice']);
+ assert.deepEqual(calls,['preview_slice','set_slice','reprocess']);
  ctx.call=()=>({samples:2});await assert.rejects(ctx.applySlice([]),/at least six/);
 });
 test('all artifact actions live in the single QC toolbar and share one preview',()=>{

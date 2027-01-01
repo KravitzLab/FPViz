@@ -327,6 +327,7 @@ function enqueueRecord(row, options) {
 function saveDetail(processingSettings=null) {
   if (!batch.active) return;
   const row = batch.active, options = {...detailOptions(),...(processingSettings??{})};
+  row.sliceUndo=qualityUndo;
   if (JSON.stringify(options) !== batch.initial || row.attachmentsChanged) {
     enqueueRecord(row, options);
     row.attachmentsChanged = false;
@@ -367,7 +368,7 @@ async function inspectRecording(row, targetStage=stage) {
     resetMovementInputs();
     const opt = row.options;
     results = data.results;
-    qualityUndo = null;
+    qualityUndo = row.sliceUndo??null;
     perieventTrial = 1;
     periTypesKey = '';
     sliceRanges = [];
@@ -908,7 +909,7 @@ function channelOverview(row, channel, index) {
   const normLabel = d.info.motionMethod==='lowess'?'LOWESS Z-score · ':'Corrected Z-score · ';
   const raw = d.raw?.[0]?.series.slice(index*2,index*2+2);
   const q = d.quality?.[index];
-  if (stage === 'load') {
+  if (stage === 'load'||stage==='slice') {
     if (raw) plot(raw,'Raw signal (AU)',{legend:true,alignTime:true});
   } else if (stage === 'processing') {
     if (batch.view === 'fit' && d.fit) plot(d.fit[index].series, 'Bleaching (AU)', {legend:true});
@@ -1111,6 +1112,7 @@ function renderBatch() {
     }
   }
   const hints = {
+    slice:'Open a recording to review QC over time and keep or exclude event windows.',
     tracking: 'QC exclusions are carried into tracking. Open a recording to calibrate and clean it up.',
     processing: 'Open a recording to adjust preprocessing or set a filter for one or all.',
     peaks: 'Open a recording to adjust peak prominence for one or all.',

@@ -9,7 +9,7 @@ Developed by the Kravitz Lab at Washington University in St. Louis.
 ## Try it in three steps
 
 1. **[Open FPViz](https://kravitzlab.github.io/FPViz/)** and click **Load sample data**. Eight real example recordings are included, so you can explore without having data of your own.
-2. **Open Pre-Processing.** Review each recording's quality score, review flags and corrected trace directly on its card. Load a single recording on its own to mark raw-trace exclusions.
+2. **Open Pre-Processing.** Review each recording's quality score, review flags and corrected trace directly on its card. Open **Slice Data** to keep event windows, review local QC and exclusions, or compare scores before and after slicing. In a batch, open the recording you want to slice.
 3. **Explore your data.** Use Peak Detection to find transients, or Perievent Analysis to see the average response around an event.
 
 When you are ready, drop in your own recording, a folder of recordings or a ZIP. For help at any point, choose **Settings → Help** or press **?**.

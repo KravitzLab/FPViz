@@ -1,5 +1,10 @@
 # FPViz changelog
 
+## 0.45.0
+
+- Add Slice Data immediately after Load: choose raw-event inputs with customizable pre/post windows, score event regions, inspect local QC windows and review suggested exclusions, then apply or undo slices with before/after scores. Open individual recordings from the batch Slice Data tab.
+- Score each eligible continuous retained run independently and average component points by duration; report scored coverage, and leave runs shorter than 60 seconds unscored. Preserve the original time axis and the selected intervals for fitting, filtering, event alignment and export.
+
 ## 0.41.0
 
 - Standardize new downstream photometry analyses on a fixed 2 Hz zero-phase low-pass (no high-pass). Keep manual fixed cutoffs and filter-off for prespecified analysis, preserve original corrected data and show explicit fallback for incompatible clocks. The integrated-v1 QC score and local-noise/reference diagnostics remain unchanged, independent of analysis filtering.

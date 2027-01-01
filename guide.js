@@ -3,11 +3,11 @@
   const byId = id => document.getElementById('guide'+id);
   const dialog = byId(''), page = byId('Page'), nav = byId('Topics');
   const search = byId('Search'), browse = byId('Browse'), back = byId('Back');
-  const labels = {start:'Quick start', ...Object.fromEntries(tabs), batch:'Multiple recordings', slice:'Review artifacts',
+  const labels = {start:'Quick start', ...Object.fromEntries(tabs), batch:'Multiple recordings', slice:'Slice Data',
     plots:'Reading traces', fixes:'Troubleshooting', spectral:'Frequency filtering', methods:'Why simple QC and filtering?', qcref:'Reference overlap', qcreview:'Review flags'};
   const groups = [
     ['Getting started',['start','load','batch','plots']],
-    ['Working with signals',['quality','qcref','qcreview','methods','tracking','processing','spectral','peaks']],
+    ['Working with signals',['slice','quality','qcref','qcreview','methods','tracking','processing','spectral','peaks']],
     ['Events & results',['events','perievent','export','fixes']]
   ];
   // Fixed, local copy only. Never interpolate file names or search text into markup.
@@ -137,8 +137,10 @@
         line('M13 79l33 -2 17 3 35 -2 32 2 35 -2 M210 79h49v-20h32v20h76',muted)+
         '<rect x="251" y="20" width="49" height="68" fill="var(--warn)" opacity=".14"/>',
         'Signal above, reference below. A jump in both at once is worth checking.'),
-      ['Review a flag','In Pre-Processing, select a suggested time. Look for a sudden step, a dropout or a disturbance in both traces. Very unusual peaks or dips in the corrected trace also get flagged. A large peak with a quiet reference may be real, so review before cutting.'],
-      ['Skip a bad interval','Check only intervals you want to remove, or drag across each raw trace and choose Apply exclusions & rescore. Cuts apply to every channel and tracking. Opening Tracking applies any pending selected intervals after confirmation.'],
+      ['Review a flag','In Slice Data, select a suggested time. Look for a sudden step, a dropout or a disturbance in both traces. Very unusual peaks or dips in the corrected trace also get flagged. A large peak with a quiet reference may be real, so review before cutting.'],
+      ['Skip a bad interval','Check only intervals you want to remove, or drag across each raw trace and choose Apply slice & rescore. Cuts apply to every channel and tracking. Only the Apply button changes the analysis; colored suggestions are not automatically removed.'],
+      ['Keep event windows','Choose all inputs or a particular TTL input and enter seconds before and after each event (default 60 s each). Score around events previews the union of those windows on the current processed trace. Keep event windows creates a draft; Apply slice & rescore refits bleaching and motion correction across retained samples using their original times. Overlapping windows count once.'],
+      ['Review the QC timeline','Local QC uses one-, two- or five-minute windows. Select low-QC intervals as suggested exclusions, then examine the raw signal and reference. Shorter than 60 seconds of continuous data is unscored; a 60–180 s estimate is provisional. The overall score is a duration-weighted average of scorable retained continuous runs.'],
       'Keep reverses the selection. Only the periods you mark will remain.',
       ['quality','plots']],
     processing: ['What changes in the trace?',
@@ -169,7 +171,7 @@
       ['What you see in FPViz','The green curve is the typical positive peak and the red curve is the typical dip. Both are aligned at their extrema. The gray band represents one quiet-pair noise unit above and below zero, not uncertainty around the curves. The fall/rise label describes the timing of individual peaks.'],
       ['4. Reference overlap · 30 points','After correction, the fluorescence should not closely follow the reference channel. Shared fluctuations may reflect movement or other unwanted signals.'],
       scoreDiagram,
-      ['How to use QC','The badge summarizes the longest continuous retained run; the small trend shows five-minute blocks. High-frequency raw noise, four or more large abrupt artifacts, and missing RWD Events.csv are review flags that never subtract points.'],
+      ['How to use QC','The badge averages independently scored retained continuous runs by duration; the small trend shows five-minute blocks. Mini-plots show the longest scored run. High-frequency raw noise, four or more large abrupt artifacts, and missing RWD Events.csv are review flags that never subtract points.'],
       'The score is a guide, not a verdict. Some sensors or experiments genuinely produce little activity or downward signals. A high score does not prove peaks are biological; do not exclude recordings solely on QC.',
       advanced('Show the peak-quality calculation and math references',
         ['Prepare the trace','The final processed fluorescence is resampled to 5 Hz using anti-aliasing when downsampling. The common rate makes comparisons more consistent. Positive affine normalization alone leaves the score unchanged. '+refLink('https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.resample_poly.html','Learn about polyphase resampling')+'.'],

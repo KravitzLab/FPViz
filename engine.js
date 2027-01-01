@@ -3919,25 +3919,117 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
     return result;
   }
 
-  // Compute on the longest uninterrupted retained paired run, as validated in FPX.
-  // Never concatenate samples across exclusions or gaps. Whole-retained integrity
-  // warnings remain visible even when the longest run alone is scored.
-  // Same post-processing scorer as FPX; never bridge cuts or gaps.
+  // Each continuous retained run is scored independently. Never resample,
+  // detrend, count peaks or calculate a correlation across an excluded gap.
+  // Duration-weight the component points, not signed correlations.
+  function retainedPeakQC(signal, reference, time, ids, rate, processed, display=false) {
+    const runs = [...segments(ids)], scored=[], unscored=[], warnings=new Set();
+    let total=0;
+    for(const [a,b] of runs){
+      const duration=(b-a)/rate;
+      const t=time.subarray(a,b), y=signal.subarray(a,b), x=reference.subarray(a,b);
+      if(t.at(-1)-t[0]<59.5){total+=duration;unscored.push({reason:'At least 60 seconds of continuous paired samples required',duration});continue;}
+      const q=SharedPeakQC.score({t,y,x,rate},{y:processed?.subarray(a,b),qcGain:1},display,display);
+      total+=duration;
+      for(const w of q.warnings??[])warnings.add(w);
+      if(Number.isFinite(q.value))scored.push({q,duration,start:t[0],end:t.at(-1),samples:b-a});
+      else unscored.push({reason:q.reason,duration});
+    }
+    const duration=scored.reduce((sum,r)=>sum+r.duration,0);
+    const coverage=total?duration/total:0;
+    if(!scored.length)return {value:null,components:[],reason:unscored[0]?.reason??'No retained samples',warnings:[...warnings],duration:0,coverage,runs:0,totalRuns:runs.length,review:null};
+    if(unscored.length)warnings.add(unscored.length+' of '+runs.length+' retained runs unscored ('+(100*(1-coverage)).toFixed(1)+'% of retained samples).');
+    if(scored.length===1)return {...scored[0].q,warnings:[...warnings],duration,coverage,runs:1,totalRuns:runs.length};
+    const mean=fn=>scored.reduce((sum,r)=>sum+r.duration*fn(r.q),0)/duration;
+    const components=scored[0].q.components.map((c,i)=>({...c,quality:mean(q=>q.components[i].quality),
+      raw:mean(q=>i===1?Math.abs(q.components[i].raw):q.components[i].raw),points:mean(q=>q.components[i].points)}));
+    // Illustrative plots are from the longest scored run, not an artificial
+    // concatenated waveform. Every scored run contributes to the numerical score.
+    const representative=scored.reduce((best,r)=>r.duration>best.duration?r:best).q;
+    const flags=scored.flatMap(({q})=>q.review?.flags??[]);
+    const noise=scored.filter(({q})=>q.review?.flags?.some(f=>f.key==='high_frequency')).sort((a,b)=>(b.q.review.highFraction??0)-(a.q.review.highFraction??0))[0]?.q;
+    const review=display?{...(noise??representative).review,flags:[...new Set(flags.map(f=>f.key))].map(key=>flags.filter(f=>f.key===key).reduce((a,b)=>(b.value??0)>(a.value??0)?b:a))}:null;
+    warnings.add('QC averages '+scored.length+' continuous runs by duration. Diagnostic mini-plots show the longest scored run.');
+    return {...representative,value:components.reduce((sum,c)=>sum+c.points,0),components,warnings:[...warnings],
+      duration,coverage,runs:scored.length,totalRuns:runs.length,review};
+  }
+
   function peakQCReport(signal, reference, time, timing, rate, previous, processed, display=true) {
-    let first=0,stop=0;
-    for(const [a,b] of segments(timing.ids))if(b-a>stop-first){first=a;stop=b;}
     const integrity=SharedPeakQC.inspect(time,signal,reference);
-    integrity.retainedFraction=(stop-first)/Math.max(1,time.length);
-    const r={t:time.subarray(first,stop),y:signal.subarray(first,stop),x:reference.subarray(first,stop),rate,irregular:timing.irregular,integrity};
-    const q=SharedPeakQC.score(r,{y:processed?.subarray(first,stop),qcGain:1},display,display);
+    const q=retainedPeakQC(signal,reference,time,timing.ids,rate,processed,display);
+    integrity.retainedFraction=q.coverage;
     const value=q.value===null?null:Math.round(q.value);
     const factors=[{key:'peak_quality',label:'Peak quality',weight:70},{key:'reference_overlap',label:'Residual reference overlap',weight:30}].map(f=>{
       const c=q.components.find(c=>c.key===f.key);return {...f,value:c?.raw??null,quality:c?.quality??null,points:c?.points??null};
     });
     return {...previous,protocol:QC_PROTOCOL,value,base:value,label:value===null?'Unscored':qualityLevel(value),reason:q.reason??null,
       factors,diagnosticFactors:previous.factors,historicalScore:previous,peakRawValue:q.value,peakFeatures:q.features??null,
-      review:q.review??null,peakSpectrum:q.spectrum??null,peakReference:q.reference??null,technicalWarnings:q.warnings??[],technicalIntegrity:integrity,
-      technicalDuration:q.duration??null,technicalCoverage:integrity.retainedFraction,caps:[],losses:[]};
+      review:q.review??null,peakSpectrum:q.review?.spectrum??q.spectrum??null,peakReference:q.reference??null,technicalWarnings:q.warnings??[],technicalIntegrity:integrity,
+      technicalDuration:q.duration??null,technicalCoverage:q.coverage,scoredRuns:q.runs,totalRuns:q.totalRuns,aggregation:'duration-weighted-continuous-runs-v1',caps:[],losses:[]};
+  }
+
+  // Source TTL onsets are independent of later event definitions and slicing.
+  function sliceEventGroups(session, { before=60, after=60, channels: selected=null }={}) {
+    if(![before,after].every(v=>finite(v)&&v>=0)||before+after<=0)throw Error('Enter positive event window duration.');
+    const time=session.raw.TimeStamp_Sec, first=time[0], last=time.at(-1);
+    const groups=[];
+    for(const [name,channel] of session.eventSource?.channels??[]){
+      const times=channelPulses(channel,activeState(channel)).map(p=>p.onset).filter(t=>t>=first&&t<=last);
+      groups.push({name,count:times.length,times});
+    }
+    groups.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+    const times=[...new Set(groups.filter(g=>selected===null||selected.includes(g.name)).flatMap(g=>g.times))].sort((a,b)=>a-b);
+    const ranges=[];
+    for(const t of times){
+      const start=Math.max(first,t-before),end=Math.min(last,t+after),lastRange=ranges.at(-1);
+      if(start>=end)continue;
+      if(lastRange&&start<=lastRange.end)lastRange.end=Math.max(lastRange.end,end);
+      else ranges.push({mode:'include',start,end,source:'event'});
+    }
+    return {groups,ranges,eventCount:times.length};
+  }
+
+  // QC-only preview on the currently processed data. Selection is temporary:
+  // raw clocks, fit, audit trail and analysis state are never changed.
+  function sliceQC(session,{ranges=null,windowSeconds=120}={}) {
+    const d=session.data,time=d.TimeStamp_Sec_Original,rate=1/session.interval;
+    if(!finite(windowSeconds)||windowSeconds<60)throw Error('QC windows must be at least 60 seconds.');
+    const timing=qualityTiming(time,d.SpliceSegment,rate);
+    let blocks;
+    if(ranges!==null){const clipped=ranges.map(r=>({...r,start:Math.max(time[0],r.start),end:Math.min(time.at(-1),r.end)})).filter(r=>r.start<r.end);
+      blocks=ranges.some(r=>r.mode==='include')&&!clipped.some(r=>r.mode==='include')?[]:selectionBlocks(time,clipped);}
+    else blocks=[[0,time.length]];
+    // If requested include windows lie entirely outside the applied slice,
+    // do not fall back to the full recording.
+    if(ranges?.some(r=>r.mode==='include')&&!ranges.some(r=>r.mode==='include'&&r.end>time[0]&&r.start<time.at(-1)))blocks=[];
+    const periods=[];
+    for(const [a,b] of blocks){
+      for(let i=a;i<b;){
+        let j=i+1;while(j<b&&timing.ids[j]===timing.ids[i])j++;
+        periods.push([i,j]);i=j;
+      }
+    }
+    return session.channels.map(channel=>{
+      const signal=d[session.col(channel,channels[0])],reference=d[session.col(channel,channels[1])];
+      let processed=null;
+      try{processed=qcProcessed(session,channel,session.referenceFit(channel));}catch{}
+      const score=(a,b)=>retainedPeakQC(signal.subarray(a,b),reference.subarray(a,b),time.subarray(a,b),timing.ids.subarray(a,b),rate,processed?.subarray(a,b));
+      const windows=[];
+      for(const [a,b] of periods){
+        let i=a;
+        while(i<b){
+          const stop=ranges!==null?b:Math.min(b,Math.max(i+1,bound(time,time[i]+windowSeconds)));
+          const q=score(i,stop);
+          windows.push({start:time[i],end:time[stop-1],value:q.value===null?null:Math.round(q.value),rawValue:q.value,
+            duration:(stop-i)/rate,reason:q.reason??null,newRun:i===a});
+          i=stop;
+        }
+      }
+      const valid=windows.filter(w=>w.rawValue!==null);
+      const assessed=valid.reduce((sum,w)=>sum+w.duration,0), duration=windows.reduce((sum,w)=>sum+w.duration,0);
+      return {id:channel.id,label:channel.label,color:channel.colors.signal,windows,assessed,duration,
+        value:assessed?Math.round(valid.reduce((sum,w)=>sum+w.rawValue*w.duration,0)/assessed):null};
+    });
   }
 
   function qualityStats(values, reference, time, timing, rate, suggestions, motion, processed) {
@@ -4457,6 +4549,8 @@ return {PROTOCOL,ANCHORS,inspect,score,features,resample5};
       perievent_result: args => session.perieventResult(args),
       perievent_csv: args => session.perieventCSV(args),
       preview_slice: args => session.previewSlice(args),
+      slice_event_groups: args => sliceEventGroups(session,args),
+      slice_qc: args => sliceQC(session,args),
       set_slice: args => session.setSlice(args),
       splice: args => session.splice(args),
       reset: () => session.reset(),

@@ -771,6 +771,19 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 #tr-state{margin:0;flex:1 1 210px}
 @media(max-width:650px){#tr-trajectory .plot,#tr-speed .plot{height:265px}}
 
+ 
+.slice-score-row{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 12px}
+.slice-score-tile{display:flex;align-items:center;gap:12px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;min-width:200px;flex:1}
+.slice-score-label{display:grid;gap:3px}
+.slice-score-tile strong{font-size:23px;font-variant-numeric:tabular-nums}
+.slice-score-tile .hint{font-size:11px;margin:0}
+.slice-event-line{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0}
+.slice-event-line label{display:flex;gap:5px;align-items:center;font-size:12px;color:var(--muted);white-space:nowrap}
+.slice-event-line input{width:72px}
+.slice-qc-line{border-top:1px solid var(--border);padding-top:10px;margin-top:10px}
+#sliceTimeline .plot{height:180px;min-height:140px}
+#sliceEventResult{margin:5px 0}
+#sliceTimeline .slice-qc-channel{margin:5px 0 0;font-size:12px;color:var(--muted)}
 </style>
 <link rel="stylesheet" href="guide.css?v=0.44.20">
 <link rel="stylesheet" href="batch.css?v=0.44.41">
@@ -783,7 +796,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.44.41</span>
+      <span id="appVersion">v0.45.0</span>
       <button type="button" id="kl-feedback-open" aria-haspopup="dialog" aria-controls="kl-feedback-dialog">Submit feedback</button> <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -1077,21 +1090,41 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     </div>
   </div>
 </section>
-<section class="section" id="quality">
-  <div id="singleProcessingWorkflow" class="processing-workflow"></div>
+<section class="section" id="slice">
+  <div class="card slice-card" id="sliceDashboard">
+    <div class="slice-score-row" id="sliceScores"></div>
+    <div class="slice-event-line">
+      <label>Events <select id="sliceEventChannel" aria-label="Events to keep"><option value="">All inputs</option></select></label>
+      <label>Before <input id="sliceEventBefore" type="number" min="0" max="3600" step="1" value="60"> s</label>
+      <label>After <input id="sliceEventAfter" type="number" min="0" max="3600" step="1" value="60"> s</label>
+      <button id="sliceEventScore" type="button">Score around events</button>
+      <button id="sliceEventKeep" type="button">Keep event windows</button>
+    </div>
+    <div id="sliceEventResult" class="hint" role="status"></div>
+    <div id="sliceEventDetails"></div>
+    <div class="slice-event-line slice-qc-line">
+      <label>QC window <select id="sliceQCWindow"><option value="60">1 min</option><option value="120" selected>2 min</option><option value="300">5 min</option></select></label>
+      <label>Suggest QC below <input id="sliceQCThreshold" type="number" min="0" max="100" step="1" value="60"></label>
+      <label><input id="sliceDropSuggestion" type="checkbox" checked style="width:auto"> or ≥20-point drop</label>
+      <button id="sliceSuggest" type="button">Select suggested windows</button>
+      <span class="hint" id="sliceSuggestCount"></span>
+    </div>
+    <div id="sliceTimeline" aria-label="Local QC across recording"></div>
+    <p class="hint" style="margin:4px 0">QC uses currently retained data, by continuous window. Click a score bar to toggle its exclusion. Amber = low QC suggestion; review before excluding. Gray = unscored. The selection is a draft until applied.</p>
+  </div>
   <div class="card slice-card" id="qcExclusions">
     <div class="qc-toolbar" aria-label="Artifact review controls">
-      <h2>Artifact review</h2>
+      <h2>Keep or exclude time ranges</h2>
       <fieldset class="slice-mode" aria-label="Drag selection mode">
         <label><input type="radio" name="sliceMode" id="sliceExclude" checked> Exclude</label>
         <label><input type="radio" name="sliceMode" id="sliceInclude"> Keep</label>
       </fieldset>
       <div class="qc-time-range"><input id="sliceStart" type="number" step="any" aria-label="Start (s)" title="Start (s)"><span>–</span><input id="sliceEnd" type="number" step="any" aria-label="End (s)" title="End (s)"><span>s</span><button id="addSliceRange" type="button">Add</button></div>
       <span id="qcBulkActions"></span>
-      <button id="applySlice" class="primary" type="button">Apply exclusions</button>
+      <button id="applySlice" class="primary" type="button">Apply slice &amp; rescore</button>
       <button id="resetSlice" type="button">Restore all</button>
       <span id="qcViewActions"></span>
-      <button id="qcNextTracking" type="button">Tracking ›</button>
+      <button id="qcNextTracking" type="button">Pre-Processing ›</button>
     </div>
     <div class="qc-subline"><span id="sliceHint" class="hint">Amber: suggested artifacts · Drag to exclude data.</span><span id="sliceSummary" class="hint" role="status"></span></div>
     <div id="periodPicker" class="period-picker" hidden>
@@ -1103,6 +1136,10 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     <ul id="sliceRanges" class="slice-ranges" aria-label="Selected ranges" hidden></ul>
 
   </div>
+</section>
+<section class="section" id="quality">
+  <div id="singleProcessingWorkflow" class="processing-workflow"></div>
+  <div class="actions" style="justify-content:flex-end"><button id="goSlice" type="button">Slice Data ›</button><span id="qualityViewActions"></span></div>
   <div id="qualityPanels"></div>
 </section>
 <section class="section" id="events">
@@ -1343,7 +1380,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <script src="qc-pca.js?v=0.44.36"></script>
 <script src="numerics.js?v=0.44.0"></script>
 <script src="peak-qc-shared.js?v=0.44.20"></script>
-<script src="engine.js?v=0.44.30"></script>
+<script src="engine.js?v=0.45.0"></script>
 <script src="batch-files.js?v=0.44.37"></script>
 <script src="batch.js?v=0.44.27"></script>
 <script src="analytics.js?v=0.44.0"></script>
@@ -1369,11 +1406,11 @@ function updateExports(n) {
     $(id+'Status').classList.toggle('ready',!reason);
   }
 }
-const tabs=[['load','Load data'],['quality','Pre-Processing'],['tracking','Tracking'],['peaks','Peak Detection'],['events','Event Detection'],['perievent','Perievent Analysis'],['export','Export']];
+const tabs=[['load','Load data'],['slice','Slice Data'],['quality','Pre-Processing'],['tracking','Tracking'],['peaks','Peak Detection'],['events','Event Detection'],['perievent','Perievent Analysis'],['export','Export']];
 const processingViews=[['fit','Bleaching correction'],['motion','Motion correction'],['norm','Final Z-scored trace'],['filtering','Frequency filtering']];
 const processingPlots=['fit','debleach','motion','norm'];
 let processingView='norm';
-let sliceRanges=[],qualitySuggestionControls=[],qualityReports=[];
+let sliceRanges=[],qualitySuggestionControls=[],qualityReports=[],sliceTimelineReports=[],sliceEventReports=null;
 let stage='load',info=null,busy=false,results={},renderToken=0,pendingTracking=null;
 let analyticsPhoto=null,singleRecord=null,singleAppliedEvents=null;
 function recordAnalysis() { fpAnalytics.record('analysis',batch?.active?.record.photo ?? analyticsPhoto,info); }
@@ -1589,19 +1626,16 @@ async function go(k){
     });
     return;
   }
-  if(k==='tracking'&&stage==='quality'&&hasSliceDraft()){
-    // Only explicit user selections are applied, never the amber suggestions.
-    await task(()=>applySlice(sliceRanges,qualityDraftChange(),'tracking'));
-    return;
-  }
+  
   showStage(k);
   if (batch && !batch.active) {
     window.scrollTo(0,0);
     return render();
   }
-  if (info && !info.norm && ['quality','processing','peaks','events','perievent','export'].includes(k)) {
+  if (info && !info.norm && ['slice','quality','processing','peaks','events','perievent','export'].includes(k)) {
     await processRecording();
-  } else if (k!=='peaks') await render();
+  } else if (k==='slice'&&info) await task(render);
+  else if (k!=='peaks') await render();
   if (k==='peaks' && info?.norm) await runPeakDetection();
 }
 async function openTrackingPreview(){
@@ -1612,11 +1646,11 @@ async function openTrackingPreview(){
 $('openTrackingPreview').onclick=openTrackingPreview;
 function showStage(k) {
   const enteringQuality=k==='quality'&&stage!==k;
-  if (enteringQuality || k==='load') $('status').hidden=true;
+  if (enteringQuality || k==='load'||k==='slice') $('status').hidden=true;
   stage=k;
   document.querySelectorAll('.section').forEach(section=>section.classList.toggle('active',section.id===k));
   update();
-  if (enteringQuality || k==='tracking') window.scrollTo(0,0);
+  if (enteringQuality || k==='tracking'||k==='slice') window.scrollTo(0,0);
 }
 $('processingBack').onclick=()=>go('quality');
 const tabBar = $('tabs');
@@ -1695,6 +1729,7 @@ function resetSliceFields(newRecording=false) {
   custom.disabled=true;
   picker.add(custom);
   if (newRecording) {
+    sliceTimelineReports=[];sliceEventReports=null;$('sliceEventChannel').replaceChildren(new Option('All inputs',''));
     $('sliceExclude').checked=true;
   }
   sliceRanges=info.slice?.ranges.map(range=>({ ...range }))??[];
@@ -1727,7 +1762,9 @@ function updateSliceControls() {
   }
   $('applySlice').disabled=busy||!dirty||preview.samples<6;
   $('resetSlice').disabled=busy||!(info?.slice||sliceRanges.length);
-  $('qcNextTracking').disabled=busy||!info||!info.tracking;
+  $('qcNextTracking').disabled=busy||!info||dirty;
+  $('goSlice').disabled=busy||!info;
+  updateSliceDashboardControls();
   for (const button of $('sliceRanges').querySelectorAll('button')) button.disabled=busy;
   for(const sync of qualitySuggestionControls)sync();
   $('sliceHint').textContent=$('sliceInclude').checked
@@ -1740,7 +1777,7 @@ function updateSliceControls() {
   else {
     const count=`${preview.samples.toLocaleString()} of ${info.raw_n.toLocaleString()} samples`;
     const periods=`${preview.periods} ${preview.periods===1?'period':'periods'}`;
-    summary.textContent=dirty ? `Will keep ${count} in ${periods}.` : `${count} retained in ${periods}.`;
+    summary.textContent=dirty ? `Will keep ${count} (${Math.round(100*preview.samples/info.raw_n)}%) in ${periods}.` : `${count} retained (${Math.round(100*preview.samples/info.raw_n)}%) in ${periods}.`;
   }
 }
 
@@ -1781,10 +1818,11 @@ function drawSliceRanges() {
 }
 
 function redrawSliceSelections() {
-  if (stage!=='quality' || !window.Plotly) return;
+  if (stage!=='slice' || !window.Plotly) return;
   const shapes=sliceShapes();
+  redrawSliceTimelineSelection();
   for (const chart of $('slicePlot').querySelectorAll('.js-plotly-plot')) {
-    Plotly.update(chart,{selectedpoints:null},{shapes:[...suggestionShapes(chart.qcSuggestions),...shapes],selections:[]})
+    Plotly.update(chart,{selectedpoints:null},{shapes:[...suggestionShapes([...(chart.qcSuggestions??[]),...lowQCWindows()]),...shapes],selections:[]})
       .catch(error=>status(String(error.message||error),'error'));
   }
 }
@@ -1804,7 +1842,7 @@ function addSliceRange(start,end) {
 }
 
 function selectSliceRange(event) {
-  if (stage!=='quality' || busy || !info) return;
+  if (stage!=='slice' || busy || !info) return;
   const limits=event?.range?.x;
   if (!limits || !limits.every(Number.isFinite)) return;
   const start=Math.max(info.raw_first,Math.min(...limits));
@@ -1824,14 +1862,14 @@ function rangesAdded(before,after){
 async function applySlice(ranges, qualityChange=null, nextStage=null) {
   const preview=call('preview_slice',{ranges});
   if(preview.samples<6)throw Error('Keep at least six samples to apply exclusions.');
-  const changed=call('set_slice',{ranges,keepQuality:stage==='quality'});
+  const changed=call('set_slice',{ranges,keepQuality:stage==='slice'});
   qualityUndo=qualityChange;
   await refreshInfo();
   resetSliceFields();
-  if (changed){setInitialTimes();resetTrackingInputs(true);}
-  if(nextStage)showStage(nextStage);
-  await render();
-  status(info.slice ? 'QC exclusions applied.'+(changed?' Processing and tracking events reset.':'') : 'Full recording selected.','ok');
+  if (changed){setInitialTimes();resetTrackingInputs(true);sliceEventReports=null;await processRecordingInner();}
+  else await render();
+  if(nextStage){showStage(nextStage);await render();}
+  status(info.slice ? 'Slice applied. Processing refit across all retained samples.' : 'Full recording selected.','ok');
   return true;
 }
 
@@ -1842,7 +1880,8 @@ $('addSliceRange').onclick=()=>{
 };
 $('applySlice').onclick=()=>task(()=>applySlice(sliceRanges,qualityDraftChange()));
 $('resetSlice').onclick=()=>task(()=>applySlice([],qualityDraftChange([])));
-$('qcNextTracking').onclick=()=>go('tracking');
+$('qcNextTracking').onclick=()=>go('quality');
+$('goSlice').onclick=()=>go('slice');
 
 function plotSeries(data,renderType='scatter'){return data.series.map(s=>({x:s.x,y:s.y,name:s.name,type:renderType,mode:s.kind==='markers'?'markers':'lines',line:{color:s.color,width:s.width??1.4,dash:s.dash,simplify:false},opacity:s.opacity??1,marker:{color:s.pointColors??s.color,size:s.pointSizes??s.markerSize??(s.peaks?5:3),opacity:s.pointOpacity??s.markerOpacity??(s.peaks ? .72 : .45)},showlegend:s.showlegend,connectgaps:false,hovertemplate:'%{x:.3f}, %{y:.4g}<extra>%{fullData.name}</extra>'}))}
 // Channels are recorded simultaneously, so plots that share a time axis zoom and pan together.
@@ -2033,8 +2072,8 @@ function draw(chart,data,current,compact=false){let css=getComputedStyle(documen
   return plot(chart,[...lines,...eventTraces(data,layout)],layout,{responsive:true,displaylogo:false,...(current==='tracking-preview'?{staticPlot:true,displayModeBar:false}:{}),...(data.peakRaw?{doubleClick:'autosize'}:{}),toImageButtonOptions:{format:'png',filename:basename()+'_'+current,scale:2}}).then(()=>{if(current==='slice')chart.on('plotly_selected',selectSliceRange);if(data.peakRaw){chart.dataset.peakTrace='';markOffscalePeaks(chart);chart.on('plotly_afterplot',()=>markOffscalePeaks(chart));chart.on('plotly_relayout',event=>{const update=xRangeUpdate(event);if(update)syncPeakZoomFromChart(update);});}else if(current!=='spectral'&&/^Time/.test(data.x))linkTimeAxis(chart,data.x);})}
 // Draw each event type as one trace of vertical lines on a hidden 0–1 axis, so the legend can toggle it.
 function eventTraces(data,layout) {
-  if (!data.eventSpace || !info?.event_types.length) return [];
-  const traces=eventLinesForPlot(data.eventSpace,data.peakRaw?peakWindowArgs():{});
+  if (!data.eventSpace) return [];
+  const traces=eventLinesForPlot(data.eventSpace,data.peakRaw?peakWindowArgs():{},data.slicePreview);
   if (traces.length) {
     layout.yaxis2={overlaying:'y',range:[0,1],visible:false,fixedrange:true};
     layout.showlegend=true;
@@ -2042,9 +2081,9 @@ function eventTraces(data,layout) {
   return traces;
 }
 
-function eventLinesForPlot(space,range) {
-  if (!info?.event_types.length) return [];
-  const overlay=call('event_overlay',{space,...range}).filter(type=>type.total??type.times.length);
+function eventLinesForPlot(space,range,preview=false) {
+  if (!preview&&!info?.event_types.length) return [];
+  const overlay=call(preview?'event_preview':'event_overlay',{space,...range}).filter(type=>type.total??type.times.length);
   return overlay.map(({name,color,times,total})=>{
     const x=[], y=[];
     for (const t of times) x.push(t,t,null), y.push(0,1,null);
@@ -2318,6 +2357,122 @@ async function renderLoadPreviews(photo,tracking) {
   }));
 }
 
+function eventSliceOptions(){
+  const selected=$('sliceEventChannel').value;
+  return {before:number('sliceEventBefore'),after:number('sliceEventAfter'),channels:selected?[selected]:null};
+}
+function updateSliceDashboardControls(){
+  const ready=!!info?.event_file;
+  for(const id of ['sliceEventChannel','sliceEventBefore','sliceEventAfter','sliceEventScore','sliceEventKeep'])$(id).disabled=busy||!ready;
+  for(const id of ['sliceQCWindow','sliceQCThreshold','sliceDropSuggestion'])$(id).disabled=busy||!info;
+  $('sliceSuggest').disabled=busy||!lowQCWindows().length;
+}
+function isLowQCWindow(w,prev){
+  return w.value!==null&&(w.value<Number($('sliceQCThreshold').value)||
+    ($('sliceDropSuggestion').checked&&!w.newRun&&prev?.value!=null&&prev.value-w.value>=20));
+}
+function lowQCWindows(){
+  const ranges=sliceTimelineReports.flatMap(c=>c.windows.filter((w,i)=>w.end>w.start&&isLowQCWindow(w,c.windows[i-1])).map(w=>({start:w.start,end:w.end})));
+  return [...new Map(ranges.map(r=>[r.start+':'+r.end,r])).values()];
+}
+function toggleSliceQCWindow(start,end){
+  if(busy)return;
+  const at=sliceRanges.findIndex(r=>r.mode==='exclude'&&r.source==='local-qc'&&r.start===start&&r.end===end);
+  if(at>=0)sliceRanges.splice(at,1);
+  else sliceRanges.push({mode:'exclude',start,end,source:'local-qc'});
+  drawSliceRanges();redrawSliceSelections();
+}
+function redrawSliceTimelineSelection(){
+  if(!window.Plotly)return;
+  const low=lowQCWindows();
+  $('sliceSuggestCount').textContent=low.length?low.length+' suggested interval'+(low.length===1?'':'s'):'No low-QC intervals';
+  for(const chart of $('sliceTimeline').querySelectorAll('.js-plotly-plot')){
+    if(chart.dataset.ready!=='true')continue;
+    const report=sliceTimelineReports[Number(chart.dataset.channel)];
+    if(!report)continue;
+    const colors=report.windows.map((w,i)=>w.value===null?'#888':isLowQCWindow(w,report.windows[i-1])?'#e8b45e':report.color);
+    Plotly.update(chart,{'marker.color':[colors]},{shapes:sliceShapes()}).catch(()=>{});
+  }
+}
+function drawSliceTimeline(){
+  const holder=$('sliceTimeline');clearPlots(holder);
+  if(!window.Plotly)return;
+  const css=getComputedStyle(document.documentElement),bg=css.getPropertyValue('--panel').trim(),ink=css.getPropertyValue('--text').trim(),border=css.getPropertyValue('--border').trim();
+  sliceTimelineReports.forEach((report,index)=>{
+    if(sliceTimelineReports.length>1)holder.append(el('h3','slice-qc-channel',report.label));
+    const plot=el('div','plot');plot.dataset.channel=String(index);holder.append(plot);
+    const windows=report.windows;
+    const colors=windows.map((w,i)=>w.value===null?'#888':isLowQCWindow(w,windows[i-1])?'#e8b45e':report.color);
+    const pending=Plotly.newPlot(plot,[{type:'bar',x:windows.map(w=>(w.start+w.end)/2),y:windows.map(w=>Math.max(2,w.value??0)),width:windows.map(w=>Math.max(.1,w.end-w.start)),marker:{color:colors},customdata:windows.map(w=>[w.start,w.end,w.value===null?'Unscored':w.value+'/100',w.reason??'']),hovertemplate:'%{customdata[0]:.1f}–%{customdata[1]:.1f} s<br>QC %{customdata[2]}<br>%{customdata[3]}<extra></extra>'}],{paper_bgcolor:bg,plot_bgcolor:bg,font:{color:ink,size:11},margin:{l:50,r:15,t:6,b:35},xaxis:{title:'Original time (s)',range:[info.raw_first,info.raw_last],gridcolor:border},yaxis:{title:'QC',range:[0,100],gridcolor:border,dtick:25},shapes:sliceShapes(),showlegend:false,bargap:0,dragmode:false},{displaylogo:false,responsive:true,displayModeBar:false}).then(()=>{
+      if(plot.isConnected){plot.dataset.ready='true';plot.on('plotly_click',e=>{const point=e.points?.[0];if(point){const w=windows[point.pointNumber];if(w&&w.start<w.end)toggleSliceQCWindow(w.start,w.end);}});}
+    }).catch(e=>{if(plot.isConnected)status(e.message,'error');});
+    previewDraws.set(plot,pending);
+  });
+  redrawSliceTimelineSelection();updateSliceDashboardControls();
+}
+function loadSliceTimeline(){
+  sliceTimelineReports=info?call('slice_qc',{windowSeconds:Number($('sliceQCWindow').value)}):[];
+  drawSliceTimeline();redrawSliceSelections();
+}
+function renderSliceEventResult(){
+  const result=$('sliceEventResult');
+  const holder=$('sliceEventDetails');holder.replaceChildren();
+  if(!info?.event_file){result.textContent='No event source attached. You can still select recording intervals.';return;}
+  if(!sliceEventReports){result.textContent='Score or retain the union of selected event windows. Overlaps are counted once.';return;}
+  const {count,ranges,reports}=sliceEventReports;
+  result.textContent=count+' event'+(count===1?'':'s')+' · '+ranges+' merged window'+(ranges===1?'':'s')+' · '+reports.map(c=>c.label+' QC '+(c.value??'unscored')+(c.value===null?'':'/100')+' ('+Math.round(c.assessed)+' s scored of '+Math.round(c.duration)+' s retained)').join(' · ')+' · Preview uses current fit; Apply refits.';
+  const details=el('details');details.append(el('summary','','QC by retained event window'));
+  const body=el('div');body.style.cssText='max-height:160px;overflow:auto';
+  const table=el('table','data-table'),head=el('tr');
+  for(const h of ['Channel','Window (s)','QC','Scored duration'])head.append(el('th','',h));table.append(head);
+  for(const c of reports)for(const w of c.windows){
+    const row=el('tr');
+    for(const v of [c.label,w.start.toFixed(1)+'–'+w.end.toFixed(1),w.value===null?'Unscored':w.value+'/100',w.value===null?'—':Math.round(w.duration)+' s'])row.append(el('td','',v));
+    row.title=w.reason??'';table.append(row);
+  }
+  body.append(table);details.append(body);holder.append(details);
+}
+function renderSliceDashboard(channels){
+  const holder=$('sliceScores');holder.replaceChildren();
+  for(const c of channels){
+    const tile=el('div','slice-score-tile'),old=qualityUndo?.scores[c.id];
+    const label=el('div');
+    label.className='slice-score-label';
+    label.append(el('span','hint',c.label+' · '+(qualityUndo?'Before → after':'Current QC')));
+    label.append(el('strong','',qualityUndo?(old??'—')+' → '+(c.score.value??'—'):(c.score.value??'—')+' / 100'));
+    const coverage=Number.isFinite(c.score.technicalCoverage)?Math.round(100*c.score.technicalCoverage):0;
+    tile.append(label,el('div','hint',coverage+'% of retained samples scored · '+(c.score.scoredRuns??0)+'/'+(c.score.totalRuns??0)+' runs'));
+    holder.append(tile);
+  }
+  const old=$('sliceEventChannel').value;
+  const {groups}=call('slice_event_groups');
+  $('sliceEventChannel').replaceChildren(new Option('All inputs',''),...groups.map(g=>new Option(g.name+' ('+g.count+')',g.name)));
+  if(groups.some(g=>g.name===old))$('sliceEventChannel').value=old;
+  renderSliceEventResult();
+  loadSliceTimeline();
+}
+function clearSliceEventScore(){sliceEventReports=null;renderSliceEventResult();}
+for(const id of ['sliceEventChannel','sliceEventBefore','sliceEventAfter'])$(id).onchange=clearSliceEventScore;
+$('sliceEventScore').onclick=()=>task(async()=>{
+  const {ranges,eventCount}=call('slice_event_groups',eventSliceOptions());
+  if(!ranges.length){clearSliceEventScore();$('sliceEventResult').textContent='No events match this selection.';return;}
+  const reports=call('slice_qc',{ranges});
+  sliceEventReports={count:eventCount,ranges:ranges.length,reports};renderSliceEventResult();
+});
+$('sliceEventKeep').onclick=()=>task(async()=>{
+  const {ranges,eventCount}=call('slice_event_groups',eventSliceOptions());
+  if(!ranges.length)throw Error('No events match this selection.');
+  sliceRanges=[...ranges,...sliceRanges.filter(r=>r.mode==='exclude')];
+  drawSliceRanges();redrawSliceSelections();
+  $('sliceEventResult').textContent=eventCount+' events selected in '+ranges.length+' merged windows. Apply slice & rescore to keep them.';
+});
+$('sliceQCWindow').onchange=()=>task(async()=>loadSliceTimeline());
+$('sliceQCThreshold').oninput=$('sliceDropSuggestion').onchange=()=>{redrawSliceSelections();updateSliceDashboardControls();};
+$('sliceSuggest').onclick=()=>{
+  const lows=lowQCWindows();
+  for(const {start,end} of lows)if(start<end&&!sliceRanges.some(r=>r.mode==='exclude'&&r.start===start&&r.end===end))sliceRanges.push({mode:'exclude',start,end,source:'local-qc'});
+  drawSliceRanges();redrawSliceSelections();
+};
 async function renderQualityControl(area) {
   const [photometry]=info?call('plots',{stage:'slice',tracesOnly:true}):[];
   if(!photometry||!window.Plotly){area.append(el('div','empty',photometry?'Plots unavailable. Check your internet connection.':'Load data to review artifacts.'));return;}
@@ -2328,7 +2483,7 @@ async function renderQualityControl(area) {
     chart.dataset.qcChannel=String(index);
     pane.append(heading,chart);area.append(pane);
     plotScale(chart,heading,'slice:'+index);
-    const data={...photometry,series:photometry.series.slice(2*index,2*index+2)};
+    const data={...photometry,slicePreview:true,eventSpace:'raw',series:photometry.series.slice(2*index,2*index+2)};
     await draw(chart,data,'slice');
   }));
 }
@@ -2994,7 +3149,7 @@ function qualityFactorLabel(factor,channel) {
       reference_overlap:'Do bumps in the corrected fluorescence still match bumps in the reference channel? If so, some shared noise or movement may remain. Less similarity earns more points, whether the two channels move in the same or opposite directions.'
     };
     const f=channel.score.peakFeatures,number=v=>Number.isFinite(v)?Number(v.toPrecision(3)).toString():'—';
-    const calculation=key==='peak_quality'&&f
+    const calculation=channel.score.scoredRuns>1?'Duration-weighted component points; the diagnostic mini-plot shows the longest scored run.':key==='peak_quality'&&f
       ?'This recording: typical peak '+number(f.positive)+' Z, dip '+number(f.negative)+' Z. Fall/rise '+number(f.ratio)+'×. Quiet noise '+number(f.noise)+' Z; the peak–dip difference is '+number(f.excess)+'× the noise.'
       :key==='reference_overlap'&&Number.isFinite(value)?'This recording: correlation '+number(value)+'. Values closer to zero are better.':'';
     return qualityLabel('span',qualityDisplayLabel(factor),definitions[key],calculation,weight+' points maximum. '+(Number.isFinite(points)?qualityRoundedPoints(channel.score,factor)+' points earned.':'Unscored.'));
@@ -3034,7 +3189,9 @@ function qualityGuide(channel) {
   const link=(topic,label)=>{
     const b=el('button','qc-math-link',label+' ›');b.type='button';b.onclick=()=>window.FPVizGuide.open(topic);return b;
   };
-  if(f&&Number.isFinite(peak?.points)&&Number.isFinite(ref?.points)){
+  if(score.scoredRuns>1){
+    guide.append(el('p','','The '+score.scoredRuns+' eligible runs are scored separately using the same 70/30 calculation, then component points are averaged by retained duration. Mini-plots illustrate the longest scored run; reference overlap is the duration-weighted absolute correlation.'),el('p','qc-math-total',number(peak.points)+' + '+number(ref.points)+' = '+number(score.peakRawValue)+' → '+score.value+' / 100.'));
+  }else if(f&&Number.isFinite(peak?.points)&&Number.isFinite(ref?.points)){
     const grid=el('div','qc-math-live'),p=el('section'),r=el('section');
     const peakMath=el('details','qc-math-calculation'),refMath=el('details','qc-math-calculation');
     peakMath.append(el('summary','','Exact calculation'),
@@ -3120,7 +3277,7 @@ function qualityTrend(windows,focusBlock) {
   const marker=shape('circle',{class:'marker',r:3.6,fill:'currentColor'});
   const {tip,show}=qualityTooltip(trend,'',[],visible=>trend.classList.toggle('active',visible));
   const detail=el('p');
-  tip.append(detail,el('p','','Each point is FPViz QC for five minutes. Click or press Enter to inspect this stretch. The overall score uses the longest retained continuous run.'));
+  tip.append(detail,el('p','','Each point is FPViz QC for five minutes. Click or press Enter to inspect this stretch. The overall score averages separately scored continuous retained runs by duration.'));
   let current=0;
   function select(index) {
     current=index;
@@ -3317,7 +3474,7 @@ function qualityMini(factor, channel) {
         for(let i=0;i<n;i++)draw('circle',{cx:px(d.x[i]),cy:py(d.y[i]),r:1.5,fill:color,opacity:.65});
         draw('text',{x:8,y:28.5,transform:'rotate(-90 8 28.5)',fill:'var(--muted)','font-size':9,'text-anchor':'middle'},'F');
         txt(106,67,'Ref','middle');
-        svg.setAttribute('aria-label','Sampled detrended paired signal/reference scatter, full-data Pearson r '+factor.value.toFixed(3));
+        svg.setAttribute('aria-label',score.scoredRuns>1?'Sampled paired scatter from longest scored run; aggregate absolute r '+factor.value.toFixed(3):'Sampled detrended paired signal/reference scatter, full-data Pearson r '+factor.value.toFixed(3));
         figure.title='Scatter displays up to 160 evenly sampled pairs from the detrended processed signal and original reference. The subtle line is an ordinary least-squares fit to the displayed pairs. Full retained pairs determine Pearson r, not just displayed dots.';
       }
     }
@@ -3993,10 +4150,10 @@ async function renderSignalQuality(area) {
   const workflow=$('singleProcessingWorkflow');
   if(openQualityHelp&&workflow.contains(openQualityHelp.button))hideQualityHelp();
   workflow.replaceChildren();
-  if(!info){area.append(el('div','empty','Load data first.'));return}
-  workflow.append(processingSchematic(info,processingOptions(info),step=>adjustProcessing(null,step)));
+  if(!info){(stage==='slice'?$('sliceScores'):area).replaceChildren(el('div','empty','Load data first.'));return}
+  if(stage==='quality')workflow.append(processingSchematic(info,processingOptions(info),step=>adjustProcessing(null,step)));
   const progress=el('div','hint','Calculating signal quality…');
-  area.append(progress);
+  (stage==='slice'?$('sliceScores'):area).append(progress);
   await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
   if(!progress.isConnected)return;
   const options={...fitWindow(),includeTrace:true,percentile:number('percentile')};
@@ -4012,15 +4169,30 @@ async function renderSignalQuality(area) {
     if(batch?.active)openBatchQCPlot(channels);
     else FPVizQCPlot.open(channels.map(c=>({name:info.name+' · '+c.label,score:c.score,preview:FPVizQCPlot.correctedPreview(c,info.raw_first)})),'Current recording');
   };
-  $('qcViewActions').append(pca);
+  $(stage==='slice'?'qcViewActions':'qualityViewActions').append(pca);
+  if(stage==='slice'){
+    renderSliceDashboard(channels);
+    const reviewCount=channels.reduce((n,c)=>n+c.suggestions.length,0);
+    const artifact=reviewCount?qualityArtifactReview(channels,qualityExclusions(channels)):null;
+    if(artifact)$('qcArtifactReviews').append(artifact.review);
+    else $('qcBulkActions').textContent='No suggested artifacts';
+    if(qualityUndo)$('qcUndoNotice').append(qualityChangeNotice(channels));
+    if(artifact){
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+      if(!artifact.review.isConnected)return;
+      await artifact.draw();
+      if(artifact.review.isConnected&&window.Plotly){
+        qualityResizeObserver=new ResizeObserver(entries=>{
+          for(const {target,contentRect:{width,height}} of entries)if(width>0&&height>0&&target.isConnected&&target.layout)Plotly.relayout(target,{width,height}).catch(()=>{});
+        });
+        qualityResizeObserver.observe(artifact.chart);
+      }
+    }
+    return;
+  }
   const viewer=qualityViewer(channels);
   const multi=channels.length>1;
   const reports=el('div',multi?'quality-reports multi':'quality-reports');
-  const reviewCount=channels.reduce((n,c)=>n+c.suggestions.length,0);
-  const artifact=reviewCount?qualityArtifactReview(channels,qualityExclusions(channels)):null;
-  if(artifact)$('qcArtifactReviews').append(artifact.review);
-  else $('qcBulkActions').textContent='No suggested artifacts';
-  if(qualityUndo)$('qcUndoNotice').append(qualityChangeNotice(channels));
   for(const [index,channel] of channels.entries()) {
     const panel=el('section','quality-channel');
     const header=el('header','quality-header');
@@ -4033,7 +4205,7 @@ async function renderSignalQuality(area) {
     const flagged=channel.suggestions.length;
     if(flagged) {
       const link=el('a','',flagged+' flagged');
-      link.href='#quality-review-'+index;
+      link.href='#slice';link.onclick=e=>{e.preventDefault();go('slice');};
       header.append(link);
     }
     if(channel.missing||channel.frozen) {
@@ -4042,9 +4214,9 @@ async function renderSignalQuality(area) {
       if(channel.frozen)issues.push(channel.frozen.toLocaleString()+' frozen');
       header.append(el('span','qc-continuity',issues.join(' · ')+' readings'));
     }
+    if(channel.score.scoredRuns>1)header.append(el('span','hint','Duration-weighted QC · mini-plots from longest scored run'));
     panel.append(header,qualityOverview(channel,viewer.focusBlock,flagged?()=>{
-      const review=$('quality-review-'+index);
-      if(review)review.scrollIntoView({block:'start'});
+      go('slice');
     }:null,channel.corrected?flag=>viewer.focusFlag(flag,index):null));
     if(channel.plots.referenceTiming) panel.append(referencePanel(channel.plots.referenceTiming,
       channel.metrics.reference_r,channel.corrected?viewer.focusReferenceBin:null));
@@ -4054,21 +4226,7 @@ async function renderSignalQuality(area) {
   }
   area.append(reports);
   releaseQualityViewer=viewer.attach();
-  if(!artifact)return;
-  // Measure artifact previews only after the grid is in the document.
-  await new Promise(resolve=>requestAnimationFrame(resolve));
-  if(!reports.isConnected)return;
-  await artifact.draw();
-  if(!reports.isConnected)return;
-  qualityResizeObserver=new ResizeObserver(entries=>{
-    for(const {target,contentRect:{width,height}} of entries) {
-      if(width>0&&height>0&&target.isConnected&&target.layout&&
-          (Math.abs(target.layout.width-width)>1||Math.abs(target.layout.height-height)>1)) {
-        Plotly.relayout(target,{width,height}).catch(()=>{});
-      }
-    }
-  });
-  qualityResizeObserver.observe(artifact.chart);
+
 }
 
 function qualityPlotLayout(chart,x,y,top) {
@@ -4081,11 +4239,11 @@ function qualityPlotLayout(chart,x,y,top) {
 
 async function render(){let token=++renderToken;
 const plotArea=$('plotArea'),slicePlot=$('slicePlot'),peakPlot=$('peakPlots'),peakSummaryPlot=$('peakSummaryPlots'),qualityPanels=$('qualityPanels'),area=stage==='peaks'?peakPlot:plotArea;
-qualitySuggestionControls=[];qualityReports=[];
+qualitySuggestionControls=[];qualityReports=[];sliceTimelineReports=[];
 const photo=$('photoPreview'),tracking=$('trackingPreview');
 // The single-channel processing headings and load preview survive plot teardown.
 document.querySelectorAll('.processing-pane .trace-scale,#photoPreviewTitle .trace-scale').forEach(node=>node.remove());
-for (const container of [plotArea,slicePlot,$('qcArtifactReviews'),$('qcBulkActions'),$('qcViewActions'),$('qcUndoNotice'),peakPlot,peakSummaryPlot,qualityPanels,$('spectralPlots'),photo,tracking,$('motionFitPlots'),$('perieventPlots'),...processingPlots.map(step=>$(step+'Plots'))]) clearPlots(container);
+for (const container of [plotArea,slicePlot,$('sliceScores'),$('sliceTimeline'),$('qualityViewActions'),$('qcArtifactReviews'),$('qcBulkActions'),$('qcViewActions'),$('qcUndoNotice'),peakPlot,peakSummaryPlot,qualityPanels,$('spectralPlots'),photo,tracking,$('motionFitPlots'),$('perieventPlots'),...processingPlots.map(step=>$(step+'Plots'))]) clearPlots(container);
 clearPlots($('movementPlot'));
 clearTrackingPreview();
 if(batch && !batch.active) { renderBatch(); return; }
@@ -4112,8 +4270,8 @@ if(stage==='processing'){
   catch(error){ if(token===renderToken) status(String(error.message||error),'error'); }
   return;
 }
-if(stage==='quality'){
-  try { await renderQualityControl(slicePlot);if(token!==renderToken)return;await renderSignalQuality(qualityPanels); }
+if(stage==='quality'||stage==='slice'){
+  try { if(stage==='slice')await renderQualityControl(slicePlot);if(token!==renderToken)return;await renderSignalQuality(qualityPanels); }
   catch(error){ if(token===renderToken) status(String(error.message||error),'error'); }
   return;
 }
@@ -4241,7 +4399,7 @@ function loadNextImport() {
       notes.push('Loaded '+info.name+' · '+info.rate.toFixed(2)+' Hz · '+duration+(inHours?' h':' min')+(info.input?.periods.length?' elapsed':''));
       const note=acquisitionNote(info.input);
       if(note) notes.push(note);
-      if(info.input?.periods.length>1) notes.push('Choose a period in Quality Control to fit it separately.');
+      if(info.input?.periods.length>1) notes.push('Choose a period in Slice Data to fit it separately.');
       if (info.channels.length>1) {
         notes.push(`Found ${info.channels.length} channels: ${info.channels.map(channel=>channel.id).join(', ')}.`);
         channelPromptPending=true;
@@ -4412,7 +4570,9 @@ function updateProcessingInputs() {
 }
 
 function processRecording(changedStage, selectedFilter) {
-  return task(async()=>{
+  return task(()=>processRecordingInner(changedStage,selectedFilter));
+}
+async function processRecordingInner(changedStage, selectedFilter) {
     let lastPaint=-Infinity;
     async function showProcessingStep(message,completed) {
       if (stage==='processing') {
@@ -4464,7 +4624,6 @@ function processRecording(changedStage, selectedFilter) {
         $('processingProgress').hidden=true;
       }
     }
-  });
 }
 
 for (const id of fitInputs) {
@@ -5586,8 +5745,8 @@ update();
 render();
 </script>
 <script src="qc-report.js?v=0.44.29"></script>
-<script src="batch-ui.js?v=0.44.41"></script>
-<script src="guide.js?v=0.44.41"></script>
+<script src="batch-ui.js?v=0.45.0"></script>
+<script src="guide.js?v=0.45.0"></script>
 <script id="firefox-folder-note-script">
 if (/\bFirefox\/\d+/i.test(navigator.userAgent)) {
   document.querySelectorAll('[data-firefox-folder-note]').forEach(note => { note.hidden = false; });

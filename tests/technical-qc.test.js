@@ -47,10 +47,11 @@ test('production Peak QC uses shared post-processing 70/30 calculation',()=>{
  e('set_bandpass_filter',{low:.05,high:1});const after=e('quality_data')[0].score.peakRawValue;
  assert(Math.abs(after-before)>1e-5);close(e('quality_data')[0].score.peakRawValue,after);
 });
-test('gaps/exclusions use longest uninterrupted run and warn, never bridge',()=>{
+test('gaps/exclusions combine uninterrupted runs by duration and warn, never bridge',()=>{
  const r=fixture(10,240);r.t=r.t.map((v,i)=>v+(i>=900?10:0));const e=load(r),q=e('quality_data')[0];
- close(q.score.technicalCoverage,1500/2400);
- assert(q.score.technicalWarnings.some(w=>w.includes('longest continuous segment')));
+ close(q.score.technicalCoverage,1);
+ assert.equal(q.score.scoredRuns,2);
+ assert(q.score.technicalWarnings.some(w=>w.includes('averages 2 continuous runs')));
  const segment={t:r.t.slice(900).map(v=>v-r.t[900]),y:r.y.slice(900),x:r.x.slice(900),rate:10};
  assert(Number.isFinite(q.score.peakRawValue));assert(Number.isFinite(load(segment)('quality_data')[0].score.peakRawValue));
 });
