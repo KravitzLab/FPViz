@@ -93,7 +93,7 @@ test('each configurable processing step has an accessible illustration and its s
     assert.match(dialog,new RegExp('<label data-processing-step="'+step+'"'));
   }
   assert.doesNotMatch(part('function processingSchematic(','let processingEdit='),/qualityTooltip|qc-help|How FPViz processes the recording/);
-  assert.match(part('<section id="loadWorkflowPanel" class="card load-processing"','<div id="loadPreviews">'),/class="fpx-link"[^>]*>Explore FPX: See how processing affects your data/);
+  assert.match(part('<section id="loadWorkflowPanel" class="card load-processing"','<div id="loadPreviews">'),/class="fpx-link"[^>]*>Curious how these steps impact your data\?\s+<span>Check out the Fiber Photometry eXplorer!/);
   assert.doesNotMatch(part('<section id="loadWorkflowPanel" class="card load-processing"','<div id="loadPreviews">'),/fpx-intro/);
 });
 
@@ -117,7 +117,7 @@ test('load workflow puts all three preset actions in the header, removes the red
   const load=part('<section id="loadWorkflowPanel"','<div id="loadPreviews">');
   assert.match(load,/<div class="processing-preset-actions"[\s\S]*id="loadProcessingSettings"[\s\S]*id="saveProcessingSettings"[\s\S]*id="restoreProcessingDefaults"[\s\S]*?<\/div>/);
   assert.doesNotMatch(load,/loadProcessingNote|These settings will be applied automatically/);
-  assert.match(part('function updateLoadWorkflow()','const processingPresetFormat'),/processingSchematic\(null,options,.*true,false\)/);
+  assert.match(part('function updateLoadWorkflow()','const processingPresetFormat'),/processingSchematic\(null,options,.*true,\{showReset:false,illustrated:true\}\)/);
   const nodes={restoreProcessingDefaults:{}},row={record:{id:'test'}},calls=[];
   const ctx=vm.createContext({$:id=>nodes[id],loadWorkflowContext:()=>({source:row,editable:true}),adjustProcessing:(...args)=>calls.push(args)});
   vm.runInContext(part("$('restoreProcessingDefaults').onclick=","$('processingSettingsFile').onchange="),ctx);
@@ -125,4 +125,34 @@ test('load workflow puts all three preset actions in the header, removes the red
   assert.deepEqual(calls,[[row,'defaults']]);
   ctx.loadWorkflowContext=()=>({source:row,editable:false});nodes.restoreProcessingDefaults.onclick();
   assert.equal(calls.length,1);
+});
+
+test('each load tile reuses its popup SVG without exposing duplicated labels or IDs',()=>{
+  const sources=[],clones=[];
+  const ctx=vm.createContext({document:{querySelector(selector){
+    sources.push(selector);
+    return {cloneNode(deep){
+      assert.equal(deep,true);
+      const attributes={role:'img','aria-labelledby':'originalTitle originalDesc'};
+      const clone={attributes,removed:0,querySelectorAll(selector){
+        assert.equal(selector,'title,desc,text,[data-illustration-legend]');
+        return Array.from({length:4},()=>({remove(){clone.removed++}}));
+      },removeAttribute(k){delete attributes[k]},setAttribute(k,v){attributes[k]=v}};
+      clones.push(clone);return clone;
+    }};
+  }}});
+  vm.runInContext(part('function processingTileIllustration(','function processingSchematic('),ctx);
+  for(const key of ['fit','motion','norm','filter']){
+    const illustration=ctx.processingTileIllustration(key);
+    assert.equal(illustration.removed,4);
+    assert.equal(illustration.attributes.role,undefined);
+    assert.equal(illustration.attributes['aria-labelledby'],undefined);
+    assert.equal(illustration.attributes['aria-hidden'],'true');
+    assert.equal(illustration.attributes.focusable,'false');
+    assert.equal(illustration.attributes.class,'processing-tile-illustration');
+  }
+  assert.equal(sources[0],'#bleachingHelp .bleaching-figure svg');
+  for(const [i,key] of ['motion','norm','filter'].entries())assert.ok(sources[i+1].includes('data-processing-step="'+key+'"'));
+  assert.equal(clones.length,4);
+  assert.match(part('function processingSchematic(','let processingEdit='),/button\.replaceChildren\(illustration,el\('span','processing-tile-label',label\)\)/);
 });

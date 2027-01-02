@@ -353,9 +353,10 @@ main.batch-mode #loadStatus { margin:6px 0; }
 /* Trim slider accepts both track clicks and handle dragging. */
 #qcExclusions .slice-score-tile{cursor:default}
 #qcExclusions :is(#sliceStep1,#sliceStep3){cursor:pointer}
-#qcExclusions #sliceStep1.active{background:color-mix(in srgb,#38ad86 17%,var(--panel))}
-#qcExclusions #sliceStep1.mixed{background:color-mix(in srgb,#38ad86 9%,var(--panel))}
-#qcExclusions .slice-score-tile.mixed{border-color:var(--accent2);border-style:dashed}
+#qcExclusions{--slice-rule-accent:#8cb8e8}
+html[data-theme=light] #qcExclusions{--slice-rule-accent:#5385bb}
+#qcExclusions :is(#sliceStep1,#sliceStep3).active{border-color:var(--slice-rule-accent);background:color-mix(in srgb,var(--slice-rule-accent) 16%,var(--panel))}
+#qcExclusions :is(#sliceStep1,#sliceStep3).mixed{border-color:var(--slice-rule-accent);background:color-mix(in srgb,var(--slice-rule-accent) 8%,var(--panel));border-style:dashed}
 #qcExclusions .slice-trim-slider{touch-action:none;cursor:ew-resize;height:20px;margin:0 3px}
 #qcExclusions .slice-trim-slider .slice-trim-rail{top:8px}
 #qcExclusions .slice-trim-slider input{height:20px}
@@ -526,7 +527,13 @@ main.batch-mode #slice.active #sliceWorkspace{height:100%;min-height:0;display:f
 #loadProcessingWorkflow .processing-schematic{gap:10px}
 #loadProcessingWorkflow .processing-schematic-title>span{display:none}
 #loadProcessingWorkflow .processing-flow{max-width:none;flex:1 1 320px}
-#loadProcessingWorkflow .processing-flow button{min-height:82px;font-size:14px;padding:10px}
+#loadProcessingWorkflow .processing-flow button{min-height:92px;font-size:14px;padding:10px;position:relative;overflow:hidden;isolation:isolate}
+#loadProcessingWorkflow .processing-tile-illustration{position:absolute;inset:10px 12px;width:calc(100% - 24px);height:calc(100% - 20px);opacity:.42;pointer-events:none;z-index:-1;transition:opacity .18s ease}
+#loadProcessingWorkflow button:hover:not(:disabled) .processing-tile-illustration{opacity:.58}
+#loadProcessingWorkflow .processing-tile-illustration path{vector-effect:non-scaling-stroke}
+#loadProcessingWorkflow .processing-tile-illustration .bleach-signal{stroke-width:1.25px}
+#loadProcessingWorkflow .processing-tile-illustration .bleach-axis{stroke:var(--step-color);stroke-opacity:.36}
+#loadProcessingWorkflow .processing-tile-label{position:relative;display:inline-block;font-weight:550;text-shadow:0 1px 3px var(--panel),0 0 8px var(--panel),0 0 12px var(--panel)}
 #loadProcessingWorkflow .qc-help,.slice-qc-dialog .qc-help{border:1px solid var(--border);background:transparent;border-radius:50%;width:18px;height:18px;padding:0;color:var(--muted);font-size:11px;line-height:1}
 #load .load-right{min-width:0}
 /* The setup cards have a shared height on desktop; loaded previews retain their natural height. */
@@ -539,7 +546,7 @@ main.batch-mode #slice.active #sliceWorkspace{height:100%;min-height:0;display:f
 #load .load-processing .load-workflow-heading{margin-bottom:0}
 #loadProcessingWorkflow:not(:empty){margin:0;padding:0;flex:1;display:flex;align-items:stretch}
 #loadProcessingWorkflow .processing-schematic{width:100%;align-items:stretch}
-#load .load-processing .fpx-link{margin-top:0;min-height:50px;display:inline-flex;align-items:center;justify-content:center}
+
 @media(min-width:851px){
   #load .load-grid:has(#drop:not(.has-data)){align-items:stretch}
   #load .load-grid:has(#drop:not(.has-data)) .load-right{display:flex;flex-direction:column}
@@ -600,8 +607,9 @@ button.slice-row-badge:focus-visible{outline:1px solid var(--accent2);outline-of
 #load .load-workflow-heading h2{margin:0}
 .processing-preset-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
 .processing-preset-actions button{font-size:12px;min-height:42px;padding:9px 12px}
-#load .fpx-link{display:block;width:fit-content;max-width:100%;margin-top:14px;color:var(--accent2);font-weight:650;text-decoration:none;border:1px solid var(--accent);border-radius:6px;padding:8px 12px;background:color-mix(in srgb,var(--accent) 8%,transparent);font-size:12px;line-height:1.4}
-#load .fpx-link:hover{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+#load .fpx-link{display:block;align-self:flex-end;max-width:100%;color:var(--muted);font-weight:400;text-align:right;text-decoration:none;font-size:12px;line-height:1.5}
+#load .fpx-link span{color:var(--accent2);text-decoration:underline;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,var(--accent2) 55%,transparent)}
+#load .fpx-link:hover span,#load .fpx-link:focus-visible span{text-decoration-color:var(--accent2)}
 .bleaching-help{width:min(555px,calc(100vw - 28px))}
 .bleaching-help .splithead button{font-size:12px;padding:5px 10px}
 .bleaching-figure{margin:16px 0 0}

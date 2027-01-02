@@ -249,3 +249,11 @@ test('single-recording detailed QC snapshot has matching scores and non-destruct
  assert.ok(full.qc.eventPreview[0].times.length>=sliced.qc.eventPreview[0].times.length);
  assert.deepEqual(e('info'),before);assert.equal(e('audit'),audit);
 });
+
+test('active trim and event rules share the same blue highlight, and mixed rules have the same dashed highlight',()=>{
+  const css=require('node:fs').readFileSync(require.resolve('../batch.css'),'utf8');
+  assert.match(css,/#qcExclusions\{--slice-rule-accent:#8cb8e8\}/);
+  assert.match(css,/#qcExclusions :is\(#sliceStep1,#sliceStep3\)\.active\{border-color:var\(--slice-rule-accent\);background:color-mix\(in srgb,var\(--slice-rule-accent\) 16%,var\(--panel\)\)\}/);
+  assert.match(css,/#qcExclusions :is\(#sliceStep1,#sliceStep3\)\.mixed\{[^}]*border-style:dashed\}/);
+  assert.doesNotMatch(css,/#sliceStep1\.active\{background/);
+});

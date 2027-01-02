@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.45.39
+- Add faded drawings from the processing step illustrations to the workflow tiles, and replace the FPX button with a subtle right-aligned text link.
+- Give both active slicing rules the same muted light-blue color, including the trim slider; retain dashed styling for mixed selections.
+
 ## 0.45.38
 - Simplify the initial Load data screen: align Load settings, Save settings and Restore defaults in the workflow header, remove redundant explanatory text, enlarge buttons and match desktop card heights. Animate the upload border before import, respecting reduced motion.
 - Move the loaded recording count, sorting and batch progress beneath the import controls; remove the post-import Processing settings button.
