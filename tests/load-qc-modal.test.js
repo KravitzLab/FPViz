@@ -11,7 +11,7 @@ test('analysis tabs are disabled before a valid recording import and programmati
  assert.match(html,/button.disabled=busy\|\|\(bar===tabBar&&button.dataset.tab!=='load'&&!hasLoadedData\(\)\)/);
 });
 test('pre-load workflow is validated without a recording and applied as the batch default',()=>{
- const nodes={loadProcessingWorkflow:{dataset:{},replaceChildren(v){this.flow=v}},loadProcessingNote:{},saveProcessingSettings:{},loadProcessingSettings:{}};
+ const nodes={loadProcessingWorkflow:{dataset:{},replaceChildren(v){this.flow=v}},loadProcessingNote:{},saveProcessingSettings:{},loadProcessingSettings:{},loadWorkflowPanel:{},loadSettingsToggle:{expanded:false,setAttribute(k,v){this.expanded=v},getAttribute(){return this.expanded}}};
  const ctx=vm.createContext({stage:'load',busy:false,batch:null,info:null,processingDialog:{open:false},openQualityHelp:null,
   loadProcessingOptions:{startStep:0,endStep:null,fitMethod:'fast',motionMethod:'ols',percentile:25,filter:{mode:'default'}},
   $:id=>nodes[id],structuredClone,updateLoadWorkflow(){},processingOptions:()=>assert.fail('No recording'),FPVizBatch:{bounds(){assert.fail('No recording')}},

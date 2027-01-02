@@ -154,7 +154,7 @@
       filesDiagram,
       ['Start with a CSV','You need time, fluorescence (the light signal), and a reference channel. Drop the file or a folder into Load data.'],
       twoTraces,
-      ['Processing settings','Choose the workflow on Load data. Each step is applied automatically after loading. Click a workflow step for a graphic explanation and available settings. Save settings is enabled when you customize the recipe; Load settings lets you reuse a JSON file; no recordings, fit windows or slices are saved. Try the FPX link to compare published workflows.'],
+      ['Processing settings','Choose the workflow on Load data. Each step is applied automatically after loading. Click a workflow step for a graphic explanation and available settings. Save settings is enabled when you customize the recipe; Load settings lets you reuse a JSON file; no recordings, fit windows or slices are saved. Try the FPX link to compare published workflows. Once data are loaded, previews take the place of the workflow; use Processing settings in the import pane to reopen it.'],
       ['Have behavior or tracking?','Drop Events.csv or Track.csv too. FPViz matches them to recordings in the same folder. Check the recording duration and attached-file status next to the processed previews. The Add/Replace switch lets you keep the current recordings and add more, or replace them.'],
       advanced('Show supported column names and time units',
         ['RWD','Time or TimeStamp in milliseconds; CH1-470 or CH1-560 and CH1-410. Header on row 1 or 2. Optional Track.csv has TimeStamp and Position (X;Y); Events.csv has TimeStamp, Name and State.'],

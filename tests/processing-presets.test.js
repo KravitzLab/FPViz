@@ -25,7 +25,7 @@ test('malformed, incompatible, and scientifically invalid recipe files are rejec
     assert.throws(()=>c.parseProcessingSettings(JSON.stringify({...v,processing:{...v.processing,...change}})),/fit|method|percentile|filter|cutoff|Cutoff/);
 });
 test('loading a recipe before data updates the real import defaults, and saving uses the visible recipe',async()=>{
-  const nodes={loadProcessingWorkflow:{dataset:{},replaceChildren(v){this.flow=v}},loadProcessingNote:{},saveProcessingSettings:{},loadProcessingSettings:{}};
+  const nodes={loadProcessingWorkflow:{dataset:{},replaceChildren(v){this.flow=v}},loadProcessingNote:{},saveProcessingSettings:{},loadProcessingSettings:{},loadWorkflowPanel:{},loadSettingsToggle:{expanded:false,setAttribute(k,v){this.expanded=v},getAttribute(){return this.expanded}}};
   const messages=[],downloads=[],c=context({stage:'load',info:null,busy:false,batch:null,loadProcessingOptions:{fitMethod:'fast',motionMethod:'ols',percentile:25,filter:{mode:'default'}},
     processingDialog:{open:false},openQualityHelp:null,$:id=>nodes[id],
     processingSchematic:(s,options)=>options,status:(...args)=>messages.push(args),download:(...args)=>downloads.push(args)});
@@ -93,6 +93,27 @@ test('each configurable processing step has an accessible illustration and its s
     assert.match(dialog,new RegExp('<label data-processing-step="'+step+'"'));
   }
   assert.doesNotMatch(part('function processingSchematic(','let processingEdit='),/qualityTooltip|qc-help|How FPViz processes the recording/);
-  assert.match(part('<section class="card load-processing"','<div id="loadPreviews">'),/class="fpx-link"[^>]*>Explore FPX: See how processing affects your data/);
-  assert.doesNotMatch(part('<section class="card load-processing"','<div id="loadPreviews">'),/fpx-intro/);
+  assert.match(part('<section id="loadWorkflowPanel" class="card load-processing"','<div id="loadPreviews">'),/class="fpx-link"[^>]*>Explore FPX: See how processing affects your data/);
+  assert.doesNotMatch(part('<section id="loadWorkflowPanel" class="card load-processing"','<div id="loadPreviews">'),/fpx-intro/);
+});
+
+test('workflow is shown before import, hidden for loaded single and batch recordings, and available on demand',()=>{
+  const toggle={expanded:'false',setAttribute(k,v){this.expanded=v},getAttribute(){return this.expanded}};
+  const nodes={loadProcessingWorkflow:{dataset:{},replaceChildren(v){this.flow=v}},loadWorkflowPanel:{},loadSettingsToggle:toggle,loadProcessingNote:{},saveProcessingSettings:{},loadProcessingSettings:{}};
+  const c=context({stage:'load',info:null,busy:false,batch:null,loadProcessingOptions:{fitMethod:'fast',motionMethod:'ols',percentile:25,filter:{mode:'default'}},
+    openQualityHelp:null,$:id=>nodes[id],processingOptions:()=>c.loadProcessingOptions,batchIncludedRows:()=>c.batch.rows,
+    processingSchematic:(s,options)=>options});
+  c.updateLoadWorkflow();
+  assert.equal(nodes.loadWorkflowPanel.hidden,false);assert.equal(toggle.hidden,true);
+  c.info={duration:600};c.updateLoadWorkflow();
+  assert.equal(nodes.loadWorkflowPanel.hidden,true);assert.equal(toggle.hidden,false);
+  toggle.expanded='true';c.updateLoadWorkflow();
+  assert.equal(nodes.loadWorkflowPanel.hidden,false);assert.equal(toggle.textContent,'Hide processing settings');
+  toggle.expanded='false';c.info=null;c.batch={rows:[{state:'done',data:{info:{duration:600}},record:{id:'a'},options:c.loadProcessingOptions}]};c.updateLoadWorkflow();
+  assert.equal(nodes.loadWorkflowPanel.hidden,true);assert.equal(toggle.hidden,false);
+  toggle.expanded='true';c.updateLoadWorkflow();
+  assert.equal(nodes.loadWorkflowPanel.hidden,false);
+  c.batch=null;c.updateLoadWorkflow();
+  assert.equal(nodes.loadWorkflowPanel.hidden,false);assert.equal(toggle.hidden,true);assert.equal(toggle.expanded,'false');
+  assert.match(part('function loadNextImport()','const found=await FPVizFiles.discover'),/loadSettingsToggle.*aria-expanded.*false/);
 });

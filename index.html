@@ -843,7 +843,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media(max-width:460px){.slice-score-row{gap:5px}.slice-score-tile{padding:5px 7px}.slice-stage-label{font-size:12px}.slice-tile-score{gap:5px}.slice-tile-controls{gap:5px}.slice-tile-controls label{font-size:11px}.slice-actions{margin-left:0}}
 </style>
 <link rel="stylesheet" href="guide.css?v=0.45.22">
-<link rel="stylesheet" href="batch.css?v=0.45.36">
+<link rel="stylesheet" href="batch.css?v=0.45.37">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -854,7 +854,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.45.36</span>
+      <span id="appVersion">v0.45.37</span>
       <button type="button" id="kl-feedback-open" aria-haspopup="dialog" aria-controls="kl-feedback-dialog">Submit feedback</button> <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -947,12 +947,13 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
         <span id="channelSummaryText"></span>
         <button id="renameChannels" type="button">Edit names and colors</button>
       </div>
+      <button id="loadSettingsToggle" type="button" aria-controls="loadWorkflowPanel" aria-expanded="false" hidden>Processing settings</button>
       <div class="sample-data">
         <button id="demoBtn" type="button"><span>Don't have data yet?</span><strong>Load Sample Data</strong></button>
       </div>
     </div>
     <div class="load-right">
-    <section class="card load-processing" aria-label="Processing workflow">
+    <section id="loadWorkflowPanel" class="card load-processing" aria-label="Processing workflow">
       <div class="load-workflow-heading">
         <h2>Processing workflow</h2>
         <div class="processing-preset-actions" aria-label="Processing presets">
@@ -1553,7 +1554,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <script src="qc-pca.js?v=0.44.36"></script>
 <script src="numerics.js?v=0.44.0"></script>
 <script src="peak-qc-shared.js?v=0.44.20"></script>
-<script src="engine.js?v=0.45.36"></script>
+<script src="engine.js?v=0.45.37"></script>
 <script src="batch-files.js?v=0.44.37"></script>
 <script src="batch.js?v=0.45.22"></script>
 <script src="analytics.js?v=0.44.0"></script>
@@ -3756,6 +3757,12 @@ function loadWorkflowContext(){
 function updateLoadWorkflow(){
   const context=loadWorkflowContext();if(!context)return;
   const {source,options,editable}=context,holder=$('loadProcessingWorkflow');
+  const toggle=$('loadSettingsToggle'),loaded=Boolean(batch?.rows.length||info);
+  toggle.hidden=!loaded;
+  if(!loaded)toggle.setAttribute('aria-expanded','false');
+  const expanded=toggle.getAttribute('aria-expanded')==='true';
+  toggle.textContent=expanded?'Hide processing settings':'Processing settings';
+  $('loadWorkflowPanel').hidden=loaded&&!expanded;
   $('saveProcessingSettings').disabled=!editable||!hasCustomProcessingSettings(options);
   $('loadProcessingSettings').disabled=!editable;
   const key=JSON.stringify([options,editable,source?.record.id]);
@@ -3847,6 +3854,11 @@ function openProcessingDialog(row=null,step='all'){
   $('adjustApply').textContent=batch?.rows.length>1?'Apply to all':'Apply';
   $('adjustError').hidden=true;processingDialog.showModal();
 }
+$('loadSettingsToggle').onclick=()=>{
+  const toggle=$('loadSettingsToggle');
+  toggle.setAttribute('aria-expanded',String(toggle.getAttribute('aria-expanded')!=='true'));
+  updateLoadWorkflow();
+};
 $('adjustCancel').onclick=()=>processingDialog.close();
 $('saveProcessingSettings').onclick=saveProcessingPreset;
 $('loadProcessingSettings').onclick=()=>$('processingSettingsFile').click();
@@ -5015,6 +5027,7 @@ function importCSVs(files,folder=false,skipped=0,demo=false) {
 function loadNextImport() {
   if (busy || !pendingImports.length) return;
   const {entries,skipped,demo,add}=pendingImports.shift();
+  $('loadSettingsToggle').setAttribute('aria-expanded','false');
   return task(async()=>{
     status('');
     showImportProgress('Reading CSVs…');
@@ -6428,8 +6441,8 @@ update();
 render();
 </script>
 <script src="qc-report.js?v=0.44.29"></script>
-<script src="batch-ui.js?v=0.45.36"></script>
-<script src="guide.js?v=0.45.36"></script>
+<script src="batch-ui.js?v=0.45.37"></script>
+<script src="guide.js?v=0.45.37"></script>
 <script id="firefox-folder-note-script">
 if (/\bFirefox\/\d+/i.test(navigator.userAgent)) {
   document.querySelectorAll('[data-firefox-folder-note]').forEach(note => { note.hidden = false; });

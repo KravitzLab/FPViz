@@ -1,5 +1,8 @@
 # FPViz changelog
 
+## 0.45.37
+- Hide the full processing workflow after loading recordings to prioritize processed previews. A compact Processing settings button in the import pane reopens the workflow if needed.
+
 ## 0.45.36
 - Illustrate all processing steps in the settings popups, remove the redundant workflow help button, simplify the FPX link, and enable Save settings only for a customized processing recipe.
 
