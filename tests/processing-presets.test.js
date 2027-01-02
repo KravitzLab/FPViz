@@ -59,10 +59,11 @@ test('loading a recipe into a batch validates all included recordings first and 
   assert.deepEqual(plain(rows[1].options.ranges),[{start:60,end:120}]);
   assert.equal(c.loadProcessingOptions.startStep,0);assert.equal(c.loadProcessingOptions.endStep,null);
 });
-test('bleaching explanation is an accessible illustration rather than a solver selector; FPX is a separate tab',()=>{
-  assert.match(html,/<dialog id="bleachingHelp"[\s\S]*?<svg role="img"[\s\S]*?Raw fluorescence[\s\S]*?After subtraction[\s\S]*?<\/dialog>/);
+test('bleaching explanation is a fixed hover-only illustration rather than an editable solver selector; FPX is a separate tab',()=>{
+  assert.match(html,/<div id="processingIllustrations" hidden>[\s\S]*?<svg role="img"[\s\S]*?Raw fluorescence[\s\S]*?After subtraction/);
   assert.doesNotMatch(html,/value="legacy"|fpviz-fit-method|adjustFitMethod/);
-  assert.match(html,/key==='fit'\?\$\('bleachingHelp'\)\.showModal\(\)/);
+  assert.match(html,/const fixed=illustrated&&key==='fit'/);
+  assert.doesNotMatch(html,/bleachingHelp/);
   assert.match(html,/href="https:\/\/kravitzlab\.github\.io\/FPX\/" target="_blank" rel="noopener noreferrer"/);
 });
 test('single load preview requests filtered data and the actual QC report, never the raw or tracking preview',()=>{
@@ -85,11 +86,14 @@ test('only portable changes activate Save settings; explicit custom 2 Hz still d
   assert.equal(c.hasCustomProcessingSettings({...d,startStep:1,endStep:5}),false);
   for(const change of [{motionMethod:'lowess'},{percentile:35},{filter:null},{filter:{low:null,high:2}}])assert.equal(c.hasCustomProcessingSettings({...d,...change}),true);
 });
-test('each configurable processing step has an accessible illustration and its setting; summary question mark is gone',()=>{
+test('illustrations live outside settings-only dialogs and all configurable controls remain available',()=>{
   const dialog=part('<dialog id="processingDialog"','<section class="section" id="processing">');
+  const illustrations=part('<div id="processingIllustrations" hidden>','<dialog id="removeLoadedDialog"');
+  assert.doesNotMatch(dialog,/<figure|<svg|processing-illustration/);
+  assert.match(dialog,/<option value="off">Off<\/option>/);
   for(const step of ['motion','norm','filter']){
     const pattern=new RegExp('<figure class="bleaching-figure processing-illustration" data-processing-step="'+step+'" hidden>[\\s\\S]*?<svg role="img"[\\s\\S]*?<figcaption[\\s\\S]*?</figure>');
-    assert.match(dialog,pattern);
+    assert.match(illustrations,pattern);
     assert.match(dialog,new RegExp('<label data-processing-step="'+step+'"'));
   }
   assert.doesNotMatch(part('function processingSchematic(','let processingEdit='),/qualityTooltip|qc-help|How FPViz processes the recording/);
@@ -127,7 +131,7 @@ test('load workflow puts all three preset actions in the header, removes the red
   assert.equal(calls.length,1);
 });
 
-test('each load tile reuses its popup SVG without exposing duplicated labels or IDs',()=>{
+test('each load tile reuses its hover illustration without exposing duplicated labels or IDs',()=>{
   const sources=[],clones=[];
   const ctx=vm.createContext({document:{querySelector(selector){
     sources.push(selector);
@@ -151,7 +155,7 @@ test('each load tile reuses its popup SVG without exposing duplicated labels or 
     assert.equal(illustration.attributes.focusable,'false');
     assert.equal(illustration.attributes.class,'processing-tile-illustration');
   }
-  assert.equal(sources[0],'#bleachingHelp .bleaching-figure svg');
+  assert.equal(sources[0],'#processingIllustrations .processing-illustration[data-processing-step="fit"] svg');
   for(const [i,key] of ['motion','norm','filter'].entries())assert.ok(sources[i+1].includes('data-processing-step="'+key+'"'));
   assert.equal(clones.length,4);
   assert.match(part('function processingSchematic(','let processingEdit='),/button\.replaceChildren\(illustration,el\('span','processing-tile-label',label\)\)/);
@@ -164,7 +168,6 @@ test('inline workflow explanations fit the available viewport, hide on exit, and
     style:{setProperty(k,v){style[k]=v}},replaceChildren(...children){this.children=children},
     getBoundingClientRect(){return {height:classes.has('text-only')?80:250}}};
   nodes.loadWorkflowPanel={hidden:false,parentElement:{getBoundingClientRect:()=>({bottom:360})}};
-  nodes.bleachingHelp={showModal(){opened.push('fit')}};
   const opened=[],makeNode=(tag,cls,label)=>({tag,cls,label,children:[],dataset:{},append(...a){this.children.push(...a)},replaceChildren(...a){this.children=a},setAttribute(k,v){this[k]=v},matches(){return true}});
   const ctx=vm.createContext({$:id=>nodes[id],window:{innerHeight:680,addEventListener(){}},el:makeNode,document:{querySelector(){return {cloneNode(){return {querySelectorAll:()=>[],removeAttribute(k){delete attrs[k]},setAttribute(k,v){attrs[k]=v}}}}}}});
   vm.runInContext(part('function processingTileIllustration(','// A settings-only modal'),ctx);
@@ -183,10 +186,18 @@ test('inline workflow explanations fit the available viewport, hide on exit, and
     assert.equal(panel.children.length,0);
     button.onfocus();
     assert.equal(panel.hidden,false);
-    button.onclick();
+    if(key==='fit'){
+      assert.equal(button.tag,'div');
+      assert.equal(button.onclick,undefined);
+      assert.equal(button.tabIndex,0);
+      button.onblur();
+    }else{
+      assert.equal(button.tag,'button');
+      button.onclick();
+    }
     assert.equal(panel.hidden,true);
   }
-  assert.deepEqual(opened,['fit','motion','norm','filter']);
+  assert.deepEqual(opened,['motion','norm','filter']);
   ctx.window.innerHeight=500;
   buttons[0].onpointerenter({pointerType:'mouse'});
   assert.equal(panel.hidden,false);
@@ -200,4 +211,45 @@ test('inline workflow explanations fit the available viewport, hide on exit, and
   assert.match(ctx.processingPreviewCopy('norm',{percentile:35}),/lowest 35%.*25% as an example/);
   assert.match(ctx.processingPreviewCopy('filter',{band:null}),/Filtering is off/);
   assert.match(ctx.processingPreviewCopy('motion',{method:'LOWESS'}),/LOWESS fits a flexible curve/);
+});
+
+test('Remove loaded files clears either session type and restores the initial workflow without changing the recipe',async()=>{
+  assert.match(html,/<button id="removeLoadedFiles"[^>]*hidden>Remove loaded files<\/button>/);
+  assert.match(html,/<dialog id="removeLoadedDialog"[^>]*>[\s\S]*?original files and processing settings will not be changed/);
+  const calls=[],nodes=Object.fromEntries(['csvFiles','csvFolder','importAdd','loadStatus','batchSort','removeLoadedFiles','removeLoadedDialog','confirmRemoveLoaded','demoBtn','importMode','singleLoadCount','guideOpen'].map(id=>[id,{value:'old',checked:true,dataset:{},showModal(){calls.push('confirm')},close(){calls.push('close')}}]));
+  const recipe={motionMethod:'lowess',percentile:35,filter:null};
+  const ctx=vm.createContext({
+    $:id=>nodes[id],csvInput:nodes.csvFiles,uploadZone:{classList:{toggle(){}}},
+    stage:'load',busy:false,info:{name:'one.csv'},batch:null,call:'old engine',
+    loadProcessingOptions:recipe,pendingImports:[{}],channelPromptPending:true,singlePendingFilter:null,
+    singleScales:new Map([[1,2]]),sliceSnapshots:new Map([[1,2]]),sliceSnapshotContext:'old',
+    sliceRanges:[1],slicePlans:[1],sliceAutoRanges:[1],sliceEventReports:[1],sliceRuleError:'old',
+    sliceWorkflow:{artifacts:[1]},appliedSliceWorkflow:{artifacts:[1]},singleSliceUndo:[1],singleSliceRedo:[1],
+    sliceViewRange:[0,1],sliceWindowSpan:30,sliceWindowStart:1,sliceChartRequest:3,
+    hasLoadedData:()=>!!(ctx.info||ctx.batch?.rows.length),task:fn=>fn(),
+    closeBatch(){calls.push('closeBatch');ctx.batch=ctx.info=null},
+    newEngine(){return 'fresh engine'},emptySliceWorkflow:()=>({artifacts:[]}),resetSliceClock(){calls.push('resetClock')},
+    hideImportProgress(){calls.push('hideProgress')},resetMovementInputs(){calls.push('resetMovement')},
+    showStage(stage){ctx.stage=stage;ctx.updateUploadControls()},render(){calls.push('render')},
+    window:{scrollTo(){calls.push('scroll')}}
+  });
+  vm.runInContext(part('function updateWelcomeState(','function initializeRecording()'),ctx);
+  for(const mode of ['single','batch']){
+    ctx.info=mode==='single'?{name:'one.csv'}:null;
+    ctx.batch=mode==='batch'?{rows:[{},{}]}:null;
+    ctx.updateUploadControls();
+    assert.equal(nodes.removeLoadedFiles.hidden,false);
+    ctx.busy=true;ctx.updateUploadControls();assert.equal(nodes.removeLoadedFiles.disabled,true);
+    nodes.removeLoadedFiles.onclick();assert.notEqual(calls.at(-1),'confirm');
+    ctx.busy=false;ctx.updateUploadControls();nodes.removeLoadedFiles.onclick();
+    assert.equal(calls.at(-1),'confirm');assert.ok(ctx.hasLoadedData());
+    await ctx.removeLoadedFiles();
+    assert.equal(ctx.hasLoadedData(),false);
+    assert.equal(ctx.call,'fresh engine');assert.equal(ctx.stage,'load');
+    assert.equal(nodes.removeLoadedFiles.hidden,true);assert.equal(nodes.importAdd.checked,false);
+    assert.equal(nodes.guideOpen.textContent,'New to FPViz? Click here');
+    assert.equal(ctx.singleScales.size,0);assert.equal(ctx.sliceSnapshots.size,0);
+    assert.deepEqual(plain(ctx.loadProcessingOptions),recipe);
+    assert.deepEqual(plain(ctx.singleSliceUndo),[]);
+  }
 });

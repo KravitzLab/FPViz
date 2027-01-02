@@ -1,5 +1,9 @@
 # FPViz changelog
 
+## 0.45.41
+- Add Remove loaded files beneath the loaded-recording sort control, with confirmation and a return to the initial workflow; keep the selected processing recipe.
+- Keep workflow explanations on hover only. Click adjustable tiles for compact settings (including the existing filter-off option); bleaching fit is a fixed, hover-only tile.
+
 ## 0.45.40
 - Replace native workflow-step tooltips with a compact illustrated explanation below the workflow on hover or keyboard focus; hide it on mouse exit, preserve the click-to-adjust dialogs, and fit the preview to the available viewport.
 

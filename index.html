@@ -843,7 +843,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media(max-width:460px){.slice-score-row{gap:5px}.slice-score-tile{padding:5px 7px}.slice-stage-label{font-size:12px}.slice-tile-score{gap:5px}.slice-tile-controls{gap:5px}.slice-tile-controls label{font-size:11px}.slice-actions{margin-left:0}}
 </style>
 <link rel="stylesheet" href="guide.css?v=0.45.22">
-<link rel="stylesheet" href="batch.css?v=0.45.40">
+<link rel="stylesheet" href="batch.css?v=0.45.41">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -854,7 +854,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.45.40</span>
+      <span id="appVersion">v0.45.41</span>
       <button type="button" id="kl-feedback-open" aria-haspopup="dialog" aria-controls="kl-feedback-dialog">Submit feedback</button> <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -950,6 +950,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
       </div>
       <div id="loadBatchTools" hidden></div>
       <div id="singleLoadCount" class="load-recording-count" hidden>1 recording loaded</div>
+      <button id="removeLoadedFiles" class="remove-loaded-link" type="button" hidden>Remove loaded files</button>
       <div class="sample-data">
         <button id="demoBtn" type="button"><span>Don't have data yet?</span><strong>Load Sample Data</strong></button>
       </div>
@@ -1037,10 +1038,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     </div>
   </div>
 </section>
-<dialog id="bleachingHelp" class="processing-dialog bleaching-help" aria-labelledby="bleachingHelpTitle">
-  <div class="splithead"><h2 id="bleachingHelpTitle">Bleaching fit</h2><form method="dialog"><button type="submit">Close</button></form></div>
-  <p class="hint">Fluorescence often fades during a recording. FPViz fits a smooth double-exponential curve to each signal and reference channel, then subtracts it.</p>
-  <figure class="bleaching-figure">
+<div id="processingIllustrations" hidden>
+  <figure class="bleaching-figure processing-illustration" data-processing-step="fit">
     <svg role="img" aria-labelledby="bleachFigTitle bleachFigDesc" viewBox="0 0 410 281">
       <title id="bleachFigTitle">Example of removing a bleaching trend</title>
       <desc id="bleachFigDesc">Above, a green raw signal declines over time, with an amber fitted curve following the decline. Below, the green signal after subtracting the fitted curve has a flat baseline with the same upward peaks.</desc>
@@ -1056,11 +1055,6 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
     </svg>
     <figcaption class="hint">Illustrative traces. The slow decline is removed while faster changes remain for the next processing steps.</figcaption>
   </figure>
-</dialog>
-<dialog id="processingDialog" class="processing-dialog" aria-labelledby="processingDialogTitle">
-  <form id="processingDialogForm">
-    <h2 id="processingDialogTitle">Processing settings</h2>
-    <p id="processingDialogName" class="hint"></p>
     <figure class="bleaching-figure processing-illustration" data-processing-step="motion" hidden>
       <p class="hint">Movement and other shared changes can appear in both fluorescence and reference signals. OLS fits a straight-line relationship; LOWESS fits a flexible curve. FPViz subtracts the estimated shared signal.</p>
       <svg role="img" aria-labelledby="motionExampleTitle motionExampleDesc" viewBox="0 0 410 252">
@@ -1111,6 +1105,17 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
       </svg>
       <figcaption class="hint">Typical low-pass example. FPViz uses a zero-phase filter; the default cutoff is 2 Hz.</figcaption>
     </figure>
+
+</div>
+<dialog id="removeLoadedDialog" class="processing-dialog" aria-labelledby="removeLoadedTitle">
+  <h2 id="removeLoadedTitle">Remove loaded files?</h2>
+  <p class="hint">Clear all recordings and unsaved analysis from this session. Your original files and processing settings will not be changed.</p>
+  <form method="dialog" class="processing-dialog-actions"><button value="cancel" autofocus>Cancel</button><button id="confirmRemoveLoaded" type="button" class="primary">Remove files</button></form>
+</dialog>
+<dialog id="processingDialog" class="processing-dialog" aria-labelledby="processingDialogTitle">
+  <form id="processingDialogForm">
+    <h2 id="processingDialogTitle">Processing settings</h2>
+    <p id="processingDialogName" class="hint"></p>
     <div class="processing-dialog-fields">
       <label data-processing-step="fit">Fit start <select id="adjustFitStart"></select></label>
       <label data-processing-step="fit">Fit end <select id="adjustFitEnd"></select></label>
@@ -1557,7 +1562,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <script src="qc-pca.js?v=0.44.36"></script>
 <script src="numerics.js?v=0.44.0"></script>
 <script src="peak-qc-shared.js?v=0.44.20"></script>
-<script src="engine.js?v=0.45.40"></script>
+<script src="engine.js?v=0.45.41"></script>
 <script src="batch-files.js?v=0.44.37"></script>
 <script src="batch.js?v=0.45.22"></script>
 <script src="analytics.js?v=0.44.0"></script>
@@ -3707,8 +3712,7 @@ function qualityScoreHelp(score) {
 }
 // Reuse the exact popup drawings as decorative, text-free tile backgrounds.
 function processingTileIllustration(key){
-  const source=document.querySelector(key==='fit'?'#bleachingHelp .bleaching-figure svg':
-    '#processingDialog .processing-illustration[data-processing-step="'+key+'"] svg');
+  const source=document.querySelector('#processingIllustrations .processing-illustration[data-processing-step="'+key+'"] svg');
   if(!source)return null;
   const svg=source.cloneNode(true);
   for(const node of svg.querySelectorAll('title,desc,text,[data-illustration-legend]'))node.remove();
@@ -3743,8 +3747,7 @@ function showLoadWorkflowPreview(key,label,options){
   if(available<64){hideLoadWorkflowPreview();return;}
   const copy=el('div','workflow-preview-copy');
   copy.append(el('h3','',label),el('p','',processingPreviewCopy(key,options)));
-  const source=document.querySelector(key==='fit'?'#bleachingHelp .bleaching-figure svg':
-    '#processingDialog .processing-illustration[data-processing-step="'+key+'"] svg');
+  const source=document.querySelector('#processingIllustrations .processing-illustration[data-processing-step="'+key+'"] svg');
   const svg=source?.cloneNode(true);
   if(svg){
     for(const node of svg.querySelectorAll('title,desc'))node.remove();
@@ -3770,12 +3773,17 @@ function processingSchematic(state,options,onAdjust,shared=false,{showReset=true
   const flow=el('ol','processing-flow');
   for(const [key,label] of [['fit','Bleaching fit'],['motion',method+' correction'],['norm',percentile+'% Z-score'],['filter',filter]]){
     const item=el('li','processing-step');item.dataset.step=key;
-    const button=el('button','',label);button.type='button';button.disabled=key!=='fit'&&!onAdjust;
+    // The pre-import bleaching fit is fixed. Keep its visual preview
+    // keyboard accessible, but do not present an action with no settings.
+    const fixed=illustrated&&key==='fit';
+    const button=el(fixed?'div':'button','processing-tile'+(fixed?' fixed':''),label);
+    if(fixed){button.tabIndex=0;button.setAttribute('role','group');}
+    else{button.type='button';button.disabled=!onAdjust;}
     if(illustrated){
       const illustration=processingTileIllustration(key);
       if(illustration)button.replaceChildren(illustration,el('span','processing-tile-label',label));
     }
-    button.setAttribute('aria-label',key==='fit'?'How bleaching fit works':'Adjust '+label);
+    button.setAttribute('aria-label',fixed?'Bleaching fit (fixed step)':'Adjust '+label);
     const previewOptions={method,percentile,band};
     const description=processingPreviewCopy(key,previewOptions);
     if(illustrated){
@@ -3786,9 +3794,9 @@ function processingSchematic(state,options,onAdjust,shared=false,{showReset=true
       button.onfocus=()=>{if(button.matches(':focus-visible'))show();};
       button.onblur=hideLoadWorkflowPreview;
     }else button.title=description;
-    button.onclick=()=>{
+    if(!fixed)button.onclick=()=>{
       if(illustrated)hideLoadWorkflowPreview();
-      return key==='fit'?$('bleachingHelp').showModal():onAdjust?.(key);
+      return onAdjust?.(key);
     };
     item.append(button);flow.append(item);
   }
@@ -3891,7 +3899,6 @@ async function loadProcessingPreset(file){
   }catch(error){status(error.message,'error');}
 }
 function adjustProcessing(row,step){
-  if(step==='fit'){$('bleachingHelp').showModal();return;}
   if(step==='defaults'){
     const edit=processingContext(row);
     if(!edit)return;
@@ -3901,7 +3908,7 @@ function adjustProcessing(row,step){
   openProcessingDialog(row,step);
 }
 function openProcessingDialog(row=null,step='all'){
-  const edit=processingContext(row);if(!edit)return;
+  const edit=processingContext(row);if(!edit||edit.preset&&step==='fit')return;
   const {state,original:opt}=edit;
   processingEdit={...edit,step};
   $('processingDialogTitle').textContent=({fit:'Bleaching fit',motion:'Reference correction',norm:'Z-score',filter:'Frequency filter'})[step]??'Processing settings';
@@ -5059,8 +5066,46 @@ function updateUploadControls() {
   uploadZone.classList.toggle('has-data',loaded);
   $('importMode').hidden=!loaded;$('importAdd').disabled=busy;
   $('singleLoadCount').hidden=!!batch||!info;
+  $('removeLoadedFiles').hidden=!loaded;$('removeLoadedFiles').disabled=busy;
   if(!loaded)$('importAdd').checked=false;
 }
+
+
+function removeLoadedFiles(){
+  if(busy||!hasLoadedData())return;
+  return task(async()=>{
+    // Reuse the replacement path to stop batch workers, release previews
+    // and discard the current session. Never modify the user's source files.
+    closeBatch();
+    call=newEngine();
+    pendingImports.length=0;
+    channelPromptPending=false;
+    singlePendingFilter=undefined;
+    singleScales.clear();
+    sliceRanges=[];slicePlans=[];sliceAutoRanges=[];sliceEventReports=null;
+    sliceWorkflow=emptySliceWorkflow();appliedSliceWorkflow=emptySliceWorkflow();
+    sliceSnapshots.clear();sliceSnapshotContext='';sliceRuleError=null;
+    singleSliceUndo=[];singleSliceRedo=[];
+    sliceViewRange=null;sliceWindowSpan=null;sliceWindowStart=0;
+    ++sliceChartRequest;
+    resetSliceClock();
+    $('batchSort').value='input';
+    $('csvFiles').value=$('csvFolder').value='';
+    $('importAdd').checked=false;
+    hideImportProgress();
+    resetMovementInputs();
+    showStage('load');
+    await render();
+    window.scrollTo(0,0);
+  });
+}
+$('removeLoadedFiles').onclick=()=>{
+  if(!busy&&hasLoadedData())$('removeLoadedDialog').showModal();
+};
+$('confirmRemoveLoaded').onclick=()=>{
+  $('removeLoadedDialog').close();
+  void removeLoadedFiles();
+};
 
 function initializeRecording() {
   resetSliceClock();
@@ -6509,8 +6554,8 @@ update();
 render();
 </script>
 <script src="qc-report.js?v=0.44.29"></script>
-<script src="batch-ui.js?v=0.45.40"></script>
-<script src="guide.js?v=0.45.40"></script>
+<script src="batch-ui.js?v=0.45.41"></script>
+<script src="guide.js?v=0.45.41"></script>
 <script id="firefox-folder-note-script">
 if (/\bFirefox\/\d+/i.test(navigator.userAgent)) {
   document.querySelectorAll('[data-firefox-folder-note]').forEach(note => { note.hidden = false; });
