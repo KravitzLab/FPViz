@@ -1,5 +1,8 @@
 # FPViz changelog
 
+## 0.45.42
+- Remove the decorative horizontal and vertical plot axes from the workflow tile, hover-preview and tutorial guide illustrations. Retain labels, signal traces, baseline references and measurement guides; actual data plots are unchanged.
+
 ## 0.45.41
 - Add Remove loaded files beneath the loaded-recording sort control, with confirmation and a return to the initial workflow; keep the selected processing recipe.
 - Keep workflow explanations on hover only. Click adjustable tiles for compact settings (including the existing filter-off option); bleaching fit is a fixed, hover-only tile.

@@ -253,3 +253,12 @@ test('Remove loaded files clears either session type and restores the initial wo
     assert.deepEqual(plain(ctx.singleSliceUndo),[]);
   }
 });
+
+test('workflow schematics omit decorative plot axes while retaining signals and baseline guides',()=>{
+  const illustrations=part('<div id="processingIllustrations" hidden>','<dialog id="removeLoadedDialog"');
+  assert.doesNotMatch(illustrations,/class="bleach-axis"/);
+  assert.equal((illustrations.match(/<svg role="img"/g)||[]).length,4);
+  assert.match(illustrations,/class="bleach-signal"/);
+  assert.match(illustrations,/class="bleach-zero"/);
+  assert.match(illustrations,/class="processing-baseline-band"/);
+});

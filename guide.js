@@ -76,27 +76,27 @@
     label(83,35,'Rise')+label(241,35,'Fall')+label(190,88,'Half-height crossings'),
     'Measure the time up to the peak and back down to half height. A fall longer than the rise increases the shape bonus.');
   const peakCurve=diagram(
-    line('M38 8V67H363',muted)+line('M38 67L241 18H363',green)+line('M38 67L241 27.8H363',muted,'3 3')+
+    line('M38 67L241 18H363',green)+line('M38 67L241 27.8H363',muted,'3 3')+
     '<text x="30" y="20" font-size="10" text-anchor="end" fill="var(--muted)">70</text><text x="30" y="31" font-size="10" text-anchor="end" fill="var(--muted)">56</text>'+label(23,67,'0')+label(38,83,'0')+label(241,83,'6')+label(362,83,'9')+
     label(295,14,'Full shape bonus')+label(295,43,'No shape bonus'),
     'Peak points vs positive excess (noise units). Extra amplitude stops earning points above six; the shape factor sets the maximum.');
   const scatter=(ox,points)=>points.map(([x,y])=>'<circle cx="'+(ox+x)+'" cy="'+y+'" r="2.6" fill="'+green+'" opacity=".84"/>').join('');
   const referenceDiagram=diagram(
-    line('M20 10V67H174 M206 10V67H360',muted)+
+    
     scatter(20,[[18,24],[35,50],[45,15],[57,38],[68,58],[73,31],[80,20],[89,49],[101,28],[110,55],[126,35],[135,17]])+
     scatter(206,[[12,57],[26,53],[37,48],[49,46],[62,38],[73,34],[86,29],[99,26],[108,20],[122,18],[142,11]])+
     line('M25 36L168 37 M213 62L355 8',muted,'3 3')+
     label(97,88,'Low |r|')+label(283,88,'High |r|'),
     'Illustrative paired detrended samples: a diffuse cloud suggests little linear overlap; a clear slope suggests shared fluctuations.');
   const referenceCurve=diagram(
-    line('M42 7V66H358',muted)+line('M42 9H58L310 66H358',green)+
+    line('M42 9H58L310 66H358',green)+
     line('M58 9V66 M310 9V66',muted,'3 3')+
     label(24,14,'30')+label(28,66,'0')+label(58,85,'.05')+label(310,85,'.85')+label(358,85,'1')+
     label(185,85,'|r|'),
     'Reference points fall linearly as absolute correlation increases; both positive and negative correlations are treated equally.');
   const flagsDiagram=diagram(
     '<rect x="10" y="7" width="165" height="56" fill="'+green+'" opacity=".12"/><rect x="175" y="7" width="195" height="56" fill="'+red+'" opacity=".2"/>'+
-    line('M10 7V63H370',muted)+line('M10 20Q60 11 110 28Q144 34 175 34Q225 38 270 47L370 58',green)+
+    line('M10 20Q60 11 110 28Q144 34 175 34Q225 38 270 47L370 58',green)+
     line('M175 7V63',muted,'3 3')+label(175,82,'2 Hz')+label(284,18,'High-frequency band'),
     'Raw power in the shaded high-frequency band is used for a review flag, not the score.');
   const artifactDiagram=diagram(
@@ -118,7 +118,7 @@
     ['M68 23l12 -2 9 -14 12 16 45 -1 10 -13 15 14 53 -1 10 -10 15 11 120 0','M68 49l45 0 9 -14 16 14 90 0 10 -9 20 10 120 -1','M68 75l36 -1 12 -10 13 11 45 -1 14 -15 16 15 165 0'].map((d,i)=>'<rect x="14" y="'+(9+i*26)+'" width="13" height="13" rx="2" fill="'+green+'"/>'+line('M17 '+(15+i*26)+'l3 3 5 -6','#102820')+line(d,[green,refBlue,'#e8b45e'][i])).join('')+
     label(43,19,'A')+label(43,45,'B')+label(43,71,'C'),
     'Each checked recording gets the same shared slicing change; its own data and QC stay separate.');
-  const axisDiagram=diagram(line('M25 8V65H366',muted)+line('M28 58L75 57L94 20Q112 57 145 57L195 55L210 10Q232 55 265 57L365 57',green)+
+  const axisDiagram=diagram(line('M28 58L75 57L94 20Q112 57 145 57L195 55L210 10Q232 55 265 57L365 57',green)+
     line('M210 10V65 M25 10H210',muted,'3 3')+ '<circle cx="210" cy="10" r="4" fill="'+green+'"/>'+label(190,85,'Time →')+label(290,25,'Z-score'),
     'X is the time. Y is the height of the trace. Zoom in to see more detail without changing the data.');
   const trimDiagram=diagram('<rect x="15" y="12" width="70" height="53" fill="'+red+'" opacity=".19"/><rect x="85" y="12" width="210" height="53" fill="'+green+'" opacity=".13"/><rect x="295" y="12" width="70" height="53" fill="'+red+'" opacity=".19"/>'+
@@ -131,7 +131,7 @@
     'Orange lines are events. Only their surrounding green windows remain; the time between them is not compressed.');
   const trackingDiagram=diagram('<rect x="20" y="8" width="154" height="62" rx="6" fill="var(--panel)" stroke="var(--border)"/>'+
     line('M33 56L52 30Q72 10 96 41T153 22',refBlue)+line('M33 60H153',green)+label(94,86,'Known distance')+
-    line('M201 8V65H365',muted)+line('M203 57L224 56L229 17L232 57L254 51L277 40L293 52L316 26L337 55L365 56',red)+
+    line('M203 57L224 56L229 17L232 57L254 51L277 40L293 52L316 26L337 55L365 56',red)+
     line('M203 57L224 56L232 57L254 51L277 40L293 52L316 26L337 55L365 56',green)+label(283,86,'Cleaned speed'),
     'Calibrate pixel distances into centimeters. Review sudden tracking jumps before applying cleanup.');
   const exportDiagram=diagram(

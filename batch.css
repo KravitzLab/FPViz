@@ -533,7 +533,6 @@ main.batch-mode #slice.active #sliceWorkspace{height:100%;min-height:0;display:f
 #loadProcessingWorkflow .processing-tile:hover:not(:disabled) .processing-tile-illustration,#loadProcessingWorkflow .processing-tile:focus-visible .processing-tile-illustration{opacity:.58}
 #loadProcessingWorkflow .processing-tile-illustration path{vector-effect:non-scaling-stroke}
 #loadProcessingWorkflow .processing-tile-illustration .bleach-signal{stroke-width:1.25px}
-#loadProcessingWorkflow .processing-tile-illustration .bleach-axis{stroke:var(--step-color);stroke-opacity:.36}
 #loadProcessingWorkflow .processing-tile-label{position:relative;display:inline-block;font-weight:550;text-shadow:0 1px 3px var(--panel),0 0 8px var(--panel),0 0 12px var(--panel)}
 #loadProcessingWorkflow .qc-help,.slice-qc-dialog .qc-help{border:1px solid var(--border);background:transparent;border-radius:50%;width:18px;height:18px;padding:0;color:var(--muted);font-size:11px;line-height:1}
 #load .load-right{min-width:0;position:relative}
@@ -629,7 +628,7 @@ button.slice-row-badge:focus-visible{outline:1px solid var(--accent2);outline-of
 .bleaching-figure figcaption{margin-top:8px;line-height:1.5}
 .bleach-label{fill:var(--text);font-size:12px;font-weight:600}
 .bleach-caption{fill:var(--muted);font-size:11px}
-.bleach-axis,.bleach-zero{stroke:var(--border);stroke-width:1;fill:none}
+.bleach-zero{stroke:var(--border);stroke-width:1;fill:none}
 .bleach-zero{stroke-dasharray:3 4}
 .bleach-signal{stroke:var(--accent2);stroke-width:1.5;fill:none;stroke-linejoin:round}
 .bleach-fit{stroke:var(--warn);stroke-width:2;fill:none;stroke-dasharray:5 3}
