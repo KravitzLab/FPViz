@@ -16,7 +16,7 @@ function closeBatch() {
   resetSliceRecordingList();
   $('batchProcessingWorkflow').replaceChildren();
   delete $('batchProcessingWorkflow').dataset.workflowKey;
-  $('batchOverview').hidden = $('batchDetail').hidden = true;
+  $('batchOverview').hidden = $('batchDetail').hidden = $('loadBatchTools').hidden = true;
   document.querySelector('main').classList.remove('batch-mode');
   batch = null;
   analyticsPhoto = singleRecord = singleAppliedEvents = null;
@@ -268,7 +268,7 @@ function orderBatchRows() {
   }
   batch.visible = rows;
   updateReportButton();
-  $('batchHeading').textContent = (rows.length === batch.rows.length ? '' : rows.length+' of ')+batch.rows.length+' recordings';
+  $('batchHeading').textContent = (rows.length === batch.rows.length ? '' : rows.length+' of ')+batch.rows.length+(batch.rows.length===1?' recording':' recordings')+(stage==='load'?' loaded':'');
 }
 $('batchSort').onchange = orderBatchRows;
 function navigable() {
@@ -315,7 +315,12 @@ function updateBatchWorkflow() {
   holder.replaceChildren(processingSchematic(null,options,source?step=>adjustProcessing(source,step):null,true));
 }
 function mountBatchOverview(){
-  const overview=$('batchOverview');
+  const overview=$('batchOverview'),loadTools=$('loadBatchTools'),toolbar=$('batchToolbar'),meter=$('batchMeter');
+  const loadOverview=stage==='load'&&!batch.active;
+  loadTools.hidden=!loadOverview;
+  if(loadOverview){
+    if(toolbar.parentElement!==loadTools)loadTools.append(toolbar,meter);
+  }else if(toolbar.parentElement===loadTools)overview.prepend(toolbar,meter);
   if(stage==='load'){
     const holder=$('loadPreviews');
     if(overview.parentElement!==holder)holder.append(overview);

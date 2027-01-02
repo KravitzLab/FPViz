@@ -526,11 +526,39 @@ main.batch-mode #slice.active #sliceWorkspace{height:100%;min-height:0;display:f
 #loadProcessingWorkflow .processing-schematic{gap:10px}
 #loadProcessingWorkflow .processing-schematic-title>span{display:none}
 #loadProcessingWorkflow .processing-flow{max-width:none;flex:1 1 320px}
-#loadProcessingWorkflow .processing-flow button{min-height:42px}
-#loadProcessingNote{margin:12px 0 0;line-height:1.6}
+#loadProcessingWorkflow .processing-flow button{min-height:82px;font-size:14px;padding:10px}
 #loadProcessingWorkflow .qc-help,.slice-qc-dialog .qc-help{border:1px solid var(--border);background:transparent;border-radius:50%;width:18px;height:18px;padding:0;color:var(--muted);font-size:11px;line-height:1}
 #load .load-right{min-width:0}
-#loadSettingsToggle{display:block;width:100%;margin-top:10px;font-size:12px;padding:7px 10px}
+/* The setup cards have a shared height on desktop; loaded previews retain their natural height. */
+#load .load-controls:not(:has(.has-data)){display:flex;flex-direction:column}
+#load .load-controls:not(:has(.has-data)) .upload-zone{flex:1;min-height:150px;gap:7px}
+#load .load-controls:not(:has(.has-data)) .browse-button{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 10px}
+#load .sample-data{margin-top:12px}
+#load .sample-data button{min-height:64px}
+#load .load-processing:not([hidden]){display:flex;flex-direction:column;gap:14px}
+#load .load-processing .load-workflow-heading{margin-bottom:0}
+#loadProcessingWorkflow:not(:empty){margin:0;padding:0;flex:1;display:flex;align-items:stretch}
+#loadProcessingWorkflow .processing-schematic{width:100%;align-items:stretch}
+#load .load-processing .fpx-link{margin-top:0;min-height:50px;display:inline-flex;align-items:center;justify-content:center}
+@media(min-width:851px){
+  #load .load-grid:has(#drop:not(.has-data)){align-items:stretch}
+  #load .load-grid:has(#drop:not(.has-data)) .load-right{display:flex;flex-direction:column}
+  #load .load-grid:has(#drop:not(.has-data)) .load-processing{flex:1}
+}
+/* A real dashed stroke moves around all four edges without covering the drop target. */
+#load .upload-zone:not(.has-data){border-color:transparent}
+#load .upload-zone>.upload-border{position:absolute;inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px);pointer-events:none;overflow:visible}
+#load .upload-border rect{x:1px;y:1px;width:calc(100% - 2px);height:calc(100% - 2px);rx:8px;fill:none;stroke:var(--accent2);stroke-width:1.5px;stroke-dasharray:7 5;opacity:.8;animation:upload-dashes 1.4s linear infinite}
+#load .upload-zone.has-data>.upload-border{display:none}
+#load .upload-zone.drag-over>.upload-border rect{stroke-width:2.5px;opacity:1}
+@keyframes upload-dashes{to{stroke-dashoffset:-24px}}
+@media(prefers-reduced-motion:reduce){#load .upload-border rect{animation:none}}
+#loadBatchTools,.load-recording-count{margin-top:14px;padding-top:11px;border-top:1px solid var(--border)}
+#loadBatchTools .batch-tools{padding:0;gap:8px}
+#loadBatchTools .batch-title{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;flex:1 1 100%}
+#loadBatchTools .batch-title h2,.load-recording-count{font-size:14px;font-weight:650;white-space:normal}
+#loadBatchTools #batchSort{width:100%;max-width:none;min-height:36px}
+#loadBatchTools #batchMeter{margin:9px 0 0}
 main.batch-mode #load .load-controls{padding:10px 12px;margin-bottom:12px;border:1px solid var(--border);background:var(--panel);border-radius:9px}
 main.batch-mode #load .upload-zone{display:grid;min-height:108px;gap:4px;padding:9px 12px}
 main.batch-mode #load .upload-zone>.hint{display:block}
@@ -570,8 +598,8 @@ button.slice-row-badge:focus-visible{outline:1px solid var(--accent2);outline-of
 /* Portable presets and the companion workflow explorer. */
 .load-workflow-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
 #load .load-workflow-heading h2{margin:0}
-.processing-preset-actions{display:flex;gap:6px;flex-wrap:wrap}
-.processing-preset-actions button{font-size:12px;padding:6px 10px}
+.processing-preset-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
+.processing-preset-actions button{font-size:12px;min-height:42px;padding:9px 12px}
 #load .fpx-link{display:block;width:fit-content;max-width:100%;margin-top:14px;color:var(--accent2);font-weight:650;text-decoration:none;border:1px solid var(--accent);border-radius:6px;padding:8px 12px;background:color-mix(in srgb,var(--accent) 8%,transparent);font-size:12px;line-height:1.4}
 #load .fpx-link:hover{background:color-mix(in srgb,var(--accent) 16%,transparent)}
 .bleaching-help{width:min(555px,calc(100vw - 28px))}

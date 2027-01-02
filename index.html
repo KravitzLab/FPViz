@@ -843,7 +843,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media(max-width:460px){.slice-score-row{gap:5px}.slice-score-tile{padding:5px 7px}.slice-stage-label{font-size:12px}.slice-tile-score{gap:5px}.slice-tile-controls{gap:5px}.slice-tile-controls label{font-size:11px}.slice-actions{margin-left:0}}
 </style>
 <link rel="stylesheet" href="guide.css?v=0.45.22">
-<link rel="stylesheet" href="batch.css?v=0.45.37">
+<link rel="stylesheet" href="batch.css?v=0.45.38">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -854,7 +854,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.45.37</span>
+      <span id="appVersion">v0.45.38</span>
       <button type="button" id="kl-feedback-open" aria-haspopup="dialog" aria-controls="kl-feedback-dialog">Submit feedback</button> <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -925,7 +925,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="load-grid">
     <div class="card load-controls">
       <div class="upload-zone" id="drop" title="Drop CSVs, a folder or a ZIP. FPViz looks in each recording folder for matching tracking and event files.">
-        <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
+        <svg class="upload-border" aria-hidden="true" focusable="false"><rect/></svg>
+        <svg class="upload-icon" aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
         <strong>Drop CSVs, a folder or a ZIP</strong>
         <span class="hint">or</span>
         <div class="browse-row">
@@ -947,7 +948,8 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
         <span id="channelSummaryText"></span>
         <button id="renameChannels" type="button">Edit names and colors</button>
       </div>
-      <button id="loadSettingsToggle" type="button" aria-controls="loadWorkflowPanel" aria-expanded="false" hidden>Processing settings</button>
+      <div id="loadBatchTools" hidden></div>
+      <div id="singleLoadCount" class="load-recording-count" hidden>1 recording loaded</div>
       <div class="sample-data">
         <button id="demoBtn" type="button"><span>Don't have data yet?</span><strong>Load Sample Data</strong></button>
       </div>
@@ -957,13 +959,13 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
       <div class="load-workflow-heading">
         <h2>Processing workflow</h2>
         <div class="processing-preset-actions" aria-label="Processing presets">
-          <button id="saveProcessingSettings" type="button" disabled title="Save a customized processing recipe as a JSON file (no recordings or slices)">Save settings</button>
           <button id="loadProcessingSettings" type="button" title="Read a saved processing recipe and apply it to included recordings">Load settings</button>
+          <button id="saveProcessingSettings" type="button" disabled title="Save a customized processing recipe as a JSON file (no recordings or slices)">Save settings</button>
+          <button id="restoreProcessingDefaults" type="button" title="Restore the default processing recipe">Restore defaults</button>
           <input id="processingSettingsFile" type="file" accept=".json,application/json" hidden aria-label="Choose a saved processing settings file">
         </div>
       </div>
       <div id="loadProcessingWorkflow" class="processing-workflow"></div>
-      <p id="loadProcessingNote" class="hint">These settings will be applied automatically to each recording after loading. Click a step to learn how it works or change its settings.</p>
       <a href="https://kravitzlab.github.io/FPX/" target="_blank" rel="noopener noreferrer" class="fpx-link" title="Fiber Photometry eXplorer — compare published processing workflows">Explore FPX: See how processing affects your data ↗</a>
     </section>
     <div id="loadPreviews">
@@ -1505,7 +1507,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 </section>
 <div id="plotArea" class="plots-grid"></div>
 <div id="batchOverview" hidden>
-  <div class="batch-tools">
+  <div id="batchToolbar" class="batch-tools">
     <div class="batch-title">
       <h2 id="batchHeading"></h2>
       <select id="batchSort" aria-label="Sort recordings" title="QC sorting uses the lowest channel score for each recording">
@@ -1554,7 +1556,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <script src="qc-pca.js?v=0.44.36"></script>
 <script src="numerics.js?v=0.44.0"></script>
 <script src="peak-qc-shared.js?v=0.44.20"></script>
-<script src="engine.js?v=0.45.37"></script>
+<script src="engine.js?v=0.45.38"></script>
 <script src="batch-files.js?v=0.44.37"></script>
 <script src="batch.js?v=0.45.22"></script>
 <script src="analytics.js?v=0.44.0"></script>
@@ -3702,7 +3704,7 @@ function qualityScoreHelp(score) {
   help.onclick=event=>{event.stopPropagation();hideQualityHelp();window.FPVizGuide.open('quality');};
   return help;
 }
-function processingSchematic(state,options,onAdjust,shared=false) {
+function processingSchematic(state,options,onAdjust,shared=false,showReset=true) {
   const panel=el('div','processing-schematic');
   const method=(options?.motionMethod??state?.motionMethod)==='lowess'?'LOWESS':'OLS';
   const percentile=options?.percentile??25;
@@ -3718,9 +3720,9 @@ function processingSchematic(state,options,onAdjust,shared=false) {
     button.onclick=()=>key==='fit'?$('bleachingHelp').showModal():onAdjust?.(key);
     item.append(button);flow.append(item);
   }
-  const reset=el('button','processing-reset','Restore defaults');reset.type='button';reset.disabled=!onAdjust;reset.onclick=()=>onAdjust?.('defaults');
   if(!shared)panel.append(el('span','processing-schematic-title','Processing'));
-  panel.append(flow,reset);
+  panel.append(flow);
+  if(showReset){const reset=el('button','processing-reset','Restore defaults');reset.type='button';reset.disabled=!onAdjust;reset.onclick=()=>onAdjust?.('defaults');panel.append(reset);}
   return panel;
 }
 // A settings-only modal keeps the overview and its independent trace windows
@@ -3757,20 +3759,15 @@ function loadWorkflowContext(){
 function updateLoadWorkflow(){
   const context=loadWorkflowContext();if(!context)return;
   const {source,options,editable}=context,holder=$('loadProcessingWorkflow');
-  const toggle=$('loadSettingsToggle'),loaded=Boolean(batch?.rows.length||info);
-  toggle.hidden=!loaded;
-  if(!loaded)toggle.setAttribute('aria-expanded','false');
-  const expanded=toggle.getAttribute('aria-expanded')==='true';
-  toggle.textContent=expanded?'Hide processing settings':'Processing settings';
-  $('loadWorkflowPanel').hidden=loaded&&!expanded;
+  $('loadWorkflowPanel').hidden=Boolean(batch?.rows.length||info);
   $('saveProcessingSettings').disabled=!editable||!hasCustomProcessingSettings(options);
   $('loadProcessingSettings').disabled=!editable;
+  $('restoreProcessingDefaults').disabled=!editable;
   const key=JSON.stringify([options,editable,source?.record.id]);
   if(holder.dataset.workflowKey===key)return;
   if(openQualityHelp&&holder.contains(openQualityHelp.button))hideQualityHelp();
   holder.dataset.workflowKey=key;
-  holder.replaceChildren(processingSchematic(null,options,editable?step=>adjustProcessing(source,step):null,true));
-  $('loadProcessingNote').textContent=batch?'Settings apply to included recordings. Click a step to see how it works or change its settings.':info?'Click a step to see how it works or change its settings.':'These settings will be applied automatically to each recording after loading. Click a step to learn how it works or change its settings.';
+  holder.replaceChildren(processingSchematic(null,options,editable?step=>adjustProcessing(source,step):null,true,false));
 }
 const processingPresetFormat='FPViz processing settings';
 function portableProcessingSettings(options){
@@ -3854,14 +3851,10 @@ function openProcessingDialog(row=null,step='all'){
   $('adjustApply').textContent=batch?.rows.length>1?'Apply to all':'Apply';
   $('adjustError').hidden=true;processingDialog.showModal();
 }
-$('loadSettingsToggle').onclick=()=>{
-  const toggle=$('loadSettingsToggle');
-  toggle.setAttribute('aria-expanded',String(toggle.getAttribute('aria-expanded')!=='true'));
-  updateLoadWorkflow();
-};
 $('adjustCancel').onclick=()=>processingDialog.close();
 $('saveProcessingSettings').onclick=saveProcessingPreset;
 $('loadProcessingSettings').onclick=()=>$('processingSettingsFile').click();
+$('restoreProcessingDefaults').onclick=()=>{const context=loadWorkflowContext();if(context?.editable)adjustProcessing(context.source,'defaults');};
 $('processingSettingsFile').onchange=event=>{
   const input=event.currentTarget,file=input.files[0];input.value='';
   void loadProcessingPreset(file);
@@ -4990,6 +4983,7 @@ function updateUploadControls() {
   updateWelcomeState(loaded);
   uploadZone.classList.toggle('has-data',loaded);
   $('importMode').hidden=!loaded;$('importAdd').disabled=busy;
+  $('singleLoadCount').hidden=!!batch||!info;
   if(!loaded)$('importAdd').checked=false;
 }
 
@@ -5027,7 +5021,6 @@ function importCSVs(files,folder=false,skipped=0,demo=false) {
 function loadNextImport() {
   if (busy || !pendingImports.length) return;
   const {entries,skipped,demo,add}=pendingImports.shift();
-  $('loadSettingsToggle').setAttribute('aria-expanded','false');
   return task(async()=>{
     status('');
     showImportProgress('Reading CSVs…');
@@ -6441,8 +6434,8 @@ update();
 render();
 </script>
 <script src="qc-report.js?v=0.44.29"></script>
-<script src="batch-ui.js?v=0.45.37"></script>
-<script src="guide.js?v=0.45.37"></script>
+<script src="batch-ui.js?v=0.45.38"></script>
+<script src="guide.js?v=0.45.38"></script>
 <script id="firefox-folder-note-script">
 if (/\bFirefox\/\d+/i.test(navigator.userAgent)) {
   document.querySelectorAll('[data-firefox-folder-note]').forEach(note => { note.hidden = false; });

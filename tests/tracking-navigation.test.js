@@ -32,11 +32,14 @@ test('batch Load Data shows processed previews and attachment status without raw
   const open=meta.children.find(e=>e.cls==='batch-open');open.onclick({stopPropagation(){}});assert.deepEqual(calls[1],[row]);
 });
 test('batch overview mounts in the right Load Data pane, then returns to shared analysis area',()=>{
-  const original={},overview={parentElement:original},holder={append(v){v.parentElement=this}},plotArea={after(v){v.parentElement=original}};
-  const ctx=vm.createContext({stage:'load',$:id=>({batchOverview:overview,loadPreviews:holder,plotArea})[id]});
+  const original={},overview={parentElement:original,prepend(...nodes){for(const v of nodes)v.parentElement=this}},holder={append(v){v.parentElement=this}},plotArea={after(v){v.parentElement=original}};
+  const loadTools={hidden:true,append(...nodes){for(const v of nodes)v.parentElement=this}},toolbar={parentElement:overview},meter={parentElement:overview};
+  const ctx=vm.createContext({stage:'load',batch:{active:null},$:id=>({batchOverview:overview,loadPreviews:holder,plotArea,loadBatchTools:loadTools,batchToolbar:toolbar,batchMeter:meter})[id]});
   vm.runInContext(part(batchSource,'function mountBatchOverview(','function updateBatchControls('),ctx);
-  ctx.mountBatchOverview();assert.equal(overview.parentElement,holder);
-  ctx.stage='slice';ctx.mountBatchOverview();assert.equal(overview.parentElement,original);
+  ctx.mountBatchOverview();assert.equal(overview.parentElement,holder);assert.equal(toolbar.parentElement,loadTools);assert.equal(meter.parentElement,loadTools);assert.equal(loadTools.hidden,false);
+  ctx.batch.active={};ctx.mountBatchOverview();assert.equal(toolbar.parentElement,overview);assert.equal(loadTools.hidden,true);
+  ctx.batch.active=null;ctx.mountBatchOverview();assert.equal(toolbar.parentElement,loadTools);
+  ctx.stage='slice';ctx.mountBatchOverview();assert.equal(overview.parentElement,original);assert.equal(toolbar.parentElement,overview);assert.equal(meter.parentElement,overview);assert.equal(loadTools.hidden,true);
   assert.match(html,/id="importAdd" type="checkbox" role="switch"/);
 });
 test('batch detail loads the selected recording before switching to its requested stage',async()=>{
