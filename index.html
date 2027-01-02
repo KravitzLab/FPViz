@@ -843,7 +843,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 @media(max-width:460px){.slice-score-row{gap:5px}.slice-score-tile{padding:5px 7px}.slice-stage-label{font-size:12px}.slice-tile-score{gap:5px}.slice-tile-controls{gap:5px}.slice-tile-controls label{font-size:11px}.slice-actions{margin-left:0}}
 </style>
 <link rel="stylesheet" href="guide.css?v=0.45.22">
-<link rel="stylesheet" href="batch.css?v=0.45.39">
+<link rel="stylesheet" href="batch.css?v=0.45.40">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script></head><body>
 <header class="app-header">
   <button id="settingsToggle" class="settings-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
@@ -854,7 +854,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
   <div class="header-right">
     <div class="privacy">Experimental data are processed in your browser and never uploaded to the cloud.</div>
     <div class="source-row">
-      <span id="appVersion">v0.45.39</span>
+      <span id="appVersion">v0.45.40</span>
       <button type="button" id="kl-feedback-open" aria-haspopup="dialog" aria-controls="kl-feedback-dialog">Submit feedback</button> <a class="repo-link" href="https://github.com/KravitzLab/FPViz" target="_blank" rel="noopener noreferrer">View source code <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.52 7.52 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.19.06.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
     </div>
   </div>
@@ -968,6 +968,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
       <div id="loadProcessingWorkflow" class="processing-workflow"></div>
       <a href="https://kravitzlab.github.io/FPX/" target="_blank" rel="noopener noreferrer" class="fpx-link" title="Fiber Photometry eXplorer — compare published processing workflows">Curious how these steps impact your data?  <span>Check out the Fiber Photometry eXplorer!</span></a>
     </section>
+    <aside id="loadWorkflowPreview" aria-label="Processing step explanation" hidden></aside>
     <div id="loadPreviews">
       <div id="singleLoadPreview" hidden></div>
     </div>
@@ -1556,7 +1557,7 @@ html[data-theme="dark"] .workflow-tabs button.active { color: #add1ff; }
 <script src="qc-pca.js?v=0.44.36"></script>
 <script src="numerics.js?v=0.44.0"></script>
 <script src="peak-qc-shared.js?v=0.44.20"></script>
-<script src="engine.js?v=0.45.39"></script>
+<script src="engine.js?v=0.45.40"></script>
 <script src="batch-files.js?v=0.44.37"></script>
 <script src="batch.js?v=0.45.22"></script>
 <script src="analytics.js?v=0.44.0"></script>
@@ -3718,6 +3719,47 @@ function processingTileIllustration(key){
   svg.setAttribute('preserveAspectRatio','none');
   return svg;
 }
+// The compact preview stays outside the setup grid's flow, so hovering
+// never changes the height of the cards or requires scrolling.
+function processingPreviewCopy(key,{method,percentile,band}){
+  switch(key){
+    case 'fit':return 'Fluorescence slowly fades during recording. FPViz fits a smooth double-exponential curve to each signal and reference channel, then subtracts it to remove the slow decline.';
+    case 'motion':return 'Motion and other shared noise can appear in both fluorescence and reference signals. '+(method==='LOWESS'?'LOWESS fits a flexible curve':'OLS fits a straight-line relationship')+' to estimate the shared signal, which FPViz subtracts.';
+    case 'norm':return 'FPViz uses the lowest '+percentile+'% of corrected samples as the quiet baseline. Subtract its mean and divide by its standard deviation to express the signal in Z-score units.'+(percentile!==25?' The diagram uses 25% as an example.':'');
+    case 'filter':return !band?'Filtering is off; the corrected signal keeps fluctuations at all frequencies. The diagram illustrates a typical low-pass filter.':
+      (band.low!=null&&band.high!=null?'Band-pass filtering reduces both slow drift and fast fluctuations.':band.low!=null?'High-pass filtering reduces slow drift.':'Low-pass filtering reduces fast fluctuations and noise.')+' Filtering can also change the shape or size of real responses.'+(band.low!=null?' The diagram shows a low-pass example.':'');
+    default:return '';
+  }
+}
+function hideLoadWorkflowPreview(){
+  const panel=$('loadWorkflowPreview');
+  panel.hidden=true;
+  panel.replaceChildren();
+}
+function showLoadWorkflowPreview(key,label,options){
+  const panel=$('loadWorkflowPreview'),workflow=$('loadWorkflowPanel');
+  if(workflow.hidden)return;
+  const available=Math.floor(window.innerHeight-workflow.parentElement.getBoundingClientRect().bottom-10);
+  if(available<64){hideLoadWorkflowPreview();return;}
+  const copy=el('div','workflow-preview-copy');
+  copy.append(el('h3','',label),el('p','',processingPreviewCopy(key,options)));
+  const source=document.querySelector(key==='fit'?'#bleachingHelp .bleaching-figure svg':
+    '#processingDialog .processing-illustration[data-processing-step="'+key+'"] svg');
+  const svg=source?.cloneNode(true);
+  if(svg){
+    for(const node of svg.querySelectorAll('title,desc'))node.remove();
+    svg.removeAttribute('role');svg.removeAttribute('aria-labelledby');
+    svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
+    svg.setAttribute('class','workflow-preview-figure');
+  }
+  panel.dataset.step=key;
+  panel.classList.toggle('text-only',available<150||!svg);
+  panel.style.setProperty('--workflow-preview-figure-height',Math.max(0,Math.min(226,available-24))+'px');
+  panel.replaceChildren(copy,...(svg?[svg]:[]));
+  panel.hidden=false;
+  if(panel.getBoundingClientRect().height>available)panel.classList.add('text-only');
+  if(panel.getBoundingClientRect().height>available)hideLoadWorkflowPreview();
+}
 function processingSchematic(state,options,onAdjust,shared=false,{showReset=true,illustrated=false}={}) {
   const panel=el('div','processing-schematic');
   const method=(options?.motionMethod??state?.motionMethod)==='lowess'?'LOWESS':'OLS';
@@ -3734,8 +3776,20 @@ function processingSchematic(state,options,onAdjust,shared=false,{showReset=true
       if(illustration)button.replaceChildren(illustration,el('span','processing-tile-label',label));
     }
     button.setAttribute('aria-label',key==='fit'?'How bleaching fit works':'Adjust '+label);
-    button.title=({fit:'Fit and remove slow fluorescence decline from photobleaching.',motion:'Use the reference signal to estimate shared noise, including motion, then subtract it.',norm:'Express the corrected trace relative to the lowest '+percentile+'% of values (quiet baseline).',filter:band?'Reduce fluctuations outside the selected frequency range ('+filter+').':'Keep the corrected signal without frequency filtering.'})[key]+' Applied to each recording after loading.';
-    button.onclick=()=>key==='fit'?$('bleachingHelp').showModal():onAdjust?.(key);
+    const previewOptions={method,percentile,band};
+    const description=processingPreviewCopy(key,previewOptions);
+    if(illustrated){
+      button.setAttribute('aria-description',description);
+      const show=()=>showLoadWorkflowPreview(key,label,previewOptions);
+      button.onpointerenter=event=>{if(event.pointerType!=='touch')show();};
+      button.onpointerleave=hideLoadWorkflowPreview;
+      button.onfocus=()=>{if(button.matches(':focus-visible'))show();};
+      button.onblur=hideLoadWorkflowPreview;
+    }else button.title=description;
+    button.onclick=()=>{
+      if(illustrated)hideLoadWorkflowPreview();
+      return key==='fit'?$('bleachingHelp').showModal():onAdjust?.(key);
+    };
     item.append(button);flow.append(item);
   }
   if(!shared)panel.append(el('span','processing-schematic-title','Processing'));
@@ -3745,6 +3799,7 @@ function processingSchematic(state,options,onAdjust,shared=false,{showReset=true
 }
 // A settings-only modal keeps the overview and its independent trace windows
 // in place. Closing without Apply never changes the recording.
+window.addEventListener('resize',hideLoadWorkflowPreview);
 let processingEdit=null;
 const processingDialog=$('processingDialog');
 const filterChoice=(state)=>state?.photometry_filter?.mode==='default'||!state?.photometry_filter
@@ -3778,11 +3833,13 @@ function updateLoadWorkflow(){
   const context=loadWorkflowContext();if(!context)return;
   const {source,options,editable}=context,holder=$('loadProcessingWorkflow');
   $('loadWorkflowPanel').hidden=Boolean(batch?.rows.length||info);
+  if($('loadWorkflowPanel').hidden)$('loadWorkflowPreview').hidden=true;
   $('saveProcessingSettings').disabled=!editable||!hasCustomProcessingSettings(options);
   $('loadProcessingSettings').disabled=!editable;
   $('restoreProcessingDefaults').disabled=!editable;
   const key=JSON.stringify([options,editable,source?.record.id]);
   if(holder.dataset.workflowKey===key)return;
+  $('loadWorkflowPreview').hidden=true;
   if(openQualityHelp&&holder.contains(openQualityHelp.button))hideQualityHelp();
   holder.dataset.workflowKey=key;
   holder.replaceChildren(processingSchematic(null,options,editable?step=>adjustProcessing(source,step):null,true,{showReset:false,illustrated:true}));
@@ -6452,8 +6509,8 @@ update();
 render();
 </script>
 <script src="qc-report.js?v=0.44.29"></script>
-<script src="batch-ui.js?v=0.45.39"></script>
-<script src="guide.js?v=0.45.39"></script>
+<script src="batch-ui.js?v=0.45.40"></script>
+<script src="guide.js?v=0.45.40"></script>
 <script id="firefox-folder-note-script">
 if (/\bFirefox\/\d+/i.test(navigator.userAgent)) {
   document.querySelectorAll('[data-firefox-folder-note]').forEach(note => { note.hidden = false; });

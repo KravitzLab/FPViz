@@ -1,5 +1,8 @@
 # FPViz changelog
 
+## 0.45.40
+- Replace native workflow-step tooltips with a compact illustrated explanation below the workflow on hover or keyboard focus; hide it on mouse exit, preserve the click-to-adjust dialogs, and fit the preview to the available viewport.
+
 ## 0.45.39
 - Add faded drawings from the processing step illustrations to the workflow tiles, and replace the FPX button with a subtle right-aligned text link.
 - Give both active slicing rules the same muted light-blue color, including the trim slider; retain dashed styling for mixed selections.

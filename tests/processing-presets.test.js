@@ -25,7 +25,7 @@ test('malformed, incompatible, and scientifically invalid recipe files are rejec
     assert.throws(()=>c.parseProcessingSettings(JSON.stringify({...v,processing:{...v.processing,...change}})),/fit|method|percentile|filter|cutoff|Cutoff/);
 });
 test('loading a recipe before data updates the real import defaults, and saving uses the visible recipe',async()=>{
-  const nodes={loadProcessingWorkflow:{dataset:{},replaceChildren(v){this.flow=v}},saveProcessingSettings:{},loadProcessingSettings:{},restoreProcessingDefaults:{},loadWorkflowPanel:{}};
+  const nodes={loadProcessingWorkflow:{dataset:{},replaceChildren(v){this.flow=v}},saveProcessingSettings:{},loadProcessingSettings:{},restoreProcessingDefaults:{},loadWorkflowPanel:{},loadWorkflowPreview:{}};
   const messages=[],downloads=[],c=context({stage:'load',info:null,busy:false,batch:null,loadProcessingOptions:{fitMethod:'fast',motionMethod:'ols',percentile:25,filter:{mode:'default'}},
     processingDialog:{open:false},openQualityHelp:null,$:id=>nodes[id],
     processingSchematic:(s,options)=>options,status:(...args)=>messages.push(args),download:(...args)=>downloads.push(args)});
@@ -98,7 +98,7 @@ test('each configurable processing step has an accessible illustration and its s
 });
 
 test('workflow is shown before import and hidden for loaded single and batch recordings',()=>{
-  const nodes={loadProcessingWorkflow:{dataset:{},replaceChildren(v){this.flow=v}},loadWorkflowPanel:{},saveProcessingSettings:{},loadProcessingSettings:{},restoreProcessingDefaults:{}};
+  const nodes={loadProcessingWorkflow:{dataset:{},replaceChildren(v){this.flow=v}},loadWorkflowPanel:{},loadWorkflowPreview:{},saveProcessingSettings:{},loadProcessingSettings:{},restoreProcessingDefaults:{}};
   const c=context({stage:'load',info:null,busy:false,batch:null,loadProcessingOptions:{fitMethod:'fast',motionMethod:'ols',percentile:25,filter:{mode:'default'}},
     openQualityHelp:null,$:id=>nodes[id],processingOptions:()=>c.loadProcessingOptions,batchIncludedRows:()=>c.batch.rows,
     processingSchematic:(s,options)=>options});
@@ -155,4 +155,49 @@ test('each load tile reuses its popup SVG without exposing duplicated labels or 
   for(const [i,key] of ['motion','norm','filter'].entries())assert.ok(sources[i+1].includes('data-processing-step="'+key+'"'));
   assert.equal(clones.length,4);
   assert.match(part('function processingSchematic(','let processingEdit='),/button\.replaceChildren\(illustration,el\('span','processing-tile-label',label\)\)/);
+});
+
+test('inline workflow explanations fit the available viewport, hide on exit, and retain click settings',()=>{
+  const classes=new Set(),attrs={},style={},nodes={};
+  const panel=nodes.loadWorkflowPreview={hidden:true,dataset:{},classList:{
+    toggle(k,on){if(on)classes.add(k);else classes.delete(k)},add(k){classes.add(k)}},
+    style:{setProperty(k,v){style[k]=v}},replaceChildren(...children){this.children=children},
+    getBoundingClientRect(){return {height:classes.has('text-only')?80:250}}};
+  nodes.loadWorkflowPanel={hidden:false,parentElement:{getBoundingClientRect:()=>({bottom:360})}};
+  nodes.bleachingHelp={showModal(){opened.push('fit')}};
+  const opened=[],makeNode=(tag,cls,label)=>({tag,cls,label,children:[],dataset:{},append(...a){this.children.push(...a)},replaceChildren(...a){this.children=a},setAttribute(k,v){this[k]=v},matches(){return true}});
+  const ctx=vm.createContext({$:id=>nodes[id],window:{innerHeight:680,addEventListener(){}},el:makeNode,document:{querySelector(){return {cloneNode(){return {querySelectorAll:()=>[],removeAttribute(k){delete attrs[k]},setAttribute(k,v){attrs[k]=v}}}}}}});
+  vm.runInContext(part('function processingTileIllustration(','// A settings-only modal'),ctx);
+  const flow=ctx.processingSchematic(null,{percentile:25,filter:{mode:'default'}},step=>opened.push(step),true,{showReset:false,illustrated:true});
+  const buttons=flow.children[0].children.map(item=>item.children[0]);
+  for(const [i,key] of ['fit','motion','norm','filter'].entries()){
+    const button=buttons[i];
+    assert.equal(button.title,undefined);
+    assert.ok(button['aria-description'].length>0);
+    button.onpointerenter({pointerType:'mouse'});
+    assert.equal(panel.hidden,false);
+    assert.equal(panel.dataset.step,key);
+    assert.equal(panel.children.length,2);
+    button.onpointerleave();
+    assert.equal(panel.hidden,true);
+    assert.equal(panel.children.length,0);
+    button.onfocus();
+    assert.equal(panel.hidden,false);
+    button.onclick();
+    assert.equal(panel.hidden,true);
+  }
+  assert.deepEqual(opened,['fit','motion','norm','filter']);
+  ctx.window.innerHeight=500;
+  buttons[0].onpointerenter({pointerType:'mouse'});
+  assert.equal(panel.hidden,false);
+  assert.ok(classes.has('text-only'));
+  ctx.window.innerHeight=405;
+  buttons[0].onpointerenter({pointerType:'mouse'});
+  assert.equal(panel.hidden,true);
+  ctx.window.innerHeight=680;
+  buttons[0].onpointerenter({pointerType:'touch'});
+  assert.equal(panel.hidden,true);
+  assert.match(ctx.processingPreviewCopy('norm',{percentile:35}),/lowest 35%.*25% as an example/);
+  assert.match(ctx.processingPreviewCopy('filter',{band:null}),/Filtering is off/);
+  assert.match(ctx.processingPreviewCopy('motion',{method:'LOWESS'}),/LOWESS fits a flexible curve/);
 });
